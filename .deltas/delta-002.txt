@@ -1,0 +1,11 @@
+# delta-002 (afterzero-delivery-layout)
+# commit: chore(dev): adopt AFTERZERO-V1 delivery layout and per-delta push commands
+# wrapper: AFTERZERO-V1/
+# A=added M=modified D=deleted (paths relative to repo root)
+A .deltas/delta-002.txt
+M HANDOFF.md
+M docs/COLAB_TESTING.md
+M scripts/colab/apply_delta.sh
+M scripts/colab/colab_test_bench.ipynb
+M scripts/colab/summarize.py
+M scripts/dev/make_delta.py

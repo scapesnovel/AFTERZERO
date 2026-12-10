@@ -1,0 +1,8 @@
+# delta-003 (joined-push-commands)
+# commit: chore(dev): generate single-line push commands
+# wrapper: AFTERZERO-V1/
+# A=added M=modified D=deleted (paths relative to repo root)
+A .deltas/delta-003.txt
+M HANDOFF.md
+M docs/COLAB_TESTING.md
+M scripts/dev/make_delta.py

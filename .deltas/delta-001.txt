@@ -1,0 +1,15 @@
+# delta-001 (handoff-colab-harness)
+# A=added M=modified D=deleted (paths relative to repo root)
+A HANDOFF.md
+A docs/COLAB_TESTING.md
+A docs/PHASE1_AUDIT.md
+A docs/VISION.md
+A scripts/colab/apply_delta.sh
+A scripts/colab/colab_test_bench.ipynb
+A scripts/colab/setup.sh
+A scripts/colab/summarize.py
+A scripts/colab/test.sh
+A scripts/debug/README.md
+A scripts/dev/make_delta.py
+A .deltas/delta-001.txt
+M .gitignore

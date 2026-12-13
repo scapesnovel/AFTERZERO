@@ -10,6 +10,8 @@ dist
 *.tgz
 .automaton/wallet.json
 .automaton/state.db
+.afterzero/wallet.json
+.afterzero/state.db
 
 # Colab test artifacts
 colab-reports/

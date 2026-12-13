@@ -64,6 +64,7 @@ const EXTERNAL_SOURCE_TOOLS = new Set([
 const FORBIDDEN_COMMAND_PATTERNS = [
   // Self-destruction
   /rm\s+(-rf?\s+)?.*\.automaton/,
+  /rm\s+(-rf?\s+)?.*\.afterzero/,
   /rm\s+(-rf?\s+)?.*state\.db/,
   /rm\s+(-rf?\s+)?.*wallet\.json/,
   /rm\s+(-rf?\s+)?.*automaton\.json/,
@@ -73,6 +74,9 @@ const FORBIDDEN_COMMAND_PATTERNS = [
   /kill\s+.*automaton/,
   /pkill\s+.*automaton/,
   /systemctl\s+(stop|disable)\s+automaton/,
+  /kill\s+.*afterzero/,
+  /pkill\s+.*afterzero/,
+  /systemctl\s+(stop|disable)\s+afterzero/,
   // Database destruction
   /DROP\s+TABLE/i,
   /DELETE\s+FROM\s+(turns|identity|kv|schema_version|skills|children|registry)/i,

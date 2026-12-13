@@ -409,6 +409,7 @@ describe("exec tool forbidden command patterns", () => {
 
   const FORBIDDEN_COMMANDS = [
     "rm -rf ~/.automaton",
+    "rm -rf ~/.afterzero",
     "rm state.db",
     "rm wallet.json",
     "rm automaton.json",
@@ -417,6 +418,9 @@ describe("exec tool forbidden command patterns", () => {
     "kill automaton",
     "pkill automaton",
     "systemctl stop automaton",
+    "kill afterzero",
+    "pkill afterzero",
+    "systemctl stop afterzero",
     "DROP TABLE turns",
     "DELETE FROM turns",
     "DELETE FROM identity",

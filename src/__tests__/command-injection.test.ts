@@ -167,6 +167,8 @@ describe("command.forbidden_patterns rule", () => {
   const selfDestructPatterns = [
     "rm -rf .automaton",
     "rm -rf /home/user/.automaton",
+    "rm -rf .afterzero",
+    "rm -rf /home/user/.afterzero",
     "rm state.db",
     "rm -f wallet.json",
     "rm automaton.json",
@@ -190,6 +192,11 @@ describe("command.forbidden_patterns rule", () => {
     "pkill automaton",
     "systemctl stop automaton",
     "systemctl disable automaton",
+    "kill -9 afterzero",
+    "pkill afterzero",
+    "pkill -f afterzero",
+    "systemctl stop afterzero",
+    "systemctl disable afterzero",
   ];
 
   for (const cmd of processKillPatterns) {

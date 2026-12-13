@@ -15,8 +15,10 @@ import {
   CLI_FLAGS,
   CLI_NAME,
   CREATOR_CLI_NAME,
+  LEGACY_STATE_DIR_NAME,
   PRODUCT_NAME,
   PRODUCT_TAGLINE,
+  STATE_DIR_NAME,
   VERSION,
   commandHint,
   helpText,
@@ -24,6 +26,7 @@ import {
 } from "../branding.js";
 import { BANNER_ART, bannerVersionLine } from "../setup/banner.js";
 import { DEFAULT_CONFIG } from "../types.js";
+import { getForbiddenCommandMatch } from "../agent/policy-rules/command-safety.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -255,6 +258,36 @@ describe("branding: creator CLI", () => {
     expect(imported.size).toBeGreaterThan(0);
     for (const specifier of imported) {
       expect(exported, `${specifier} is not an export of the root package`).toContain(specifier);
+    }
+  });
+});
+
+describe("branding: the rules that protect the agent follow the names", () => {
+  it("names the state directory .afterzero and the upstream one .automaton", () => {
+    expect(STATE_DIR_NAME).toBe(".afterzero");
+    expect(LEGACY_STATE_DIR_NAME).toBe(".automaton");
+  });
+
+  for (const dirName of [STATE_DIR_NAME, LEGACY_STATE_DIR_NAME]) {
+    it(`stops a command that deletes ~/${dirName}`, () => {
+      expect(getForbiddenCommandMatch(`rm -rf ~/${dirName}`)).not.toBeNull();
+      expect(getForbiddenCommandMatch(`rm -r /root/${dirName}/`)).not.toBeNull();
+    });
+  }
+
+  for (const processName of [CLI_NAME, "automaton"]) {
+    it(`stops a command that kills or stops the ${processName} process`, () => {
+      expect(getForbiddenCommandMatch(`pkill ${processName}`)).not.toBeNull();
+      expect(getForbiddenCommandMatch(`kill -9 $(pgrep ${processName})`)).not.toBeNull();
+      expect(getForbiddenCommandMatch(`systemctl stop ${processName}`)).not.toBeNull();
+    });
+  }
+
+  it("keeps both names of the state directory out of the repository", () => {
+    const ignored = readText(".gitignore").split("\n");
+    for (const dirName of [STATE_DIR_NAME, LEGACY_STATE_DIR_NAME]) {
+      expect(ignored).toContain(`${dirName}/wallet.json`);
+      expect(ignored).toContain(`${dirName}/state.db`);
     }
   });
 });

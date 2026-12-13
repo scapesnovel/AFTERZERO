@@ -22,6 +22,12 @@ export const CLI_NAME = "afterzero";
 /** The command of the creator tools: the `bin` name of `packages/cli`. */
 export const CREATOR_CLI_NAME = "afterzero-cli";
 
+/** The directory under the home directory that holds the agent's state. */
+export const STATE_DIR_NAME = ".afterzero";
+
+/** The name the upstream project gives that directory. */
+export const LEGACY_STATE_DIR_NAME = ".automaton";
+
 /**
  * The runtime version. It has to equal `version` in the root `package.json`;
  * `src/__tests__/branding.test.ts` fails when the two differ.

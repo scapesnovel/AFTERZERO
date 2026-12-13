@@ -12,7 +12,7 @@
 | Owner | wisdom sifa (makey) |
 | Last updated | 13.12.2026 14:39 UTC, session 4 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1, Step 3 (K1, rows B1–B3), then Step 1 (rename, C1–C6). Step 0 is finished apart from the `ci.yml` proposal (D8) and its formal close in C6 |
+| Current phase / step | Phase 1, Step 3 (K1): the design is recorded (B1, §7); the code is next (B2a, B2b, B3a–B3d). Then Step 1 (rename, C1–C6). Step 0 is finished apart from the `ci.yml` proposal (D8) and its formal close in C6 |
 | Where to continue | §5 "Work plan (sessions 2 to 4)": the first row that is not `done` |
 
 ---
@@ -175,6 +175,19 @@ step "Run security tests" runs the whole suite a second time instead of a subset
 A7 is added to repair the two scripts, which are not workflow files. The CI step is part of
 proposal P1 (§7) and is not touched.
 
+**Plan detail, session 4 (13.12.2026), written in B1 before any K1 code.** Reading every place
+that uses the balance (§7, "K1") showed more readers than rows B2 and B3 named. No row is added;
+the two rows are split into small commits so that each can be pushed and checked on its own:
+- B2a: the type and the new module `src/survival/balance.ts`, with unit tests.
+- B2b: `agent/loop.ts` and its regression test.
+- B3a: the status block and the wake-up prompt (`agent/system-prompt.ts`).
+- B3b: the heartbeat (`heartbeat/tick-context.ts`, `heartbeat/tasks.ts`).
+- B3c: the start-up top-up (`index.ts`), `survival/funding.ts` and `survival/monitor.ts`.
+- B3d: the planner (`orchestration/planner-context.ts`, `orchestration/planner.ts`).
+
+`heartbeat/tasks.ts`, `index.ts` and `survival/funding.ts` were not named in row B3. They fall
+under its wording "wherever else the balance is read" and are now listed in the row.
+
 | ID | Plan step | Change | Status |
 |---|---|---|---|
 | A1 | 0 | Record the new workflow (direct pushes, plan first, small commits), correct the repo facts from session 1, and write this plan | done |
@@ -184,9 +197,9 @@ proposal P1 (§7) and is not touched.
 | A5 | 0 | K2: make token counting take time proportional to the text length. `createTokenCounter()` never gives the encoder an unbroken run longer than a fixed chunk size; longer runs are split and their counts added. Text without such runs is counted exactly as before. Unit tests for correctness and for a time bound; then `context-hardening.test.ts` and the full suite must run to completion | done. The full suite runs to completion on the workbench with nothing left out: 1673 of 1673 tests pass in 65 files ("Test status" below) |
 | A6 | 0 | After A5 is pushed, read the CI run and record whether both test steps now finish on their own inside their limits. Write the proposal for `ci.yml` (stop turning a timeout into a pass). No workflow file is changed without the user's agreement and the token's "Workflows" permission | done. With the K2 fix both test steps finish on their own on Node 20 and on Node 22, and all 1673 tests pass ("Test status" below; §7, "CI after the K2 fix"). The proposal is P1 in §7 and waits for the user (D8) |
 | A7 | 0 | K4: make the `test:security` and `test:financial` scripts in `package.json` work. vitest has no `--grep` option; its test-name filter is `-t`. Check that each script runs a subset and that the subset passes. No workflow file is changed | done. `test:security` runs 122 tests in 16 files and `test:financial` 37 tests in 8 files; all pass |
-| B1 | 3 | K1: record the exact failure path and the chosen design in §7 before touching code | todo |
-| B2 | 3 | K1: make "balance unknown" an explicit state. `getFinancialState()` stops returning the `-1` sentinel, and an unknown balance can never resolve to the `dead` tier. Unit tests included | todo |
-| B3 | 3 | K1: apply the same rule wherever else the balance is read (`heartbeat/tick-context.ts`, `survival/monitor.ts`, `orchestration/planner-context.ts`, the wake-up prompt), each with a regression test | todo |
+| B1 | 3 | K1: record the exact failure path and the chosen design in §7 before touching code | done. §7, "K1 as read from the code and measured" and "K1 design" |
+| B2 | 3 | K1: make "balance unknown" an explicit state. `getFinancialState()` stops returning the `-1` sentinel, and an unknown balance can never resolve to the `dead` tier. Unit tests included. Two commits: B2a (type and `src/survival/balance.ts`), B2b (`agent/loop.ts`) | todo |
+| B3 | 3 | K1: apply the same rule wherever else the balance is read (`heartbeat/tick-context.ts`, `heartbeat/tasks.ts`, `survival/monitor.ts`, `survival/funding.ts`, the start-up top-up in `index.ts`, `orchestration/planner-context.ts`, the status block and the wake-up prompt), each with a regression test. Four commits: B3a to B3d (see the plan detail above) | todo |
 | C1 | 1 | `NOTICE` file crediting Conway Research; `LICENSE` unchanged | todo |
 | C2 | 1 | Package and CLI renamed to `afterzero` (`package.json`, `packages/cli`, `--help` and `--version` output) | todo |
 | C3 | 1 | Config directory `~/.afterzero/`, with a one-time automatic migration from `~/.automaton/` | todo |
@@ -302,25 +315,103 @@ moves behind a backend adapter in Step 2.
 ### Known issues
 | ID | Issue | Location | Planned fix |
 |---|---|---|---|
-| K1 | A failed balance fetch with no cached value returns `creditsCents: -1`, which `getSurvivalTier` maps to `dead` (the comment says the opposite). Details below | `src/agent/loop.ts → getFinancialState()` | B1–B3 |
+| K1 | An unknown balance is treated as a real number. In the agent loop a failed balance fetch with no cached value returns `creditsCents: -1`; the inference routing maps that to the `dead` tier, for which there is no model, so **the agent runs without ever calling the model** (measured: 0 inference calls, 11 empty turns). In the heartbeat the same failure counts as zero credits, which starts the one-hour timer that marks the agent `dead` and can start an automatic top-up. An install without Conway is always in this situation. Details and design below | `src/agent/loop.ts → getFinancialState()` and the routing call; `src/heartbeat/tick-context.ts`, `src/heartbeat/tasks.ts`; `src/agent/system-prompt.ts`; others in the table below | Design recorded (B1). Code: B2a, B2b, B3a–B3d |
 | K2 | The full suite cannot complete on the upstream code, and CI hides it. Token counting takes time proportional to the **square** of the length of an unbroken run of characters, and `context-hardening.test.ts` counts runs of 50,000 and 500,000 characters. In both CI runs so far, on Node 20 and on Node 22, "Run tests" ended at exactly 300 s and "Run security tests" at exactly 180 s. Those are the `timeout` limits in `ci.yml`, and the workflow turns the timeout exit code into a pass. The same defect can stall the running agent. Details below | `src/memory/context-manager.ts → createTokenCounter()`; `.github/workflows/ci.yml` | **Code fixed in A5** (`src/memory/bounded-token-count.ts`). CI now runs the suite to the end and it passes (A6). The workflow still turns a timeout into a pass: proposal P1 below, waiting for the user (D8) |
 | K3 | The test "KnowledgeStore add persists all entry fields" stores an entry that expires on the fixed date `2026-12-01`. `KnowledgeStore.get()` correctly hides expired entries, so the test has failed since that date. The store is right; the test data is out of date | `src/__tests__/memory/knowledge-store.test.ts` (~line 66) | **Fixed in A4**: the date is now `2099-12-01` |
 | K4 | The test-name filters do not work, because vitest 2.1.9 has no `--grep` option. (a) `pnpm run test:security` and `pnpm run test:financial` stop with `Unknown option --grep` before any test runs. (b) The CI step "Run security tests" calls `pnpm test -- --grep "…"`, which runs the whole suite a second time: 65 files and 1673 tests, the same as the step before it. Details below | (a) `package.json`, scripts. (b) `.github/workflows/ci.yml`, line 31 | (a) **Fixed in A7**: `-t` in place of `--grep`. (b) Proposal P1 below, waiting for the user (D8) |
 
-**K1 as found in the code at `505fc7c`** (line numbers approximate):
-- `getFinancialState()` uses the cached `last_known_balance` when the credits lookup fails. With
-  no cached value it returns `creditsCents: -1` and `usdcBalance: -1`.
-- `getSurvivalTier(-1)` (`src/conway/credits.ts`) returns `dead`.
-- The main loop already has one guard that session 1 did not record: where it sets the agent
-  state (`loop.ts` ~434) it treats `creditsCents === -1` as "API unreachable", switches to
-  low-compute mode and does not set the state to `dead`.
-- Still wrong: the inference routing call (`loop.ts` ~599) computes
-  `getSurvivalTier(financial.creditsCents)` again and passes `dead` to the router, and the
-  wake-up prompt is given `-1` as the balance.
-- Other places treat an unknown balance differently: `heartbeat/tick-context.ts` falls back to 0
-  (tier `critical`), while `survival/monitor.ts` and `orchestration/planner-context.ts` work
-  from the raw number.
-- No test covers this path.
+**K1 as read from the code at `9b149d3` and measured on 13.12.2026** (session 4; line numbers
+approximate). This replaces the notes of session 2. Two of them were not exact; see
+"Corrections" below.
+
+What each place does today when the balance cannot be fetched:
+
+| Place | On a failed balance fetch | Consequence |
+|---|---|---|
+| `agent/loop.ts → getFinancialState()` (~946) | Uses the KV entry `last_known_balance` if there is one. Otherwise returns `creditsCents: -1` and `usdcBalance: -1` | "Unknown" is hidden in a number. Every reader has to know the marker, and most do not |
+| `agent/loop.ts`, tier check (~434) | Knows the marker: logs `[API_UNREACHABLE]`, switches to low-compute mode and does not set the state to `dead` | The intent is right |
+| `agent/loop.ts`, inference routing (~599) | Calls `getSurvivalTier(-1)` again and passes `dead` to the router | The routing matrix (`inference/types.ts`) has no model for `dead`, so `route()` returns an empty answer without calling the model. **The agent cannot think** |
+| `agent/system-prompt.ts`, status block (~712) and wake-up prompt (~811, ~833) | Print the raw numbers. The status block also has its own tier rule | The model would be told `Credits: $-0.01`, `-1.0000 USDC` and tier `dead`. The rule also disagrees with `getSurvivalTier` at exactly 0 credits: `dead` here, `critical` there |
+| `heartbeat/tick-context.ts → buildTickContext()` | Leaves the balance at 0, so the tier is `critical` | Every heartbeat task of that tick sees a false "zero credits" |
+| `heartbeat/tasks.ts → heartbeat_ping` | (reads the tick context) | Writes a distress record and wakes the agent |
+| `heartbeat/tasks.ts → check_credits` | (reads the tick context) | Starts the `zero_credits_since` timer. After one hour it sets the agent state to `dead`. **An outage of the balance service that lasts longer than an hour marks a funded agent dead** |
+| `heartbeat/tasks.ts → check_usdc_balance` | (reads the tick context) | Tier `critical` with 5 USDC or more starts an automatic top-up: USDC is spent because of a balance that nobody read |
+| `heartbeat/tasks.ts → report_metrics` | (reads the tick context) | Records `balance_cents = 0`. The alert rule `balance_below_reserve` reads that gauge |
+| `index.ts` (~349), top-up at start-up | `.catch(() => 0)` | `bootstrapTopup()` is called with 0 credits and may buy credits because the balance could not be read |
+| `survival/funding.ts` (~36) | `.catch(() => 0)` | Funding notices say "$0.00 remaining" |
+| `survival/monitor.ts → checkResources()` | Leaves 0, tier `critical`, and writes that to the KV entries `current_tier` and `financial_state` | No runtime module imports `survival/monitor` today, so there is no effect yet |
+| `orchestration/planner-context.ts` | Uses the number it is given, else the funding protocol, else `last_known_balance`, else 0. It has its own tier names (`critical`, `low`, `stable`, `comfortable`) | An unknown balance reaches the planner as `0 cents`, tier `critical`. It never becomes `dead` |
+
+Measured with a scratch test that drove `runAgentLoop` with the mock Conway client in three
+modes (run once on the workbench, not committed):
+
+| Balance fetch | Cached balance | Inference calls | Turns recorded | Low-compute mode | What the model was told |
+|---|---|---|---|---|---|
+| fails | none | **0** | **11, all with empty thinking** | on | Nothing: no request was sent |
+| fails | 5000 cents | 1 | 1 | off | "$50.00 in compute credits and 1.0000 USDC", tier `normal` |
+| works | not needed | 1 | 1 | off | "$100.00 in compute credits and 52.3266 USDC", tier `normal` |
+
+In all three modes the loop went `waking`, `running`, `sleeping`. So with an unknown balance and
+no cache the agent is not marked dead by the loop, but it never reaches the model: the router
+returns nothing, the loop records empty turns and goes back to sleep.
+
+**Why this is central and not a corner case.** An install without Conway has no balance service
+at all. For it, "the balance cannot be fetched" is the normal state from the first start, with
+no cache. Making Conway optional (Step 2) depends on this being safe.
+
+Corrections to the session 2 notes on K1:
+- "No test covers this path" was not exact. `loop.test.ts` (~254, "financial state cached
+  fallback on API failure") covers the path with a cached balance. The path with no cache has
+  no test.
+- "`survival/monitor.ts` and `orchestration/planner-context.ts` work from the raw number" was
+  not exact. See their rows in the table above.
+
+**K1 design** (chosen in B1; B2 and B3 implement it, and any change to it is written here first).
+
+Rules:
+1. **Unknown is a state, not a number.** `FinancialState` gets an optional field
+   `balanceSource` with the values `live`, `cached` and `unknown`. A missing field means `live`,
+   so existing callers and tests stay valid. When the source is `unknown` the two amounts are 0
+   and mean nothing. `-1` is not returned anywhere any more.
+2. **One function turns a financial state into a tier:** `resolveSurvivalTier(state)` in a new
+   module, `src/survival/balance.ts`. For a known balance it returns
+   `getSurvivalTier(creditsCents)`, unchanged. For an unknown balance it returns `low_compute`,
+   and never `dead`.
+3. **Nothing costly or hard to undo is decided on an unknown balance:** no `dead` state, no
+   distress record, no automatic top-up, no balance metric. The `zero_credits_since` timer is
+   neither started, nor advanced, nor cleared.
+4. **The agent is told the truth.** The prompts say that the balance is unknown; they do not
+   print a number.
+5. For a known balance nothing changes: `dead` is still reached by a negative live balance or by
+   one hour at a live reading of zero.
+
+Why `low_compute` for an unknown balance:
+- It is the lowest tier for which the routing matrix names a model for every task type.
+  `critical` has none for planning and summarization.
+- It is what the loop's existing guard already intends ("continue in low-compute mode").
+- It spends the least while the agent can still work and can still be asked to stop.
+
+Changes by commit:
+
+| Commit | Files | Change | Tests |
+|---|---|---|---|
+| B2a | `src/types.ts`; `src/survival/balance.ts` (new) | Type `BalanceSource` and the optional field on `FinancialState`. The module exports `UNKNOWN_BALANCE_TIER`, `isBalanceUnknown()`, `resolveSurvivalTier()`, `unknownFinancialState()` and a display helper that prints either the amount or "unknown" | New unit tests: every tier boundary for a known balance equals `getSurvivalTier`; unknown gives `low_compute` whatever the numbers are; a missing source counts as `live` |
+| B2b | `src/agent/loop.ts` | `getFinancialState()` sets the source and returns `unknownFinancialState()` where it returned `-1`. The three `getSurvivalTier(financial.creditsCents)` calls, the routing call among them, become `resolveSurvivalTier(financial)`. The guard asks `isBalanceUnknown()` in place of `=== -1` and still skips the inline top-up | Regression test in `loop.test.ts`: balance fetch fails and there is no cache; the model is called, the tier is `low_compute`, no empty turn is recorded, the state is never `dead`. The existing cached-path test must still pass |
+| B3a | `src/agent/system-prompt.ts` | The status block and the wake-up prompt use `resolveSurvivalTier()` and say "unknown" for an unknown balance. Intended side effect: at exactly 0 known credits the status block now says `critical`, as the rest of the code does, where it said `dead` | Prompt tests for unknown, for 0 and for a normal balance |
+| B3b | `src/types.ts`; `src/heartbeat/tick-context.ts`; `src/heartbeat/tasks.ts` | `TickContext` gets the optional `balanceSource`. A failed fetch gives `unknown` and tier `low_compute` for that tick. `check_credits` returns early and leaves `prev_credit_tier` and `zero_credits_since` alone. `check_usdc_balance` does not top up. `heartbeat_ping` records the source and sends no distress. `report_metrics` does not record `balance_cents` | Heartbeat tests: no `dead` after more than an hour of failed fetches; a running `zero_credits_since` timer survives an unknown tick unchanged; no top-up call; no distress |
+| B3c | `src/index.ts`; `src/survival/funding.ts`; `src/survival/monitor.ts` | The top-up at start-up is skipped when the balance cannot be read. Funding notices say "unknown". `checkResources()` marks the state `unknown`, resolves the tier through `resolveSurvivalTier()`, reports no tier change and does not overwrite `current_tier` | Tests for `funding` and `monitor`. The start-up path in `index.ts` is covered only as far as it can be reached from a test; what is not covered is said in the commit |
+| B3d | `src/orchestration/planner-context.ts`; `src/orchestration/planner.ts` | When no balance can be resolved (none passed in, the funding protocol fails, no cache), the planner is told that the balance is unknown, in place of `0 cents` and `critical` | Planner-context tests for the unknown case and for the three known sources |
+
+Deliberately not changed by K1 (recorded so that they are not lost):
+- **The cached path.** A cached balance is still used as if it were live, including for the
+  inline top-up in the loop, and it has no age limit. The survival model (Step 5) should give
+  the cache an age.
+- **The heartbeat does not read the cache.** A failed fetch is `unknown` for that tick and is
+  tried again on the next one. Everything the heartbeat does with a balance is an action on a
+  low balance, and those must not run on a guess.
+- **What "balance" means without Conway.** Steps 2 and 5 decide it. Until then such an install
+  runs in the `low_compute` tier. K1 only makes that state safe and honest.
+- **`getSurvivalTier()`** keeps its thresholds, and a negative known balance is still `dead`.
 
 **K2 as measured on 13.12.2026** (workbench, Node 22.24.0, 1 CPU, js-tiktoken 1.0.21,
 `cl100k_base`):
@@ -458,7 +549,7 @@ log. Since A5 the durations are far below the limits.
 
 **Assistant**
 1. Work through the plan in §5 in order, starting at the first row that is not `done`
-   (B1–B3, then C1–C6).
+   (B2a, B2b, B3a–B3d, then C1–C6). The K1 design to implement is in §7.
 2. When the plan is complete, write the plan for Step 2 here before starting it.
 
 **User**
@@ -488,6 +579,7 @@ log. Since A5 the durations are far below the limits.
 | 13.12.2026 | A6 | `docs(handoff): record CI result after the K2 fix, K4 and the ci.yml proposal [skip ci]` | Docs only. Adds row A7 to the plan |
 | 13.12.2026 | A7 | `fix(scripts): use vitest -t for the security and financial test filters` | Typecheck pass. `pnpm run test:security`: 122 of 122 selected tests pass. `pnpm run test:financial`: 37 of 37. Before the change both scripts stopped with an error |
 | 13.12.2026 | A7 | `docs(handoff): record the CI result for the A7 commit [skip ci]` | Docs only. CI run `49122019535` on `9b149d3`: success, 1673 of 1673 tests on both Node versions |
+| 13.12.2026 | B1 | `docs(handoff): record the K1 failure path, measurements and design [skip ci]` | Docs only. The measurements come from a scratch test that was run once and not committed |
 
 ### Session 1 delta log (historical)
 
@@ -511,4 +603,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 1 | 10.12.2026 | Reviewed upstream repo; wrote Phase 1 audit; agreed workflow rules; delivered delta-001; name decided (AFTERZERO); delivered delta-002 (wrapper layout, push commands); delivered delta-003 (single-line push commands) |
 | 2 | 13.12.2026 | Assistant connected to the repo with direct push to `main`. Read the repo and checked it against this file (corrections in §7). Workflow changed to plan first and small pushed commits (R10–R16). Wrote the session 2 plan (§5). Started the baseline and traced the stuck test worker to the tokenizer. The session then ended on assistant-side errors with one commit pushed (A1) |
 | 3 | 13.12.2026 | Picked up from the repo and this file. Checked that the goals document the user re-sent is identical to `docs/VISION.md` apart from line endings. Ran the baseline again (A2). Measured the cause of K2 (A3). Found K3. Added A4–A6 to the plan. Fixed K3 (A4) and pushed the K2 fix with its tests (A5); the full-suite run for A5 was still open when the session ended |
-| 4 | 13.12.2026 | New assistant session on a new workbench. Cloned the repo at `a32d353`, read this file and checked it against `git log` (no disagreement). Checked that the goals document the user attached is identical to `docs/VISION.md` apart from line endings. Plan unchanged; recorded the order of work in §5 before any other change. Work continues at A5 |
+| 4 | 13.12.2026 | New assistant session on a new workbench. Cloned the repo at `a32d353`, read this file and checked it against `git log` (no disagreement). Checked that the goals document the user attached is identical to `docs/VISION.md` apart from line endings. Plan unchanged; recorded the order of work in §5 before any other change. Closed A5 (full suite: 1673 of 1673 pass), A6 (CI read after the K2 fix; K4 found; proposal P1 written, D8 opened) and A7 (the two test scripts repaired; CI green on it). B1: read every place that uses the balance, measured the K1 failure and recorded the design in §7. Work continues at B2a |

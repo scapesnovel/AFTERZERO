@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 13.12.2026 13:29 UTC, session 3 |
+| Last updated | 13.12.2026 14:24 UTC, session 4 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1, Step 0 (baseline recorded; K2 fix A5 open), then Step 3 (K1) and Step 1 (rename) |
-| Where to continue | §5 "Work plan (sessions 2 and 3)": the first row that is not `done` |
+| Current phase / step | Phase 1, Step 0 (baseline recorded; K2 fix A5 pushed, its full-suite run open), then Step 3 (K1) and Step 1 (rename) |
+| Where to continue | §5 "Work plan (sessions 2 to 4)": the first row that is not `done` |
 
 ---
 
@@ -136,7 +136,7 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 | 9 | Snapshot/restore for temporary environments | Not started |
 | 10 | Docs and tests update | Ongoing |
 
-### Work plan (sessions 2 and 3)
+### Work plan (sessions 2 to 4)
 
 Each row is one small change, or a few commits where noted. Every commit is pushed as soon as it
 is made, and it updates the Status column of its row. Status values: `todo`, `in progress`, `done`.
@@ -154,6 +154,19 @@ prove anything, so rows A4, A5 and A6 are added and come before B1:
   because without it neither the workbench nor CI can complete the suite, and every later step
   depends on a suite that completes.
 - A4 is a test whose fixed date has passed (K3). Test data only.
+
+**Session 4 (13.12.2026): the plan is unchanged.** Session 3 ended after pushing A5. Session 4
+is a new assistant session on a new workbench (§7, Gotchas). It cloned the repo at `a32d353`,
+found `git log` and §10 in agreement, and set up the toolchain with `scripts/colab/setup.sh`.
+No row is added, removed or reordered. The order of work for this session:
+1. A5: run the full suite on the workbench, record the result under "Test status", close the row.
+2. A6: read the CI run for the A5 commit, record it, and write the `ci.yml` proposal (no
+   workflow file is changed).
+3. B1, B2, B3 (K1): the design note first, then the code, each change with its tests.
+4. C1 to C6 (rename to AFTERZERO), ending with the full suite.
+
+This note is pushed before any other change of the session (rule 2). Each row is at least one
+commit, pushed as soon as it is made (rule 3).
 
 | ID | Plan step | Change | Status |
 |---|---|---|---|
@@ -252,8 +265,11 @@ moves behind a backend adapter in Step 2.
   not "hang after completing", as session 1 assumed: one test file never finishes (K2).
 - vitest's `testTimeout` (30 s) cannot stop a test that is stuck in synchronous code. Such a test
   blocks its worker until the whole process is killed from outside.
-- The workbench has 1 CPU and stops after 15 minutes without a call. Long runs are started in the
-  background and polled; a stop kills them, and the disk is kept.
+- The workbench is temporary and differs between sessions. In sessions 2 and 3 it had 1 CPU and
+  stopped after 15 minutes without a call. In session 4 it is a cloud Linux machine with Node
+  22.24.0 that reports 1 CPU and 4 GB of memory, stops after 30 minutes without a call, and limits
+  a single command to 120 seconds. Long runs are started in the background and polled; a stop
+  kills them, and the disk is kept.
 - `pnpm typecheck` does not cover the tests: `tsconfig.json` excludes `src/__tests__`, and vitest
   runs them without type checking. A new test file is checked by hand with a temporary tsconfig
   that extends the main one and includes only that file.
@@ -374,7 +390,7 @@ moves behind a backend adapter in Step 2.
 
 **Assistant**
 1. Work through the plan in §5 in order, starting at the first row that is not `done`
-   (A4, A5, A6, then B1–B3 and C1–C6).
+   (A5, A6, then B1–B3 and C1–C6).
 2. When the plan is complete, write the plan for Step 2 here before starting it.
 
 **User**
@@ -399,6 +415,7 @@ moves behind a backend adapter in Step 2.
 | 13.12.2026 | A2, A3 | `docs(handoff): record baseline, K2 root cause and session 3 plan [skip ci]` | Docs only |
 | 13.12.2026 | A4 | `test(memory): use a far-future expiry date in knowledge-store test` | Typecheck pass. `knowledge-store.test.ts`: 21 of 21 pass (was 20 of 21) |
 | 13.12.2026 | A5 | `fix(memory): bound token counting cost on long unbroken runs` | Typecheck pass (source, and the new test file separately). 201 of 201 tests pass in the 6 affected files, `context-hardening.test.ts` among them |
+| 13.12.2026 | — | `docs(handoff): record session 4 pickup and order of work [skip ci]` | Docs only |
 
 ### Session 1 delta log (historical)
 
@@ -421,4 +438,5 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 |---|---|---|
 | 1 | 10.12.2026 | Reviewed upstream repo; wrote Phase 1 audit; agreed workflow rules; delivered delta-001; name decided (AFTERZERO); delivered delta-002 (wrapper layout, push commands); delivered delta-003 (single-line push commands) |
 | 2 | 13.12.2026 | Assistant connected to the repo with direct push to `main`. Read the repo and checked it against this file (corrections in §7). Workflow changed to plan first and small pushed commits (R10–R16). Wrote the session 2 plan (§5). Started the baseline and traced the stuck test worker to the tokenizer. The session then ended on assistant-side errors with one commit pushed (A1) |
-| 3 | 13.12.2026 | Picked up from the repo and this file. Checked that the goals document the user re-sent is identical to `docs/VISION.md` apart from line endings. Ran the baseline again (A2). Measured the cause of K2 (A3). Found K3. Added A4–A6 to the plan. Work continues row by row in §5 |
+| 3 | 13.12.2026 | Picked up from the repo and this file. Checked that the goals document the user re-sent is identical to `docs/VISION.md` apart from line endings. Ran the baseline again (A2). Measured the cause of K2 (A3). Found K3. Added A4–A6 to the plan. Fixed K3 (A4) and pushed the K2 fix with its tests (A5); the full-suite run for A5 was still open when the session ended |
+| 4 | 13.12.2026 | New assistant session on a new workbench. Cloned the repo at `a32d353`, read this file and checked it against `git log` (no disagreement). Checked that the goals document the user attached is identical to `docs/VISION.md` apart from line endings. Plan unchanged; recorded the order of work in §5 before any other change. Work continues at A5 |

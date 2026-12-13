@@ -403,8 +403,6 @@ export class Orchestrator {
         await buildPlannerContext({
           db: this.params.db,
           workspace: new AgentWorkspace(goal.id),
-          funding: this.params.funding,
-          identityAddress: this.params.identity.address,
           usdcBalance: Number(this.params.config?.usdcBalance ?? 0),
           idleAgents: this.params.agentTracker.getIdle().length,
           busyAgents: Math.max(0, this.getActiveAgentCount() - this.params.agentTracker.getIdle().length),
@@ -704,8 +702,6 @@ export class Orchestrator {
         await buildPlannerContext({
           db: this.params.db,
           workspace: new AgentWorkspace(goal.id),
-          funding: this.params.funding,
-          identityAddress: this.params.identity.address,
           usdcBalance: Number(this.params.config?.usdcBalance ?? 0),
           idleAgents: this.params.agentTracker.getIdle().length,
           busyAgents: Math.max(0, this.getActiveAgentCount() - this.params.agentTracker.getIdle().length),

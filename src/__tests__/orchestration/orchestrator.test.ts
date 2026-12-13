@@ -2,6 +2,7 @@ import type BetterSqlite3 from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ulid } from "ulid";
 import { Orchestrator } from "../../orchestration/orchestrator.js";
+import { SimpleFundingProtocol } from "../../orchestration/simple-tracker.js";
 import type { AgentTracker, FundingProtocol } from "../../orchestration/types.js";
 import type { MessageTransport } from "../../orchestration/messaging.js";
 import { ColonyMessaging } from "../../orchestration/messaging.js";
@@ -720,6 +721,121 @@ describe("orchestration/Orchestrator", () => {
       const result = await orc.tick();
       // auto mode approves above threshold too, so we get executing
       expect(result.phase).toBe("executing");
+    });
+  });
+
+  // ─── What the planner is told about the balance (K1, K5) ─────
+
+  describe("planner balance on the orchestrator path (financial state)", () => {
+    const PLAN_JSON = JSON.stringify({
+      analysis: "Analysis text",
+      strategy: "Strategy text",
+      customRoles: [],
+      tasks: [
+        {
+          title: "Task One",
+          description: "Do the first thing",
+          agentRole: "generalist",
+          dependencies: [],
+          estimatedCostCents: 50,
+          priority: 50,
+          timeoutMs: 60000,
+        },
+      ],
+      risks: [],
+      estimatedTotalCostCents: 50,
+      estimatedTimeMinutes: 10,
+    });
+
+    function makePlannerInference() {
+      return {
+        chat: vi.fn().mockResolvedValueOnce({ content: PLAN_JSON, usage: {} }),
+      };
+    }
+
+    /** The real funding protocol, as the heartbeat builds it. No Conway call is expected. */
+    function makeRealFunding(raw: BetterSqlite3.Database): SimpleFundingProtocol {
+      const conway = {
+        transferCredits: vi.fn().mockRejectedValue(new Error("not expected in this test")),
+        getCreditsBalance: vi.fn().mockRejectedValue(new Error("not expected in this test")),
+      };
+      return new SimpleFundingProtocol(conway as any, IDENTITY as any, makeMessaging(raw).automataDb);
+    }
+
+    function setCachedBalance(raw: BetterSqlite3.Database, creditsCents: number): void {
+      raw.prepare(
+        "INSERT OR REPLACE INTO kv (key, value, updated_at) VALUES (?, ?, datetime('now'))",
+      ).run(
+        "last_known_balance",
+        JSON.stringify({ creditsCents, usdcBalance: 0, lastChecked: new Date().toISOString() }),
+      );
+    }
+
+    /** The system prompt of the one planner call that was made. */
+    function plannerPromptOf(inference: ReturnType<typeof makePlannerInference>): string {
+      expect(inference.chat).toHaveBeenCalledTimes(1);
+      const request = inference.chat.mock.calls[0][0] as {
+        messages: Array<{ role: string; content: string }>;
+      };
+      const system = request.messages.find((message) => message.role === "system");
+      expect(system).toBeDefined();
+      return system?.content ?? "";
+    }
+
+    it("the funding protocol answers 0 for the agent's own address", async () => {
+      // This is why the planner must not ask it: the agent is not its own child.
+      const funding = makeRealFunding(db);
+      expect(await funding.getBalance(IDENTITY.address)).toBe(0);
+    });
+
+    it("planning tells the planner the cached balance, not 0", async () => {
+      setCachedBalance(db, 10_000);
+      const goalId = insertGoal(db, { title: "Complex Goal", description: "Needs multiple coordinated steps" });
+      setOrchestratorState(db, { phase: "planning", goalId, replanCount: 0, failedTaskId: null, failedError: null });
+      const inference = makePlannerInference();
+
+      const orc = makeOrchestrator(db, { inference: inference as any, funding: makeRealFunding(db) });
+      const result = await orc.tick();
+
+      expect(result.phase).toBe("plan_review");
+      const prompt = plannerPromptOf(inference);
+      expect(prompt).toContain("- Current financial state: 10000 cents credits");
+      expect(prompt).toContain("- Survival tier: comfortable");
+      expect(prompt).not.toContain("Current financial state: 0 cents credits");
+      expect(prompt).not.toContain("Survival tier: critical");
+    });
+
+    it("replanning tells the planner the cached balance, not 0", async () => {
+      setCachedBalance(db, 10_000);
+      const goalId = insertGoal(db, { title: "Complex Goal", description: "Needs multiple coordinated steps" });
+      const failedTaskId = insertTask(db, { goalId, title: "Failed task", status: "failed" });
+      setOrchestratorState(db, { phase: "replanning", goalId, replanCount: 0, failedTaskId, failedError: "some error" });
+      const inference = makePlannerInference();
+
+      const orc = makeOrchestrator(db, { inference: inference as any, funding: makeRealFunding(db) });
+      await orc.tick();
+
+      const prompt = plannerPromptOf(inference);
+      expect(prompt).toContain("- Current financial state: 10000 cents credits");
+      expect(prompt).toContain("- Survival tier: comfortable");
+      expect(prompt).not.toContain("Current financial state: 0 cents credits");
+      expect(prompt).not.toContain("Survival tier: critical");
+    });
+
+    it("planning without a cached balance tells the planner that the balance is unknown", async () => {
+      const goalId = insertGoal(db, { title: "Complex Goal", description: "Needs multiple coordinated steps" });
+      setOrchestratorState(db, { phase: "planning", goalId, replanCount: 0, failedTaskId: null, failedError: null });
+      const inference = makePlannerInference();
+
+      const orc = makeOrchestrator(db, { inference: inference as any, funding: makeRealFunding(db) });
+      const result = await orc.tick();
+
+      expect(result.phase).toBe("plan_review");
+      const prompt = plannerPromptOf(inference);
+      expect(prompt).toContain("- Current financial state: credit balance unknown");
+      expect(prompt).toContain("- Survival tier: unknown");
+      expect(prompt).not.toContain("Current financial state: 0 cents credits");
+      expect(prompt).not.toContain("Survival tier: critical");
     });
   });
 });

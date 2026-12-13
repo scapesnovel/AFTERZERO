@@ -2,16 +2,21 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Database } from "better-sqlite3";
 import { persistPlan } from "./plan-mode.js";
+import { PLANNER_UNKNOWN_TIER } from "./planner.js";
 import type { PlannerContext, PlannerOutput } from "./planner.js";
-import type { FundingProtocol } from "./types.js";
 import type { AgentWorkspace } from "./workspace.js";
 import { getActiveGoals } from "../state/database.js";
+import type { CreditReading } from "../survival/balance.js";
 
 export interface PlannerContextOptions {
   db: Database;
   workspace?: Pick<AgentWorkspace, "basePath" | "listOutputs">;
-  funding?: Pick<FundingProtocol, "getBalance">;
-  identityAddress?: string;
+  /**
+   * The agent's own credit balance, when the caller has a reading of it.
+   * Leave it out when there is none: the cached balance is used then, and
+   * without a cached balance the planner is told that the balance is unknown.
+   * Do not pass 0 to mean "not known"; a zero that is passed in is a real zero.
+   */
   creditsCents?: number;
   usdcBalance?: number;
   availableRoles?: string[];
@@ -36,15 +41,31 @@ export const DEFAULT_PLANNER_AVAILABLE_ROLES = [
   "critic",
 ] as const;
 
+/**
+ * Build what the planner is told about the agent and its surroundings.
+ *
+ * The agent's own credit balance comes from the first of these that exists:
+ *   1. a finite amount passed in by the caller;
+ *   2. the cached balance (kv key "last_known_balance"), which the agent loop
+ *      writes after every successful read;
+ *   3. neither, and then the balance is unknown.
+ *
+ * The funding protocol is not asked. It answers for child agents only and
+ * returns 0 for the agent's own address, which the planner used to take as
+ * the balance.
+ */
 export async function buildPlannerContext(options: PlannerContextOptions): Promise<PlannerContext> {
   const cachedBalance = readCachedBalance(options.db);
-  const creditsCents = await resolveCreditsCents(options, cachedBalance?.creditsCents);
+  const credits = resolveCredits(options, cachedBalance?.creditsCents);
   const usdcBalance = resolveUsdcBalance(options, cachedBalance?.usdcBalance);
 
   return {
-    creditsCents,
+    creditsCents: credits.creditsCents,
+    balanceSource: credits.balanceSource,
     usdcBalance,
-    survivalTier: toSurvivalTier(creditsCents),
+    survivalTier: credits.balanceSource === "unknown"
+      ? PLANNER_UNKNOWN_TIER
+      : toSurvivalTier(credits.creditsCents),
     availableRoles: normalizeStringList(options.availableRoles, [...DEFAULT_PLANNER_AVAILABLE_ROLES]),
     customRoles: normalizeStringList(options.customRoles, []),
     activeGoals: getActiveGoals(options.db).map((goal) => ({
@@ -162,26 +183,32 @@ function readCachedBalance(db: Database): { creditsCents?: number; usdcBalance?:
   }
 }
 
-async function resolveCreditsCents(
+/**
+ * The agent's own credit balance and where it came from.
+ *
+ * An amount that the caller passes in is taken as a reading the caller made
+ * ("live"). With no reading at all the source is "unknown"; the amount is 0
+ * then and carries no meaning.
+ */
+function resolveCredits(
   options: PlannerContextOptions,
   cachedCreditsCents?: number,
-): Promise<number> {
+): CreditReading {
   if (typeof options.creditsCents === "number" && Number.isFinite(options.creditsCents)) {
-    return Math.max(0, Math.floor(options.creditsCents));
+    return {
+      creditsCents: Math.max(0, Math.floor(options.creditsCents)),
+      balanceSource: "live",
+    };
   }
 
-  if (options.funding && options.identityAddress) {
-    try {
-      const balance = await options.funding.getBalance(options.identityAddress);
-      if (Number.isFinite(balance)) {
-        return Math.max(0, Math.floor(balance));
-      }
-    } catch {
-      // Fall back to cached or default balances.
-    }
+  if (typeof cachedCreditsCents === "number" && Number.isFinite(cachedCreditsCents)) {
+    return {
+      creditsCents: Math.max(0, Math.floor(cachedCreditsCents)),
+      balanceSource: "cached",
+    };
   }
 
-  return Math.max(0, Math.floor(cachedCreditsCents ?? 0));
+  return { creditsCents: 0, balanceSource: "unknown" };
 }
 
 function resolveUsdcBalance(options: PlannerContextOptions, cachedUsdcBalance?: number): number {

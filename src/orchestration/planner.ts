@@ -1,6 +1,8 @@
 import type { Goal, TaskNode } from "./task-graph.js";
 import { UnifiedInferenceClient } from "../inference/inference-client.js";
 import type { ModelTier } from "../inference/provider-registry.js";
+import { isBalanceUnknown } from "../survival/balance.js";
+import type { BalanceSource } from "../types.js";
 
 export interface PlannerOutput {
   analysis: string;
@@ -38,8 +40,17 @@ export interface PlannedTask {
   timeoutMs: number;
 }
 
+/** The tier name the planner is given when the credit balance is unknown. */
+export const PLANNER_UNKNOWN_TIER = "unknown";
+
 export interface PlannerContext {
   creditsCents: number;
+  /**
+   * Where creditsCents came from. Missing means "live". On "unknown" the
+   * amount is 0 and carries no meaning; the prompt says that the balance and
+   * the tier are unknown.
+   */
+  balanceSource?: BalanceSource;
   usdcBalance: number;
   survivalTier: string;
   availableRoles: string[];
@@ -215,8 +226,17 @@ export function buildPlannerPrompt(context: PlannerContext): string {
   const marketIntel = context.marketIntel.trim().length > 0 ? context.marketIntel.trim() : "none";
   const modelHints = MODEL_TIERS.map((tier) => `tier:${tier}`).join(", ");
   const toolList = `planner (no direct tool calls), custom-role model shortcuts: ${modelHints}`;
-  const creditsDisplay = `${context.creditsCents} cents`;
+  // An unknown balance is said to be unknown. Printing "0 cents" and
+  // "critical" for a balance that was never read makes the planner plan for
+  // an agent that is out of money.
+  const balanceUnknown = isBalanceUnknown(context);
   const usdcDisplay = Number.isFinite(context.usdcBalance) ? String(context.usdcBalance) : "0";
+  const financialStateLine = balanceUnknown
+    ? `credit balance unknown (no reading of it is available; do not treat it as zero), ${usdcDisplay} USDC`
+    : `${context.creditsCents} cents credits, ${usdcDisplay} USDC`;
+  const survivalTierLine = balanceUnknown
+    ? `${PLANNER_UNKNOWN_TIER} (the credit balance is unknown; do not assume critical)`
+    : `${context.survivalTier} (critical/low/stable/comfortable)`;
 
   return `# Planner Agent
 
@@ -295,8 +315,8 @@ RECEIVE -> ANALYZE -> DECOMPOSE -> VALIDATE -> OUTPUT
 
 <context>
 You have access to (injected at runtime):
-- Current financial state: ${creditsDisplay} credits, ${usdcDisplay} USDC
-- Survival tier: ${context.survivalTier} (critical/low/stable/comfortable)
+- Current financial state: ${financialStateLine}
+- Survival tier: ${survivalTierLine}
 - Available predefined roles: ${roleList} (26 roles across 7 departments)
 - Previously created custom roles: ${customRoleList}
 - Active goals and their progress: ${activeGoals}

@@ -406,6 +406,15 @@ The automaton's existence depends on its credit balance.
 
 USDC balances cannot go negative, so the `dead` state is reached only through a **1-hour grace period**: if credits remain at zero for 60 continuous minutes (checked by the heartbeat), the agent transitions to `dead`. This gives time for funding to arrive.
 
+### When the balance cannot be read
+
+The balance service can be out of reach, and an install without it has no balance to read at all. The agent loop keeps "unknown" apart from "zero":
+
+- If the last balance it read is cached (`last_known_balance` in KV storage), the loop uses that amount.
+- If nothing is cached, the balance is **unknown**. The loop then runs in the `low_compute` tier: it still calls the model, it does not buy credits, and it reads the balance again on the next turn.
+
+An unknown balance never puts the agent loop in the `dead` tier.
+
 ### What happens at each tier
 
 - **Normal/High:** The agent operates at full capacity with the configured inference model.

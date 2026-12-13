@@ -35,7 +35,12 @@ import {
   executeTool,
 } from "./tools.js";
 import { sanitizeInput } from "./injection-defense.js";
-import { getSurvivalTier } from "../conway/credits.js";
+import {
+  describeCredits,
+  isBalanceUnknown,
+  resolveSurvivalTier,
+  unknownFinancialState,
+} from "../survival/balance.js";
 import { getUsdcBalance } from "../conway/x402.js";
 import {
   claimInboxMessages,
@@ -375,7 +380,7 @@ export async function runAgentLoop(
   db.setAgentState("running");
   onStateChange?.("running");
 
-  log(config, `[WAKE UP] ${config.name} is alive. Credits: $${(financial.creditsCents / 100).toFixed(2)}`);
+  log(config, `[WAKE UP] ${config.name} is alive. Credits: ${describeCredits(financial)}`);
 
   // ─── The Loop ──────────────────────────────────────────────
 
@@ -429,13 +434,14 @@ export async function runAgentLoop(
       financial = await getFinancialState(conway, identity.address, db, config.chainType || identity.chainType || "evm");
 
       // Check survival tier
-      // api_unreachable: creditsCents === -1 means API failed with no cache.
-      // Do NOT kill the agent; continue in low-compute mode and retry next tick.
-      if (financial.creditsCents === -1) {
-        log(config, "[API_UNREACHABLE] Balance API unreachable, continuing in low-compute mode.");
+      // Balance unknown: the balance API failed and nothing usable is cached.
+      // Do NOT kill the agent and do not top up on a guess. Continue in
+      // low-compute mode; the balance is read again on the next turn.
+      if (isBalanceUnknown(financial)) {
+        log(config, "[API_UNREACHABLE] Balance unknown (API unreachable, no cached value), continuing in low-compute mode.");
         inference.setLowComputeMode(true);
       } else {
-        const tier = getSurvivalTier(financial.creditsCents);
+        const tier = resolveSurvivalTier(financial);
 
         // Inline auto-topup: if credits are critically low and USDC is
         // available, buy credits NOW — before attempting inference.
@@ -470,7 +476,7 @@ export async function runAgentLoop(
         }
 
         // Re-evaluate tier after potential topup
-        const effectiveTier = getSurvivalTier(financial.creditsCents);
+        const effectiveTier = resolveSurvivalTier(financial);
 
         if (effectiveTier === "critical") {
           log(config, "[CRITICAL] Credits critically low. Limited operation.");
@@ -596,7 +602,9 @@ export async function runAgentLoop(
       pendingInput = undefined;
 
       // ── Inference Call (via router when available) ──
-      const survivalTier = getSurvivalTier(financial.creditsCents);
+      // resolveSurvivalTier() never answers "dead" for an unknown balance.
+      // The router has no model for "dead", so the agent could not think.
+      const survivalTier = resolveSurvivalTier(financial);
       log(config, `[THINK] Routing inference (tier: ${survivalTier}, model: ${inference.getDefaultModel()})...`);
 
       const inferenceTools = toolsToInferenceFormat(tools);
@@ -963,24 +971,29 @@ async function getFinancialState(
       if (cached) {
         try {
           const parsed = JSON.parse(cached);
-          logger.warn("Balance API failed, using cached balance");
-          return {
-            creditsCents: parsed.creditsCents ?? 0,
-            usdcBalance: parsed.usdcBalance ?? 0,
-            lastChecked: new Date().toISOString(),
-          };
+          // A cache entry without a finite credit amount is not a reading.
+          if (typeof parsed?.creditsCents === "number" && Number.isFinite(parsed.creditsCents)) {
+            logger.warn("Balance API failed, using cached balance");
+            return {
+              creditsCents: parsed.creditsCents,
+              usdcBalance:
+                typeof parsed.usdcBalance === "number" && Number.isFinite(parsed.usdcBalance)
+                  ? parsed.usdcBalance
+                  : 0,
+              lastChecked: new Date().toISOString(),
+              balanceSource: "cached",
+            };
+          }
+          logger.error("Cached balance holds no usable credit amount");
         } catch (parseError) {
           logger.error("Failed to parse cached balance", parseError instanceof Error ? parseError : undefined);
         }
       }
     }
-    // No cache available -- return conservative non-zero sentinel
+    // No cache available: the balance is unknown. That is a state of its own
+    // (balanceSource "unknown"), not a number; see src/survival/balance.ts.
     logger.error("Balance API failed, no cache available");
-    return {
-      creditsCents: -1,
-      usdcBalance: -1,
-      lastChecked: new Date().toISOString(),
-    };
+    return unknownFinancialState();
   }
 
   try {
@@ -1007,6 +1020,7 @@ async function getFinancialState(
     creditsCents,
     usdcBalance,
     lastChecked: new Date().toISOString(),
+    balanceSource: "live",
   };
 }
 

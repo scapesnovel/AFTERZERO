@@ -251,6 +251,7 @@ src/
     funding.ts             Funding request strategies
     monitor.ts             Resource status + tier transitions
     low-compute.ts         Low-compute mode configuration
+    balance.ts             Unknown-balance state; financial state -> tier
 
   __tests__/               Test suite (24 test files, 897 tests)
 ```
@@ -480,6 +481,8 @@ The automaton's survival depends on two balances:
 | `low_compute` | > $0.10 | Model downgrade, reduced heartbeat frequency |
 | `critical` | >= $0.00 | Zero credits, alive. Distress signals, accept funding. |
 | `dead` | < $0.00 | Only reachable via 1-hour heartbeat grace period at zero credits |
+
+**Unknown balance** (`src/survival/balance.ts`): a balance that could not be read and is not cached is a state of its own (`balanceSource: "unknown"` on `FinancialState`), not a number. `resolveSurvivalTier()` turns a financial state into a tier: for a known balance it gives the tier from the table above, and for an unknown balance it gives `low_compute`, never `dead`. The agent loop resolves its tier through this function.
 
 **Credit topup** (`src/conway/topup.ts`): The agent buys credits from USDC via the x402 payment protocol. On startup, `bootstrapTopup()` buys the minimum $5 tier. At runtime, the agent uses `topup_credits` tool to choose larger tiers ($5/$25/$100/$500/$1000/$2500).
 

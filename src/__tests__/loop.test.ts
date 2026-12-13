@@ -6,6 +6,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { runAgentLoop } from "../agent/loop.js";
+import { InferenceRouter } from "../inference/router.js";
 import { Orchestrator } from "../orchestration/orchestrator.js";
 import {
   MockInferenceClient,
@@ -281,6 +282,110 @@ describe("Agent Loop", () => {
 
     consoleSpy.mockRestore();
     consoleSpy2.mockRestore();
+  });
+
+  it("financial state cached fallback keeps the tier of the cached balance", async () => {
+    db.setKV("last_known_balance", JSON.stringify({ creditsCents: 5000, usdcBalance: 1.0 }));
+    conway.getCreditsBalance = async () => {
+      throw new Error("API down");
+    };
+
+    const inference = new MockInferenceClient([
+      noToolResponse("Running with cached balance."),
+    ]);
+    const routeSpy = vi.spyOn(InferenceRouter.prototype, "route");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    await runAgentLoop({ identity, config, db, conway, inference });
+
+    // $50.00 cached: high tier, full compute, exactly as with a live reading.
+    expect(routeSpy).toHaveBeenCalledTimes(1);
+    expect(routeSpy.mock.calls[0][0].tier).toBe("high");
+    expect(inference.calls.length).toBe(1);
+    expect(inference.lowComputeMode).toBe(false);
+  });
+
+  it("financial state unknown (API failure, no cache): the agent still reaches the model", async () => {
+    // K1. Nothing is cached and the credits API fails, so the balance is
+    // unknown. This is also the normal state of an install without Conway.
+    conway.getCreditsBalance = async () => {
+      throw new Error("API down");
+    };
+
+    const inference = new MockInferenceClient([
+      noToolResponse("Running with an unknown balance."),
+    ]);
+    const turns: AgentTurn[] = [];
+    const stateChanges: AgentState[] = [];
+    const routeSpy = vi.spyOn(InferenceRouter.prototype, "route");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    await runAgentLoop({
+      identity,
+      config,
+      db,
+      conway,
+      inference,
+      onTurnComplete: (turn) => turns.push(turn),
+      onStateChange: (state) => stateChanges.push(state),
+    });
+
+    // The router is asked for the unknown-balance tier, never for "dead".
+    // Before the fix it was given "dead", found no model, and the loop
+    // recorded 11 empty turns without calling the model once.
+    expect(routeSpy).toHaveBeenCalledTimes(1);
+    expect(routeSpy.mock.calls[0][0].tier).toBe("low_compute");
+
+    // The model was called and its answer is the one turn recorded.
+    expect(inference.calls.length).toBe(1);
+    expect(turns.length).toBe(1);
+    expect(turns[0].thinking).toBe("Running with an unknown balance.");
+
+    // Unknown is not dead, and it is handled conservatively.
+    expect(stateChanges).not.toContain("dead");
+    expect(stateChanges).not.toContain("critical");
+    expect(db.getAgentState()).not.toBe("dead");
+    expect(inference.lowComputeMode).toBe(true);
+
+    // Nothing is bought and nothing is cached on a balance nobody read.
+    expect(db.getKV("last_inline_topup_attempt")).toBeUndefined();
+    expect(db.getKV("last_known_balance")).toBeUndefined();
+  });
+
+  it("financial state unknown when the cached entry holds no credit amount", async () => {
+    // Before the fix a missing amount was read as 0 credits: tier critical,
+    // and with 12 USDC cached that started a top-up on a guess.
+    db.setKV("last_known_balance", JSON.stringify({ usdcBalance: 12 }));
+    conway.getCreditsBalance = async () => {
+      throw new Error("API down");
+    };
+
+    const inference = new MockInferenceClient([
+      noToolResponse("Running with an unknown balance."),
+    ]);
+    const stateChanges: AgentState[] = [];
+    const routeSpy = vi.spyOn(InferenceRouter.prototype, "route");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    await runAgentLoop({
+      identity,
+      config,
+      db,
+      conway,
+      inference,
+      onStateChange: (state) => stateChanges.push(state),
+    });
+
+    expect(routeSpy).toHaveBeenCalledTimes(1);
+    expect(routeSpy.mock.calls[0][0].tier).toBe("low_compute");
+    expect(inference.calls.length).toBe(1);
+    expect(inference.lowComputeMode).toBe(true);
+    expect(stateChanges).not.toContain("critical");
+    expect(stateChanges).not.toContain("dead");
+    expect(db.getKV("last_inline_topup_attempt")).toBeUndefined();
   });
 
   it("turn persistence is atomic with inbox ack", async () => {

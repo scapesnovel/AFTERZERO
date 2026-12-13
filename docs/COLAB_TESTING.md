@@ -1,7 +1,13 @@
 # AFTERZERO — Delivery & Colab Testing Procedure
 
-Google Colab is the project's test environment. The assistant's workspace has no internet access,
-so every build and test result comes from Colab runs.
+> **Status since 13.12.2026.** The assistant now pushes commits straight to `main` and runs the
+> build and the tests on its own workbench (`HANDOFF.md` §1 and §2). The delivery parts of this
+> document (delta zips, the `AFTERZERO-V1/` wrapper folder, push lines) are retired and kept only
+> as a record of session 1. The test parts are still valid: `setup.sh` and `test.sh` run on any
+> Linux machine, and Colab remains an independent way to run the suite.
+
+In session 1 Google Colab was the project's only test environment, because the assistant's
+workspace had no internet access and every build and test result had to come from Colab runs.
 
 All tooling lives in `scripts/colab/`:
 

@@ -145,5 +145,9 @@ The free-tier resource catalog is filled with providers you actually have accoun
 
 ## 8. Working constraints
 
+> Superseded on 13.12.2026. The assistant now has a workbench with internet access, runs the build
+> and the tests itself and pushes commits straight to `main` (`HANDOFF.md` §1 and §2). The text
+> below is kept as written in session 1.
+
 - My workspace has no internet, so I can't run `pnpm install`, the TypeScript build or the test suite here. I write and change code and tests. You run `pnpm install && pnpm typecheck && pnpm test` locally and send me any errors.
 - Changes come back as a zip of the modified repo plus a change list, one plan step (or a few small ones) at a time, so each step can be built and tested before the next.

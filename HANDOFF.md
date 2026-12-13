@@ -10,9 +10,9 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 13.12.2026 18:37 UTC, session 7 |
+| Last updated | 13.12.2026 18:41 UTC, session 7 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1, Step 3 (K1 and K5): all code is in (B2a to B3d) and the full suite passes on the workbench; the step is closed formally in C6. Step 1 (rename) is in progress: C1 (`NOTICE`) done, next is C2. Step 0 is finished apart from the `ci.yml` proposal (D8) and its formal close in C6 |
+| Current phase / step | Phase 1, Step 3 (K1 and K5): all code is in (B2a to B3d) and the full suite passes on the workbench; the step is closed formally in C6. Step 1 (rename) is in progress: C1 (`NOTICE`) done, C2 in progress (C2a done, next is C2b). Step 0 is finished apart from the `ci.yml` proposal (D8) and its formal close in C6 |
 | Where to continue | §5 "Work plan (sessions 2 to 7)": the first row that is not `done` |
 
 ---
@@ -336,7 +336,7 @@ This note is pushed before any other change of the session (rule 2).
 | B2 | 3 | K1: make "balance unknown" an explicit state. `getFinancialState()` stops returning the `-1` sentinel, and an unknown balance can never resolve to the `dead` tier. Unit tests included. Two commits: B2a (type and `src/survival/balance.ts`), B2b (`agent/loop.ts`) | done. With a failing balance fetch and no cache the loop now asks the router for `low_compute`, calls the model once and records one turn (before: tier `dead`, 0 model calls, 11 empty turns) |
 | B3 | 3 | K1: apply the same rule wherever else the balance is read (`heartbeat/tick-context.ts`, `heartbeat/tasks.ts`, `survival/monitor.ts`, `survival/funding.ts`, the start-up top-up in `index.ts`, `orchestration/planner-context.ts`, the status block and the wake-up prompt), each with a regression test. Four commits: B3a to B3d (see the plan detail above) | done. B3a done (the status block and the wake-up prompt). B3b done (the heartbeat: with the balance service down for three hours and 25 USDC in the wallet, no `dead` state, no distress record, no top-up and no balance metric). B3c done (the funding notices, the resource monitor and the top-up at start-up: with the balance service down and 25 USDC in the wallet nothing is bought at start-up, no notice says "$0.00 remaining", and the monitor reports no tier change). B3d done (the planner: on the orchestrator's plan and replan path with a cached balance of 10 000 cents the planner is told "10000 cents credits" and `comfortable`, where it was told "0 cents credits" and `critical`; with no balance read yet it is told that the balance and the tier are unknown). Full suite after B3d on the workbench: 1776 of 1776 tests pass in 70 files |
 | C1 | 1 | `NOTICE` file crediting Conway Research; `LICENSE` unchanged | done. `NOTICE` names the original work (Conway Automaton, Conway Research, its repository, version 0.2.1, MIT), says that `LICENSE` stays unchanged, puts the changes of this fork under the same license, and says that the fork is not affiliated with Conway Research. The copyright line for the changes reads "the AFTERZERO authors"; the user can put a name there (§9) |
-| C2 | 1 | Package and CLI renamed to `afterzero` (`package.json`, `packages/cli`, `--help` and `--version` output) | todo |
+| C2 | 1 | Package and CLI renamed to `afterzero` (`package.json`, `packages/cli`, `--help` and `--version` output). Two commits: C2a (the names and the version in one module, the messages of the runtime and the banner), C2b (the two packages, the lockfile and the texts of the CLI package) | in progress. C2a done: `--version` prints "AFTERZERO v0.2.1", `--help` lists every flag as `afterzero --…`, and the hints that tell the user which command to run name `afterzero` |
 | C3 | 1 | Config directory `~/.afterzero/`, with a one-time automatic migration from `~/.automaton/` | todo |
 | C4 | 1 | Environment prefix `AFTERZERO_`; the old `AUTOMATON_` names keep working as fallbacks | todo |
 | C5 | 1 | README rewritten for AFTERZERO; naming updated in `DOCUMENTATION.md` and `ARCHITECTURE.md` | todo |
@@ -376,6 +376,25 @@ Left as it is in C2, with the reason:
 | `src/__tests__/tools-security.test.ts` line 662 (`@conway/automaton` as the package a tool is asked to install) | Test data for the install tool; any package name serves |
 | The stray `package-lock.json` (name `automaton`) | Not used by pnpm or CI; left alone as before (§7, Gotchas) |
 | File header comments such as "Conway Automaton Runtime" in files that are not otherwise touched | Not shown to a user; leaving them keeps later upstream merges small |
+
+**C2 as it is delivered** (session 7). Two commits, so that each can be pushed and checked on its
+own. Nothing is added to the scope above.
+- **C2a (done):** the new module `src/branding.ts`, the messages in `src/index.ts`,
+  `src/setup/model-picker.ts` and `src/setup/configure.ts`, the banner, and
+  `src/__tests__/branding.test.ts`. The `--help` text is now built from one list of flags in
+  `src/branding.ts`, and a test compares that list with the flags `src/index.ts` handles, so a
+  flag cannot be added to one and forgotten in the other. The text itself is the upstream text
+  with the new names: "afterzero" has as many letters as "automaton", so even the columns are
+  the same. The new banner is 76 columns wide (the upstream one was 84).
+- **C2b:** both `package.json` files, `pnpm-lock.yaml`, the imports and `runtime-shims.d.ts` of
+  the CLI package, and its texts. The tests for the package names are added to the same test
+  file.
+
+Seen while checking C2a, and left alone: `DEFAULT_CONFIG.version` in `src/types.ts` and a
+fallback in `src/config.ts` spell out "0.2.1" too. They are the version written into a new
+configuration file, not a message. They are not changed; a test now fails if that version and
+the one in `src/branding.ts` differ. Also seen: `--help` and `--version` come out as one JSON
+log line. That is upstream behaviour and is written up as proposal P3 (§7).
 
 **After this plan:** Step 2 (Conway-optional bootstrap). It needs D3 and D4 (§6).
 
@@ -760,6 +779,16 @@ Until P1 is applied, a green CI run means "typecheck passed, and the tests eithe
 were cut off". To tell which, read the step durations and the `Tests … passed` line in the job
 log. Since A5 the durations are far below the limits.
 
+**Proposal P3: print `--help` and `--version` as plain text.** Not applied; it is outside Step 1.
+(P2 is the proposal about where a child is installed from; it is written when C2 is recorded.)
+Seen on 13.12.2026 while checking C2a with `npx tsx src/index.ts --help`: the command prints one
+JSON log line, with the help text inside it as a string and every line break as `\n`.
+`--version`, and the two hints shown when no flag is given, come out the same way. The cause is
+in `src/index.ts`: these texts are written with `logger.info`, and the readable log format is
+switched on only for `--run`. It is the upstream behaviour and C2 does not change it. Proposed
+for Step 10, or earlier if the user wants it: write these texts with `console.log`. The texts
+themselves are in `src/branding.ts` and stay as they are.
+
 ---
 
 ## 8. Repository additions by this fork
@@ -785,6 +814,8 @@ log. Since A5 the durations are far below the limits.
 | `src/survival/startup-topup.ts` | The top-up at start-up, which runs only on a balance that was read (K1) | Session 5, B3c |
 | `src/__tests__/survival-unknown-balance.test.ts` | What the funding notices, the resource monitor and the start-up top-up do when the balance is unknown, next to what they do on a balance that was read (31 tests). The `test:financial` filter selects them | Session 5, B3c |
 | `src/__tests__/orchestration/planner-context.test.ts` | What the planner is told about the agent's own balance: an amount passed in, the cached balance, or unknown (14 tests). The `test:financial` filter selects them | Session 6, B3d |
+| `src/branding.ts` | The product name, the command names, the version, the `--version` line and the `--help` text, in one place | Session 7, C2a |
+| `src/__tests__/branding.test.ts` | The names and the version a user sees: the constants, the `--help` text against the flags that `src/index.ts` handles, the version against `package.json`, the banner, and that the upstream product and command names are gone from the messages (19 tests) | Session 7, C2a |
 
 ---
 
@@ -843,6 +874,7 @@ log. Since A5 the durations are far below the limits.
 | 13.12.2026 | C2 | `docs(handoff): record the CI result for B3d and the C2 plan in detail [skip ci] (C2)` | Docs only. Records CI run `49141111968` on `99881fa` (B3d): success, 1776 of 1776 tests on both Node versions. The C2 detail is written before the change (rule 2) |
 | 13.12.2026 | — | `docs(handoff): record session 7 pickup, the corrected commit subjects and row A10 [skip ci]` | Docs only. `git log` and this table name the same 25 commits in the same order; four subjects in this table corrected to match the repository |
 | 13.12.2026 | A10 | `docs(handoff): record the pointer note and the one line that starts a session [skip ci]` | Docs only. The note itself is in the assistant's workspace, not in this repo |
+| 13.12.2026 | C2a | `feat(branding): name the product AFTERZERO in the messages and the banner of the runtime` | Typecheck pass (source, and the new test file separately). `branding.test.ts`: 19 of 19 pass. With the old `src/index.ts`, `model-picker.ts` and `configure.ts` put back, 3 of the 19 fail, as expected. Run by hand with `npx tsx src/index.ts`: `--version` prints "AFTERZERO v0.2.1"; `--help` prints the upstream text with `afterzero` in place of `automaton`; with no flag the two hints name `afterzero --help` and `afterzero --run`. The full suite was not run on the workbench for this commit; CI runs it |
 
 ### Session 1 delta log (historical)
 
@@ -869,4 +901,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 4 | 13.12.2026 | New assistant session on a new workbench. Cloned the repo at `a32d353`, read this file and checked it against `git log` (no disagreement). Checked that the goals document the user attached is identical to `docs/VISION.md` apart from line endings. Plan unchanged; recorded the order of work in §5 before any other change. Closed A5 (full suite: 1673 of 1673 pass), A6 (CI read after the K2 fix; K4 found; proposal P1 written, D8 opened) and A7 (the two test scripts repaired; CI green on it). B1: read every place that uses the balance, measured the K1 failure and recorded the design in §7. B2a, B2b and B3a followed (the unknown-balance state, the agent loop and the prompts), and the session ended after B3a was pushed (completed from `git log` in session 5) |
 | 5 | 13.12.2026 | New assistant session on a new workbench. Cloned the repo at `13593bd`, read this file, the vision and the audit, and checked §10 against `git log` (no disagreement). The user sent the standing rules again; all were already recorded and none changed. Read the CI runs for B2a, B2b and B3a (all pass). Recorded the order of work in §5 before any other change and added row A8. Closed A8 (pointer note in the assistant's workspace). Closed B3b (the heartbeat decides nothing on an unknown balance). Read the CI run for B3b (pass). Closed B3c (the funding notices, the resource monitor and the start-up top-up buy nothing and name no amount on an unknown balance). Before B3d: measured what the planner is told, found K5 (in the orchestrator the planner is always told 0 credits), and rewrote the B3d design in §7 before any code. Work continues at B3d |
 | 6 | 13.12.2026 | New assistant session in a workspace without a workbench and without the pointer note. The token could not reach the repository until the user added the repository to it. Built a new workbench, cloned the repo at `201c0f2`, read this file, the vision and the audit, and checked §10 against `git log` (no disagreement). The user sent the standing rules again with the goals document; all rules were already recorded and none changed, and the document is identical to `docs/VISION.md` apart from line endings. Read the CI run for B3c (pass). Recorded the order of work in §5 before any other change and added row A9. Closed A9 (the pointer note is in the assistant's workspace again). Finished B3d (the planner is told the balance that was read, or that it is unknown; K5 fixed), which completes the code of Step 3; the full suite passes on the workbench (1776 of 1776). Started Step 1: `NOTICE` (C1). Read the CI run for B3d (pass). Wrote the C2 detail into §5 before the change |
-| 7 | 13.12.2026 | New assistant session in a workspace without a workbench and without the pointer note, for the second time. The token reached the repository at once. Built a new workbench, cloned the repo at `ac3d394`, read this file, the vision and the audit, and checked §10 against `git log` (the same commits in the same order; four subjects corrected in §10). The user sent the standing rules again with the goals document; all rules were already recorded and none changed, and the document is identical to `docs/VISION.md` apart from line endings. Recorded the order of work in §5 before any other change and added row A10. Closed A10 (the pointer note is written again, and §0 names the one line that starts a session without it) |
+| 7 | 13.12.2026 | New assistant session in a workspace without a workbench and without the pointer note, for the second time. The token reached the repository at once. Built a new workbench, cloned the repo at `ac3d394`, read this file, the vision and the audit, and checked §10 against `git log` (the same commits in the same order; four subjects corrected in §10). The user sent the standing rules again with the goals document; all rules were already recorded and none changed, and the document is identical to `docs/VISION.md` apart from line endings. Recorded the order of work in §5 before any other change and added row A10. Closed A10 (the pointer note is written again, and §0 names the one line that starts a session without it). C2a: the names and the version a user sees are in `src/branding.ts`, and the messages and the banner of the runtime say AFTERZERO and `afterzero`; proposal P3 written |

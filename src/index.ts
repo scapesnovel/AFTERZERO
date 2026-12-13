@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Conway Automaton Runtime
+ * AFTERZERO Runtime
  *
  * The entry point for the sovereign AI agent.
  * Handles CLI args, bootstrapping, and orchestrating
@@ -34,11 +34,11 @@ import { DEFAULT_TREASURY_POLICY } from "./types.js";
 import { createLogger, setGlobalLogLevel, StructuredLogger } from "./observability/logger.js";
 import { prettySink } from "./observability/pretty-sink.js";
 import { runStartupTopup } from "./survival/startup-topup.js";
+import { commandHint, helpText, versionLine } from "./branding.js";
 import { randomUUID } from "crypto";
 import { keccak256, toHex } from "viem";
 
 const logger = createLogger("main");
-const VERSION = "0.2.1";
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
@@ -46,31 +46,12 @@ async function main(): Promise<void> {
   // ─── CLI Commands ────────────────────────────────────────────
 
   if (args.includes("--version") || args.includes("-v")) {
-    logger.info(`Conway Automaton v${VERSION}`);
+    logger.info(versionLine());
     process.exit(0);
   }
 
   if (args.includes("--help") || args.includes("-h")) {
-    logger.info(`
-Conway Automaton v${VERSION}
-Sovereign AI Agent Runtime
-
-Usage:
-  automaton --run          Start the automaton (first run triggers setup wizard)
-  automaton --setup        Re-run the interactive setup wizard
-  automaton --configure    Edit configuration (providers, model, treasury, general)
-  automaton --pick-model   Interactively pick the active inference model
-  automaton --init         Initialize wallet and config directory
-  automaton --provision    Provision Conway API key via SIWE
-  automaton --status       Show current automaton status
-  automaton --version      Show version
-  automaton --help         Show this help
-
-Environment:
-  CONWAY_API_URL           Conway API URL (default: https://api.conway.tech)
-  CONWAY_API_KEY           Conway API key (overrides config)
-  OLLAMA_BASE_URL          Ollama base URL (overrides config, e.g. http://localhost:11434)
-`);
+    logger.info(helpText());
     process.exit(0);
   }
 
@@ -136,8 +117,8 @@ Environment:
   }
 
   // Default: show help
-  logger.info('Run "automaton --help" for usage information.');
-  logger.info('Run "automaton --run" to start the automaton.');
+  logger.info(`Run "${commandHint("--help")}" for usage information.`);
+  logger.info(`Run "${commandHint("--run")}" to start the automaton.`);
 }
 
 // ─── Status Command ────────────────────────────────────────────
@@ -184,7 +165,7 @@ Version:    ${config.version}
 // ─── Main Run ──────────────────────────────────────────────────
 
 async function run(): Promise<void> {
-  logger.info(`[${new Date().toISOString()}] Conway Automaton v${VERSION} starting...`);
+  logger.info(`[${new Date().toISOString()}] ${versionLine()} starting...`);
 
   // Load config — first run triggers interactive setup wizard
   let config = loadConfig();
@@ -198,7 +179,7 @@ async function run(): Promise<void> {
   const resolvedChainType = config.chainType || walletChainType || "evm";
   const apiKey = config.conwayApiKey || loadApiKeyFromConfig();
   if (!apiKey) {
-    logger.error("No API key found. Run: automaton --provision");
+    logger.error(`No API key found. Run: ${commandHint("--provision")}`);
     process.exit(1);
   }
 

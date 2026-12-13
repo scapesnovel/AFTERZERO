@@ -1,0 +1,92 @@
+/**
+ * AFTERZERO: the names and the version a user sees
+ *
+ * The one place for the product name, the command names and the version.
+ * Every message that names the product, or tells the user which command to
+ * run, reads them from here, so that the texts cannot drift apart.
+ *
+ * AFTERZERO is a fork of the Conway Automaton by Conway Research (see the
+ * NOTICE file). Names that belong to the Conway backend, such as
+ * CONWAY_API_URL, are not names of this product and are listed as they are.
+ */
+
+/** The product name, as printed. */
+export const PRODUCT_NAME = "AFTERZERO";
+
+/** One line that says what the product is. */
+export const PRODUCT_TAGLINE = "Sovereign AI Agent Runtime";
+
+/** The command that starts the runtime: the `bin` name of the root package. */
+export const CLI_NAME = "afterzero";
+
+/** The command of the creator tools: the `bin` name of `packages/cli`. */
+export const CREATOR_CLI_NAME = "afterzero-cli";
+
+/**
+ * The runtime version. It has to equal `version` in the root `package.json`;
+ * `src/__tests__/branding.test.ts` fails when the two differ.
+ */
+export const VERSION = "0.2.1";
+
+/** One line of the `--help` listing: a name and what it does. */
+export interface HelpEntry {
+  readonly name: string;
+  readonly description: string;
+}
+
+/** The flags of the runtime command, in the order `--help` lists them. */
+export const CLI_FLAGS: readonly HelpEntry[] = [
+  { name: "--run", description: "Start the automaton (first run triggers setup wizard)" },
+  { name: "--setup", description: "Re-run the interactive setup wizard" },
+  { name: "--configure", description: "Edit configuration (providers, model, treasury, general)" },
+  { name: "--pick-model", description: "Interactively pick the active inference model" },
+  { name: "--init", description: "Initialize wallet and config directory" },
+  { name: "--provision", description: "Provision Conway API key via SIWE" },
+  { name: "--status", description: "Show current automaton status" },
+  { name: "--version", description: "Show version" },
+  { name: "--help", description: "Show this help" },
+];
+
+/** The environment variables that `--help` lists. */
+export const CLI_ENVIRONMENT: readonly HelpEntry[] = [
+  { name: "CONWAY_API_URL", description: "Conway API URL (default: https://api.conway.tech)" },
+  { name: "CONWAY_API_KEY", description: "Conway API key (overrides config)" },
+  {
+    name: "OLLAMA_BASE_URL",
+    description: "Ollama base URL (overrides config, e.g. http://localhost:11434)",
+  },
+];
+
+/** Width of the left column of the `--help` listing. */
+const HELP_COLUMN_WIDTH = 25;
+
+/** The line `--version` prints, for example "AFTERZERO v0.2.1". */
+export function versionLine(): string {
+  return `${PRODUCT_NAME} v${VERSION}`;
+}
+
+/**
+ * A command the user can type: `commandHint("--setup")` is "afterzero --setup".
+ */
+export function commandHint(flag: string): string {
+  return `${CLI_NAME} ${flag}`;
+}
+
+/** The text `--help` prints. */
+export function helpText(): string {
+  const row = (left: string, description: string): string =>
+    `  ${left.padEnd(HELP_COLUMN_WIDTH)}${description}`;
+
+  return [
+    "",
+    versionLine(),
+    PRODUCT_TAGLINE,
+    "",
+    "Usage:",
+    ...CLI_FLAGS.map((entry) => row(commandHint(entry.name), entry.description)),
+    "",
+    "Environment:",
+    ...CLI_ENVIRONMENT.map((entry) => row(entry.name, entry.description)),
+    "",
+  ].join("\n");
+}

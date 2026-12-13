@@ -5,11 +5,12 @@
  * (first-run) and --pick-model (model selection only) by letting
  * users update individual settings without re-running the full wizard.
  *
- * Usage: automaton --configure
+ * Usage: afterzero --configure
  */
 
 import readline from "readline";
 import chalk from "chalk";
+import { commandHint } from "../branding.js";
 import { loadConfig, saveConfig, resolvePath } from "../config.js";
 import { DEFAULT_TREASURY_POLICY, DEFAULT_MODEL_STRATEGY_CONFIG } from "../types.js";
 import type { AutomatonConfig, ModelStrategyConfig, TreasuryPolicy, ModelEntry } from "../types.js";
@@ -313,7 +314,7 @@ async function configureGeneral(config: AutomatonConfig): Promise<void> {
 export async function runConfigure(): Promise<void> {
   const config = loadConfig();
   if (!config) {
-    console.log(chalk.red("  Automaton is not configured. Run: automaton --setup\n"));
+    console.log(chalk.red(`  Automaton is not configured. Run: ${commandHint("--setup")}\n`));
     return;
   }
 

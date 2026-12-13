@@ -4,10 +4,11 @@
  * Presents a numbered list of available models and lets the user
  * pick one to set as the active inference model.
  *
- * Usage: automaton --pick-model
+ * Usage: afterzero --pick-model
  */
 
 import chalk from "chalk";
+import { commandHint } from "../branding.js";
 import { loadConfig, saveConfig, resolvePath } from "../config.js";
 import { createDatabase } from "../state/database.js";
 import { ModelRegistry } from "../inference/registry.js";
@@ -26,7 +27,7 @@ const PROVIDER_LABEL: Record<string, string> = {
 export async function runModelPicker(): Promise<void> {
   const config = loadConfig();
   if (!config) {
-    console.log(chalk.red("  Automaton is not configured. Run: automaton --setup"));
+    console.log(chalk.red(`  Automaton is not configured. Run: ${commandHint("--setup")}`));
     return;
   }
 

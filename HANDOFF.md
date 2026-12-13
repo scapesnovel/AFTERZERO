@@ -10,7 +10,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 13.12.2026 18:51 UTC, session 7 |
+| Last updated | 13.12.2026 18:52 UTC, session 7 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1, Step 3 (K1 and K5): all code is in (B2a to B3d) and the full suite passes on the workbench; the step is closed formally in C6. Step 1 (rename) is in progress: C1 (`NOTICE`) and C2 (the names of the packages and the commands) done, C3 (the configuration directory) is planned in detail in §5 and is next. Step 0 is finished apart from the `ci.yml` proposal (D8) and its formal close in C6 |
 | Where to continue | §5 "Work plan (sessions 2 to 7)": the first row that is not `done` |
@@ -434,7 +434,7 @@ What the survey found (13.12.2026, `3b5c9a3`):
 
 | Commit | Content |
 |---|---|
-| C3a | The two directory names in `src/branding.ts`. The two rules that stop deleting the directory cover `.afterzero` as well as `.automaton`. `.gitignore` covers both. Tests for both names in both rules. Nothing else changes, so the new directory is protected before anything is stored in it |
+| C3a | The two directory names in `src/branding.ts`. The two rules that stop deleting the directory cover `.afterzero` as well as `.automaton`. `.gitignore` covers both. Tests for both names in both rules. Nothing else changes, so the new directory is protected before anything is stored in it. **Added to C3a on 13.12.2026, before the change:** the same two lists stop `kill`, `pkill` and `systemctl stop` only when the command names `automaton`. Since C2 the command is `afterzero`, so `pkill afterzero` is not stopped today. The three rules get the new name next to the old one, in both lists, with tests |
 | C3b | New module `src/state-dir.ts`: which directory is in use, and the migration. `getAutomatonDir()` and every place that spelled the path out use it. New installs get `~/.afterzero/` in their default paths. The system prompt and the tool descriptions name the directory that is in use. `src/index.ts` runs the migration first, for every command except `--help` and `--version`. Tests in a temporary home directory |
 | C3c | `afterzero-cli send` finds the wallet in the directory in use. Remaining messages and comments in the files touched |
 
@@ -971,6 +971,8 @@ themselves are in `src/branding.ts` and stay as they are.
 | 13.12.2026 | A10 | `docs(handoff): record the pointer note and the one line that starts a session [skip ci]` | Docs only. The note itself is in the assistant's workspace, not in this repo |
 | 13.12.2026 | C2a | `feat(branding): name the product AFTERZERO in the messages and the banner of the runtime` | Typecheck pass (source, and the new test file separately). `branding.test.ts`: 19 of 19 pass. With the old `src/index.ts`, `model-picker.ts` and `configure.ts` put back, 3 of the 19 fail, as expected. Run by hand with `npx tsx src/index.ts`: `--version` prints "AFTERZERO v0.2.1"; `--help` prints the upstream text with `afterzero` in place of `automaton`; with no flag the two hints name `afterzero --help` and `afterzero --run`. The full suite was not run on the workbench for this commit; CI runs it |
 | 13.12.2026 | C2b | `feat(cli): rename the packages and the creator CLI to afterzero` | Typecheck pass (source, and the test file separately). `pnpm install --frozen-lockfile` pass. `pnpm build` pass, including the CLI package. `branding.test.ts`: 35 of 35 pass; in a clean copy of the commit before, 14 of the 16 new tests fail, as expected (the other two do not depend on a name). Full suite: 1811 of 1811 in 71 files. Also records the CI run for C2a and proposal P2 |
+| 13.12.2026 | C3 | `docs(handoff): write the C3 plan in detail before the change [skip ci]` | Docs only. The survey of the configuration directory and the migration, case by case (rule 2) |
+| 13.12.2026 | C3a | `docs(handoff): add the rules against stopping the process to C3a [skip ci]` | Docs only. A change of plan, written before it is acted on (rule 2): the rename of the command in C2 left `pkill afterzero` outside the rules that protect the process |
 
 ### Session 1 delta log (historical)
 

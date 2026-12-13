@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 13.12.2026 11:05 UTC, session 2 |
+| Last updated | 13.12.2026 13:22 UTC, session 3 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1, Step 0 (baseline), then Step 3 (K1) and Step 1 (rename) |
-| Where to continue | §5 "Session 2 work plan": the first row that is not `done` |
+| Current phase / step | Phase 1, Step 0 (baseline recorded; test fixes A4 and A5 open), then Step 3 (K1) and Step 1 (rename) |
+| Where to continue | §5 "Work plan (sessions 2 and 3)": the first row that is not `done` |
 
 ---
 
@@ -124,7 +124,7 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 
 | # | Step | Status |
 |---|---|---|
-| 0 | Test bench, handoff, delivery layout, baseline test run | Bench and handoff in the repo. **Baseline run in progress (A2)** |
+| 0 | Test bench, handoff, delivery layout, baseline test run | Bench and handoff in the repo. Baseline recorded (A2). Two problems found in it are being fixed first: A4 (K3) and A5 (K2) |
 | 1 | Fork setup: rename to AFTERZERO, `NOTICE`, README | Planned for this session (C1–C5), after Step 3 |
 | 2 | Conway-optional bootstrap (`backend: local \| conway`) | Not started (depends on D3 and D4) |
 | 3 | Fix the dead-state sentinel bug (§7, K1) | Planned for this session (B1–B3) |
@@ -136,7 +136,7 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 | 9 | Snapshot/restore for temporary environments | Not started |
 | 10 | Docs and tests update | Ongoing |
 
-### Session 2 work plan
+### Work plan (sessions 2 and 3)
 
 Each row is one small change, or a few commits where noted. Every commit is pushed as soon as it
 is made, and it updates the Status column of its row. Status values: `todo`, `in progress`, `done`.
@@ -145,11 +145,24 @@ Step 3 comes before Step 1 because the K1 fix is small and isolated, while the r
 many files. The baseline comes first so that later failures can be told apart from failures
 that were already there.
 
+**Plan change, session 3 (13.12.2026).** Session 2 was cut off after A1 by errors on the
+assistant's side; nothing was lost except the baseline run that was in flight, which session 3
+ran again. The baseline and A3 found two problems that have to be fixed before the suite can
+prove anything, so rows A4, A5 and A6 are added and come before B1:
+- A3 allowed a fix only if the cause was in the test setup. The cause of K2 is in runtime code
+  (token counting), and it is also a way to stall the running agent. It is fixed now, as A5,
+  because without it neither the workbench nor CI can complete the suite, and every later step
+  depends on a suite that completes.
+- A4 is a test whose fixed date has passed (K3). Test data only.
+
 | ID | Plan step | Change | Status |
 |---|---|---|---|
 | A1 | 0 | Record the new workflow (direct pushes, plan first, small commits), correct the repo facts from session 1, and write this plan | done |
-| A2 | 0 | Baseline on the workbench: typecheck, build and the full test suite on the unmodified code; results in "Test status" below | in progress |
-| A3 | 0 | Find out why the CI test steps run into their time limits (K2). Fix it if the cause is in the test setup and the fix changes no runtime behaviour; otherwise write it up as a proposal | todo |
+| A2 | 0 | Baseline on the workbench: typecheck, build and the full test suite on the unmodified code; results in "Test status" below | done |
+| A3 | 0 | Find out why the CI test steps run into their time limits (K2). Fix it if the cause is in the test setup and the fix changes no runtime behaviour; otherwise write it up as a proposal | done: cause found and measured (§7, K2). It is in runtime code, so the fix is its own row, A5 |
+| A4 | 0 | K3: `knowledge-store.test.ts` uses a fixed expiry date that has passed. Replace it with a date far in the future, and check the other tests for fixed dates that are about to pass. Test files only | todo |
+| A5 | 0 | K2: make token counting take time proportional to the text length. `createTokenCounter()` never gives the encoder an unbroken run longer than a fixed chunk size; longer runs are split and their counts added. Text without such runs is counted exactly as before. Unit tests for correctness and for a time bound; then `context-hardening.test.ts` and the full suite must run to completion | todo |
+| A6 | 0 | After A5 is pushed, read the CI run and record whether both test steps now finish on their own inside their limits. Write the proposal for `ci.yml` (stop turning a timeout into a pass). No workflow file is changed without the user's agreement and the token's "Workflows" permission | todo |
 | B1 | 3 | K1: record the exact failure path and the chosen design in §7 before touching code | todo |
 | B2 | 3 | K1: make "balance unknown" an explicit state. `getFinancialState()` stops returning the `-1` sentinel, and an unknown balance can never resolve to the `dead` tier. Unit tests included | todo |
 | B3 | 3 | K1: apply the same rule wherever else the balance is read (`heartbeat/tick-context.ts`, `survival/monitor.ts`, `orchestration/planner-context.ts`, the wake-up prompt), each with a regression test | todo |
@@ -173,7 +186,8 @@ moves behind a backend adapter in Step 2.
 
 | Run | Commit | Typecheck | Build | Tests | Notes |
 |---|---|---|---|---|---|
-| Baseline, workbench | `505fc7c` (no runtime code changes since upstream) | pending | pending | pending | Run in progress (A2). Records which upstream tests already fail before any change |
+| Baseline, workbench, 13.12.2026 13:14 UTC | `95e78af` (no runtime code changes since upstream) | pass | pass | **1613 of 1614 pass, 1 fails**, in 62 of 63 files, 56.5 s. One file left out | Node 22.24.0. Run as `scripts/colab/test.sh --exclude src/__tests__/context-hardening.test.ts`. The one failure is K3 (test data, not a product defect). The file left out cannot finish on this code (K2) |
+| `context-hardening.test.ts` alone, workbench, 13.12.2026 | `95e78af` | — | — | **does not complete** | Run with `timeout 280 npx vitest run src/__tests__/context-hardening.test.ts`: stopped by the time limit after 280 s (exit 124) with no test in the file reported. The worker process kept running and had to be killed by hand. See K2 |
 | GitHub Actions CI | `43ef803`, `505fc7c` | pass | not run by CI | **not proven** | Both runs are green, but see K2: the test steps ended at their time limits and the workflow reports that as a pass |
 
 ---
@@ -233,7 +247,12 @@ moves behind a backend adapter in Step 2.
   falls back to pointing "openai" at Conway.
 
 ### Gotchas
-- Upstream CI wraps `pnpm test` in `timeout 300` because vitest can hang after completing (K2).
+- Upstream CI wraps `pnpm test` in `timeout 300` and counts a timeout as a pass. The suite does
+  not "hang after completing", as session 1 assumed: one test file never finishes (K2).
+- vitest's `testTimeout` (30 s) cannot stop a test that is stuck in synchronous code. Such a test
+  blocks its worker until the whole process is killed from outside.
+- The workbench has 1 CPU and stops after 15 minutes without a call. Long runs are started in the
+  background and polled; a stop kills them, and the disk is kept.
 - `ARCHITECTURE.md` is partly out of date (no provider-registry, orchestration, harnesses or Solana).
 - `packages/cli` depends on the root package through the workspace (`@conway/automaton`), so the
   package rename (C2) has to change both `package.json` files and the lockfile together.
@@ -251,7 +270,8 @@ moves behind a backend adapter in Step 2.
 | ID | Issue | Location | Planned fix |
 |---|---|---|---|
 | K1 | A failed balance fetch with no cached value returns `creditsCents: -1`, which `getSurvivalTier` maps to `dead` (the comment says the opposite). Details below | `src/agent/loop.ts → getFinancialState()` | B1–B3 |
-| K2 | CI is green without a completed test run. In both CI runs so far, on Node 20 and on Node 22, "Run tests" ended at exactly 300 s and "Run security tests" at exactly 180 s. Those are the `timeout` limits in `ci.yml`, and the workflow turns the timeout exit code into a pass. Whether the tests finish and then hang, or never finish in time, is not known yet | `.github/workflows/ci.yml`, vitest setup | A3 |
+| K2 | The full suite cannot complete on the upstream code, and CI hides it. Token counting takes time proportional to the **square** of the length of an unbroken run of characters, and `context-hardening.test.ts` counts runs of 50,000 and 500,000 characters. In both CI runs so far, on Node 20 and on Node 22, "Run tests" ended at exactly 300 s and "Run security tests" at exactly 180 s. Those are the `timeout` limits in `ci.yml`, and the workflow turns the timeout exit code into a pass. The same defect can stall the running agent. Details below | `src/memory/context-manager.ts → createTokenCounter()`; `.github/workflows/ci.yml` | A5 (code), A6 (CI) |
+| K3 | The test "KnowledgeStore add persists all entry fields" stores an entry that expires on the fixed date `2026-12-01`. `KnowledgeStore.get()` correctly hides expired entries, so the test has failed since that date. The store is right; the test data is out of date | `src/__tests__/memory/knowledge-store.test.ts` (~line 66) | A4 |
 
 **K1 as found in the code at `505fc7c`** (line numbers approximate):
 - `getFinancialState()` uses the cached `last_known_balance` when the credits lookup fails. With
@@ -267,6 +287,46 @@ moves behind a backend adapter in Step 2.
   (tier `critical`), while `survival/monitor.ts` and `orchestration/planner-context.ts` work
   from the raw number.
 - No test covers this path.
+
+**K2 as measured on 13.12.2026** (workbench, Node 22.24.0, 1 CPU, js-tiktoken 1.0.21,
+`cl100k_base`):
+
+| Unbroken run of `x` | Time for one `encode()` |
+|---|---|
+| 1,000 characters | 0.11 s |
+| 2,000 | 0.27 s |
+| 4,000 | 1.08 s |
+| 8,000 | 4.15 s |
+| 16,000 | 16.6 s |
+
+- Doubling the length multiplies the time by four: about 1.1 × 10⁻⁴ ms × length². Projected from
+  that, 50,000 characters need about 160 s and 500,000 about 4.5 hours.
+- Ordinary prose is not affected: 16,000 characters take 3.3 ms and 50,000 take 6.0 ms. The
+  tokenizer first cuts text into pieces (words, runs of punctuation, runs of whitespace) and
+  the slow part is its merge loop within one piece, so only a long piece is slow.
+- Call path seen in the stuck test worker (session 2): `bytePairMerge` ← `bytePairEncode` ←
+  `encode` (js-tiktoken) ← `countTokens` (`createTokenCounter`, `src/memory/context-manager.ts`)
+  ← `estimateTokens` (`src/agent/context.ts`) ← `estimateTurnTokens` ← `buildContextMessages`.
+- `src/__tests__/context-hardening.test.ts` builds turns whose thinking is `"x".repeat(50_000)`
+  (two tests) and `"x".repeat(500_000)` (one test).
+- The other test files that use long unbroken strings (`inference-router`, `injection-defense`,
+  `social`, `heartbeat`, `discovery-data-uri`) all pass in the baseline, so those strings do not
+  reach the tokenizer.
+- The content of the run does not matter, only its length in bytes. Measured: 4,000 spaces,
+  4,000 `=` and 4,000 random letters each take about 1 s, and 1,000 Chinese/Japanese characters
+  without punctuation take 0.5 s (three bytes each). Not affected: base64 (50,000 characters in
+  56 ms), hex and minified code, because digits and punctuation cut them into short pieces.
+- Why it matters outside the tests: `estimateTokens()` runs on every turn that goes into the
+  context, before any truncation. One long unbroken run in a turn (padded output, a long line
+  of one character, a long passage in a script written without spaces, or a string sent by
+  another agent) blocks the agent loop for minutes or hours. `createTokenCounter()` is the only
+  place that calls js-tiktoken.
+- Chosen fix (A5): bound the piece length before the encoder sees it. Runs longer than a fixed
+  chunk size are cut into chunks, the chunks are counted separately and the counts are added.
+  For such runs the result is an estimate that can be slightly higher than the exact count
+  (merges across a cut are lost), which is the safe direction for a context budget. All other
+  text is counted exactly as before. The chunk size is chosen by measurement and recorded with
+  the commit.
 
 ---
 
@@ -289,16 +349,17 @@ moves behind a backend adapter in Step 2.
 ## 9. Next actions
 
 **Assistant**
-1. Work through the session 2 plan in §5 in order, starting at the first row that is not `done`.
-2. If the baseline (A2) shows failures, diagnose them before changing any behaviour.
-3. When the plan is complete, write the plan for Step 2 here before starting it.
+1. Work through the plan in §5 in order, starting at the first row that is not `done`
+   (A4, A5, A6, then B1–B3 and C1–C6).
+2. When the plan is complete, write the plan for Step 2 here before starting it.
 
 **User**
 1. D3 and D4 before Step 2 starts. The recommendations in §6 keep both Conway and the wallets as
    optional parts that are off by default, and remove nothing.
 2. D5 before Step 6, D2 before Step 9.
 3. Optional: give the token GitHub's "Workflows" permission if changes to the CI workflow are
-   wanted (see K2).
+   wanted (see K2 and A6). Until `ci.yml` is changed, a green CI run still does not prove that
+   the tests passed.
 
 ---
 
@@ -311,6 +372,7 @@ moves behind a backend adapter in Step 2.
 | Date | Plan ID | Commit message | Checked before push |
 |---|---|---|---|
 | 13.12.2026 | A1 | `docs(handoff): record direct-push workflow and session 2 plan [skip ci]` | Docs only |
+| 13.12.2026 | A2, A3 | `docs(handoff): record baseline, K2 root cause and session 3 plan [skip ci]` | Docs only |
 
 ### Session 1 delta log (historical)
 
@@ -332,4 +394,5 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | Session | Date | Work done |
 |---|---|---|
 | 1 | 10.12.2026 | Reviewed upstream repo; wrote Phase 1 audit; agreed workflow rules; delivered delta-001; name decided (AFTERZERO); delivered delta-002 (wrapper layout, push commands); delivered delta-003 (single-line push commands) |
-| 2 | 13.12.2026 | Assistant connected to the repo with direct push to `main`. Read the repo and checked it against this file (corrections in §7). Workflow changed to plan first and small pushed commits (R10–R16). Wrote the session 2 plan (§5). Work continues row by row in §5 |
+| 2 | 13.12.2026 | Assistant connected to the repo with direct push to `main`. Read the repo and checked it against this file (corrections in §7). Workflow changed to plan first and small pushed commits (R10–R16). Wrote the session 2 plan (§5). Started the baseline and traced the stuck test worker to the tokenizer. The session then ended on assistant-side errors with one commit pushed (A1) |
+| 3 | 13.12.2026 | Picked up from the repo and this file. Checked that the goals document the user re-sent is identical to `docs/VISION.md` apart from line endings. Ran the baseline again (A2). Measured the cause of K2 (A3). Found K3. Added A4–A6 to the plan. Work continues row by row in §5 |

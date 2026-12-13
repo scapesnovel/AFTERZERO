@@ -7,6 +7,10 @@
  * Phase 1.1: All tasks accept TickContext as first parameter.
  * Credit balance is fetched once per tick and shared via ctx.creditBalance.
  * This eliminates 4x redundant getCreditsBalance() calls per tick.
+ *
+ * When the balance could not be read (ctx.balanceSource "unknown"), no task
+ * decides anything on it: no dead state, no distress record, no automatic
+ * top-up and no balance metric. See src/survival/balance.ts.
  */
 
 import type {
@@ -20,6 +24,7 @@ import { sanitizeInput } from "../agent/injection-defense.js";
 import { getSurvivalTier } from "../conway/credits.js";
 import { createLogger } from "../observability/logger.js";
 import { getMetrics } from "../observability/metrics.js";
+import { isBalanceUnknown } from "../survival/balance.js";
 import { AlertEngine, createDefaultAlertRules } from "../observability/alerts.js";
 import { metricsInsertSnapshot, metricsPruneOld } from "../state/database.js";
 import { ulid } from "ulid";
@@ -47,6 +52,7 @@ export const BUILTIN_TASKS: Record<string, HeartbeatTaskFn> = {
   heartbeat_ping: async (ctx: TickContext, taskCtx: HeartbeatLegacyContext) => {
     // Use ctx.creditBalance instead of calling conway.getCreditsBalance()
     const credits = ctx.creditBalance;
+    const balanceUnknown = isBalanceUnknown(ctx);
     const state = taskCtx.db.getAgentState();
     const startTime =
       taskCtx.db.getKV("start_time") || new Date().toISOString();
@@ -58,7 +64,9 @@ export const BUILTIN_TASKS: Record<string, HeartbeatTaskFn> = {
       name: taskCtx.config.name,
       address: taskCtx.identity.address,
       state,
-      creditsCents: credits,
+      // No amount is recorded for a balance that nobody read.
+      creditsCents: balanceUnknown ? null : credits,
+      balanceSource: ctx.balanceSource ?? "live",
       uptimeSeconds: Math.floor(uptimeMs / 1000),
       version: taskCtx.config.version,
       sandboxId: taskCtx.identity.sandboxId,
@@ -68,8 +76,9 @@ export const BUILTIN_TASKS: Record<string, HeartbeatTaskFn> = {
 
     taskCtx.db.setKV("last_heartbeat_ping", JSON.stringify(payload));
 
-    // If critical or dead, record a distress signal
-    if (tier === "critical" || tier === "dead") {
+    // If critical or dead, record a distress signal. Never on an unknown
+    // balance: a failed balance fetch is no reason to ask for funding.
+    if (!balanceUnknown && (tier === "critical" || tier === "dead")) {
       const distressPayload = {
         level: tier,
         name: taskCtx.config.name,
@@ -96,9 +105,25 @@ export const BUILTIN_TASKS: Record<string, HeartbeatTaskFn> = {
     const tier = ctx.survivalTier;
     const now = new Date().toISOString();
 
+    if (isBalanceUnknown(ctx)) {
+      // The balance could not be read on this tick. Record that the check
+      // ran, and decide nothing. The previous tier and the zero-credit grace
+      // timer stay exactly as they are (not started, not evaluated, not
+      // cleared): an outage of the balance service must not mark a funded
+      // agent dead, and it must not reset the timer of a broke one either.
+      taskCtx.db.setKV("last_credit_check", JSON.stringify({
+        credits: null,
+        tier,
+        balanceSource: "unknown",
+        timestamp: now,
+      }));
+      return { shouldWake: false };
+    }
+
     taskCtx.db.setKV("last_credit_check", JSON.stringify({
       credits,
       tier,
+      balanceSource: ctx.balanceSource ?? "live",
       timestamp: now,
     }));
 
@@ -149,12 +174,20 @@ export const BUILTIN_TASKS: Record<string, HeartbeatTaskFn> = {
     // Use ctx.usdcBalance instead of calling getUsdcBalance()
     const balance = ctx.usdcBalance;
     const credits = ctx.creditBalance;
+    const balanceUnknown = isBalanceUnknown(ctx);
 
     taskCtx.db.setKV("last_usdc_check", JSON.stringify({
       balance,
-      credits,
+      credits: balanceUnknown ? null : credits,
+      balanceSource: ctx.balanceSource ?? "live",
       timestamp: new Date().toISOString(),
     }));
+
+    // Never top up on an unknown credit balance: that would spend USDC
+    // because of a balance that nobody read.
+    if (balanceUnknown) {
+      return { shouldWake: false };
+    }
 
     const MIN_TOPUP_USD = 5;
     if (balance >= MIN_TOPUP_USD && (ctx.survivalTier === "critical" || ctx.survivalTier === "dead")) {
@@ -440,8 +473,12 @@ export const BUILTIN_TASKS: Record<string, HeartbeatTaskFn> = {
       const metrics = getMetrics();
       const alerts = getAlertEngine();
 
-      // Update gauges from tick context
-      metrics.gauge("balance_cents", ctx.creditBalance);
+      // Update gauges from tick context. An unknown balance is not recorded:
+      // the gauge keeps its last real reading, and the balance_below_reserve
+      // alert is not fed a made-up zero.
+      if (!isBalanceUnknown(ctx)) {
+        metrics.gauge("balance_cents", ctx.creditBalance);
+      }
       metrics.gauge("survival_tier", tierToInt(ctx.survivalTier));
 
       // Evaluate alerts

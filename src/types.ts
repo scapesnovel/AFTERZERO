@@ -898,9 +898,10 @@ export const DEFAULT_TOKEN_BUDGET: TokenBudget = {
 export interface TickContext {
   tickId: string;                    // ULID, unique per tick
   startedAt: Date;
-  creditBalance: number;             // fetched once per tick (cents)
+  creditBalance: number;             // fetched once per tick (cents); 0 and without meaning when balanceSource is "unknown"
   usdcBalance: number;               // fetched once per tick
   survivalTier: SurvivalTier;
+  balanceSource?: BalanceSource;     // where creditBalance came from; missing means "live"
   lowComputeMultiplier: number;      // from config
   config: HeartbeatConfig;
   db: import("better-sqlite3").Database;

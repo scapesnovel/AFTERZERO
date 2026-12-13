@@ -385,9 +385,13 @@ describe("DurableScheduler", () => {
         DEFAULT_HB_CONFIG,
       );
 
-      // Should default to 0 credits (critical tier — zero is broke, not dead)
+      // AFTERZERO (K1): a balance that could not be read is "unknown", not zero
+      // credits. Upstream expected the tier "critical" here, which let one hour
+      // of failed fetches mark a funded agent dead. The amount stays 0 and
+      // carries no meaning. See src/survival/balance.ts.
       expect(ctx.creditBalance).toBe(0);
-      expect(ctx.survivalTier).toBe("critical");
+      expect(ctx.balanceSource).toBe("unknown");
+      expect(ctx.survivalTier).toBe("low_compute");
     });
   });
 

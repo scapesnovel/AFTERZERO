@@ -4,18 +4,23 @@
  * Builds a shared context for each heartbeat tick.
  * Fetches credit balance ONCE per tick, derives survival tier,
  * and shares across all tasks to avoid redundant API calls.
+ *
+ * When the credit balance cannot be read, the tick says so
+ * (balanceSource "unknown") and does not report zero credits; see
+ * src/survival/balance.ts.
  */
 
 import type BetterSqlite3 from "better-sqlite3";
 
 import type {
+  BalanceSource,
   ConwayClient,
   HeartbeatConfig,
   TickContext,
 } from "../types.js";
-import { getSurvivalTier } from "../conway/credits.js";
 import { getUsdcBalance } from "../conway/x402.js";
 import { createLogger } from "../observability/logger.js";
+import { resolveSurvivalTier } from "../survival/balance.js";
 
 type DatabaseType = BetterSqlite3.Database;
 const logger = createLogger("heartbeat.tick");
@@ -34,7 +39,9 @@ function generateTickId(): string {
  * - Generates a unique tickId
  * - Fetches credit balance ONCE via conway.getCreditsBalance()
  * - Fetches USDC balance ONCE via getUsdcBalance()
- * - Derives survivalTier from credit balance
+ * - Derives survivalTier from credit balance. A balance that could not be
+ *   read is marked "unknown" and gets the tier resolveSurvivalTier() gives
+ *   an unknown balance; it is never reported as zero credits
  * - Reads lowComputeMultiplier from config
  */
 export async function buildTickContext(
@@ -49,9 +56,20 @@ export async function buildTickContext(
 
   // Fetch balances ONCE
   let creditBalance = 0;
+  let balanceSource: BalanceSource = "live";
   try {
     creditBalance = await conway.getCreditsBalance();
+    if (!Number.isFinite(creditBalance)) {
+      // A reply that is not a finite number is not a reading either.
+      logger.warn("Credit balance reply was not a number; the balance is unknown for this tick");
+      creditBalance = 0;
+      balanceSource = "unknown";
+    }
   } catch (err: any) {
+    // The heartbeat does not fall back to a cached balance: everything it
+    // does with a balance is an action on a low balance, and those must not
+    // run on a guess. The next tick tries again.
+    balanceSource = "unknown";
     logger.error("Failed to fetch credit balance", err instanceof Error ? err : undefined);
   }
 
@@ -65,7 +83,7 @@ export async function buildTickContext(
     }
   }
 
-  const survivalTier = getSurvivalTier(creditBalance);
+  const survivalTier = resolveSurvivalTier({ creditsCents: creditBalance, balanceSource });
   const lowComputeMultiplier = config.lowComputeMultiplier ?? 4;
 
   return {
@@ -74,6 +92,7 @@ export async function buildTickContext(
     creditBalance,
     usdcBalance,
     survivalTier,
+    balanceSource,
     lowComputeMultiplier,
     config,
     db,

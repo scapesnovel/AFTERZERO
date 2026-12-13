@@ -10,9 +10,9 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 13.12.2026 14:24 UTC, session 4 |
+| Last updated | 13.12.2026 14:25 UTC, session 4 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1, Step 0 (baseline recorded; K2 fix A5 pushed, its full-suite run open), then Step 3 (K1) and Step 1 (rename) |
+| Current phase / step | Phase 1, Step 0 (baseline recorded, K2 and K3 fixed; CI check A6 open), then Step 3 (K1) and Step 1 (rename) |
 | Where to continue | §5 "Work plan (sessions 2 to 4)": the first row that is not `done` |
 
 ---
@@ -124,7 +124,7 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 
 | # | Step | Status |
 |---|---|---|
-| 0 | Test bench, handoff, delivery layout, baseline test run | Bench and handoff in the repo. Baseline recorded (A2). Two problems were found in it: K3 (fixed, A4) and K2 (being fixed, A5) |
+| 0 | Test bench, handoff, delivery layout, baseline test run | Bench and handoff in the repo. Baseline recorded (A2). Two problems were found in it: K3 (fixed, A4) and K2 (fixed, A5). The full suite now completes and passes on the workbench. Open: the CI check (A6) |
 | 1 | Fork setup: rename to AFTERZERO, `NOTICE`, README | Planned for this session (C1–C5), after Step 3 |
 | 2 | Conway-optional bootstrap (`backend: local \| conway`) | Not started (depends on D3 and D4) |
 | 3 | Fix the dead-state sentinel bug (§7, K1) | Planned for this session (B1–B3) |
@@ -174,7 +174,7 @@ commit, pushed as soon as it is made (rule 3).
 | A2 | 0 | Baseline on the workbench: typecheck, build and the full test suite on the unmodified code; results in "Test status" below | done |
 | A3 | 0 | Find out why the CI test steps run into their time limits (K2). Fix it if the cause is in the test setup and the fix changes no runtime behaviour; otherwise write it up as a proposal | done: cause found and measured (§7, K2). It is in runtime code, so the fix is its own row, A5 |
 | A4 | 0 | K3: `knowledge-store.test.ts` uses a fixed expiry date that has passed. Replace it with a date far in the future, and check the other tests for fixed dates that are about to pass. Test files only | done. The only other fixed expiry date in the tests (`orchestration/messaging.test.ts`, `2026-12-31`) is stored and read back without an expiry check, so it does not depend on the current date and was left alone |
-| A5 | 0 | K2: make token counting take time proportional to the text length. `createTokenCounter()` never gives the encoder an unbroken run longer than a fixed chunk size; longer runs are split and their counts added. Text without such runs is counted exactly as before. Unit tests for correctness and for a time bound; then `context-hardening.test.ts` and the full suite must run to completion | in progress: fix and tests pushed, `context-hardening.test.ts` now completes. Open: the full-suite run |
+| A5 | 0 | K2: make token counting take time proportional to the text length. `createTokenCounter()` never gives the encoder an unbroken run longer than a fixed chunk size; longer runs are split and their counts added. Text without such runs is counted exactly as before. Unit tests for correctness and for a time bound; then `context-hardening.test.ts` and the full suite must run to completion | done. The full suite runs to completion on the workbench with nothing left out: 1673 of 1673 tests pass in 65 files ("Test status" below) |
 | A6 | 0 | After A5 is pushed, read the CI run and record whether both test steps now finish on their own inside their limits. Write the proposal for `ci.yml` (stop turning a timeout into a pass). No workflow file is changed without the user's agreement and the token's "Workflows" permission | todo |
 | B1 | 3 | K1: record the exact failure path and the chosen design in §7 before touching code | todo |
 | B2 | 3 | K1: make "balance unknown" an explicit state. `getFinancialState()` stops returning the `-1` sentinel, and an unknown balance can never resolve to the `dead` tier. Unit tests included | todo |
@@ -202,6 +202,7 @@ moves behind a backend adapter in Step 2.
 | Baseline, workbench, 13.12.2026 13:14 UTC | `95e78af` (no runtime code changes since upstream) | pass | pass | **1613 of 1614 pass, 1 fails**, in 62 of 63 files, 56.5 s. One file left out | Node 22.24.0. Run as `scripts/colab/test.sh --exclude src/__tests__/context-hardening.test.ts`. The one failure is K3 (test data, not a product defect). The file left out cannot finish on this code (K2) |
 | `context-hardening.test.ts` alone, workbench, 13.12.2026 | `95e78af` | — | — | **does not complete** | Run with `timeout 280 npx vitest run src/__tests__/context-hardening.test.ts`: stopped by the time limit after 280 s (exit 124) with no test in the file reported. The worker process kept running and had to be killed by hand. See K2 |
 | After A5, affected files, workbench, 13.12.2026 | A5 commit | pass | — | **201 of 201 pass** in 6 files, 6.6 s | `context-hardening` (29), `memory/bounded-token-count` (30, new), `memory/context-manager` (25), `memory/event-stream` (21), `integration/compression-cascade` (12), `memory` (84). Full suite not run yet |
+| Full suite after A5, workbench, 13.12.2026 14:23 UTC | `1ed0f56` (same code as the A5 commit `a32d353`; only this file differs) | pass | pass | **1673 of 1673 pass** in 65 of 65 files, 65.1 s | Node 22.24.0. Run as `scripts/colab/test.sh` with no filter and nothing left out. `context-hardening.test.ts` (29 tests) took 0.36 s and `memory/bounded-token-count.test.ts` (30 tests) 2.6 s. 1673 = 1614 in the baseline + 29 + 30 |
 | GitHub Actions CI | `43ef803`, `505fc7c` | pass | not run by CI | **not proven** | Both runs are green, but see K2: the test steps ended at their time limits and the workflow reports that as a pass |
 
 ---
@@ -416,6 +417,7 @@ moves behind a backend adapter in Step 2.
 | 13.12.2026 | A4 | `test(memory): use a far-future expiry date in knowledge-store test` | Typecheck pass. `knowledge-store.test.ts`: 21 of 21 pass (was 20 of 21) |
 | 13.12.2026 | A5 | `fix(memory): bound token counting cost on long unbroken runs` | Typecheck pass (source, and the new test file separately). 201 of 201 tests pass in the 6 affected files, `context-hardening.test.ts` among them |
 | 13.12.2026 | — | `docs(handoff): record session 4 pickup and order of work [skip ci]` | Docs only |
+| 13.12.2026 | A5 | `docs(handoff): record full-suite result after the K2 fix and close A5 [skip ci]` | Docs only. Records the run: typecheck pass, build pass, 1673 of 1673 tests pass |
 
 ### Session 1 delta log (historical)
 

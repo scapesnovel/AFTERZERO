@@ -10,7 +10,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 13.12.2026 20:04 UTC, session 8 |
+| Last updated | 13.12.2026 20:09 UTC, session 8 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1, Step 3 (K1 and K5): all code is in (B2a to B3d) and the full suite passes on the workbench; the step is closed formally in C6. Step 1 (rename) is in progress: C1 (`NOTICE`) and C2 (the names of the packages and the commands) done, C3 (the configuration directory) is in progress: C3a (the protections) done, next is C3b (the directory and the migration). Step 0 is finished apart from the `ci.yml` proposal (D8) and its formal close in C6 |
 | Where to continue | §5 "Work plan (sessions 2 to 8)": the first row that is not `done` |
@@ -381,7 +381,7 @@ This note is pushed before any other change of the session (rule 2).
 | B3 | 3 | K1: apply the same rule wherever else the balance is read (`heartbeat/tick-context.ts`, `heartbeat/tasks.ts`, `survival/monitor.ts`, `survival/funding.ts`, the start-up top-up in `index.ts`, `orchestration/planner-context.ts`, the status block and the wake-up prompt), each with a regression test. Four commits: B3a to B3d (see the plan detail above) | done. B3a done (the status block and the wake-up prompt). B3b done (the heartbeat: with the balance service down for three hours and 25 USDC in the wallet, no `dead` state, no distress record, no top-up and no balance metric). B3c done (the funding notices, the resource monitor and the top-up at start-up: with the balance service down and 25 USDC in the wallet nothing is bought at start-up, no notice says "$0.00 remaining", and the monitor reports no tier change). B3d done (the planner: on the orchestrator's plan and replan path with a cached balance of 10 000 cents the planner is told "10000 cents credits" and `comfortable`, where it was told "0 cents credits" and `critical`; with no balance read yet it is told that the balance and the tier are unknown). Full suite after B3d on the workbench: 1776 of 1776 tests pass in 70 files |
 | C1 | 1 | `NOTICE` file crediting Conway Research; `LICENSE` unchanged | done. `NOTICE` names the original work (Conway Automaton, Conway Research, its repository, version 0.2.1, MIT), says that `LICENSE` stays unchanged, puts the changes of this fork under the same license, and says that the fork is not affiliated with Conway Research. The copyright line for the changes reads "the AFTERZERO authors"; the user can put a name there (§9) |
 | C2 | 1 | Package and CLI renamed to `afterzero` (`package.json`, `packages/cli`, `--help` and `--version` output). Two commits: C2a (the names and the version in one module, the messages of the runtime and the banner), C2b (the two packages, the lockfile and the texts of the CLI package) | done. `--version` prints "AFTERZERO v0.2.1", `--help` lists every flag as `afterzero --…`, and the hints that tell the user which command to run name `afterzero`. The packages are `afterzero` and `afterzero-cli`, each with one command of the same name |
-| C3 | 1 | Config directory `~/.afterzero/`, with a one-time automatic migration from `~/.automaton/`. Three commits: C3a (the rules that protect the directory cover both names), C3b (the directory and the migration), C3c (the CLI package and the remaining texts). Detail below | in progress. C3a done: a command that deletes `~/.afterzero`, or that kills or stops the `afterzero` process, is stopped by both lists of forbidden commands, as it is for the old names |
+| C3 | 1 | Config directory `~/.afterzero/`, with a one-time automatic migration from `~/.automaton/`. Three parts: C3a (the rules that protect the directory cover both names), C3b (the directory and the migration, in four commits C3b-1 to C3b-4), C3c (the CLI package and the remaining texts). Detail below | in progress. C3a done: a command that deletes `~/.afterzero`, or that kills or stops the `afterzero` process, is stopped by both lists of forbidden commands, as it is for the old names |
 | C4 | 1 | Environment prefix `AFTERZERO_`; the old `AUTOMATON_` names keep working as fallbacks | todo |
 | C5 | 1 | README rewritten for AFTERZERO; naming updated in `DOCUMENTATION.md` and `ARCHITECTURE.md` | todo |
 | C6 | 0, 1, 3 | Full suite on the result; record it below; close Steps 0, 1 and 3 in the table above | todo |
@@ -504,6 +504,37 @@ Rules for the code:
   program reads `/root/.automaton`. Once a child runs this code, its first start migrates the
   directory, so the files its parent wrote are found either way.
 - Not changed: `scripts/automaton.sh` (the upstream installer, part of P2).
+
+**C3b in detail** (written on 13.12.2026 in session 8, before the change, rule 2). C3b is made
+in four commits instead of one, so that each is small and the program works after each one
+(rule 3). The design of the migration in the table above is unchanged.
+
+| Commit | Content |
+|---|---|
+| C3b-1 | New module `src/state-dir.ts` with its tests. Nothing uses it yet. It holds: which directory is in use (`~/.afterzero` if it exists, otherwise `~/.automaton` if it exists, otherwise `~/.afterzero`); the same written with a tilde, for texts and for paths that are stored; the default paths of the heartbeat file, the database and the skills inside it; the migration, case by case as in the table above; and the check for a wallet that sits in the old directory while the directory in use has none |
+| C3b-2 | `src/identity/wallet.ts`: `getAutomatonDir()` and `getWalletPath()` ask `state-dir.ts` at the time of the call (today the path is fixed when the module is loaded). `getWallet()` refuses to create a new wallet while the old directory holds one that the directory in use does not have. `src/config.ts` and `src/types.ts`: the three default paths of a new configuration come from the directory in use |
+| C3b-3 | The places that spell the directory out use the directory in use: `agent/loop.ts`, `agent/system-prompt.ts` (three paths and two sentences of the prompt), `soul/model.ts`, `soul/tools.ts`, `git/state-versioning.ts`, `orchestration/workspace.ts`, `registry/agent-card.ts`, the parent's own path in `replication/constitution.ts`, the default skills path in `index.ts`, `setup/wizard.ts` and `agent/tools.ts`, and the default path of the four git tools with its description. Two tests that expect `.automaton` in a new home directory are updated |
+| C3b-4 | `src/index.ts` runs the migration before every command that uses the directory (`--init`, `--provision`, `--status`, `--setup`, `--pick-model`, `--configure`, `--run`), prints what was done, and stops with exit code 1 where the table says the program stops. Full suite at the end |
+
+Decided during the survey for C3b:
+- "In use" is decided at each call from what is on the disk. It costs two `stat` calls and is not
+  cached, so a test in a temporary home directory and a move during a session both see the truth.
+- Until C3b-4 nothing calls the migration. An install with `~/.automaton` keeps working there,
+  because the directory in use is then the old one, and a new install gets `~/.afterzero`.
+- The link that is left behind is relative (`.automaton` points to `.afterzero`), so it still
+  works after the home directory is moved or restored somewhere else.
+- A `~/.automaton` that is itself a link is renamed like a directory: the link is renamed, not
+  what it points to.
+- Two names that lead to the same directory (compared by real path) count as one directory.
+- If the link cannot be made **and** the rename cannot be undone, the program stops and says
+  what to do by hand. The files are then complete under the new name.
+- When the rename cannot be done because `~/.automaton` is a mount point (a Docker volume, for
+  example), the warning at each start also names the one command that ends it: a link
+  `~/.afterzero` that points to `.automaton`. The program does not make that link itself; the
+  design above says that nothing is changed in this case.
+- Known limit, written up as proposal P4 (§7): a path stored before the rename, such as
+  `~/.automaton/state.db` in `automaton.json`, leads to the files only as long as the link is
+  there.
 
 **After this plan:** Step 2 (Conway-optional bootstrap). It needs D3 and D4 (§6).
 
@@ -935,6 +966,17 @@ switched on only for `--run`. It is the upstream behaviour and C2 does not chang
 for Step 10, or earlier if the user wants it: write these texts with `console.log`. The texts
 themselves are in `src/branding.ts` and stay as they are.
 
+**Proposal P4: do not depend on the link `~/.automaton` for paths stored before the rename.**
+Not applied; C3 uses the link, as designed. A configuration written before C3 holds
+`~/.automaton/state.db`, `~/.automaton/heartbeat.yml` and `~/.automaton/skills`. After the
+migration these lead to the same files through the link. If the user removes the link by hand,
+the next start creates a new, empty `~/.automaton/state.db`: the wallet is not touched (it is
+found through the directory in use), but the agent starts without its memory, and nothing says
+so. Proposed: when the configuration is loaded and the directory in use is `~/.afterzero`, read
+a stored path that starts with `~/.automaton/` as the same path under `~/.afterzero/`, and write
+it back that way at the next save. To be decided with the user after C3; until then the link
+must stay.
+
 ---
 
 ## 8. Repository additions by this fork
@@ -1031,6 +1073,7 @@ themselves are in `src/branding.ts` and stay as they are.
 | 13.12.2026 | C3a | `fix(security): protect the afterzero directory and process in the forbidden command rules` | Typecheck pass (source, and `branding.test.ts` separately). `branding.test.ts`, `tools-security.test.ts` and `command-injection.test.ts`: 225 of 225 pass (17 new). With the old two lists and the new tests, 13 of the 17 fail, as expected: neither list stopped `rm -rf ~/.afterzero` or `pkill afterzero`. The full suite was not run on the workbench for this commit; CI runs it. Also records the CI run for C2b |
 | 13.12.2026 | — | `docs(handoff): record session 8 pickup, the CI result for C3a and row A11 [skip ci]` | Docs only. `git log` and this table name the same 30 commits in the same order. Records CI run `49149708930` on `7b44a8a` (C3a): success, 1828 of 1828 tests on both Node versions |
 | 13.12.2026 | A11 | `docs(handoff): record the pointer note in the workspace of session 8 [skip ci]` | Docs only. The note itself is in the assistant's workspace, not in this repo |
+| 13.12.2026 | C3b | `docs(handoff): split C3b into four commits and write its detail before the change [skip ci]` | Docs only. The survey of the use sites, the four commits and what was decided for them (rule 2). Proposal P4 written |
 
 ### Session 1 delta log (historical)
 
@@ -1058,4 +1101,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 5 | 13.12.2026 | New assistant session on a new workbench. Cloned the repo at `13593bd`, read this file, the vision and the audit, and checked §10 against `git log` (no disagreement). The user sent the standing rules again; all were already recorded and none changed. Read the CI runs for B2a, B2b and B3a (all pass). Recorded the order of work in §5 before any other change and added row A8. Closed A8 (pointer note in the assistant's workspace). Closed B3b (the heartbeat decides nothing on an unknown balance). Read the CI run for B3b (pass). Closed B3c (the funding notices, the resource monitor and the start-up top-up buy nothing and name no amount on an unknown balance). Before B3d: measured what the planner is told, found K5 (in the orchestrator the planner is always told 0 credits), and rewrote the B3d design in §7 before any code. Work continues at B3d |
 | 6 | 13.12.2026 | New assistant session in a workspace without a workbench and without the pointer note. The token could not reach the repository until the user added the repository to it. Built a new workbench, cloned the repo at `201c0f2`, read this file, the vision and the audit, and checked §10 against `git log` (no disagreement). The user sent the standing rules again with the goals document; all rules were already recorded and none changed, and the document is identical to `docs/VISION.md` apart from line endings. Read the CI run for B3c (pass). Recorded the order of work in §5 before any other change and added row A9. Closed A9 (the pointer note is in the assistant's workspace again). Finished B3d (the planner is told the balance that was read, or that it is unknown; K5 fixed), which completes the code of Step 3; the full suite passes on the workbench (1776 of 1776). Started Step 1: `NOTICE` (C1). Read the CI run for B3d (pass). Wrote the C2 detail into §5 before the change |
 | 7 | 13.12.2026 | New assistant session in a workspace without a workbench and without the pointer note, for the second time. The token reached the repository at once. Built a new workbench, cloned the repo at `ac3d394`, read this file, the vision and the audit, and checked §10 against `git log` (the same commits in the same order; four subjects corrected in §10). The user sent the standing rules again with the goals document; all rules were already recorded and none changed, and the document is identical to `docs/VISION.md` apart from line endings. Recorded the order of work in §5 before any other change and added row A10. Closed A10 (the pointer note is written again, and §0 names the one line that starts a session without it). C2a: the names and the version a user sees are in `src/branding.ts`, and the messages and the banner of the runtime say AFTERZERO and `afterzero`; proposal P3 written. C2b: the packages are `afterzero` and `afterzero-cli`, the creator CLI names itself `afterzero-cli`, and the full suite passes (1811 of 1811); proposal P2 written (a child would run the upstream code); the CI run for C2a read and recorded (1795 of 1795). C3 planned in detail before the change, with the migration case by case. C3a: the forbidden command rules cover `.afterzero` and the `afterzero` process (the rename in C2 had left `pkill afterzero` unprotected); the CI run for C2b read and recorded (1811 of 1811) |
-| 8 | 13.12.2026 | New assistant session in a workspace without a workbench and without the pointer note, for the third time; the workspace is a different one from that of session 7, which explains the missing notes. The token reached the repository at once. Built a new workbench, cloned the repo at `7b44a8a`, read this file, the vision and the audit, and checked §10 against `git log` (no disagreement). The user sent the standing rules again with the goals document; all rules were already recorded and none changed, and the document is identical to `docs/VISION.md` apart from line endings. Read the CI run for C3a (pass, 1828 of 1828). Recorded the order of work in §5 before any other change and added row A11. Closed A11 (the pointer note is written in this workspace) |
+| 8 | 13.12.2026 | New assistant session in a workspace without a workbench and without the pointer note, for the third time; the workspace is a different one from that of session 7, which explains the missing notes. The token reached the repository at once. Built a new workbench, cloned the repo at `7b44a8a`, read this file, the vision and the audit, and checked §10 against `git log` (no disagreement). The user sent the standing rules again with the goals document; all rules were already recorded and none changed, and the document is identical to `docs/VISION.md` apart from line endings. Read the CI run for C3a (pass, 1828 of 1828). Recorded the order of work in §5 before any other change and added row A11. Closed A11 (the pointer note is written in this workspace). C3b planned in detail before the change: four commits, and proposal P4 (stored paths depend on the link) |

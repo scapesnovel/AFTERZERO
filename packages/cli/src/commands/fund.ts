@@ -1,10 +1,10 @@
 /**
- * automaton-cli fund <amount> [--to 0x...]
+ * afterzero-cli fund <amount> [--to 0x...]
  *
  * Transfer Conway credits using the configured Conway API key.
  */
 
-import { loadConfig } from "@conway/automaton/config.js";
+import { loadConfig } from "afterzero/config.js";
 
 const args = process.argv.slice(3);
 const amount = args[0];
@@ -12,10 +12,10 @@ const toIndex = args.indexOf("--to");
 const toAddress = toIndex >= 0 ? args[toIndex + 1] : undefined;
 
 if (!amount) {
-  console.log("Usage: automaton-cli fund <amount> [--to 0x...]");
+  console.log("Usage: afterzero-cli fund <amount> [--to 0x...]");
   console.log("Examples:");
-  console.log("  automaton-cli fund 5.00");
-  console.log("  automaton-cli fund 500 --to 0xabc...");
+  console.log("  afterzero-cli fund 5.00");
+  console.log("  afterzero-cli fund 500 --to 0xabc...");
   process.exit(1);
 }
 
@@ -41,7 +41,7 @@ const destination = toAddress || config.walletAddress;
 const payload = {
   to_address: destination,
   amount_cents: amountCents,
-  note: `fund via automaton-cli (${config.name})`,
+  note: `fund via afterzero-cli (${config.name})`,
 };
 
 const apiUrl = config.conwayApiUrl || "https://api.conway.tech";

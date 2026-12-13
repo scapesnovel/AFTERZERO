@@ -163,3 +163,98 @@ describe("branding: banner of the setup wizard", () => {
     expect(bannerVersionLine()).toContain(`v${VERSION} `);
   });
 });
+
+describe("branding: packages", () => {
+  const rootPackage = readJson("package.json");
+  const cliPackage = readJson("packages/cli/package.json");
+
+  it("names the root package afterzero and gives it one command, afterzero", () => {
+    expect(rootPackage.name).toBe(CLI_NAME);
+    expect(Object.keys(rootPackage.bin as Record<string, string>)).toEqual([CLI_NAME]);
+  });
+
+  it("names the creator CLI package and its one command afterzero-cli", () => {
+    expect(cliPackage.name).toBe(CREATOR_CLI_NAME);
+    expect(Object.keys(cliPackage.bin as Record<string, string>)).toEqual([CREATOR_CLI_NAME]);
+  });
+
+  it("makes the creator CLI depend on the root package of this workspace", () => {
+    const dependencies = cliPackage.dependencies as Record<string, string>;
+    expect(dependencies[CLI_NAME]).toBe("workspace:*");
+    expect(Object.keys(dependencies)).not.toContain("@conway/automaton");
+  });
+
+  it("describes both packages with the product name", () => {
+    expect(String(rootPackage.description).startsWith(`${PRODUCT_NAME} - `)).toBe(true);
+    expect(String(cliPackage.description).startsWith(`${PRODUCT_NAME} - `)).toBe(true);
+  });
+
+  it("points the repository and the homepage at the AFTERZERO repository", () => {
+    const repository = rootPackage.repository as { type: string; url: string };
+    expect(repository.url).toBe("https://github.com/scapesnovel/AFTERZERO.git");
+    expect(rootPackage.homepage).toBe("https://github.com/scapesnovel/AFTERZERO");
+  });
+
+  it("keeps the upstream package name out of pnpm-lock.yaml", () => {
+    expect(readText("pnpm-lock.yaml")).not.toContain("@conway/automaton");
+  });
+});
+
+describe("branding: creator CLI", () => {
+  const sourceDir = "packages/cli/src";
+
+  function sourceFiles(relativeDir: string): string[] {
+    const found: string[] = [];
+    for (const entry of fs.readdirSync(path.join(repoRoot, relativeDir), { withFileTypes: true })) {
+      const relativePath = `${relativeDir}/${entry.name}`;
+      if (entry.isDirectory()) {
+        found.push(...sourceFiles(relativePath));
+      } else if (entry.name.endsWith(".ts")) {
+        found.push(relativePath);
+      }
+    }
+    return found.sort();
+  }
+
+  const files = sourceFiles(sourceDir);
+
+  it("has an entry point and one file per command", () => {
+    expect(files).toContain(`${sourceDir}/index.ts`);
+    expect(files.filter((file) => file.startsWith(`${sourceDir}/commands/`)).length).toBeGreaterThan(0);
+  });
+
+  // The CLI cannot import src/branding.ts (the root package does not export
+  // it), so its names are spelled out in its sources and checked here.
+  for (const file of files) {
+    it(`${file} names none of the upstream product or command names`, () => {
+      expect(upstreamNamesIn(readText(file))).toEqual([]);
+    });
+  }
+
+  it("shows its own command name in the usage text", () => {
+    const usage = readText(`${sourceDir}/index.ts`);
+    expect(usage).toContain(`${PRODUCT_NAME} CLI`);
+    for (const command of ["status", "logs", "fund", "send"]) {
+      expect(usage).toContain(`  ${CREATOR_CLI_NAME} ${command}`);
+    }
+  });
+
+  it("imports the runtime by its package name, and only what the package exports", () => {
+    const exported = Object.keys(readJson("package.json").exports as Record<string, unknown>).map(
+      (subpath) => (subpath === "." ? CLI_NAME : `${CLI_NAME}/${subpath.slice(2)}`),
+    );
+    const imported = new Set<string>();
+    for (const file of files) {
+      const text = readText(file);
+      for (const match of text.matchAll(/(?:from|declare module)\s+"([^"]+)"/g)) {
+        if (match[1] === CLI_NAME || match[1].startsWith(`${CLI_NAME}/`)) {
+          imported.add(match[1]);
+        }
+      }
+    }
+    expect(imported.size).toBeGreaterThan(0);
+    for (const specifier of imported) {
+      expect(exported, `${specifier} is not an export of the root package`).toContain(specifier);
+    }
+  });
+});

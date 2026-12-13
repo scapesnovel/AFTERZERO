@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Conway Automaton CLI
+ * AFTERZERO CLI
  *
  * Creator-facing CLI for interacting with an automaton.
- * Usage: automaton-cli <command> [args]
+ * Usage: afterzero-cli <command> [args]
  */
 
 const args = process.argv.slice(2);
@@ -25,13 +25,13 @@ async function main(): Promise<void> {
       break;
     default:
       console.log(`
-Conway Automaton CLI - Creator Tools
+AFTERZERO CLI - Creator Tools
 
 Usage:
-  automaton-cli status              Show automaton status
-  automaton-cli logs [--tail N]     View automaton logs
-  automaton-cli fund <amount> [--to 0x...]  Transfer Conway credits
-  automaton-cli send <to-address> <message> Send a social message
+  afterzero-cli status              Show automaton status
+  afterzero-cli logs [--tail N]     View automaton logs
+  afterzero-cli fund <amount> [--to 0x...]  Transfer Conway credits
+  afterzero-cli send <to-address> <message> Send a social message
 `);
   }
 }

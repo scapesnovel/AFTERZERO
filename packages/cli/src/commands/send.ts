@@ -1,5 +1,5 @@
 /**
- * automaton-cli send <to-address> "message text"
+ * afterzero-cli send <to-address> "message text"
  *
  * Send a message to an automaton or address via the social relay.
  *
@@ -7,7 +7,7 @@
  * using the same canonical format as the runtime client.
  */
 
-import { loadConfig } from "@conway/automaton/config.js";
+import { loadConfig } from "afterzero/config.js";
 import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
 import { keccak256, toBytes } from "viem";
 import fs from "fs";
@@ -18,9 +18,9 @@ const toAddress = args[0];
 const messageText = args.slice(1).join(" ");
 
 if (!toAddress || !messageText) {
-  console.log("Usage: automaton-cli send <to-address> <message>");
+  console.log("Usage: afterzero-cli send <to-address> <message>");
   console.log("Examples:");
-  console.log('  automaton-cli send 0xabc...def "Hello, fellow automaton!"');
+  console.log('  afterzero-cli send 0xabc...def "Hello, fellow automaton!"');
   process.exit(1);
 }
 
@@ -33,7 +33,7 @@ const walletPath = path.join(
 
 if (!fs.existsSync(walletPath)) {
   console.log("No wallet found at ~/.automaton/wallet.json");
-  console.log("Run: automaton --init");
+  console.log("Run: afterzero --init");
   process.exit(1);
 }
 

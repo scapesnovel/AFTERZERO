@@ -1,7 +1,7 @@
 {
-  "name": "@conway/automaton",
+  "name": "afterzero",
   "version": "0.2.1",
-  "description": "Conway Automaton - Sovereign AI Agent Runtime",
+  "description": "AFTERZERO - Sovereign AI Agent Runtime",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -20,14 +20,13 @@
     }
   },
   "bin": {
-    "automaton": "dist/index.js",
-    "conway-automaton": "dist/index.js"
+    "afterzero": "dist/index.js"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Conway-Research/automaton.git"
+    "url": "https://github.com/scapesnovel/AFTERZERO.git"
   },
-  "homepage": "https://conway.tech",
+  "homepage": "https://github.com/scapesnovel/AFTERZERO",
   "keywords": [
     "autonomous-agent",
     "sovereign-ai",

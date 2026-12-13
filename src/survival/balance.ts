@@ -37,6 +37,14 @@ export function isBalanceUnknown(state: { balanceSource?: BalanceSource }): bool
 }
 
 /**
+ * True when the state carries a balance that was actually read (live or
+ * cached) and is a finite number. Everything else is "unknown".
+ */
+export function hasBalanceReading(state: BalanceReading): boolean {
+  return !isBalanceUnknown(state) && Number.isFinite(state.creditsCents);
+}
+
+/**
  * Turn a financial state into a survival tier.
  *
  * - Known balance (live or cached): the same answer as getSurvivalTier().
@@ -45,7 +53,7 @@ export function isBalanceUnknown(state: { balanceSource?: BalanceSource }): bool
  *   treated as unknown.
  */
 export function resolveSurvivalTier(state: BalanceReading): SurvivalTier {
-  if (isBalanceUnknown(state) || !Number.isFinite(state.creditsCents)) {
+  if (!hasBalanceReading(state)) {
     return UNKNOWN_BALANCE_TIER;
   }
   return getSurvivalTier(state.creditsCents);
@@ -69,7 +77,7 @@ export function unknownFinancialState(now: Date = new Date()): FinancialState {
  * The credit balance as text: the amount, or UNKNOWN_BALANCE_LABEL.
  */
 export function describeCredits(state: BalanceReading): string {
-  if (isBalanceUnknown(state) || !Number.isFinite(state.creditsCents)) {
+  if (!hasBalanceReading(state)) {
     return UNKNOWN_BALANCE_LABEL;
   }
   return formatCredits(state.creditsCents);

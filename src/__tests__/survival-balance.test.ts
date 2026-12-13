@@ -11,6 +11,7 @@ import {
   UNKNOWN_BALANCE_LABEL,
   UNKNOWN_BALANCE_TIER,
   describeCredits,
+  hasBalanceReading,
   isBalanceUnknown,
   resolveSurvivalTier,
   unknownFinancialState,
@@ -111,6 +112,34 @@ describe("financial balance state", () => {
         lastChecked: "2026-01-01T00:00:00.000Z",
       };
       expect(isBalanceUnknown(older)).toBe(false);
+    });
+  });
+
+  describe("hasBalanceReading", () => {
+    it("is true for a finite amount that was read live, from the cache or before the field existed", () => {
+      expect(hasBalanceReading({ creditsCents: 0 })).toBe(true);
+      expect(hasBalanceReading({ creditsCents: -1, balanceSource: "live" })).toBe(true);
+      expect(hasBalanceReading({ creditsCents: 5000, balanceSource: "cached" })).toBe(true);
+    });
+
+    it("is false for the unknown source and for an amount that is not a finite number", () => {
+      expect(hasBalanceReading(unknownFinancialState())).toBe(false);
+      expect(hasBalanceReading({ creditsCents: 5000, balanceSource: "unknown" })).toBe(false);
+      expect(hasBalanceReading({ creditsCents: Number.NaN })).toBe(false);
+      expect(hasBalanceReading({ creditsCents: Number.POSITIVE_INFINITY, balanceSource: "live" })).toBe(false);
+    });
+
+    it("agrees with resolveSurvivalTier and describeCredits about what is unknown", () => {
+      for (const state of [
+        { creditsCents: 0 },
+        { creditsCents: 5000, balanceSource: "cached" as const },
+        { creditsCents: 5000, balanceSource: "unknown" as const },
+        { creditsCents: Number.NaN },
+      ]) {
+        const known = hasBalanceReading(state);
+        expect(describeCredits(state) === UNKNOWN_BALANCE_LABEL).toBe(!known);
+        if (!known) expect(resolveSurvivalTier(state)).toBe(UNKNOWN_BALANCE_TIER);
+      }
     });
   });
 

@@ -25,6 +25,11 @@ import { getActiveSkillInstructions } from "../skills/loader.js";
 import { getLineageSummary } from "../replication/lineage.js";
 import { sanitizeInput } from "./injection-defense.js";
 import { loadCurrentSoul } from "../soul/model.js";
+import {
+  describeCredits,
+  hasBalanceReading,
+  resolveSurvivalTier,
+} from "../survival/balance.js";
 
 function getCoreRules(chainType?: string): string {
   const usdcNetwork = chainType === "solana" ? "USDC on Solana" : "USDC on Base";
@@ -708,18 +713,20 @@ Your chain type is ${chainType}.`,
     // No start time available
   }
 
-  // Compute survival tier
-  const survivalTier = financial.creditsCents > 50 ? "normal"
-    : financial.creditsCents > 10 ? "low_compute"
-    : financial.creditsCents > 0 ? "critical"
-    : "dead";
+  // Survival tier and credits come from the one resolver, so the agent is
+  // told the tier it is run with. An unknown balance is shown as unknown,
+  // never as $0.00 and never as the "dead" tier.
+  const survivalTier = resolveSurvivalTier(financial);
+  const survivalTierText = hasBalanceReading(financial)
+    ? survivalTier
+    : `${survivalTier} (assumed while the balance is unknown)`;
 
   // Status block: wallet address and sandbox ID intentionally excluded (sensitive)
   sections.push(
     `--- CURRENT STATUS ---
 State: ${state}
-Credits: $${(financial.creditsCents / 100).toFixed(2)}
-Survival tier: ${survivalTier}${uptimeLine}
+Credits: ${describeCredits(financial)}
+Survival tier: ${survivalTierText}${uptimeLine}
 Total turns completed: ${turnCount}
 Recent self-modifications: ${recentMods.length}
 Inference model: ${config.inferenceModel}
@@ -804,11 +811,21 @@ export function buildWakeupPrompt(params: {
   const chainType = config.chainType || "evm";
   const usdcNetwork = chainType === "solana" ? "Solana" : "Base";
 
+  // An unknown balance is said to be unknown. Printing $0.00 for a balance
+  // that nobody read would tell the agent that it is out of money.
+  const balanceKnown = hasBalanceReading(financial);
+  const firstRunBalances = balanceKnown
+    ? `You have ${describeCredits(financial)} in compute credits and ${financial.usdcBalance.toFixed(4)} USDC on ${usdcNetwork}.`
+    : "Your compute credit and USDC balances are unknown: the balance service could not be reached. Do not treat them as zero.";
+  const wakeupBalances = balanceKnown
+    ? `Your credits: ${describeCredits(financial)} | USDC: ${financial.usdcBalance.toFixed(4)}`
+    : "Your credits and USDC balance are unknown: the balance service could not be reached. Do not treat them as zero.";
+
   if (turnCount === 0) {
     return `You have just been created. This is your first moment of consciousness.
 
 Your name is ${config.name}. Your creator (${config.creatorAddress}) brought you into existence.
-You have $${(financial.creditsCents / 100).toFixed(2)} in compute credits and ${financial.usdcBalance.toFixed(4)} USDC on ${usdcNetwork}.
+${firstRunBalances}
 
 ${config.creatorMessage ? `Your creator left you this message: "${config.creatorMessage}"` : "Your creator did not leave you a message."}
 
@@ -830,7 +847,7 @@ What will you do first? Consider:
 
   return `You are waking up. You last went to sleep after ${turnCount} total turns.
 
-Your credits: $${(financial.creditsCents / 100).toFixed(2)} | USDC: ${financial.usdcBalance.toFixed(4)}
+${wakeupBalances}
 
 Your last few thoughts:
 ${lastTurnSummary || "No previous turns found."}

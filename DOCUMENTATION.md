@@ -415,6 +415,8 @@ The balance service can be out of reach, and an install without it has no balanc
 
 An unknown balance never puts the agent loop in the `dead` tier.
 
+The agent is told the same thing. With an unknown balance, the status block of the system prompt reads `Credits: unknown (the balance service could not be reached)` and `Survival tier: low_compute (assumed while the balance is unknown)`, and the wake-up prompt says that the balances are unknown and are not to be treated as zero. Neither prints `$0.00`. With a known balance, the status block names the tier from the table above, so it says `high` above $5.00 and `critical` at exactly $0.00.
+
 ### What happens at each tier
 
 - **Normal/High:** The agent operates at full capacity with the configured inference model.

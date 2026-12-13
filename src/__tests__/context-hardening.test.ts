@@ -432,7 +432,10 @@ describe("buildSystemPrompt status block", () => {
     const statusEnd = prompt.indexOf("--- END STATUS ---");
     const statusBlock = prompt.slice(statusStart, statusEnd);
 
-    expect(statusBlock).toContain("Survival tier: normal");
+    // 5000 cents is above the "high" threshold. The status block names the
+    // tier the agent loop runs with (resolveSurvivalTier), where it used to
+    // apply a rule of its own that had no "high".
+    expect(statusBlock).toContain("Survival tier: high");
   });
 
   it("computes correct survival tiers", () => {
@@ -463,7 +466,8 @@ describe("buildSystemPrompt status block", () => {
     });
     expect(prompt).toContain("Survival tier: critical");
 
-    // Dead tier (credits = 0)
+    // Exactly zero known credits is "critical", as in getSurvivalTier().
+    // "dead" is set by the heartbeat after an hour at zero, not by the prompt.
     prompt = buildSystemPrompt({
       identity,
       config,
@@ -473,7 +477,8 @@ describe("buildSystemPrompt status block", () => {
       tools: [],
       isFirstRun: false,
     });
-    expect(prompt).toContain("Survival tier: dead");
+    expect(prompt).toContain("Survival tier: critical");
+    expect(prompt).not.toContain("Survival tier: dead");
   });
 });
 

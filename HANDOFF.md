@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 13.12.2026 17:38 UTC, session 6 |
+| Last updated | 13.12.2026 18:45 UTC, session 7 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1, Step 3 (K1 and K5): all code is in (B2a to B3d) and the full suite passes on the workbench; the step is closed formally in C6. Step 1 (rename) is in progress: C1 (`NOTICE`) done, next is C2. Step 0 is finished apart from the `ci.yml` proposal (D8) and its formal close in C6 |
-| Where to continue | §5 "Work plan (sessions 2 to 6)": the first row that is not `done` |
+| Where to continue | §5 "Work plan (sessions 2 to 7)": the first row that is not `done` |
 
 ---
 
@@ -147,7 +147,7 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 | 9 | Snapshot/restore for temporary environments | Not started |
 | 10 | Docs and tests update | Ongoing |
 
-### Work plan (sessions 2 to 6)
+### Work plan (sessions 2 to 7)
 
 Each row is one small change, or a few commits where noted. Every commit is pushed as soon as it
 is made, and it updates the Status column of its row. Status values: `todo`, `in progress`, `done`.
@@ -269,6 +269,50 @@ The order of work for this session:
 
 This note is pushed before any other change of the session (rule 2).
 
+**Session 7 (13.12.2026): the order of work is unchanged, and one row is added.** Session 6
+ended after pushing the C2 detail (`ac3d394`). Session 7 is a new assistant session in a
+workspace that, once more, held neither a workbench nor the pointer note (see below). It built a
+workbench, cloned the repo at `ac3d394`, read this file, `docs/VISION.md` and
+`docs/PHASE1_AUDIT.md`, and set up the toolchain with `scripts/colab/setup.sh`. `git log` and
+§10 name the same 25 commits in the same order. One detail differed: the subjects of the last
+four commits of session 6 end with their plan ID in brackets (for example `… [skip ci] (C2)`),
+and §10 showed them without it. The four rows in §10 now show the subjects as they are in the
+repository. From this session on a subject carries no such ending again; §10 is what links a
+commit to its plan row.
+
+The user opened the session with the same message as in sessions 5 and 6: the standing rules
+(push straight to `main`, plan first, push every small change, professional standard, stick to
+the goals), the goals document attached, and the request that the rules and the goals be written
+down so that the prompt does not have to be sent again. All of them already are: §1 (rules 2, 3,
+5 and 7), §6 (R10 to R12) and `docs/VISION.md`. No rule is changed. The token's permissions were
+listed again as Actions, Contents and Pull requests (read and write). "Workflows" is not among
+them, so D8 stays open and no workflow file is touched.
+
+The attachment, with its Windows line endings removed, is byte-identical to `docs/VISION.md`
+(28691 bytes, sha256 `b67b9f7609a7455904ebd5475feb6a1b5ce116c51292de32ab2c33ab4bcc3909`), as it
+was in sessions 3, 4 and 6.
+
+What was, and what was not, as this file describes it:
+- **The pointer note was missing again.** The workspace had no
+  `/workspace/AFTERZERO/START_HERE.md`; both of its Knowledge folders were empty, a search for
+  "AFTERZERO" found nothing and the trash was empty. Its list of machines, which also shows
+  destroyed ones, held no machine from before this session. So neither the note nor the
+  workbench of session 6 has left a trace here. That is how it would look if the sessions ran
+  in different workspaces; whether that is so cannot be seen from inside a session. This is
+  the second time: the note of A8 was gone in session 6, and the note of A9 is gone in session 7.
+  The conclusion is that a note in the assistant's workspace cannot be relied on. The one place
+  that has held from every session to the next is this repository. Row A10 deals with it.
+- **There was no workbench.** A new one was built (§7, Gotchas).
+- **The token reached the repository at the first try.** GitHub reports admin and push access.
+
+The order of work for this session:
+1. A10: the pointer note, and what to do when it is missing.
+2. C2 to C5 (rename to AFTERZERO). The C2 detail is below; the detail of each later row is
+   written here and pushed before its change.
+3. C6: the full suite, and the formal close of Steps 0, 1 and 3. Then the plan for Step 2.
+
+This note is pushed before any other change of the session (rule 2).
+
 | ID | Plan step | Change | Status |
 |---|---|---|---|
 | A1 | 0 | Record the new workflow (direct pushes, plan first, small commits), correct the repo facts from session 1, and write this plan | done |
@@ -280,6 +324,7 @@ This note is pushed before any other change of the session (rule 2).
 | A7 | 0 | K4: make the `test:security` and `test:financial` scripts in `package.json` work. vitest has no `--grep` option; its test-name filter is `-t`. Check that each script runs a subset and that the subset passes. No workflow file is changed | done. `test:security` runs 122 tests in 16 files and `test:financial` 37 tests in 8 files; all pass |
 | A8 | 0 | Make the handoff reachable for a new assistant session without a prompt from the user. A short pointer note in the assistant's workspace (Zo Knowledge, outside this repo) names the repo, the GitHub connection and the workbench, and tells a new session to read this file first. §0 and §2 describe it. No code is changed. **Result:** the note is `/workspace/AFTERZERO/START_HERE.md`, written on 13.12.2026 and found by a workspace search for "AFTERZERO". It is not loaded into new sessions automatically: attaching it to the assistant's standing instructions changes the assistant's configuration and is left for the user to decide | done |
 | A9 | 0 | Write the pointer note again. Session 6 found no note in the assistant's workspace (see the session 6 note above), so the result of A8 did not hold in the workspace the user works in. The note goes to the same path, `/workspace/AFTERZERO/START_HERE.md`, with the content that §0 and §2 describe: the repository, the GitHub connection, the workbench and how to rebuild it, the standing rules in short form, and "read `HANDOFF.md` first". No code is changed. **Result:** written on 13.12.2026 at that path. A workspace search for "AFTERZERO" finds it. The stopgap note that this session had left in the same folder before it could read the repository became this note, so the folder holds one file. As in A8, the note is not loaded into new sessions automatically: a new session finds it when it searches the workspace, which the assistant is told to do before it starts work. Attaching the note to the assistant's standing instructions would make that certain; it changes the assistant's configuration and is offered to the user again | done |
+| A10 | 0 | Write the pointer note a third time, and stop depending on it. Session 7 found the note of A9 missing (see the session 7 note above). The note goes to the same path, `/workspace/AFTERZERO/START_HERE.md`, with the same content. Two things are added, because a note that has been lost twice is not enough: §0 tells the user the one line that starts a session when the assistant does not know the project, and this row records which workspace the note is in, so that the next session can tell whether it runs in the same one. No code is changed | todo |
 | B1 | 3 | K1: record the exact failure path and the chosen design in §7 before touching code | done. §7, "K1 as read from the code and measured" and "K1 design" |
 | B2 | 3 | K1: make "balance unknown" an explicit state. `getFinancialState()` stops returning the `-1` sentinel, and an unknown balance can never resolve to the `dead` tier. Unit tests included. Two commits: B2a (type and `src/survival/balance.ts`), B2b (`agent/loop.ts`) | done. With a failing balance fetch and no cache the loop now asks the router for `low_compute`, calls the model once and records one turn (before: tier `dead`, 0 model calls, 11 empty turns) |
 | B3 | 3 | K1: apply the same rule wherever else the balance is read (`heartbeat/tick-context.ts`, `heartbeat/tasks.ts`, `survival/monitor.ts`, `survival/funding.ts`, the start-up top-up in `index.ts`, `orchestration/planner-context.ts`, the status block and the wake-up prompt), each with a regression test. Four commits: B3a to B3d (see the plan detail above) | done. B3a done (the status block and the wake-up prompt). B3b done (the heartbeat: with the balance service down for three hours and 25 USDC in the wallet, no `dead` state, no distress record, no top-up and no balance metric). B3c done (the funding notices, the resource monitor and the top-up at start-up: with the balance service down and 25 USDC in the wallet nothing is bought at start-up, no notice says "$0.00 remaining", and the monitor reports no tier change). B3d done (the planner: on the orchestrator's plan and replan path with a cached balance of 10 000 cents the planner is told "10000 cents credits" and `comfortable`, where it was told "0 cents credits" and `critical`; with no balance read yet it is told that the balance and the tier are unknown). Full suite after B3d on the workbench: 1776 of 1776 tests pass in 70 files |
@@ -415,10 +460,14 @@ Left as it is in C2, with the reason:
   without a call and starts again on the next one. In session 6 the workspace had no machine, so
   one was built again: the same kind (Node 22.24.0 from the `node:22-bookworm` image, 1 CPU
   reported, 4 GB of memory, 120 seconds per command), stopping after 10 minutes without a call.
+  In session 7 the workspace again had no machine, and one was built the same way (Node 22.24.0
+  from the `node:22-bookworm` image, 2 vCPUs allocated and 1 CPU reported, 4 GB of memory, 120
+  seconds per command), stopping after 15 minutes without a call.
   Long runs are started in the background and polled; a stop kills them, and the disk is kept.
 - The GitHub token is a fine-grained one: it reaches only the repositories selected in its
   settings on GitHub, and it has an end date. In session 6 it signed in but was refused for this
-  repository (HTTP 403) until the user added the repository to it. GitHub reports that it
+  repository (HTTP 403) until the user added the repository to it. In session 7 it reached the
+  repository at the first try. GitHub reports that it
   expires on 12.01.2027; from then on clone and push fail until the user renews it. When GitHub
   answers 403 or 404 for this repository, these are the first two things to check.
 - `pnpm typecheck` does not cover the tests: `tsconfig.json` excludes `src/__tests__`, and vitest
@@ -778,10 +827,11 @@ log. Since A5 the durations are far below the limits.
 | 13.12.2026 | B3c | `fix(survival): buy nothing and name no amount on a balance that could not be read` | Typecheck pass (source, and the new test file separately). The eight test files that reach the changed modules or `balance.ts`: 144 of 144 pass (`survival-unknown-balance` 31, `funding` 3, `survival-balance` 20, `heartbeat-balance` 19, `heartbeat` 19, `heartbeat-scheduler` 20, `system-prompt-balance` 12, `low-compute` 20). With the old `funding.ts` and `monitor.ts` put back, 12 of the 31 new tests fail (two of them only because the old record carried no `balanceSource`). With `.catch(() => 0)` put back into the start-up top-up, the test "buys nothing when the balance cannot be read, even with USDC in the wallet" fails. The full suite was not run on the workbench; CI runs it. The same commit records CI run `49132485848` on `5143d6e` (B3b): success, 1727 of 1727 tests on both Node versions |
 | 13.12.2026 | B3d | `docs(handoff): record the B3d finding (K5) and the changed design [skip ci]` | Docs only. The measurements come from a scratch test that was run once and not committed |
 | 13.12.2026 | — | `docs(handoff): record session 6 pickup, the CI result for B3c and row A9 [skip ci]` | Docs only. Records CI run `49133528571` on `76886bd` (B3c): success, 1758 of 1758 tests on both Node versions |
-| 13.12.2026 | A9 | `docs(handoff): record that the pointer note is written again [skip ci]` | Docs only. The note itself is in the assistant's workspace, not in this repo |
-| 13.12.2026 | B3d | `fix(planner): tell the planner the balance that was read, or that it is unknown` | Typecheck pass (source, and the new test file separately; see the note on `orchestrator.test.ts` in §7, Gotchas). The 18 test files that reach the planner, the orchestrator or `balance.ts`: 398 of 398 pass (all 12 files in `src/__tests__/orchestration`, `planner-context` 14 and `orchestrator` 30 among them; `integration/plan-execute-flow` 14; `agent/orchestrator-harness` 4; `survival-unknown-balance` 31; `heartbeat-balance` 19; `survival-balance` 20; `system-prompt-balance` 12). With the three old source files put back, 14 of the 18 new tests fail, as expected (11 of 14 in `planner-context`, 3 of 4 in `orchestrator`). Full suite on the workbench with this change, 17:29 UTC: typecheck pass, build pass, 1776 of 1776 tests pass in 70 files. `pnpm run test:financial`: 140 of 140 selected tests pass in 14 files |
-| 13.12.2026 | C1 | `docs(notice): add NOTICE crediting Conway Research [skip ci]` | No code. `LICENSE` has no difference to the upstream file (`git diff` is empty) |
-| 13.12.2026 | C2 | `docs(handoff): record the CI result for B3d and the C2 plan in detail [skip ci]` | Docs only. Records CI run `49141111968` on `99881fa` (B3d): success, 1776 of 1776 tests on both Node versions. The C2 detail is written before the change (rule 2) |
+| 13.12.2026 | A9 | `docs(handoff): record that the pointer note is written again [skip ci] (A9)` | Docs only. The note itself is in the assistant's workspace, not in this repo |
+| 13.12.2026 | B3d | `fix(planner): tell the planner the balance that was read, or that it is unknown (B3d)` | Typecheck pass (source, and the new test file separately; see the note on `orchestrator.test.ts` in §7, Gotchas). The 18 test files that reach the planner, the orchestrator or `balance.ts`: 398 of 398 pass (all 12 files in `src/__tests__/orchestration`, `planner-context` 14 and `orchestrator` 30 among them; `integration/plan-execute-flow` 14; `agent/orchestrator-harness` 4; `survival-unknown-balance` 31; `heartbeat-balance` 19; `survival-balance` 20; `system-prompt-balance` 12). With the three old source files put back, 14 of the 18 new tests fail, as expected (11 of 14 in `planner-context`, 3 of 4 in `orchestrator`). Full suite on the workbench with this change, 17:29 UTC: typecheck pass, build pass, 1776 of 1776 tests pass in 70 files. `pnpm run test:financial`: 140 of 140 selected tests pass in 14 files |
+| 13.12.2026 | C1 | `docs(notice): add NOTICE crediting Conway Research [skip ci] (C1)` | No code. `LICENSE` has no difference to the upstream file (`git diff` is empty) |
+| 13.12.2026 | C2 | `docs(handoff): record the CI result for B3d and the C2 plan in detail [skip ci] (C2)` | Docs only. Records CI run `49141111968` on `99881fa` (B3d): success, 1776 of 1776 tests on both Node versions. The C2 detail is written before the change (rule 2) |
+| 13.12.2026 | — | `docs(handoff): record session 7 pickup, the corrected commit subjects and row A10 [skip ci]` | Docs only. `git log` and this table name the same 25 commits in the same order; four subjects in this table corrected to match the repository |
 
 ### Session 1 delta log (historical)
 
@@ -808,3 +858,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 4 | 13.12.2026 | New assistant session on a new workbench. Cloned the repo at `a32d353`, read this file and checked it against `git log` (no disagreement). Checked that the goals document the user attached is identical to `docs/VISION.md` apart from line endings. Plan unchanged; recorded the order of work in §5 before any other change. Closed A5 (full suite: 1673 of 1673 pass), A6 (CI read after the K2 fix; K4 found; proposal P1 written, D8 opened) and A7 (the two test scripts repaired; CI green on it). B1: read every place that uses the balance, measured the K1 failure and recorded the design in §7. B2a, B2b and B3a followed (the unknown-balance state, the agent loop and the prompts), and the session ended after B3a was pushed (completed from `git log` in session 5) |
 | 5 | 13.12.2026 | New assistant session on a new workbench. Cloned the repo at `13593bd`, read this file, the vision and the audit, and checked §10 against `git log` (no disagreement). The user sent the standing rules again; all were already recorded and none changed. Read the CI runs for B2a, B2b and B3a (all pass). Recorded the order of work in §5 before any other change and added row A8. Closed A8 (pointer note in the assistant's workspace). Closed B3b (the heartbeat decides nothing on an unknown balance). Read the CI run for B3b (pass). Closed B3c (the funding notices, the resource monitor and the start-up top-up buy nothing and name no amount on an unknown balance). Before B3d: measured what the planner is told, found K5 (in the orchestrator the planner is always told 0 credits), and rewrote the B3d design in §7 before any code. Work continues at B3d |
 | 6 | 13.12.2026 | New assistant session in a workspace without a workbench and without the pointer note. The token could not reach the repository until the user added the repository to it. Built a new workbench, cloned the repo at `201c0f2`, read this file, the vision and the audit, and checked §10 against `git log` (no disagreement). The user sent the standing rules again with the goals document; all rules were already recorded and none changed, and the document is identical to `docs/VISION.md` apart from line endings. Read the CI run for B3c (pass). Recorded the order of work in §5 before any other change and added row A9. Closed A9 (the pointer note is in the assistant's workspace again). Finished B3d (the planner is told the balance that was read, or that it is unknown; K5 fixed), which completes the code of Step 3; the full suite passes on the workbench (1776 of 1776). Started Step 1: `NOTICE` (C1). Read the CI run for B3d (pass). Wrote the C2 detail into §5 before the change |
+| 7 | 13.12.2026 | New assistant session in a workspace without a workbench and without the pointer note, for the second time. The token reached the repository at once. Built a new workbench, cloned the repo at `ac3d394`, read this file, the vision and the audit, and checked §10 against `git log` (the same commits in the same order; four subjects corrected in §10). The user sent the standing rules again with the goals document; all rules were already recorded and none changed, and the document is identical to `docs/VISION.md` apart from line endings. Recorded the order of work in §5 before any other change and added row A10 |

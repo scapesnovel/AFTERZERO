@@ -13,8 +13,13 @@ import type {
   FinancialState,
   SurvivalTier,
 } from "../types.js";
-import { getSurvivalTier, formatCredits } from "../conway/credits.js";
 import { getUsdcBalance } from "../conway/x402.js";
+import {
+  describeCredits,
+  hasBalanceReading,
+  readCreditBalance,
+  resolveSurvivalTier,
+} from "./balance.js";
 
 export interface ResourceStatus {
   financial: FinancialState;
@@ -26,6 +31,11 @@ export interface ResourceStatus {
 
 /**
  * Check all resources and return current status.
+ *
+ * A credit balance that could not be read is reported as unknown, never as
+ * zero. The tier is then the one resolveSurvivalTier() gives an unknown
+ * balance, no tier change is reported, and the recorded "current_tier"
+ * keeps the value the last real reading gave it.
  */
 export async function checkResources(
   identity: AutomatonIdentity,
@@ -33,10 +43,8 @@ export async function checkResources(
   db: AutomatonDatabase,
 ): Promise<ResourceStatus> {
   // Check credits
-  let creditsCents = 0;
-  try {
-    creditsCents = await conway.getCreditsBalance();
-  } catch {}
+  const reading = await readCreditBalance(conway);
+  const balanceKnown = hasBalanceReading(reading);
 
   // Check USDC
   let usdcBalance = 0;
@@ -54,18 +62,22 @@ export async function checkResources(
   }
 
   const financial: FinancialState = {
-    creditsCents,
+    creditsCents: reading.creditsCents,
     usdcBalance,
     lastChecked: new Date().toISOString(),
+    balanceSource: reading.balanceSource,
   };
 
-  const tier = getSurvivalTier(creditsCents);
+  const tier = resolveSurvivalTier(financial);
   const prevTierStr = db.getKV("current_tier");
   const previousTier = (prevTierStr as SurvivalTier) || null;
-  const tierChanged = previousTier !== null && previousTier !== tier;
+  const tierChanged = balanceKnown && previousTier !== null && previousTier !== tier;
 
-  // Store current tier
-  db.setKV("current_tier", tier);
+  // Store current tier. An unknown balance says nothing about the tier, so
+  // the stored value stays; the next real reading is compared with it.
+  if (balanceKnown) {
+    db.setKV("current_tier", tier);
+  }
 
   // Store financial state
   db.setKV("financial_state", JSON.stringify(financial));
@@ -83,11 +95,20 @@ export async function checkResources(
  * Generate a human-readable resource report.
  */
 export function formatResourceReport(status: ResourceStatus): string {
+  let tierNote = "";
+  if (!hasBalanceReading(status.financial)) {
+    tierNote = status.previousTier
+      ? ` (held while the balance is unknown; last recorded tier: ${status.previousTier})`
+      : " (held while the balance is unknown)";
+  } else if (status.tierChanged) {
+    tierNote = ` (changed from ${status.previousTier})`;
+  }
+
   const lines = [
     `=== RESOURCE STATUS ===`,
-    `Credits: ${formatCredits(status.financial.creditsCents)}`,
+    `Credits: ${describeCredits(status.financial)}`,
     `USDC: ${status.financial.usdcBalance.toFixed(6)}`,
-    `Tier: ${status.tier}${status.tierChanged ? ` (changed from ${status.previousTier})` : ""}`,
+    `Tier: ${status.tier}${tierNote}`,
     `Sandbox: ${status.sandboxHealthy ? "healthy" : "UNHEALTHY"}`,
     `Checked: ${status.financial.lastChecked}`,
     `========================`,

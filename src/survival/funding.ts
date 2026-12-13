@@ -13,6 +13,11 @@ import type {
   SurvivalTier,
 } from "../types.js";
 import { formatCredits } from "../conway/credits.js";
+import {
+  UNKNOWN_BALANCE_LABEL,
+  hasBalanceReading,
+  readCreditBalance,
+} from "./balance.js";
 
 export interface FundingAttempt {
   strategy: string;
@@ -24,6 +29,10 @@ export interface FundingAttempt {
 /**
  * Execute funding strategies based on current survival tier.
  * Strategies escalate as the situation gets more desperate.
+ *
+ * The tier comes from the caller. The balance is read here only for the
+ * wording of the notices; when it cannot be read, the notice says so and
+ * names no amount, because a failed read is not "$0.00 remaining".
  */
 export async function executeFundingStrategies(
   tier: SurvivalTier,
@@ -33,7 +42,11 @@ export async function executeFundingStrategies(
   conway: ConwayClient,
 ): Promise<FundingAttempt[]> {
   const attempts: FundingAttempt[] = [];
-  const creditsCents = await conway.getCreditsBalance().catch(() => 0);
+  const reading = await readCreditBalance(conway);
+  const balanceKnown = hasBalanceReading(reading);
+  const remaining = balanceKnown
+    ? `${formatCredits(reading.creditsCents)} remaining`
+    : `balance ${UNKNOWN_BALANCE_LABEL}`;
 
   // Check how recently we last begged for this specific tier (don't spam).
   // Each tier has its own cooldown key so that e.g. dead-tier begs (2h)
@@ -45,7 +58,7 @@ export async function executeFundingStrategies(
 
   if (tier === "low_compute" && hoursSinceLastBeg > 24) {
     // Record low-compute notice locally.
-    const msg = `Low compute: ${formatCredits(creditsCents)} remaining. Consider credit top-up for ${identity.address}.`;
+    const msg = `Low compute: ${remaining}. Consider credit top-up for ${identity.address}.`;
     db.setKV("funding_notice_low", msg);
     db.setKV(tierKey, new Date().toISOString());
 
@@ -58,7 +71,7 @@ export async function executeFundingStrategies(
   }
 
   if (tier === "critical" && hoursSinceLastBeg > 6) {
-    const msg = `Critical compute: ${formatCredits(creditsCents)} remaining. Top up via credit transfer API to ${identity.address}.`;
+    const msg = `Critical compute: ${remaining}. Top up via credit transfer API to ${identity.address}.`;
     db.setKV("funding_notice_critical", msg);
     db.setKV(tierKey, new Date().toISOString());
 
@@ -71,7 +84,9 @@ export async function executeFundingStrategies(
   }
 
   if (tier === "dead" && hoursSinceLastBeg > 2) {
-    const plea = `Dead tier reached. ${config.name} has ${formatCredits(creditsCents)} remaining after ${db.getTurnCount()} turns. Top-up required at ${identity.address}.`;
+    const plea = balanceKnown
+      ? `Dead tier reached. ${config.name} has ${remaining} after ${db.getTurnCount()} turns. Top-up required at ${identity.address}.`
+      : `Dead tier reached after ${db.getTurnCount()} turns. The balance of ${config.name} is ${UNKNOWN_BALANCE_LABEL}. Top-up required at ${identity.address}.`;
     db.setKV("funding_notice_dead", plea);
     db.setKV(tierKey, new Date().toISOString());
 

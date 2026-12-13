@@ -9,7 +9,12 @@
  * decided on a balance that nobody read.
  */
 
-import type { BalanceSource, FinancialState, SurvivalTier } from "../types.js";
+import type {
+  BalanceSource,
+  ConwayClient,
+  FinancialState,
+  SurvivalTier,
+} from "../types.js";
 import { formatCredits, getSurvivalTier } from "../conway/credits.js";
 
 /**
@@ -27,6 +32,12 @@ export const UNKNOWN_BALANCE_LABEL =
 
 /** The part of a financial state that decides the tier. */
 export type BalanceReading = Pick<FinancialState, "creditsCents" | "balanceSource">;
+
+/** A credit balance together with where it came from. */
+export interface CreditReading {
+  creditsCents: number;
+  balanceSource: BalanceSource;
+}
 
 /**
  * True when the balance could not be read and nothing was cached.
@@ -71,6 +82,27 @@ export function unknownFinancialState(now: Date = new Date()): FinancialState {
     lastChecked: now.toISOString(),
     balanceSource: "unknown",
   };
+}
+
+/**
+ * Read the credit balance once, without a cache.
+ *
+ * A call that fails, or a reply that is not a finite number, gives an
+ * unknown reading. It never gives 0: code that acts on a low balance must
+ * first see that there is a reading at all.
+ */
+export async function readCreditBalance(
+  conway: Pick<ConwayClient, "getCreditsBalance">,
+): Promise<CreditReading> {
+  try {
+    const creditsCents = await conway.getCreditsBalance();
+    if (Number.isFinite(creditsCents)) {
+      return { creditsCents, balanceSource: "live" };
+    }
+  } catch {
+    // Nothing was read. The caller decides what to say about it.
+  }
+  return { creditsCents: 0, balanceSource: "unknown" };
 }
 
 /**

@@ -33,7 +33,7 @@ import type { AutomatonIdentity, AgentState, Skill, SocialClientInterface } from
 import { DEFAULT_TREASURY_POLICY } from "./types.js";
 import { createLogger, setGlobalLogLevel, StructuredLogger } from "./observability/logger.js";
 import { prettySink } from "./observability/pretty-sink.js";
-import { bootstrapTopup } from "./conway/topup.js";
+import { runStartupTopup } from "./survival/startup-topup.js";
 import { randomUUID } from "crypto";
 import { keccak256, toHex } from "viem";
 
@@ -346,16 +346,21 @@ async function run(): Promise<void> {
     try {
       await Promise.race([
         (async () => {
-          const creditsCents = await conway.getCreditsBalance().catch(() => 0);
-          const topupResult = await bootstrapTopup({
+          // A balance that could not be read is not zero credits: nothing
+          // is bought on it (see src/survival/startup-topup.ts).
+          const outcome = await runStartupTopup({
+            conway,
             apiUrl: config.conwayApiUrl,
             account,
-            creditsCents,
             chainType: resolvedChainType,
           });
-          if (topupResult?.success) {
+          if (outcome.status === "skipped_balance_unknown") {
+            logger.warn(
+              `[${new Date().toISOString()}] Bootstrap topup skipped: the credit balance could not be read.`,
+            );
+          } else if (outcome.result?.success) {
             logger.info(
-              `[${new Date().toISOString()}] Bootstrap topup: +$${topupResult.amountUsd} credits from USDC`,
+              `[${new Date().toISOString()}] Bootstrap topup: +$${outcome.result.amountUsd} credits from USDC`,
             );
           }
         })(),

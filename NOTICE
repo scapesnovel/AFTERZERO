@@ -1,0 +1,43 @@
+AFTERZERO
+https://github.com/scapesnovel/AFTERZERO
+
+AFTERZERO is a fork of Conway Automaton by Conway Research.
+
+
+Original work
+-------------
+
+  Name:     Conway Automaton (npm package "@conway/automaton")
+  Author:   Conway Research
+  Source:   https://github.com/Conway-Research/automaton
+  Version:  0.2.1, the version this fork started from
+  License:  MIT, Copyright (c) 2026 Conway
+
+  The license text of the original work is in the file LICENSE. That file is
+  kept unchanged, and it must stay with every copy of this software.
+
+
+Changes in this fork
+--------------------
+
+  Copyright (c) 2026 the AFTERZERO authors.
+
+  The changes are released under the same MIT license. What was changed, and
+  why, is recorded in the git history of this repository and in HANDOFF.md
+  (sections 8 and 10).
+
+
+No affiliation
+--------------
+
+  AFTERZERO is an independent project. It is not affiliated with, sponsored by
+  or endorsed by Conway Research. The names "Conway" and "Automaton" belong to
+  the original project and are used here only to say where this work comes
+  from.
+
+
+Third-party software
+--------------------
+
+  The packages listed in package.json and pnpm-lock.yaml are the work of their
+  authors and stay under their own licenses.

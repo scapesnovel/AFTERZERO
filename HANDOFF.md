@@ -10,9 +10,9 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 13.12.2026 17:32 UTC, session 6 |
+| Last updated | 13.12.2026 17:33 UTC, session 6 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1, Step 3 (K1 and K5): all code is in (B2a to B3d) and the full suite passes on the workbench; the step is closed formally in C6. Next is Step 1 (rename, C1–C6). Step 0 is finished apart from the `ci.yml` proposal (D8) and its formal close in C6 |
+| Current phase / step | Phase 1, Step 3 (K1 and K5): all code is in (B2a to B3d) and the full suite passes on the workbench; the step is closed formally in C6. Step 1 (rename) is in progress: C1 (`NOTICE`) done, next is C2. Step 0 is finished apart from the `ci.yml` proposal (D8) and its formal close in C6 |
 | Where to continue | §5 "Work plan (sessions 2 to 6)": the first row that is not `done` |
 
 ---
@@ -136,7 +136,7 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 | # | Step | Status |
 |---|---|---|
 | 0 | Test bench, handoff, delivery layout, baseline test run | Bench and handoff in the repo. Baseline recorded (A2). Two problems were found in it: K3 (fixed, A4) and K2 (fixed, A5). The full suite now completes and passes on the workbench and in CI (A6). The test scripts are repaired (K4, A7). Open: the `ci.yml` proposal P1, which waits for the user (D8) |
-| 1 | Fork setup: rename to AFTERZERO, `NOTICE`, README | Planned for this session (C1–C5), after Step 3 |
+| 1 | Fork setup: rename to AFTERZERO, `NOTICE`, README | In progress (C1–C5). `NOTICE` done (C1) |
 | 2 | Conway-optional bootstrap (`backend: local \| conway`) | Not started (depends on D3 and D4) |
 | 3 | Fix the dead-state sentinel bug (§7, K1) | Code complete (B1–B3, with K5 fixed in B3d). The full suite passes on the workbench ("Test status"). Closed formally in C6 |
 | 4 | Ledger v1 (double-entry, entities, runway) | Not started |
@@ -283,7 +283,7 @@ This note is pushed before any other change of the session (rule 2).
 | B1 | 3 | K1: record the exact failure path and the chosen design in §7 before touching code | done. §7, "K1 as read from the code and measured" and "K1 design" |
 | B2 | 3 | K1: make "balance unknown" an explicit state. `getFinancialState()` stops returning the `-1` sentinel, and an unknown balance can never resolve to the `dead` tier. Unit tests included. Two commits: B2a (type and `src/survival/balance.ts`), B2b (`agent/loop.ts`) | done. With a failing balance fetch and no cache the loop now asks the router for `low_compute`, calls the model once and records one turn (before: tier `dead`, 0 model calls, 11 empty turns) |
 | B3 | 3 | K1: apply the same rule wherever else the balance is read (`heartbeat/tick-context.ts`, `heartbeat/tasks.ts`, `survival/monitor.ts`, `survival/funding.ts`, the start-up top-up in `index.ts`, `orchestration/planner-context.ts`, the status block and the wake-up prompt), each with a regression test. Four commits: B3a to B3d (see the plan detail above) | done. B3a done (the status block and the wake-up prompt). B3b done (the heartbeat: with the balance service down for three hours and 25 USDC in the wallet, no `dead` state, no distress record, no top-up and no balance metric). B3c done (the funding notices, the resource monitor and the top-up at start-up: with the balance service down and 25 USDC in the wallet nothing is bought at start-up, no notice says "$0.00 remaining", and the monitor reports no tier change). B3d done (the planner: on the orchestrator's plan and replan path with a cached balance of 10 000 cents the planner is told "10000 cents credits" and `comfortable`, where it was told "0 cents credits" and `critical`; with no balance read yet it is told that the balance and the tier are unknown). Full suite after B3d on the workbench: 1776 of 1776 tests pass in 70 files |
-| C1 | 1 | `NOTICE` file crediting Conway Research; `LICENSE` unchanged | todo |
+| C1 | 1 | `NOTICE` file crediting Conway Research; `LICENSE` unchanged | done. `NOTICE` names the original work (Conway Automaton, Conway Research, its repository, version 0.2.1, MIT), says that `LICENSE` stays unchanged, puts the changes of this fork under the same license, and says that the fork is not affiliated with Conway Research. The copyright line for the changes reads "the AFTERZERO authors"; the user can put a name there (§9) |
 | C2 | 1 | Package and CLI renamed to `afterzero` (`package.json`, `packages/cli`, `--help` and `--version` output) | todo |
 | C3 | 1 | Config directory `~/.afterzero/`, with a one-time automatic migration from `~/.automaton/` | todo |
 | C4 | 1 | Environment prefix `AFTERZERO_`; the old `AUTOMATON_` names keep working as fallbacks | todo |
@@ -690,6 +690,7 @@ log. Since A5 the durations are far below the limits.
 | `scripts/debug/README.md` | Rules for diagnostic scripts | Delta 001 |
 | `.deltas/` | Delta manifests 001–003. History only | Deltas 001–003 |
 | `.gitignore` | Added `colab-reports/`, `__pycache__/` | Delta 001 |
+| `NOTICE` | Credit to the original work (Conway Automaton by Conway Research, MIT) and the terms of the changes in this fork. `LICENSE` is the upstream file, unchanged | Session 6, C1 |
 | `src/memory/bounded-token-count.ts` | Token counting with a cost proportional to the text length (K2) | Session 3, A5 |
 | `src/__tests__/memory/bounded-token-count.test.ts` | Its tests (30) | Session 3, A5 |
 | `src/survival/balance.ts` | The unknown-balance state and the one function that turns a financial state into a tier (K1) | Session 4, B2a; `readCreditBalance()` added in B3c |
@@ -706,7 +707,7 @@ log. Since A5 the durations are far below the limits.
 
 **Assistant**
 1. Work through the plan in §5 in order, starting at the first row that is not `done`
-   (C1–C6, the rename to AFTERZERO). Its scope is under the plan table in §5.
+   (C2–C6, the rename to AFTERZERO). Its scope is under the plan table in §5.
 2. When the plan is complete, write the plan for Step 2 here before starting it.
 
 **User**
@@ -716,6 +717,8 @@ log. Since A5 the durations are far below the limits.
 3. D8, when convenient: agree to proposal P1 (§7), and either give the token GitHub's
    "Workflows" permission or make the edit to `ci.yml` by hand. Until then CI still reports a
    timeout as a pass, and its results are read by hand.
+4. When convenient: say which name the copyright line in `NOTICE` should carry for the changes
+   of this fork. It reads "the AFTERZERO authors" until then.
 
 ---
 
@@ -748,6 +751,7 @@ log. Since A5 the durations are far below the limits.
 | 13.12.2026 | — | `docs(handoff): record session 6 pickup, the CI result for B3c and row A9 [skip ci]` | Docs only. Records CI run `49133528571` on `76886bd` (B3c): success, 1758 of 1758 tests on both Node versions |
 | 13.12.2026 | A9 | `docs(handoff): record that the pointer note is written again [skip ci]` | Docs only. The note itself is in the assistant's workspace, not in this repo |
 | 13.12.2026 | B3d | `fix(planner): tell the planner the balance that was read, or that it is unknown` | Typecheck pass (source, and the new test file separately; see the note on `orchestrator.test.ts` in §7, Gotchas). The 18 test files that reach the planner, the orchestrator or `balance.ts`: 398 of 398 pass (all 12 files in `src/__tests__/orchestration`, `planner-context` 14 and `orchestrator` 30 among them; `integration/plan-execute-flow` 14; `agent/orchestrator-harness` 4; `survival-unknown-balance` 31; `heartbeat-balance` 19; `survival-balance` 20; `system-prompt-balance` 12). With the three old source files put back, 14 of the 18 new tests fail, as expected (11 of 14 in `planner-context`, 3 of 4 in `orchestrator`). Full suite on the workbench with this change, 17:29 UTC: typecheck pass, build pass, 1776 of 1776 tests pass in 70 files. `pnpm run test:financial`: 140 of 140 selected tests pass in 14 files |
+| 13.12.2026 | C1 | `docs(notice): add NOTICE crediting Conway Research [skip ci]` | No code. `LICENSE` has no difference to the upstream file (`git diff` is empty) |
 
 ### Session 1 delta log (historical)
 
@@ -773,4 +777,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 3 | 13.12.2026 | Picked up from the repo and this file. Checked that the goals document the user re-sent is identical to `docs/VISION.md` apart from line endings. Ran the baseline again (A2). Measured the cause of K2 (A3). Found K3. Added A4–A6 to the plan. Fixed K3 (A4) and pushed the K2 fix with its tests (A5); the full-suite run for A5 was still open when the session ended |
 | 4 | 13.12.2026 | New assistant session on a new workbench. Cloned the repo at `a32d353`, read this file and checked it against `git log` (no disagreement). Checked that the goals document the user attached is identical to `docs/VISION.md` apart from line endings. Plan unchanged; recorded the order of work in §5 before any other change. Closed A5 (full suite: 1673 of 1673 pass), A6 (CI read after the K2 fix; K4 found; proposal P1 written, D8 opened) and A7 (the two test scripts repaired; CI green on it). B1: read every place that uses the balance, measured the K1 failure and recorded the design in §7. B2a, B2b and B3a followed (the unknown-balance state, the agent loop and the prompts), and the session ended after B3a was pushed (completed from `git log` in session 5) |
 | 5 | 13.12.2026 | New assistant session on a new workbench. Cloned the repo at `13593bd`, read this file, the vision and the audit, and checked §10 against `git log` (no disagreement). The user sent the standing rules again; all were already recorded and none changed. Read the CI runs for B2a, B2b and B3a (all pass). Recorded the order of work in §5 before any other change and added row A8. Closed A8 (pointer note in the assistant's workspace). Closed B3b (the heartbeat decides nothing on an unknown balance). Read the CI run for B3b (pass). Closed B3c (the funding notices, the resource monitor and the start-up top-up buy nothing and name no amount on an unknown balance). Before B3d: measured what the planner is told, found K5 (in the orchestrator the planner is always told 0 credits), and rewrote the B3d design in §7 before any code. Work continues at B3d |
-| 6 | 13.12.2026 | New assistant session in a workspace without a workbench and without the pointer note. The token could not reach the repository until the user added the repository to it. Built a new workbench, cloned the repo at `201c0f2`, read this file, the vision and the audit, and checked §10 against `git log` (no disagreement). The user sent the standing rules again with the goals document; all rules were already recorded and none changed, and the document is identical to `docs/VISION.md` apart from line endings. Read the CI run for B3c (pass). Recorded the order of work in §5 before any other change and added row A9. Closed A9 (the pointer note is in the assistant's workspace again). Finished B3d (the planner is told the balance that was read, or that it is unknown; K5 fixed), which completes the code of Step 3; the full suite passes on the workbench (1776 of 1776) |
+| 6 | 13.12.2026 | New assistant session in a workspace without a workbench and without the pointer note. The token could not reach the repository until the user added the repository to it. Built a new workbench, cloned the repo at `201c0f2`, read this file, the vision and the audit, and checked §10 against `git log` (no disagreement). The user sent the standing rules again with the goals document; all rules were already recorded and none changed, and the document is identical to `docs/VISION.md` apart from line endings. Read the CI run for B3c (pass). Recorded the order of work in §5 before any other change and added row A9. Closed A9 (the pointer note is in the assistant's workspace again). Finished B3d (the planner is told the balance that was read, or that it is unknown; K5 fixed), which completes the code of Step 3; the full suite passes on the workbench (1776 of 1776). Started Step 1: `NOTICE` (C1) |

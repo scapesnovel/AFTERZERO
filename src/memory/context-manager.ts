@@ -6,6 +6,7 @@
 
 import { getEncoding, type Tiktoken } from "js-tiktoken";
 import type { ChatMessage } from "../types.js";
+import { countTokensBounded } from "./bounded-token-count.js";
 
 const MAX_TOKEN_CACHE_SIZE = 10_000;
 const DEFAULT_RESERVE_TOKENS = 4_096;
@@ -152,7 +153,9 @@ export function createTokenCounter(): TokenCounter {
     let count: number;
     if (encoder) {
       try {
-        count = encoder.encode(normalizedText).length;
+        // Not encoder.encode(text).length: one long unbroken run would block
+        // the process for minutes or hours (see bounded-token-count.ts).
+        count = countTokensBounded(encoder, normalizedText);
       } catch {
         count = Math.ceil(normalizedText.length / 3.5);
       }

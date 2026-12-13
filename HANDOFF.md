@@ -10,7 +10,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 13.12.2026 13:24 UTC, session 3 |
+| Last updated | 13.12.2026 13:29 UTC, session 3 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1, Step 0 (baseline recorded; K2 fix A5 open), then Step 3 (K1) and Step 1 (rename) |
 | Where to continue | §5 "Work plan (sessions 2 and 3)": the first row that is not `done` |
@@ -161,7 +161,7 @@ prove anything, so rows A4, A5 and A6 are added and come before B1:
 | A2 | 0 | Baseline on the workbench: typecheck, build and the full test suite on the unmodified code; results in "Test status" below | done |
 | A3 | 0 | Find out why the CI test steps run into their time limits (K2). Fix it if the cause is in the test setup and the fix changes no runtime behaviour; otherwise write it up as a proposal | done: cause found and measured (§7, K2). It is in runtime code, so the fix is its own row, A5 |
 | A4 | 0 | K3: `knowledge-store.test.ts` uses a fixed expiry date that has passed. Replace it with a date far in the future, and check the other tests for fixed dates that are about to pass. Test files only | done. The only other fixed expiry date in the tests (`orchestration/messaging.test.ts`, `2026-12-31`) is stored and read back without an expiry check, so it does not depend on the current date and was left alone |
-| A5 | 0 | K2: make token counting take time proportional to the text length. `createTokenCounter()` never gives the encoder an unbroken run longer than a fixed chunk size; longer runs are split and their counts added. Text without such runs is counted exactly as before. Unit tests for correctness and for a time bound; then `context-hardening.test.ts` and the full suite must run to completion | todo |
+| A5 | 0 | K2: make token counting take time proportional to the text length. `createTokenCounter()` never gives the encoder an unbroken run longer than a fixed chunk size; longer runs are split and their counts added. Text without such runs is counted exactly as before. Unit tests for correctness and for a time bound; then `context-hardening.test.ts` and the full suite must run to completion | in progress: fix and tests pushed, `context-hardening.test.ts` now completes. Open: the full-suite run |
 | A6 | 0 | After A5 is pushed, read the CI run and record whether both test steps now finish on their own inside their limits. Write the proposal for `ci.yml` (stop turning a timeout into a pass). No workflow file is changed without the user's agreement and the token's "Workflows" permission | todo |
 | B1 | 3 | K1: record the exact failure path and the chosen design in §7 before touching code | todo |
 | B2 | 3 | K1: make "balance unknown" an explicit state. `getFinancialState()` stops returning the `-1` sentinel, and an unknown balance can never resolve to the `dead` tier. Unit tests included | todo |
@@ -188,6 +188,7 @@ moves behind a backend adapter in Step 2.
 |---|---|---|---|---|---|
 | Baseline, workbench, 13.12.2026 13:14 UTC | `95e78af` (no runtime code changes since upstream) | pass | pass | **1613 of 1614 pass, 1 fails**, in 62 of 63 files, 56.5 s. One file left out | Node 22.24.0. Run as `scripts/colab/test.sh --exclude src/__tests__/context-hardening.test.ts`. The one failure is K3 (test data, not a product defect). The file left out cannot finish on this code (K2) |
 | `context-hardening.test.ts` alone, workbench, 13.12.2026 | `95e78af` | — | — | **does not complete** | Run with `timeout 280 npx vitest run src/__tests__/context-hardening.test.ts`: stopped by the time limit after 280 s (exit 124) with no test in the file reported. The worker process kept running and had to be killed by hand. See K2 |
+| After A5, affected files, workbench, 13.12.2026 | A5 commit | pass | — | **201 of 201 pass** in 6 files, 6.6 s | `context-hardening` (29), `memory/bounded-token-count` (30, new), `memory/context-manager` (25), `memory/event-stream` (21), `integration/compression-cascade` (12), `memory` (84). Full suite not run yet |
 | GitHub Actions CI | `43ef803`, `505fc7c` | pass | not run by CI | **not proven** | Both runs are green, but see K2: the test steps ended at their time limits and the workflow reports that as a pass |
 
 ---
@@ -253,6 +254,9 @@ moves behind a backend adapter in Step 2.
   blocks its worker until the whole process is killed from outside.
 - The workbench has 1 CPU and stops after 15 minutes without a call. Long runs are started in the
   background and polled; a stop kills them, and the disk is kept.
+- `pnpm typecheck` does not cover the tests: `tsconfig.json` excludes `src/__tests__`, and vitest
+  runs them without type checking. A new test file is checked by hand with a temporary tsconfig
+  that extends the main one and includes only that file.
 - `ARCHITECTURE.md` is partly out of date (no provider-registry, orchestration, harnesses or Solana).
 - `packages/cli` depends on the root package through the workspace (`@conway/automaton`), so the
   package rename (C2) has to change both `package.json` files and the lockfile together.
@@ -270,7 +274,7 @@ moves behind a backend adapter in Step 2.
 | ID | Issue | Location | Planned fix |
 |---|---|---|---|
 | K1 | A failed balance fetch with no cached value returns `creditsCents: -1`, which `getSurvivalTier` maps to `dead` (the comment says the opposite). Details below | `src/agent/loop.ts → getFinancialState()` | B1–B3 |
-| K2 | The full suite cannot complete on the upstream code, and CI hides it. Token counting takes time proportional to the **square** of the length of an unbroken run of characters, and `context-hardening.test.ts` counts runs of 50,000 and 500,000 characters. In both CI runs so far, on Node 20 and on Node 22, "Run tests" ended at exactly 300 s and "Run security tests" at exactly 180 s. Those are the `timeout` limits in `ci.yml`, and the workflow turns the timeout exit code into a pass. The same defect can stall the running agent. Details below | `src/memory/context-manager.ts → createTokenCounter()`; `.github/workflows/ci.yml` | A5 (code), A6 (CI) |
+| K2 | The full suite cannot complete on the upstream code, and CI hides it. Token counting takes time proportional to the **square** of the length of an unbroken run of characters, and `context-hardening.test.ts` counts runs of 50,000 and 500,000 characters. In both CI runs so far, on Node 20 and on Node 22, "Run tests" ended at exactly 300 s and "Run security tests" at exactly 180 s. Those are the `timeout` limits in `ci.yml`, and the workflow turns the timeout exit code into a pass. The same defect can stall the running agent. Details below | `src/memory/context-manager.ts → createTokenCounter()`; `.github/workflows/ci.yml` | **Code fixed in A5** (`src/memory/bounded-token-count.ts`). The CI part is open (A6) |
 | K3 | The test "KnowledgeStore add persists all entry fields" stores an entry that expires on the fixed date `2026-12-01`. `KnowledgeStore.get()` correctly hides expired entries, so the test has failed since that date. The store is right; the test data is out of date | `src/__tests__/memory/knowledge-store.test.ts` (~line 66) | **Fixed in A4**: the date is now `2099-12-01` |
 
 **K1 as found in the code at `505fc7c`** (line numbers approximate):
@@ -321,12 +325,30 @@ moves behind a backend adapter in Step 2.
   of one character, a long passage in a script written without spaces, or a string sent by
   another agent) blocks the agent loop for minutes or hours. `createTokenCounter()` is the only
   place that calls js-tiktoken.
-- Chosen fix (A5): bound the piece length before the encoder sees it. Runs longer than a fixed
-  chunk size are cut into chunks, the chunks are counted separately and the counts are added.
-  For such runs the result is an estimate that can be slightly higher than the exact count
-  (merges across a cut are lost), which is the safe direction for a context budget. All other
-  text is counted exactly as before. The chunk size is chosen by measurement and recorded with
-  the commit.
+
+**K2 fix as built (A5):** `src/memory/bounded-token-count.ts`, called from
+`createTokenCounter()`.
+- A run of letters, of whitespace or of other non-digit characters that is longer than
+  `MAX_ENCODER_RUN_BYTES` (128 UTF-8 bytes) is cut into chunks of at most that size, on
+  character boundaries. Each chunk is counted on its own and the counts are added. Within one
+  call a repeated chunk is encoded once.
+- Text without such a run goes to the encoder in one call, as before, so its count is unchanged.
+  Checked on 53,400 characters of prose: same count, 6 ms.
+- For a long run the result is a close estimate, not the exact count, and it can be off in
+  either direction. Measured against the exact count on 3,000-character runs (exact / new):
+  `x` 375 / 375, random letters 1963 / 1965, spaces 24 / 24, `=` 48 / 48, newlines 95 / 95,
+  800 CJK characters 1009 / 1010, a run inside a sentence 382 / 381. `estimateTokens()` still
+  applies its floor of one token per four characters on top.
+- Time is now proportional to the length. Measured: 500,000 `x` in 5 ms (was a projected 4.5
+  hours); 200,000 random letters in 1.2 s; 50,000 CJK characters (150,000 bytes) in 1.2 s. The
+  worst case, long runs with no repetition, is about 170,000 bytes per second on the workbench.
+- Why 128: with 48, 64 and 96 the counts for runs of spaces and `=` were 16 to 39 tokens too
+  high, because the encoding has single tokens for up to 128 repeated characters; with 192 and
+  256 the worst case was 1.5 to 2 times slower for no better counts.
+- `context-hardening.test.ts`: 29 of 29 tests pass in 0.34 s (before: no result after 280 s).
+- Not changed, written down as a proposal: the token cache in `createTokenCounter()` uses the
+  whole text as its key and keeps up to 10,000 entries, so a stream of very large distinct
+  texts can hold a lot of memory. A hash of the text as the key would bound it.
 
 ---
 
@@ -343,6 +365,8 @@ moves behind a backend adapter in Step 2.
 | `scripts/debug/README.md` | Rules for diagnostic scripts | Delta 001 |
 | `.deltas/` | Delta manifests 001–003. History only | Deltas 001–003 |
 | `.gitignore` | Added `colab-reports/`, `__pycache__/` | Delta 001 |
+| `src/memory/bounded-token-count.ts` | Token counting with a cost proportional to the text length (K2) | Session 3, A5 |
+| `src/__tests__/memory/bounded-token-count.test.ts` | Its tests (30) | Session 3, A5 |
 
 ---
 
@@ -374,6 +398,7 @@ moves behind a backend adapter in Step 2.
 | 13.12.2026 | A1 | `docs(handoff): record direct-push workflow and session 2 plan [skip ci]` | Docs only |
 | 13.12.2026 | A2, A3 | `docs(handoff): record baseline, K2 root cause and session 3 plan [skip ci]` | Docs only |
 | 13.12.2026 | A4 | `test(memory): use a far-future expiry date in knowledge-store test` | Typecheck pass. `knowledge-store.test.ts`: 21 of 21 pass (was 20 of 21) |
+| 13.12.2026 | A5 | `fix(memory): bound token counting cost on long unbroken runs` | Typecheck pass (source, and the new test file separately). 201 of 201 tests pass in the 6 affected files, `context-hardening.test.ts` among them |
 
 ### Session 1 delta log (historical)
 

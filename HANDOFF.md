@@ -10,9 +10,9 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 13.12.2026 14:30 UTC, session 4 |
+| Last updated | 13.12.2026 14:32 UTC, session 4 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1, Step 0 (baseline recorded, K2 and K3 fixed, CI checked; A7 open), then Step 3 (K1) and Step 1 (rename) |
+| Current phase / step | Phase 1, Step 3 (K1, rows B1–B3), then Step 1 (rename, C1–C6). Step 0 is finished apart from the `ci.yml` proposal (D8) and its formal close in C6 |
 | Where to continue | §5 "Work plan (sessions 2 to 4)": the first row that is not `done` |
 
 ---
@@ -125,7 +125,7 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 
 | # | Step | Status |
 |---|---|---|
-| 0 | Test bench, handoff, delivery layout, baseline test run | Bench and handoff in the repo. Baseline recorded (A2). Two problems were found in it: K3 (fixed, A4) and K2 (fixed, A5). The full suite now completes and passes on the workbench and in CI (A6). Open: the broken test scripts (K4, A7), and the `ci.yml` proposal P1, which waits for the user (D8) |
+| 0 | Test bench, handoff, delivery layout, baseline test run | Bench and handoff in the repo. Baseline recorded (A2). Two problems were found in it: K3 (fixed, A4) and K2 (fixed, A5). The full suite now completes and passes on the workbench and in CI (A6). The test scripts are repaired (K4, A7). Open: the `ci.yml` proposal P1, which waits for the user (D8) |
 | 1 | Fork setup: rename to AFTERZERO, `NOTICE`, README | Planned for this session (C1–C5), after Step 3 |
 | 2 | Conway-optional bootstrap (`backend: local \| conway`) | Not started (depends on D3 and D4) |
 | 3 | Fix the dead-state sentinel bug (§7, K1) | Planned for this session (B1–B3) |
@@ -183,7 +183,7 @@ proposal P1 (§7) and is not touched.
 | A4 | 0 | K3: `knowledge-store.test.ts` uses a fixed expiry date that has passed. Replace it with a date far in the future, and check the other tests for fixed dates that are about to pass. Test files only | done. The only other fixed expiry date in the tests (`orchestration/messaging.test.ts`, `2026-12-31`) is stored and read back without an expiry check, so it does not depend on the current date and was left alone |
 | A5 | 0 | K2: make token counting take time proportional to the text length. `createTokenCounter()` never gives the encoder an unbroken run longer than a fixed chunk size; longer runs are split and their counts added. Text without such runs is counted exactly as before. Unit tests for correctness and for a time bound; then `context-hardening.test.ts` and the full suite must run to completion | done. The full suite runs to completion on the workbench with nothing left out: 1673 of 1673 tests pass in 65 files ("Test status" below) |
 | A6 | 0 | After A5 is pushed, read the CI run and record whether both test steps now finish on their own inside their limits. Write the proposal for `ci.yml` (stop turning a timeout into a pass). No workflow file is changed without the user's agreement and the token's "Workflows" permission | done. With the K2 fix both test steps finish on their own on Node 20 and on Node 22, and all 1673 tests pass ("Test status" below; §7, "CI after the K2 fix"). The proposal is P1 in §7 and waits for the user (D8) |
-| A7 | 0 | K4: make the `test:security` and `test:financial` scripts in `package.json` work. vitest has no `--grep` option; its test-name filter is `-t`. Check that each script runs a subset and that the subset passes. No workflow file is changed | todo |
+| A7 | 0 | K4: make the `test:security` and `test:financial` scripts in `package.json` work. vitest has no `--grep` option; its test-name filter is `-t`. Check that each script runs a subset and that the subset passes. No workflow file is changed | done. `test:security` runs 122 tests in 16 files and `test:financial` 37 tests in 8 files; all pass |
 | B1 | 3 | K1: record the exact failure path and the chosen design in §7 before touching code | todo |
 | B2 | 3 | K1: make "balance unknown" an explicit state. `getFinancialState()` stops returning the `-1` sentinel, and an unknown balance can never resolve to the `dead` tier. Unit tests included | todo |
 | B3 | 3 | K1: apply the same rule wherever else the balance is read (`heartbeat/tick-context.ts`, `survival/monitor.ts`, `orchestration/planner-context.ts`, the wake-up prompt), each with a regression test | todo |
@@ -304,7 +304,7 @@ moves behind a backend adapter in Step 2.
 | K1 | A failed balance fetch with no cached value returns `creditsCents: -1`, which `getSurvivalTier` maps to `dead` (the comment says the opposite). Details below | `src/agent/loop.ts → getFinancialState()` | B1–B3 |
 | K2 | The full suite cannot complete on the upstream code, and CI hides it. Token counting takes time proportional to the **square** of the length of an unbroken run of characters, and `context-hardening.test.ts` counts runs of 50,000 and 500,000 characters. In both CI runs so far, on Node 20 and on Node 22, "Run tests" ended at exactly 300 s and "Run security tests" at exactly 180 s. Those are the `timeout` limits in `ci.yml`, and the workflow turns the timeout exit code into a pass. The same defect can stall the running agent. Details below | `src/memory/context-manager.ts → createTokenCounter()`; `.github/workflows/ci.yml` | **Code fixed in A5** (`src/memory/bounded-token-count.ts`). CI now runs the suite to the end and it passes (A6). The workflow still turns a timeout into a pass: proposal P1 below, waiting for the user (D8) |
 | K3 | The test "KnowledgeStore add persists all entry fields" stores an entry that expires on the fixed date `2026-12-01`. `KnowledgeStore.get()` correctly hides expired entries, so the test has failed since that date. The store is right; the test data is out of date | `src/__tests__/memory/knowledge-store.test.ts` (~line 66) | **Fixed in A4**: the date is now `2099-12-01` |
-| K4 | The test-name filters do not work, because vitest 2.1.9 has no `--grep` option. (a) `pnpm run test:security` and `pnpm run test:financial` stop with `Unknown option --grep` before any test runs. (b) The CI step "Run security tests" calls `pnpm test -- --grep "…"`, which runs the whole suite a second time: 65 files and 1673 tests, the same as the step before it. Details below | (a) `package.json`, scripts. (b) `.github/workflows/ci.yml`, line 31 | (a) A7. (b) Proposal P1 below, waiting for the user (D8) |
+| K4 | The test-name filters do not work, because vitest 2.1.9 has no `--grep` option. (a) `pnpm run test:security` and `pnpm run test:financial` stop with `Unknown option --grep` before any test runs. (b) The CI step "Run security tests" calls `pnpm test -- --grep "…"`, which runs the whole suite a second time: 65 files and 1673 tests, the same as the step before it. Details below | (a) `package.json`, scripts. (b) `.github/workflows/ci.yml`, line 31 | (a) **Fixed in A7**: `-t` in place of `--grep`. (b) Proposal P1 below, waiting for the user (D8) |
 
 **K1 as found in the code at `505fc7c`** (line numbers approximate):
 - `getFinancialState()` uses the cached `last_known_balance` when the credits lookup fails. With
@@ -402,6 +402,9 @@ moves behind a backend adapter in Step 2.
 | `pnpm run test:financial` (`vitest run --grep '…'`) | The same error |
 | `pnpm exec vitest run -t "security\|injection\|policy\|financial"` | Filters by test name: 155 tests in 18 files run and pass, 1518 tests are skipped, 18.0 s |
 
+After A7 (`-t` in both scripts): `pnpm run test:security` runs 122 tests in 16 files and
+`pnpm run test:financial` runs 37 tests in 8 files. All of them pass, in about 18 s per script.
+
 **Proposal P1: changes to `.github/workflows/ci.yml`.** Not applied. It needs the user's
 agreement (D8), and either the token's "Workflows" permission or an edit by the user.
 
@@ -454,7 +457,7 @@ log. Since A5 the durations are far below the limits.
 
 **Assistant**
 1. Work through the plan in §5 in order, starting at the first row that is not `done`
-   (A7, then B1–B3 and C1–C6).
+   (B1–B3, then C1–C6).
 2. When the plan is complete, write the plan for Step 2 here before starting it.
 
 **User**
@@ -482,6 +485,7 @@ log. Since A5 the durations are far below the limits.
 | 13.12.2026 | — | `docs(handoff): record session 4 pickup and order of work [skip ci]` | Docs only |
 | 13.12.2026 | A5 | `docs(handoff): record full-suite result after the K2 fix and close A5 [skip ci]` | Docs only. Records the run: typecheck pass, build pass, 1673 of 1673 tests pass |
 | 13.12.2026 | A6 | `docs(handoff): record CI result after the K2 fix, K4 and the ci.yml proposal [skip ci]` | Docs only. Adds row A7 to the plan |
+| 13.12.2026 | A7 | `fix(scripts): use vitest -t for the security and financial test filters` | Typecheck pass. `pnpm run test:security`: 122 of 122 selected tests pass. `pnpm run test:financial`: 37 of 37. Before the change both scripts stopped with an error |
 
 ### Session 1 delta log (historical)
 

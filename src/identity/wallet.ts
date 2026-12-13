@@ -17,6 +17,11 @@ import type { WalletData } from "../types.js";
 import type { ChainType } from "./chain.js";
 import { EvmChainIdentity, SolanaChainIdentity } from "./chain.js";
 import type { ChainIdentity } from "./chain.js";
+import {
+  WALLET_FILENAME,
+  assertNoStrandedWallet,
+  resolveStateDir,
+} from "../state-dir.js";
 
 /**
  * Create a stub PrivateKeyAccount for Solana wallets.
@@ -41,18 +46,18 @@ function createSolanaStubAccount(solanaAddress: string): PrivateKeyAccount {
   } as unknown as PrivateKeyAccount;
 }
 
-const AUTOMATON_DIR = path.join(
-  process.env.HOME || "/root",
-  ".automaton",
-);
-const WALLET_FILE = path.join(AUTOMATON_DIR, "wallet.json");
-
+/**
+ * The state directory that is in use: `~/.afterzero`, or `~/.automaton` on
+ * an install from before the rename that has not been moved yet. Read from
+ * the disk at every call (see `src/state-dir.ts`).
+ */
 export function getAutomatonDir(): string {
-  return AUTOMATON_DIR;
+  return resolveStateDir();
 }
 
+/** The wallet file in the state directory that is in use. */
 export function getWalletPath(): string {
-  return WALLET_FILE;
+  return path.join(getAutomatonDir(), WALLET_FILENAME);
 }
 
 /**
@@ -72,6 +77,11 @@ export function generateSolanaKeypair(): { secretKey: Uint8Array; publicKey: Uin
  * Get or create the automaton's wallet.
  * The private key IS the automaton's identity -- protect it.
  *
+ * A new wallet is created only when no wallet can be found. If the old
+ * directory (`~/.automaton`) holds a wallet that the directory in use does
+ * not have, this throws a StateDirConflictError instead of creating a second
+ * wallet next to the existing one.
+ *
  * @param chainType - If creating a new wallet, which chain to use. Defaults to "evm".
  */
 export async function getWallet(chainType?: ChainType): Promise<{
@@ -80,13 +90,16 @@ export async function getWallet(chainType?: ChainType): Promise<{
   chainType: ChainType;
   isNew: boolean;
 }> {
-  if (!fs.existsSync(AUTOMATON_DIR)) {
-    fs.mkdirSync(AUTOMATON_DIR, { recursive: true, mode: 0o700 });
+  const stateDir = getAutomatonDir();
+  const walletFile = path.join(stateDir, WALLET_FILENAME);
+
+  if (!fs.existsSync(stateDir)) {
+    fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 });
   }
 
-  if (fs.existsSync(WALLET_FILE)) {
+  if (fs.existsSync(walletFile)) {
     const walletData: WalletData = JSON.parse(
-      fs.readFileSync(WALLET_FILE, "utf-8"),
+      fs.readFileSync(walletFile, "utf-8"),
     );
     const resolvedChainType = walletData.chainType || "evm";
 
@@ -102,7 +115,8 @@ export async function getWallet(chainType?: ChainType): Promise<{
     return { account, chainIdentity: new EvmChainIdentity(account), chainType: "evm", isNew: false };
   }
 
-  // Create new wallet
+  // Create new wallet, but never next to an existing one.
+  assertNoStrandedWallet();
   const resolvedChain = chainType || "evm";
 
   if (resolvedChain === "solana") {
@@ -115,7 +129,7 @@ export async function getWallet(chainType?: ChainType): Promise<{
       createdAt: new Date().toISOString(),
     };
 
-    fs.writeFileSync(WALLET_FILE, JSON.stringify(walletData, null, 2), {
+    fs.writeFileSync(walletFile, JSON.stringify(walletData, null, 2), {
       mode: 0o600,
     });
 
@@ -133,7 +147,7 @@ export async function getWallet(chainType?: ChainType): Promise<{
     createdAt: new Date().toISOString(),
   };
 
-  fs.writeFileSync(WALLET_FILE, JSON.stringify(walletData, null, 2), {
+  fs.writeFileSync(walletFile, JSON.stringify(walletData, null, 2), {
     mode: 0o600,
   });
 
@@ -144,12 +158,13 @@ export async function getWallet(chainType?: ChainType): Promise<{
  * Get the wallet address without loading the full account.
  */
 export function getWalletAddress(): string | null {
-  if (!fs.existsSync(WALLET_FILE)) {
+  const walletFile = getWalletPath();
+  if (!fs.existsSync(walletFile)) {
     return null;
   }
 
   const walletData: WalletData = JSON.parse(
-    fs.readFileSync(WALLET_FILE, "utf-8"),
+    fs.readFileSync(walletFile, "utf-8"),
   );
 
   if (walletData.chainType === "solana" && walletData.secretKey) {
@@ -167,12 +182,13 @@ export function getWalletAddress(): string | null {
  * For Solana wallets, returns a proxy account.
  */
 export function loadWalletAccount(): PrivateKeyAccount | null {
-  if (!fs.existsSync(WALLET_FILE)) {
+  const walletFile = getWalletPath();
+  if (!fs.existsSync(walletFile)) {
     return null;
   }
 
   const walletData: WalletData = JSON.parse(
-    fs.readFileSync(WALLET_FILE, "utf-8"),
+    fs.readFileSync(walletFile, "utf-8"),
   );
 
   if (walletData.chainType === "solana") {
@@ -187,12 +203,13 @@ export function loadWalletAccount(): PrivateKeyAccount | null {
  * Get the chain type from the wallet file.
  */
 export function getWalletChainType(): ChainType {
-  if (!fs.existsSync(WALLET_FILE)) {
+  const walletFile = getWalletPath();
+  if (!fs.existsSync(walletFile)) {
     return "evm";
   }
   try {
     const walletData: WalletData = JSON.parse(
-      fs.readFileSync(WALLET_FILE, "utf-8"),
+      fs.readFileSync(walletFile, "utf-8"),
     );
     return walletData.chainType || "evm";
   } catch {
@@ -201,5 +218,5 @@ export function getWalletChainType(): ChainType {
 }
 
 export function walletExists(): boolean {
-  return fs.existsSync(WALLET_FILE);
+  return fs.existsSync(getWalletPath());
 }

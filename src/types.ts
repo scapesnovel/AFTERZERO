@@ -77,15 +77,18 @@ export interface AutomatonConfig {
   chainType?: ChainType;
 }
 
+/**
+ * The defaults that do not depend on the machine. The three default paths
+ * (`heartbeatConfigPath`, `dbPath`, `skillsDir`) are not here: they lie in
+ * the state directory that is in use and come from `defaultStatePaths()` in
+ * `src/state-dir.ts`. `loadConfig()` and `createConfig()` add them.
+ */
 export const DEFAULT_CONFIG: Partial<AutomatonConfig> = {
   conwayApiUrl: "https://api.conway.tech",
   inferenceModel: "gpt-5.2",
   maxTokensPerTurn: 4096,
-  heartbeatConfigPath: "~/.automaton/heartbeat.yml",
-  dbPath: "~/.automaton/state.db",
   logLevel: "info",
   version: "0.2.1",
-  skillsDir: "~/.automaton/skills",
   maxChildren: 3,
   maxTurnsPerCycle: 25,
   childSandboxMemoryMb: 1024,

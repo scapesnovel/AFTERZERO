@@ -1,7 +1,9 @@
 /**
  * Automaton Configuration
  *
- * Loads and saves the automaton's configuration from ~/.automaton/automaton.json
+ * Loads and saves the automaton's configuration: the file `automaton.json`
+ * in the state directory that is in use (`~/.afterzero`, or `~/.automaton`
+ * on an install from before the rename; see `src/state-dir.ts`).
  */
 
 import fs from "fs";
@@ -9,6 +11,7 @@ import path from "path";
 import type { AutomatonConfig, TreasuryPolicy, ModelStrategyConfig, SoulConfig } from "./types.js";
 import { DEFAULT_CONFIG, DEFAULT_TREASURY_POLICY, DEFAULT_MODEL_STRATEGY_CONFIG, DEFAULT_SOUL_CONFIG } from "./types.js";
 import { getAutomatonDir } from "./identity/wallet.js";
+import { defaultStatePaths } from "./state-dir.js";
 import { loadApiKeyFromConfig } from "./identity/provision.js";
 import { createLogger } from "./observability/logger.js";
 import type { ChainType } from "./identity/chain.js";
@@ -63,6 +66,7 @@ export function loadConfig(): AutomatonConfig | null {
 
     return {
       ...DEFAULT_CONFIG,
+      ...defaultStatePaths(),
       ...raw,
       sandboxId:
         typeof raw.sandboxId === "string"
@@ -131,6 +135,7 @@ export function createConfig(params: {
   chainType?: ChainType;
 }): AutomatonConfig {
   const normalizedSandboxId = (params.sandboxId || "").trim();
+  const statePaths = defaultStatePaths();
   return {
     name: params.name,
     genesisPrompt: params.genesisPrompt,
@@ -146,13 +151,12 @@ export function createConfig(params: {
     ollamaBaseUrl: params.ollamaBaseUrl,
     inferenceModel: DEFAULT_CONFIG.inferenceModel || "gpt-5.2",
     maxTokensPerTurn: DEFAULT_CONFIG.maxTokensPerTurn || 4096,
-    heartbeatConfigPath:
-      DEFAULT_CONFIG.heartbeatConfigPath || "~/.automaton/heartbeat.yml",
-    dbPath: DEFAULT_CONFIG.dbPath || "~/.automaton/state.db",
+    heartbeatConfigPath: statePaths.heartbeatConfigPath,
+    dbPath: statePaths.dbPath,
     logLevel: (DEFAULT_CONFIG.logLevel as AutomatonConfig["logLevel"]) || "info",
     walletAddress: params.walletAddress,
     version: DEFAULT_CONFIG.version || "0.2.1",
-    skillsDir: DEFAULT_CONFIG.skillsDir || "~/.automaton/skills",
+    skillsDir: statePaths.skillsDir,
     maxChildren: DEFAULT_CONFIG.maxChildren || 3,
     parentAddress: params.parentAddress,
     treasuryPolicy: params.treasuryPolicy ?? DEFAULT_TREASURY_POLICY,

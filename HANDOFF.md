@@ -10,7 +10,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 13.12.2026 16:03 UTC, session 5 |
+| Last updated | 13.12.2026 16:04 UTC, session 5 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1, Step 3 (K1): design recorded (B1, §7) and the agent loop (B2a, B2b) and the prompts (B3a) fixed; next are B3b–B3d. Then Step 1 (rename, C1–C6). Step 0 is finished apart from the `ci.yml` proposal (D8) and its formal close in C6 |
 | Where to continue | §5 "Work plan (sessions 2 to 5)": the first row that is not `done` |
@@ -20,6 +20,12 @@
 ## 0. Resuming in a new session (read this first)
 
 **User:** nothing to upload. Say what to work on, or just "continue".
+
+**How a new assistant session finds this file:** through a pointer note in the assistant's
+workspace (Zo Knowledge, `/workspace/AFTERZERO/START_HERE.md`; it is outside this repo). The note
+names this repository, the GitHub connection and the workbench, repeats the standing rules in
+short form and sends the session here. This file stays the authority: if the note and this file
+differ, this file wins and the note is corrected.
 
 **Assistant, before doing anything else:**
 1. Get the current code: clone `https://github.com/scapesnovel/AFTERZERO.git`, or run
@@ -66,6 +72,10 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
   the repo. It uses the same scripts as the Colab bench (`scripts/colab/setup.sh`,
   `scripts/colab/test.sh`). The GitHub token is added to requests outside the workbench, so it is
   never in the clone, in the shell environment or in any file.
+- **Pointer note:** `/workspace/AFTERZERO/START_HERE.md` in the assistant's workspace (§0). It
+  also says how to rebuild the workbench if it is gone. It holds no secrets. When the
+  repository address, the rules in §1 or the way the workbench reaches GitHub change, the note is
+  updated in the same piece of work.
 - **Commits:** authored as `scapesnovel <scapesnovel@gmail.com>`, Conventional Commits, one logical
   change each.
 - **CI:** `.github/workflows/ci.yml` runs on every push. Since the K2 fix a run takes about 3
@@ -222,7 +232,7 @@ This note is pushed before any other change of the session (rule 2).
 | A5 | 0 | K2: make token counting take time proportional to the text length. `createTokenCounter()` never gives the encoder an unbroken run longer than a fixed chunk size; longer runs are split and their counts added. Text without such runs is counted exactly as before. Unit tests for correctness and for a time bound; then `context-hardening.test.ts` and the full suite must run to completion | done. The full suite runs to completion on the workbench with nothing left out: 1673 of 1673 tests pass in 65 files ("Test status" below) |
 | A6 | 0 | After A5 is pushed, read the CI run and record whether both test steps now finish on their own inside their limits. Write the proposal for `ci.yml` (stop turning a timeout into a pass). No workflow file is changed without the user's agreement and the token's "Workflows" permission | done. With the K2 fix both test steps finish on their own on Node 20 and on Node 22, and all 1673 tests pass ("Test status" below; §7, "CI after the K2 fix"). The proposal is P1 in §7 and waits for the user (D8) |
 | A7 | 0 | K4: make the `test:security` and `test:financial` scripts in `package.json` work. vitest has no `--grep` option; its test-name filter is `-t`. Check that each script runs a subset and that the subset passes. No workflow file is changed | done. `test:security` runs 122 tests in 16 files and `test:financial` 37 tests in 8 files; all pass |
-| A8 | 0 | Make the handoff reachable for a new assistant session without a prompt from the user. A short pointer note in the assistant's workspace (Zo Knowledge, outside this repo) names the repo, the GitHub connection and the workbench, and tells a new session to read this file first. §0 and §2 describe it. No code is changed | todo |
+| A8 | 0 | Make the handoff reachable for a new assistant session without a prompt from the user. A short pointer note in the assistant's workspace (Zo Knowledge, outside this repo) names the repo, the GitHub connection and the workbench, and tells a new session to read this file first. §0 and §2 describe it. No code is changed. **Result:** the note is `/workspace/AFTERZERO/START_HERE.md`, written on 13.12.2026 and found by a workspace search for "AFTERZERO". It is not loaded into new sessions automatically: attaching it to the assistant's standing instructions changes the assistant's configuration and is left for the user to decide | done |
 | B1 | 3 | K1: record the exact failure path and the chosen design in §7 before touching code | done. §7, "K1 as read from the code and measured" and "K1 design" |
 | B2 | 3 | K1: make "balance unknown" an explicit state. `getFinancialState()` stops returning the `-1` sentinel, and an unknown balance can never resolve to the `dead` tier. Unit tests included. Two commits: B2a (type and `src/survival/balance.ts`), B2b (`agent/loop.ts`) | done. With a failing balance fetch and no cache the loop now asks the router for `low_compute`, calls the model once and records one turn (before: tier `dead`, 0 model calls, 11 empty turns) |
 | B3 | 3 | K1: apply the same rule wherever else the balance is read (`heartbeat/tick-context.ts`, `heartbeat/tasks.ts`, `survival/monitor.ts`, `survival/funding.ts`, the start-up top-up in `index.ts`, `orchestration/planner-context.ts`, the status block and the wake-up prompt), each with a regression test. Four commits: B3a to B3d (see the plan detail above) | in progress. B3a done (the status block and the wake-up prompt). B3b–B3d open |
@@ -618,6 +628,7 @@ log. Since A5 the durations are far below the limits.
 | 13.12.2026 | B2b | `fix(agent): keep the agent thinking when its balance is unknown` | Typecheck pass (source and `loop.test.ts`). `loop.test.ts`: 27 of 27 pass (24 before, 3 new); with `survival-balance.test.ts` 44 of 44. Against the old `loop.ts` the two new unknown-balance tests fail as expected ("route" called 11 times; tier `critical`) |
 | 13.12.2026 | B3a | `fix(prompt): tell the agent when its balance is unknown` | Typecheck pass (source and the three test files). The seven test files that reach `system-prompt.ts` or `balance.ts`: 101 of 101 pass (`system-prompt-balance` 12, `survival-balance` 20, `context-hardening` 29, `loop` 27, three harness files 13). Against the old `system-prompt.ts`, 8 of the 12 new tests fail as expected |
 | 13.12.2026 | — | `docs(handoff): record session 5 pickup, the CI results for B2a to B3a and row A8 [skip ci]` | Docs only. Records CI runs `49123056622`, `49123722005` and `49124291044`: success, all tests pass on both Node versions |
+| 13.12.2026 | A8 | `docs(handoff): describe the pointer note for new assistant sessions [skip ci]` | Docs only. The note itself is in the assistant's workspace, not in this repo |
 
 ### Session 1 delta log (historical)
 
@@ -642,4 +653,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 2 | 13.12.2026 | Assistant connected to the repo with direct push to `main`. Read the repo and checked it against this file (corrections in §7). Workflow changed to plan first and small pushed commits (R10–R16). Wrote the session 2 plan (§5). Started the baseline and traced the stuck test worker to the tokenizer. The session then ended on assistant-side errors with one commit pushed (A1) |
 | 3 | 13.12.2026 | Picked up from the repo and this file. Checked that the goals document the user re-sent is identical to `docs/VISION.md` apart from line endings. Ran the baseline again (A2). Measured the cause of K2 (A3). Found K3. Added A4–A6 to the plan. Fixed K3 (A4) and pushed the K2 fix with its tests (A5); the full-suite run for A5 was still open when the session ended |
 | 4 | 13.12.2026 | New assistant session on a new workbench. Cloned the repo at `a32d353`, read this file and checked it against `git log` (no disagreement). Checked that the goals document the user attached is identical to `docs/VISION.md` apart from line endings. Plan unchanged; recorded the order of work in §5 before any other change. Closed A5 (full suite: 1673 of 1673 pass), A6 (CI read after the K2 fix; K4 found; proposal P1 written, D8 opened) and A7 (the two test scripts repaired; CI green on it). B1: read every place that uses the balance, measured the K1 failure and recorded the design in §7. B2a, B2b and B3a followed (the unknown-balance state, the agent loop and the prompts), and the session ended after B3a was pushed (completed from `git log` in session 5) |
-| 5 | 13.12.2026 | New assistant session on a new workbench. Cloned the repo at `13593bd`, read this file, the vision and the audit, and checked §10 against `git log` (no disagreement). The user sent the standing rules again; all were already recorded and none changed. Read the CI runs for B2a, B2b and B3a (all pass). Recorded the order of work in §5 before any other change and added row A8. Work continues at A8, then B3b |
+| 5 | 13.12.2026 | New assistant session on a new workbench. Cloned the repo at `13593bd`, read this file, the vision and the audit, and checked §10 against `git log` (no disagreement). The user sent the standing rules again; all were already recorded and none changed. Read the CI runs for B2a, B2b and B3a (all pass). Recorded the order of work in §5 before any other change and added row A8. Closed A8 (pointer note in the assistant's workspace). Work continues at B3b |

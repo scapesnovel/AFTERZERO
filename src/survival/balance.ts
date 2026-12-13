@@ -1,0 +1,76 @@
+/**
+ * Balance State
+ *
+ * The one place that answers "which survival tier is the agent in?" from a
+ * financial state, including the case where the balance could not be read.
+ *
+ * An unknown balance is a state of its own. It is never a number, and it
+ * never resolves to the "dead" tier: nothing costly or hard to undo may be
+ * decided on a balance that nobody read.
+ */
+
+import type { BalanceSource, FinancialState, SurvivalTier } from "../types.js";
+import { formatCredits, getSurvivalTier } from "../conway/credits.js";
+
+/**
+ * The tier the agent runs in while its balance is unknown.
+ *
+ * "low_compute" is the lowest tier for which the routing matrix names a
+ * model for every task type, so the agent can still think, and it spends
+ * the least while doing so.
+ */
+export const UNKNOWN_BALANCE_TIER: SurvivalTier = "low_compute";
+
+/** Shown to the agent and in reports in place of an amount. */
+export const UNKNOWN_BALANCE_LABEL =
+  "unknown (the balance service could not be reached)";
+
+/** The part of a financial state that decides the tier. */
+export type BalanceReading = Pick<FinancialState, "creditsCents" | "balanceSource">;
+
+/**
+ * True when the balance could not be read and nothing was cached.
+ * A missing source means "live".
+ */
+export function isBalanceUnknown(state: { balanceSource?: BalanceSource }): boolean {
+  return state.balanceSource === "unknown";
+}
+
+/**
+ * Turn a financial state into a survival tier.
+ *
+ * - Known balance (live or cached): the same answer as getSurvivalTier().
+ * - Unknown balance: UNKNOWN_BALANCE_TIER, whatever the amounts say.
+ * - An amount that is not a finite number is not a reading either, and is
+ *   treated as unknown.
+ */
+export function resolveSurvivalTier(state: BalanceReading): SurvivalTier {
+  if (isBalanceUnknown(state) || !Number.isFinite(state.creditsCents)) {
+    return UNKNOWN_BALANCE_TIER;
+  }
+  return getSurvivalTier(state.creditsCents);
+}
+
+/**
+ * The financial state to use when the balance could not be read and nothing
+ * is cached. The amounts are 0 and carry no meaning; readers must go through
+ * resolveSurvivalTier() and isBalanceUnknown().
+ */
+export function unknownFinancialState(now: Date = new Date()): FinancialState {
+  return {
+    creditsCents: 0,
+    usdcBalance: 0,
+    lastChecked: now.toISOString(),
+    balanceSource: "unknown",
+  };
+}
+
+/**
+ * The credit balance as text: the amount, or UNKNOWN_BALANCE_LABEL.
+ */
+export function describeCredits(state: BalanceReading): string {
+  if (isBalanceUnknown(state) || !Number.isFinite(state.creditsCents)) {
+    return UNKNOWN_BALANCE_LABEL;
+  }
+  return formatCredits(state.creditsCents);
+}

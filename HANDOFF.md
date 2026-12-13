@@ -10,9 +10,9 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 13.12.2026 14:39 UTC, session 4 |
+| Last updated | 13.12.2026 14:42 UTC, session 4 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1, Step 3 (K1): the design is recorded (B1, §7); the code is next (B2a, B2b, B3a–B3d). Then Step 1 (rename, C1–C6). Step 0 is finished apart from the `ci.yml` proposal (D8) and its formal close in C6 |
+| Current phase / step | Phase 1, Step 3 (K1): design recorded (B1, §7) and B2a pushed; next are B2b and B3a–B3d. Then Step 1 (rename, C1–C6). Step 0 is finished apart from the `ci.yml` proposal (D8) and its formal close in C6 |
 | Where to continue | §5 "Work plan (sessions 2 to 4)": the first row that is not `done` |
 
 ---
@@ -198,7 +198,7 @@ under its wording "wherever else the balance is read" and are now listed in the 
 | A6 | 0 | After A5 is pushed, read the CI run and record whether both test steps now finish on their own inside their limits. Write the proposal for `ci.yml` (stop turning a timeout into a pass). No workflow file is changed without the user's agreement and the token's "Workflows" permission | done. With the K2 fix both test steps finish on their own on Node 20 and on Node 22, and all 1673 tests pass ("Test status" below; §7, "CI after the K2 fix"). The proposal is P1 in §7 and waits for the user (D8) |
 | A7 | 0 | K4: make the `test:security` and `test:financial` scripts in `package.json` work. vitest has no `--grep` option; its test-name filter is `-t`. Check that each script runs a subset and that the subset passes. No workflow file is changed | done. `test:security` runs 122 tests in 16 files and `test:financial` 37 tests in 8 files; all pass |
 | B1 | 3 | K1: record the exact failure path and the chosen design in §7 before touching code | done. §7, "K1 as read from the code and measured" and "K1 design" |
-| B2 | 3 | K1: make "balance unknown" an explicit state. `getFinancialState()` stops returning the `-1` sentinel, and an unknown balance can never resolve to the `dead` tier. Unit tests included. Two commits: B2a (type and `src/survival/balance.ts`), B2b (`agent/loop.ts`) | todo |
+| B2 | 3 | K1: make "balance unknown" an explicit state. `getFinancialState()` stops returning the `-1` sentinel, and an unknown balance can never resolve to the `dead` tier. Unit tests included. Two commits: B2a (type and `src/survival/balance.ts`), B2b (`agent/loop.ts`) | in progress. B2a done: the type and the module exist and are tested; nothing uses them yet, so behaviour is unchanged until B2b |
 | B3 | 3 | K1: apply the same rule wherever else the balance is read (`heartbeat/tick-context.ts`, `heartbeat/tasks.ts`, `survival/monitor.ts`, `survival/funding.ts`, the start-up top-up in `index.ts`, `orchestration/planner-context.ts`, the status block and the wake-up prompt), each with a regression test. Four commits: B3a to B3d (see the plan detail above) | todo |
 | C1 | 1 | `NOTICE` file crediting Conway Research; `LICENSE` unchanged | todo |
 | C2 | 1 | Package and CLI renamed to `afterzero` (`package.json`, `packages/cli`, `--help` and `--version` output) | todo |
@@ -376,7 +376,9 @@ Rules:
 2. **One function turns a financial state into a tier:** `resolveSurvivalTier(state)` in a new
    module, `src/survival/balance.ts`. For a known balance it returns
    `getSurvivalTier(creditsCents)`, unchanged. For an unknown balance it returns `low_compute`,
-   and never `dead`.
+   and never `dead`. Detail added in B2a: an amount that is not a finite number (`NaN`, for
+   example from a malformed reply) is not a reading either and is treated as unknown;
+   `getSurvivalTier(NaN)` answers `dead`.
 3. **Nothing costly or hard to undo is decided on an unknown balance:** no `dead` state, no
    distress record, no automatic top-up, no balance metric. The `zero_credits_since` timer is
    neither started, nor advanced, nor cleared.
@@ -395,7 +397,7 @@ Changes by commit:
 
 | Commit | Files | Change | Tests |
 |---|---|---|---|
-| B2a | `src/types.ts`; `src/survival/balance.ts` (new) | Type `BalanceSource` and the optional field on `FinancialState`. The module exports `UNKNOWN_BALANCE_TIER`, `isBalanceUnknown()`, `resolveSurvivalTier()`, `unknownFinancialState()` and a display helper that prints either the amount or "unknown" | New unit tests: every tier boundary for a known balance equals `getSurvivalTier`; unknown gives `low_compute` whatever the numbers are; a missing source counts as `live` |
+| B2a | `src/types.ts`; `src/survival/balance.ts` (new) | Type `BalanceSource` and the optional field on `FinancialState`. The module exports `UNKNOWN_BALANCE_TIER`, `UNKNOWN_BALANCE_LABEL`, `isBalanceUnknown()`, `resolveSurvivalTier()`, `unknownFinancialState()` and `describeCredits()`, which prints either the amount or the label. **Done** | New unit tests: every tier boundary for a known balance equals `getSurvivalTier`; unknown gives `low_compute` whatever the numbers are; a missing source counts as `live` |
 | B2b | `src/agent/loop.ts` | `getFinancialState()` sets the source and returns `unknownFinancialState()` where it returned `-1`. The three `getSurvivalTier(financial.creditsCents)` calls, the routing call among them, become `resolveSurvivalTier(financial)`. The guard asks `isBalanceUnknown()` in place of `=== -1` and still skips the inline top-up | Regression test in `loop.test.ts`: balance fetch fails and there is no cache; the model is called, the tier is `low_compute`, no empty turn is recorded, the state is never `dead`. The existing cached-path test must still pass |
 | B3a | `src/agent/system-prompt.ts` | The status block and the wake-up prompt use `resolveSurvivalTier()` and say "unknown" for an unknown balance. Intended side effect: at exactly 0 known credits the status block now says `critical`, as the rest of the code does, where it said `dead` | Prompt tests for unknown, for 0 and for a normal balance |
 | B3b | `src/types.ts`; `src/heartbeat/tick-context.ts`; `src/heartbeat/tasks.ts` | `TickContext` gets the optional `balanceSource`. A failed fetch gives `unknown` and tier `low_compute` for that tick. `check_credits` returns early and leaves `prev_credit_tier` and `zero_credits_since` alone. `check_usdc_balance` does not top up. `heartbeat_ping` records the source and sends no distress. `report_metrics` does not record `balance_cents` | Heartbeat tests: no `dead` after more than an hour of failed fetches; a running `zero_credits_since` timer survives an unknown tick unchanged; no top-up call; no distress |
@@ -542,6 +544,8 @@ log. Since A5 the durations are far below the limits.
 | `.gitignore` | Added `colab-reports/`, `__pycache__/` | Delta 001 |
 | `src/memory/bounded-token-count.ts` | Token counting with a cost proportional to the text length (K2) | Session 3, A5 |
 | `src/__tests__/memory/bounded-token-count.test.ts` | Its tests (30) | Session 3, A5 |
+| `src/survival/balance.ts` | The unknown-balance state and the one function that turns a financial state into a tier (K1) | Session 4, B2a |
+| `src/__tests__/survival-balance.test.ts` | Its tests (17). The `test:financial` filter selects them | Session 4, B2a |
 
 ---
 
@@ -549,7 +553,7 @@ log. Since A5 the durations are far below the limits.
 
 **Assistant**
 1. Work through the plan in §5 in order, starting at the first row that is not `done`
-   (B2a, B2b, B3a–B3d, then C1–C6). The K1 design to implement is in §7.
+   (B2b, B3a–B3d, then C1–C6). The K1 design to implement is in §7.
 2. When the plan is complete, write the plan for Step 2 here before starting it.
 
 **User**
@@ -580,6 +584,7 @@ log. Since A5 the durations are far below the limits.
 | 13.12.2026 | A7 | `fix(scripts): use vitest -t for the security and financial test filters` | Typecheck pass. `pnpm run test:security`: 122 of 122 selected tests pass. `pnpm run test:financial`: 37 of 37. Before the change both scripts stopped with an error |
 | 13.12.2026 | A7 | `docs(handoff): record the CI result for the A7 commit [skip ci]` | Docs only. CI run `49122019535` on `9b149d3`: success, 1673 of 1673 tests on both Node versions |
 | 13.12.2026 | B1 | `docs(handoff): record the K1 failure path, measurements and design [skip ci]` | Docs only. The measurements come from a scratch test that was run once and not committed |
+| 13.12.2026 | B2a | `feat(survival): add an explicit unknown-balance state and one tier resolver` | Typecheck pass (source, and the new test file separately). `survival-balance.test.ts`: 17 of 17 pass. No existing code calls the new module yet |
 
 ### Session 1 delta log (historical)
 

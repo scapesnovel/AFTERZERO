@@ -220,10 +220,26 @@ export interface HeartbeatPingPayload {
 
 // ─── Financial ───────────────────────────────────────────────────
 
+/**
+ * Where the amounts in a FinancialState came from.
+ *
+ * - "live":    read from the balance service just now.
+ * - "cached":  the service could not be reached; these are the last amounts
+ *              it returned.
+ * - "unknown": the service could not be reached and nothing is cached. The
+ *              amounts are 0 and carry no meaning.
+ *
+ * Never derive a tier from the amounts directly. Use resolveSurvivalTier()
+ * from src/survival/balance.ts, which never turns "unknown" into "dead".
+ */
+export type BalanceSource = "live" | "cached" | "unknown";
+
 export interface FinancialState {
   creditsCents: number;
   usdcBalance: number;
   lastChecked: string;
+  /** Missing means "live". */
+  balanceSource?: BalanceSource;
 }
 
 export type SurvivalTier = "dead" | "critical" | "low_compute" | "normal" | "high";

@@ -10,7 +10,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 13.12.2026 17:33 UTC, session 6 |
+| Last updated | 13.12.2026 17:38 UTC, session 6 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1, Step 3 (K1 and K5): all code is in (B2a to B3d) and the full suite passes on the workbench; the step is closed formally in C6. Step 1 (rename) is in progress: C1 (`NOTICE`) done, next is C2. Step 0 is finished apart from the `ci.yml` proposal (D8) and its formal close in C6 |
 | Where to continue | §5 "Work plan (sessions 2 to 6)": the first row that is not `done` |
@@ -297,6 +297,34 @@ as `AutomatonConfig` and `AutomatonDatabase`, the word "automaton" in the prompt
 renaming them would touch about 400 places and make later upstream merges harder. `src/conway/`
 moves behind a backend adapter in Step 2.
 
+**C2 in detail** (written on 13.12.2026 before the change, rule 2).
+
+| Item | Before | After |
+|---|---|---|
+| Root package name | `@conway/automaton` | `afterzero` |
+| Root `bin` | `automaton` and `conway-automaton` | `afterzero` only. No alias for the old names: nothing has been installed from this fork under them, and a command called `automaton` would collide with an upstream install on the same computer |
+| Root metadata | Description "Conway Automaton - Sovereign AI Agent Runtime", repository and homepage at Conway | Description "AFTERZERO - Sovereign AI Agent Runtime", repository and homepage at `scapesnovel/AFTERZERO`. The keyword `conway` stays (the Conway backend is still in the code). The version stays `0.2.1`, the upstream version this fork starts from; a version scheme for the fork is a later decision |
+| CLI package | `@conway/automaton-cli`, command `automaton-cli`, depends on `@conway/automaton` | `afterzero-cli`, command `afterzero-cli`, depends on `afterzero`. Its four imports and `runtime-shims.d.ts` follow |
+| `pnpm-lock.yaml` | Names the old workspace dependency | Written again by `pnpm install`; checked with `pnpm install --frozen-lockfile`, which is what CI runs |
+| New module `src/branding.ts` | The name and the version are spelled out in each message | One place for the product name (`AFTERZERO`), the command name (`afterzero`), the version, the `--version` line and the `--help` text. `src/index.ts` and the banner read them from there |
+| Messages that name the product or the command | "Conway Automaton v…" in `--version`, `--help` and the start-up line; "Run: automaton --setup" and similar hints in `src/index.ts`, `src/setup/model-picker.ts`, `src/setup/configure.ts` and the CLI package | The new names |
+| Banner of the setup wizard (`src/setup/banner.ts`) | "CONWAY AUTOMATON" in block letters and a fixed "v0.2.0" (the package is at 0.2.1) | "AFTERZERO" in the same block letters; the version comes from `src/branding.ts`. The line under it is unchanged |
+| Tests | None check a name | New `src/__tests__/branding.test.ts`: the `--help` text names every command with the new command name and the old names appear nowhere in it; the version constant equals the version in `package.json`; both `package.json` files carry the new names |
+
+Left as it is in C2, with the reason:
+
+| Place | Reason |
+|---|---|
+| The word "automaton" for the agent itself ("Start the automaton", "Automaton is not configured"), internal identifiers, `constitution.md`, `src/conway/` | Outside Step 1 (see the scope above) |
+| `~/.automaton` paths and `AUTOMATON_…` environment names, in the code and in `scripts/` | C3 and C4 |
+| README, `DOCUMENTATION.md`, `ARCHITECTURE.md` | C5 |
+| `src/identity/provision.ts`: the key name `conway-automaton` sent to the Conway API | It is a value in the Conway protocol, not a name of this project. It moves with the Conway backend in Step 2 |
+| `src/replication/spawn.ts` and `src/agent/tools.ts`: a child is installed by cloning `Conway-Research/automaton.git` into `/root/automaton` | Changing the address changes what a child runs, and this repository is private, so a child could not clone it. Written up as proposal P2 when C2 is recorded; not changed |
+| `scripts/automaton.sh` (the upstream installer; it clones the upstream repository) | Same reason as the line above; part of P2 |
+| `src/__tests__/tools-security.test.ts` line 662 (`@conway/automaton` as the package a tool is asked to install) | Test data for the install tool; any package name serves |
+| The stray `package-lock.json` (name `automaton`) | Not used by pnpm or CI; left alone as before (§7, Gotchas) |
+| File header comments such as "Conway Automaton Runtime" in files that are not otherwise touched | Not shown to a user; leaving them keeps later upstream merges small |
+
 **After this plan:** Step 2 (Conway-optional bootstrap). It needs D3 and D4 (§6).
 
 ### Test status
@@ -314,6 +342,7 @@ moves behind a backend adapter in Step 2.
 | GitHub Actions CI, run `49132485848`, 13.12.2026 16:11 UTC (read in session 5) | `5143d6e` (B3b) | pass | not run by CI | **1727 of 1727 pass** in 68 of 68 files, on Node 20 and on Node 22 | The tests finished on their own: "Run tests" took 64 s (Node 22) and 67 s (Node 20) against a limit of 300 s, "Run security tests" 60 s and 71 s against 180 s, and the whole jobs 145 s and 170 s. 1727 = 1708 + 19 (B3b) |
 | GitHub Actions CI, run `49133528571`, 13.12.2026 16:21 UTC (read in session 6) | `76886bd` (B3c) | pass | not run by CI | **1758 of 1758 pass** in 69 of 69 files, on Node 20 and on Node 22 | The tests finished on their own: "Run tests" took 87 s (Node 22) and 70 s (Node 20) against a limit of 300 s, "Run security tests" 88 s and 66 s against 180 s, and the whole jobs 199 s and 162 s. 1758 = 1727 + 31 (B3c) |
 | Full suite after B3d, workbench, 13.12.2026 17:29 UTC | `a198807` with the B3d change on top (the B3d commit) | pass | pass | **1776 of 1776 pass** in 70 of 70 files, 61.6 s | Node 22.24.0. Run as `scripts/colab/test.sh` with no filter and nothing left out. 1776 = 1758 + 14 (`planner-context.test.ts`, new) + 4 (`orchestrator.test.ts`). This is the full run at the end of plan step B3 (rule 4) |
+| GitHub Actions CI, run `49141111968`, 13.12.2026 17:32 UTC (read in session 6) | `99881fa` (B3d) | pass | not run by CI | **1776 of 1776 pass** in 70 of 70 files, on Node 20 and on Node 22 | The tests finished on their own: "Run tests" took 72 s (Node 22) and 76 s (Node 20) against a limit of 300 s, "Run security tests" 77 s and 77 s against 180 s, and the whole jobs 173 s and 181 s. 1776 = 1758 + 18 (B3d). The commit after it, `4e8438e` (C1), carried `[skip ci]` and started no run, as intended |
 
 ---
 
@@ -752,6 +781,7 @@ log. Since A5 the durations are far below the limits.
 | 13.12.2026 | A9 | `docs(handoff): record that the pointer note is written again [skip ci]` | Docs only. The note itself is in the assistant's workspace, not in this repo |
 | 13.12.2026 | B3d | `fix(planner): tell the planner the balance that was read, or that it is unknown` | Typecheck pass (source, and the new test file separately; see the note on `orchestrator.test.ts` in §7, Gotchas). The 18 test files that reach the planner, the orchestrator or `balance.ts`: 398 of 398 pass (all 12 files in `src/__tests__/orchestration`, `planner-context` 14 and `orchestrator` 30 among them; `integration/plan-execute-flow` 14; `agent/orchestrator-harness` 4; `survival-unknown-balance` 31; `heartbeat-balance` 19; `survival-balance` 20; `system-prompt-balance` 12). With the three old source files put back, 14 of the 18 new tests fail, as expected (11 of 14 in `planner-context`, 3 of 4 in `orchestrator`). Full suite on the workbench with this change, 17:29 UTC: typecheck pass, build pass, 1776 of 1776 tests pass in 70 files. `pnpm run test:financial`: 140 of 140 selected tests pass in 14 files |
 | 13.12.2026 | C1 | `docs(notice): add NOTICE crediting Conway Research [skip ci]` | No code. `LICENSE` has no difference to the upstream file (`git diff` is empty) |
+| 13.12.2026 | C2 | `docs(handoff): record the CI result for B3d and the C2 plan in detail [skip ci]` | Docs only. Records CI run `49141111968` on `99881fa` (B3d): success, 1776 of 1776 tests on both Node versions. The C2 detail is written before the change (rule 2) |
 
 ### Session 1 delta log (historical)
 
@@ -777,4 +807,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 3 | 13.12.2026 | Picked up from the repo and this file. Checked that the goals document the user re-sent is identical to `docs/VISION.md` apart from line endings. Ran the baseline again (A2). Measured the cause of K2 (A3). Found K3. Added A4–A6 to the plan. Fixed K3 (A4) and pushed the K2 fix with its tests (A5); the full-suite run for A5 was still open when the session ended |
 | 4 | 13.12.2026 | New assistant session on a new workbench. Cloned the repo at `a32d353`, read this file and checked it against `git log` (no disagreement). Checked that the goals document the user attached is identical to `docs/VISION.md` apart from line endings. Plan unchanged; recorded the order of work in §5 before any other change. Closed A5 (full suite: 1673 of 1673 pass), A6 (CI read after the K2 fix; K4 found; proposal P1 written, D8 opened) and A7 (the two test scripts repaired; CI green on it). B1: read every place that uses the balance, measured the K1 failure and recorded the design in §7. B2a, B2b and B3a followed (the unknown-balance state, the agent loop and the prompts), and the session ended after B3a was pushed (completed from `git log` in session 5) |
 | 5 | 13.12.2026 | New assistant session on a new workbench. Cloned the repo at `13593bd`, read this file, the vision and the audit, and checked §10 against `git log` (no disagreement). The user sent the standing rules again; all were already recorded and none changed. Read the CI runs for B2a, B2b and B3a (all pass). Recorded the order of work in §5 before any other change and added row A8. Closed A8 (pointer note in the assistant's workspace). Closed B3b (the heartbeat decides nothing on an unknown balance). Read the CI run for B3b (pass). Closed B3c (the funding notices, the resource monitor and the start-up top-up buy nothing and name no amount on an unknown balance). Before B3d: measured what the planner is told, found K5 (in the orchestrator the planner is always told 0 credits), and rewrote the B3d design in §7 before any code. Work continues at B3d |
-| 6 | 13.12.2026 | New assistant session in a workspace without a workbench and without the pointer note. The token could not reach the repository until the user added the repository to it. Built a new workbench, cloned the repo at `201c0f2`, read this file, the vision and the audit, and checked §10 against `git log` (no disagreement). The user sent the standing rules again with the goals document; all rules were already recorded and none changed, and the document is identical to `docs/VISION.md` apart from line endings. Read the CI run for B3c (pass). Recorded the order of work in §5 before any other change and added row A9. Closed A9 (the pointer note is in the assistant's workspace again). Finished B3d (the planner is told the balance that was read, or that it is unknown; K5 fixed), which completes the code of Step 3; the full suite passes on the workbench (1776 of 1776). Started Step 1: `NOTICE` (C1) |
+| 6 | 13.12.2026 | New assistant session in a workspace without a workbench and without the pointer note. The token could not reach the repository until the user added the repository to it. Built a new workbench, cloned the repo at `201c0f2`, read this file, the vision and the audit, and checked §10 against `git log` (no disagreement). The user sent the standing rules again with the goals document; all rules were already recorded and none changed, and the document is identical to `docs/VISION.md` apart from line endings. Read the CI run for B3c (pass). Recorded the order of work in §5 before any other change and added row A9. Closed A9 (the pointer note is in the assistant's workspace again). Finished B3d (the planner is told the balance that was read, or that it is unknown; K5 fixed), which completes the code of Step 3; the full suite passes on the workbench (1776 of 1776). Started Step 1: `NOTICE` (C1). Read the CI run for B3d (pass). Wrote the C2 detail into §5 before the change |

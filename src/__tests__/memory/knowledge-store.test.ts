@@ -63,7 +63,9 @@ describe("KnowledgeStore", () => {
       source: "agent-market",
       confidence: 0.9,
       tokenCount: 99,
-      expiresAt: "2026-12-01T00:00:00.000Z",
+      // Far in the future on purpose: get() hides expired entries, so a
+      // near date turns this test into a failure once that date passes.
+      expiresAt: "2099-12-01T00:00:00.000Z",
     });
 
     const entry = store.get(id);
@@ -72,7 +74,7 @@ describe("KnowledgeStore", () => {
     expect(entry?.key).toBe("pricing-signal");
     expect(entry?.source).toBe("agent-market");
     expect(entry?.tokenCount).toBe(99);
-    expect(entry?.expiresAt).toBe("2026-12-01T00:00:00.000Z");
+    expect(entry?.expiresAt).toBe("2099-12-01T00:00:00.000Z");
   });
 
   it("get returns null for unknown id", () => {

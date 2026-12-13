@@ -10,9 +10,9 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 13.12.2026 13:22 UTC, session 3 |
+| Last updated | 13.12.2026 13:24 UTC, session 3 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1, Step 0 (baseline recorded; test fixes A4 and A5 open), then Step 3 (K1) and Step 1 (rename) |
+| Current phase / step | Phase 1, Step 0 (baseline recorded; K2 fix A5 open), then Step 3 (K1) and Step 1 (rename) |
 | Where to continue | §5 "Work plan (sessions 2 and 3)": the first row that is not `done` |
 
 ---
@@ -124,7 +124,7 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 
 | # | Step | Status |
 |---|---|---|
-| 0 | Test bench, handoff, delivery layout, baseline test run | Bench and handoff in the repo. Baseline recorded (A2). Two problems found in it are being fixed first: A4 (K3) and A5 (K2) |
+| 0 | Test bench, handoff, delivery layout, baseline test run | Bench and handoff in the repo. Baseline recorded (A2). Two problems were found in it: K3 (fixed, A4) and K2 (being fixed, A5) |
 | 1 | Fork setup: rename to AFTERZERO, `NOTICE`, README | Planned for this session (C1–C5), after Step 3 |
 | 2 | Conway-optional bootstrap (`backend: local \| conway`) | Not started (depends on D3 and D4) |
 | 3 | Fix the dead-state sentinel bug (§7, K1) | Planned for this session (B1–B3) |
@@ -160,7 +160,7 @@ prove anything, so rows A4, A5 and A6 are added and come before B1:
 | A1 | 0 | Record the new workflow (direct pushes, plan first, small commits), correct the repo facts from session 1, and write this plan | done |
 | A2 | 0 | Baseline on the workbench: typecheck, build and the full test suite on the unmodified code; results in "Test status" below | done |
 | A3 | 0 | Find out why the CI test steps run into their time limits (K2). Fix it if the cause is in the test setup and the fix changes no runtime behaviour; otherwise write it up as a proposal | done: cause found and measured (§7, K2). It is in runtime code, so the fix is its own row, A5 |
-| A4 | 0 | K3: `knowledge-store.test.ts` uses a fixed expiry date that has passed. Replace it with a date far in the future, and check the other tests for fixed dates that are about to pass. Test files only | todo |
+| A4 | 0 | K3: `knowledge-store.test.ts` uses a fixed expiry date that has passed. Replace it with a date far in the future, and check the other tests for fixed dates that are about to pass. Test files only | done. The only other fixed expiry date in the tests (`orchestration/messaging.test.ts`, `2026-12-31`) is stored and read back without an expiry check, so it does not depend on the current date and was left alone |
 | A5 | 0 | K2: make token counting take time proportional to the text length. `createTokenCounter()` never gives the encoder an unbroken run longer than a fixed chunk size; longer runs are split and their counts added. Text without such runs is counted exactly as before. Unit tests for correctness and for a time bound; then `context-hardening.test.ts` and the full suite must run to completion | todo |
 | A6 | 0 | After A5 is pushed, read the CI run and record whether both test steps now finish on their own inside their limits. Write the proposal for `ci.yml` (stop turning a timeout into a pass). No workflow file is changed without the user's agreement and the token's "Workflows" permission | todo |
 | B1 | 3 | K1: record the exact failure path and the chosen design in §7 before touching code | todo |
@@ -271,7 +271,7 @@ moves behind a backend adapter in Step 2.
 |---|---|---|---|
 | K1 | A failed balance fetch with no cached value returns `creditsCents: -1`, which `getSurvivalTier` maps to `dead` (the comment says the opposite). Details below | `src/agent/loop.ts → getFinancialState()` | B1–B3 |
 | K2 | The full suite cannot complete on the upstream code, and CI hides it. Token counting takes time proportional to the **square** of the length of an unbroken run of characters, and `context-hardening.test.ts` counts runs of 50,000 and 500,000 characters. In both CI runs so far, on Node 20 and on Node 22, "Run tests" ended at exactly 300 s and "Run security tests" at exactly 180 s. Those are the `timeout` limits in `ci.yml`, and the workflow turns the timeout exit code into a pass. The same defect can stall the running agent. Details below | `src/memory/context-manager.ts → createTokenCounter()`; `.github/workflows/ci.yml` | A5 (code), A6 (CI) |
-| K3 | The test "KnowledgeStore add persists all entry fields" stores an entry that expires on the fixed date `2026-12-01`. `KnowledgeStore.get()` correctly hides expired entries, so the test has failed since that date. The store is right; the test data is out of date | `src/__tests__/memory/knowledge-store.test.ts` (~line 66) | A4 |
+| K3 | The test "KnowledgeStore add persists all entry fields" stores an entry that expires on the fixed date `2026-12-01`. `KnowledgeStore.get()` correctly hides expired entries, so the test has failed since that date. The store is right; the test data is out of date | `src/__tests__/memory/knowledge-store.test.ts` (~line 66) | **Fixed in A4**: the date is now `2099-12-01` |
 
 **K1 as found in the code at `505fc7c`** (line numbers approximate):
 - `getFinancialState()` uses the cached `last_known_balance` when the credits lookup fails. With
@@ -373,6 +373,7 @@ moves behind a backend adapter in Step 2.
 |---|---|---|---|
 | 13.12.2026 | A1 | `docs(handoff): record direct-push workflow and session 2 plan [skip ci]` | Docs only |
 | 13.12.2026 | A2, A3 | `docs(handoff): record baseline, K2 root cause and session 3 plan [skip ci]` | Docs only |
+| 13.12.2026 | A4 | `test(memory): use a far-future expiry date in knowledge-store test` | Typecheck pass. `knowledge-store.test.ts`: 21 of 21 pass (was 20 of 21) |
 
 ### Session 1 delta log (historical)
 

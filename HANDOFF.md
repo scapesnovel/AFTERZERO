@@ -10,9 +10,9 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 13.12.2026 18:48 UTC, session 7 |
+| Last updated | 13.12.2026 18:51 UTC, session 7 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1, Step 3 (K1 and K5): all code is in (B2a to B3d) and the full suite passes on the workbench; the step is closed formally in C6. Step 1 (rename) is in progress: C1 (`NOTICE`) and C2 (the names of the packages and the commands) done, next is C3 (the configuration directory). Step 0 is finished apart from the `ci.yml` proposal (D8) and its formal close in C6 |
+| Current phase / step | Phase 1, Step 3 (K1 and K5): all code is in (B2a to B3d) and the full suite passes on the workbench; the step is closed formally in C6. Step 1 (rename) is in progress: C1 (`NOTICE`) and C2 (the names of the packages and the commands) done, C3 (the configuration directory) is planned in detail in §5 and is next. Step 0 is finished apart from the `ci.yml` proposal (D8) and its formal close in C6 |
 | Where to continue | §5 "Work plan (sessions 2 to 7)": the first row that is not `done` |
 
 ---
@@ -337,7 +337,7 @@ This note is pushed before any other change of the session (rule 2).
 | B3 | 3 | K1: apply the same rule wherever else the balance is read (`heartbeat/tick-context.ts`, `heartbeat/tasks.ts`, `survival/monitor.ts`, `survival/funding.ts`, the start-up top-up in `index.ts`, `orchestration/planner-context.ts`, the status block and the wake-up prompt), each with a regression test. Four commits: B3a to B3d (see the plan detail above) | done. B3a done (the status block and the wake-up prompt). B3b done (the heartbeat: with the balance service down for three hours and 25 USDC in the wallet, no `dead` state, no distress record, no top-up and no balance metric). B3c done (the funding notices, the resource monitor and the top-up at start-up: with the balance service down and 25 USDC in the wallet nothing is bought at start-up, no notice says "$0.00 remaining", and the monitor reports no tier change). B3d done (the planner: on the orchestrator's plan and replan path with a cached balance of 10 000 cents the planner is told "10000 cents credits" and `comfortable`, where it was told "0 cents credits" and `critical`; with no balance read yet it is told that the balance and the tier are unknown). Full suite after B3d on the workbench: 1776 of 1776 tests pass in 70 files |
 | C1 | 1 | `NOTICE` file crediting Conway Research; `LICENSE` unchanged | done. `NOTICE` names the original work (Conway Automaton, Conway Research, its repository, version 0.2.1, MIT), says that `LICENSE` stays unchanged, puts the changes of this fork under the same license, and says that the fork is not affiliated with Conway Research. The copyright line for the changes reads "the AFTERZERO authors"; the user can put a name there (§9) |
 | C2 | 1 | Package and CLI renamed to `afterzero` (`package.json`, `packages/cli`, `--help` and `--version` output). Two commits: C2a (the names and the version in one module, the messages of the runtime and the banner), C2b (the two packages, the lockfile and the texts of the CLI package) | done. `--version` prints "AFTERZERO v0.2.1", `--help` lists every flag as `afterzero --…`, and the hints that tell the user which command to run name `afterzero`. The packages are `afterzero` and `afterzero-cli`, each with one command of the same name |
-| C3 | 1 | Config directory `~/.afterzero/`, with a one-time automatic migration from `~/.automaton/` | todo |
+| C3 | 1 | Config directory `~/.afterzero/`, with a one-time automatic migration from `~/.automaton/`. Three commits: C3a (the rules that protect the directory cover both names), C3b (the directory and the migration), C3c (the CLI package and the remaining texts). Detail below | in progress. The detail is written; no code yet |
 | C4 | 1 | Environment prefix `AFTERZERO_`; the old `AUTOMATON_` names keep working as fallbacks | todo |
 | C5 | 1 | README rewritten for AFTERZERO; naming updated in `DOCUMENTATION.md` and `ARCHITECTURE.md` | todo |
 | C6 | 0, 1, 3 | Full suite on the result; record it below; close Steps 0, 1 and 3 in the table above | todo |
@@ -410,6 +410,56 @@ fallback in `src/config.ts` spell out "0.2.1" too. They are the version written 
 configuration file, not a message. They are not changed; a test now fails if that version and
 the one in `src/branding.ts` differ. Also seen: `--help` and `--version` come out as one JSON
 log line. That is upstream behaviour and is written up as proposal P3 (§7).
+
+**C3 in detail** (written on 13.12.2026 before the change, rule 2).
+
+The directory holds the wallet (the private key), the configuration with its API keys, the
+database, the skills and the agent's own notes. So the rule for this step is: **a wallet is never
+copied, never deleted, and never replaced by a new one without the user seeing why.**
+
+What the survey found (13.12.2026, `3b5c9a3`):
+- The directory is named in 22 source files. `src/identity/wallet.ts` builds the path once, when
+  the module is loaded, and `getAutomatonDir()` returns it. Five modules call that function; the
+  others spell `.automaton` out again.
+- `getWallet()` creates a new wallet when it finds none. So a program that looked into an empty
+  new directory while the funded wallet sat in the old one would start as a new identity. The
+  design below is built to make that impossible without a stop.
+- Two rules stop a command that deletes the directory (`src/agent/tools.ts` line 66 and
+  `src/agent/policy-rules/command-safety.ts` line 39). Both name `.automaton` only. The rules
+  that protect single files (`wallet.json`, `automaton.json`, `config.json` and others, in
+  `policy-rules/path-protection.ts` and `policy-rules/authority.ts`) go by file name and need no
+  change.
+- A configuration file written before this step holds paths such as `~/.automaton/state.db`,
+  and so may the database and the agent's own notes and scripts.
+
+| Commit | Content |
+|---|---|
+| C3a | The two directory names in `src/branding.ts`. The two rules that stop deleting the directory cover `.afterzero` as well as `.automaton`. `.gitignore` covers both. Tests for both names in both rules. Nothing else changes, so the new directory is protected before anything is stored in it |
+| C3b | New module `src/state-dir.ts`: which directory is in use, and the migration. `getAutomatonDir()` and every place that spelled the path out use it. New installs get `~/.afterzero/` in their default paths. The system prompt and the tool descriptions name the directory that is in use. `src/index.ts` runs the migration first, for every command except `--help` and `--version`. Tests in a temporary home directory |
+| C3c | `afterzero-cli send` finds the wallet in the directory in use. Remaining messages and comments in the files touched |
+
+The migration, as designed:
+
+| Found at start-up | What happens |
+|---|---|
+| Neither directory | `~/.afterzero/` is created when first needed, as `~/.automaton/` was |
+| Only `~/.automaton/` | It is renamed to `~/.afterzero/` (one `rename`, nothing is copied), and a link `~/.automaton` that points to the new directory is left in its place, so that every path stored before still leads to the same files. If the link cannot be made, the rename is undone |
+| The rename cannot be done | Nothing is changed. The old directory is used where it is, and a warning says so at each start |
+| Only `~/.afterzero/`, or `~/.automaton` is already the link | Nothing to do |
+| Both are real directories | `~/.afterzero/` is used, `~/.automaton/` is left alone (it may belong to an upstream install), and a warning says so |
+| Both are real directories, the new one has no `wallet.json` and the old one has | The program stops and names both directories. It does not guess which one is meant, and it does not create a new wallet |
+
+Rules for the code:
+- The migration is a function that is given the home directory. Only `src/index.ts` calls it
+  with the real one. Nothing happens when a module is loaded, so running the tests can never
+  move a directory of the person who runs them.
+- Internal names stay (`getAutomatonDir`, `automaton.json`), as the scope of Step 1 says.
+- Not changed: the paths inside a **child's** computer (`/root/.automaton/…` in
+  `src/replication/spawn.ts`, `src/replication/constitution.ts` and two lines of
+  `src/agent/tools.ts`). A child runs the upstream program today (proposal P2), and that
+  program reads `/root/.automaton`. Once a child runs this code, its first start migrates the
+  directory, so the files its parent wrote are found either way.
+- Not changed: `scripts/automaton.sh` (the upstream installer, part of P2).
 
 **After this plan:** Step 2 (Conway-optional bootstrap). It needs D3 and D4 (§6).
 

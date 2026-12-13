@@ -10,7 +10,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 13.12.2026 14:32 UTC, session 4 |
+| Last updated | 13.12.2026 14:39 UTC, session 4 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1, Step 3 (K1, rows B1–B3), then Step 1 (rename, C1–C6). Step 0 is finished apart from the `ci.yml` proposal (D8) and its formal close in C6 |
 | Where to continue | §5 "Work plan (sessions 2 to 4)": the first row that is not `done` |
@@ -213,6 +213,7 @@ moves behind a backend adapter in Step 2.
 | Full suite after A5, workbench, 13.12.2026 14:23 UTC | `1ed0f56` (same code as the A5 commit `a32d353`; only this file differs) | pass | pass | **1673 of 1673 pass** in 65 of 65 files, 65.1 s | Node 22.24.0. Run as `scripts/colab/test.sh` with no filter and nothing left out. `context-hardening.test.ts` (29 tests) took 0.36 s and `memory/bounded-token-count.test.ts` (30 tests) 2.6 s. 1673 = 1614 in the baseline + 29 + 30 |
 | GitHub Actions CI, before the K2 fix | `43ef803`, `505fc7c`, `73eab25` | pass | not run by CI | **not proven** | The runs are green, but see K2: the test steps ended at their time limits and the workflow reports that as a pass |
 | GitHub Actions CI, run `49115614590`, 13.12.2026 13:29 UTC | `a32d353` (A5) | pass | not run by CI | **1673 of 1673 pass** in 65 of 65 files, on Node 20 and on Node 22 | The first CI run in which the tests finish on their own. "Run tests" took 71 s (Node 22) and 84 s (Node 20) against a limit of 300 s. "Run security tests" took 75 s and 83 s against 180 s, and ran the same 1673 tests again (K4). Whole job: 164 s and 197 s (before: 500 s and 504 s) |
+| GitHub Actions CI, run `49122019535`, 13.12.2026 14:32 UTC | `9b149d3` (A7) | pass | not run by CI | **1673 of 1673 pass** in 65 of 65 files, on Node 20 and on Node 22 | "Run tests" took 79 s (Node 22) and 65 s (Node 20). "Run security tests" took 77 s and 70 s and still runs all 1673 tests, because that step is in `ci.yml` (K4 b, proposal P1). Whole job: 174 s and 160 s. The three docs commits before `9b149d3` carried `[skip ci]` and started no run, as intended |
 
 ---
 
@@ -486,6 +487,7 @@ log. Since A5 the durations are far below the limits.
 | 13.12.2026 | A5 | `docs(handoff): record full-suite result after the K2 fix and close A5 [skip ci]` | Docs only. Records the run: typecheck pass, build pass, 1673 of 1673 tests pass |
 | 13.12.2026 | A6 | `docs(handoff): record CI result after the K2 fix, K4 and the ci.yml proposal [skip ci]` | Docs only. Adds row A7 to the plan |
 | 13.12.2026 | A7 | `fix(scripts): use vitest -t for the security and financial test filters` | Typecheck pass. `pnpm run test:security`: 122 of 122 selected tests pass. `pnpm run test:financial`: 37 of 37. Before the change both scripts stopped with an error |
+| 13.12.2026 | A7 | `docs(handoff): record the CI result for the A7 commit [skip ci]` | Docs only. CI run `49122019535` on `9b149d3`: success, 1673 of 1673 tests on both Node versions |
 
 ### Session 1 delta log (historical)
 

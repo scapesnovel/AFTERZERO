@@ -10,9 +10,9 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 18.12.2026 15:34 UTC, session 10 |
+| Last updated | 18.12.2026 15:39 UTC, session 10 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1: C5b complete. C6 verification next. Check Step 3 against K7 (missing credit fields) before sign-off. D8/P1 remains open. |
+| Current phase / step | Phase 1: Steps 0 and 1 verified. Step 3 sign-off blocked by K7. Next: B4 then C6b. D8/P1 remains open; Step 2 awaits D3 and D4. |
 | Where to continue | §5 "Work plan (sessions 2 to 10)": the first row that is not `done` |
 
 ---
@@ -143,10 +143,10 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 
 | # | Step | Status |
 |---|---|---|
-| 0 | Test bench, handoff, delivery layout, baseline test run | Bench and handoff in the repo. Baseline recorded (A2). Two problems were found in it: K3 (fixed, A4) and K2 (fixed, A5). The full suite now completes and passes on the workbench and in CI (A6). The test scripts are repaired (K4, A7). Open: the `ci.yml` proposal P1, which waits for the user (D8) |
-| 1 | Fork setup: rename to AFTERZERO, `NOTICE`, README | C1 through C5 done. Final verification in C6. |
+| 0 | Test bench, handoff, delivery layout, baseline test run | Closed in C6a. Baseline A2, repairs A4/A5/A7, completed workbench and CI runs. D8/P1 remains separate: the CI steps can still hide timeouts. |
+| 1 | Fork setup: rename to AFTERZERO, `NOTICE`, README | Closed in C6a. C1 to C5 complete; attribution intact, both builds and compiled commands checked. |
 | 2 | Conway-optional bootstrap (`backend: local \| conway`) | Not started (depends on D3 and D4) |
-| 3 | Fix the dead-state sentinel bug (§7, K1) | B1 to B3 complete, including K5. Rejected requests and missing fields differ: see K7. Check both before formal closure in C6. |
+| 3 | Fix the dead-state sentinel bug (§7, K1) | B1 to B3 complete, including K5. C6a reproduced a failure of the acceptance criterion on missing credit fields (K7). B4 and C6b below remain. |
 | 4 | Ledger v1 (double-entry, entities, runway) | Not started |
 | 5 | Survival model based on runway and free quota | Not started |
 | 6 | Unify inference on provider-registry; quota tracking and failover | Not started (needs D5) |
@@ -470,6 +470,32 @@ included this file. The two original commits are accounted for under §7.
   with `TAR_OPTIONS=--no-same-owner` and `npm_config_shell_emulator=true` passed with
   the frozen lockfile. Builds and checks use temporary checkouts and disposable homes.
 
+**C6a result and plan refinement, session 10 (18.12.2026, before any B4 code).**
+At `f2c80b8` every existing test passed. This verifies the baseline and rename, not all of
+Step 3. Its criterion is *failed balance lookup never yields `dead`*. K7 reproduces exactly
+that failure through the real client, upstream of the mocks. A successful HTTP request that
+returns no balance is not a successful balance lookup. Split the final check into C6a and
+C6b and finish this one missing Step 3 case between them. This does not start Step 2.
+
+- **B4, Step 3 only.** Cover `createConwayClient().getCreditsBalance()` with mocked fetch,
+  not a mock of the method. Prove the regression on `f2c80b8`. In `src/conway/client.ts`
+  replace the invented zero with a failed read when neither field supplies an amount.
+  Keep `balance_cents` first and `credits_cents` as the nullish fallback. Require a finite
+  number, without parsing strings or logging response bodies. Preserve genuine zero, negative
+  and positive amounts and the existing `Promise<number>` contract. Callers already handle
+  a rejected read. Do not change the cache age or fallback rules, thresholds, payment
+  behavior for valid readings, other endpoints, the schema, provider selection or CI.
+- Exercise empty and null replies, wrong types, precedence and both field names. Through
+  the real reader, startup guard and heartbeat verify that a missing amount is unknown, does not
+  start or expire the zero timer, does not cause distress and does not request a top-up.
+  Compare with explicit zero. Use an in-memory database, fake time and payment doubles only.
+  Add Vitest coverage, typecheck new tests separately and update both guides in the same
+  commit. Run the affected tests, both builds and full isolated suite before pushing.
+- **C6b.** Recheck the final revision, handoff and compiled commands. Inspect actual totals
+  for the full suite and both Node jobs, not just CI status. Close Step 3 only if the failed
+  acceptance example is now covered and passes. Write the conditional Step 2 plan before
+  touching any Step 2 code. D3 and D4 remain user decisions. D8/P1 stays open.
+
 | ID | Plan step | Change | Status |
 |---|---|---|---|
 | A1 | 0 | Record the new workflow (direct pushes, plan first, small commits), correct the repo facts from session 1, and write this plan | done |
@@ -491,7 +517,9 @@ included this file. The two original commits are accounted for under §7.
 | C3 | 1 | Config directory `~/.afterzero/`, with a one-time automatic migration from `~/.automaton/`. Three parts: C3a (the rules that protect the directory cover both names), C3b (the directory and the migration, in four commits C3b-1 to C3b-4), C3c (the CLI package and the remaining texts). Detail below | done. C3a: both names protected. C3b: active directory, wallet guard, defaults and startup migration. C3c: creator CLI follows the same directory without migrating. Full suite 1920/1920 in 76 files. P4 and P5 remain proposals (§9) |
 | C4 | 1 | Environment prefix `AFTERZERO_`; the old `AUTOMATON_` names keep working as fallbacks | done. Three settings read at call time. Explicit RPC URL wins; new names precede old names; empty values fall back. Help and reference updated. 1933/1933 tests passed locally |
 | C5 | 1 | README rewritten for AFTERZERO; naming updated in `DOCUMENTATION.md` and `ARCHITECTURE.md` | done. C5a: fork README. C5b: runtime and architecture guides aligned with the checkout, CLI, migration, key loading, isolation, credit handling, schema, recovery and verification procedures. |
-| C6 | 0, 1, 3 | Full suite on the result; record it below; close Steps 0, 1 and 3 in the table above | todo: final checks and formal closure planned above |
+| C6a | 0, 1, 3 | Verify the checkout after C5b and compare with the acceptance criteria | done. 1933/1933 in 77 files, typecheck and both builds passed. Steps 0 and 1 closed. K7 blocks Step 3 despite the passing suite. |
+| B4 | 3 | K7: do not report a missing credit amount as a live zero. Test through the client, startup and heartbeat; update guides | todo: plan above, before code |
+| C6b | 3 | Recheck the result, close Step 3 if it passes, then record the conditional Step 2 plan | todo after B4 |
 
 **Scope of Step 1.** It is exactly what D7 and the audit list: package name, CLI name, config
 directory, environment prefix, `NOTICE` and README. It does not rename internal identifiers such
@@ -722,6 +750,7 @@ link under “File locations after setup”. The general name and example refres
 | GitHub Actions CI, run `50284606725`, 18.12.2026 | `e8d6573` (C3c) | pass | not run by CI | **1920 of 1920** in 76 files, Node 20 and 22 | Both CI steps printed the totals per job: 35 and 34 s on Node 20, 33 and 32 s on Node 22. |
 | Full suite, 18.12.2026 11:25 UTC | `28f0d85` plus C4 | pass | pass | **1933 of 1933** in 77 files, 80.86 s | Node 22.24.0. No filter or skips. 10 new runtime-env tests and 3 inference tests. Workbench `AFTERZERO_RPC_URL` pointed to a temporary loopback fixture (96 `eth_call` reads returned zero; 3 `eth_blockNumber` calls unsupported), not a live chain. |
 | GitHub Actions CI, run `50285687522`, 18.12.2026 | `29c7f6f` (C4) | pass | not run by CI | **1933 of 1933** in 77 files on Node 20 and 22 | Verified the four log summaries, not just the conclusion. Test steps: 29 and 30 s on Node 20, 27 and 26 s on Node 22. |
+| Full suite, C6a, 18.12.2026 15:35 UTC | `f2c80b8` (C5b) | pass | pass | **1933 of 1933** in 77 of 77 files, 72.03 s | Fresh checkout and test HOME, Node 22.24.0, pnpm 10.28.1, `bash scripts/colab/test.sh` without filters. All three exits 0; Vitest JSON and text agree, no skipped, pending or todo tests. Loopback RPC fixture: 96 zero-valued `eth_call` responses and 3 unsupported `eth_blockNumber` calls. K7 is a separate failing example not covered by this run. |
 
 ---
 
@@ -850,7 +879,7 @@ link under “File locations after setup”. The general name and example refres
 | K4 | The test-name filters do not work, because vitest 2.1.9 has no `--grep` option. (a) `pnpm run test:security` and `pnpm run test:financial` stop with `Unknown option --grep` before any test runs. (b) The CI step "Run security tests" calls `pnpm test -- --grep "…"`, which runs the whole suite a second time: 65 files and 1673 tests, the same as the step before it. Details below | (a) `package.json`, scripts. (b) `.github/workflows/ci.yml`, line 31 | (a) **Fixed in A7**: `-t` in place of `--grep`. (b) Proposal P1 below, waiting for the user (D8) |
 | K5 | The planner is told "0 cents credits" and "Survival tier: critical" on every plan and replan that the orchestrator makes, whatever the real balance is. The orchestrator asks the funding protocol for the balance of the agent's own address. That protocol only knows the addresses of child agents and answers 0 for any other address; 0 is taken as the balance, and the cached balance is never looked at. Found and measured in session 5 (see "B3d finding" under the K1 design) | `src/orchestration/orchestrator.ts` (the two calls of `buildPlannerContext()`); `src/orchestration/planner-context.ts → resolveCreditsCents()`; `src/orchestration/simple-tracker.ts → getBalance()` | **Fixed in B3d**, together with the last part of K1: the planner context no longer asks the funding protocol for the agent's own balance. It takes an amount the caller passes in, then the cached balance, and otherwise reports the balance as unknown |
 | K6 | The test suite writes into the real home directory of whoever runs it. The orchestrator and the local worker make an `AgentWorkspace` without a base path, and its default is `<home>/.automaton/workspace/<goal id>` (from `os.homedir()`). A full run on the workbench on 13.12.2026 left seven such directories in `/root/.automaton/workspace/`, six of them with a `plan.md` and a `plan.json`. This is the upstream behaviour and no wallet or configuration is touched, but a test run creates `~/.automaton` on a machine that had none, and after C3b-3 it will create `~/.afterzero` there (or write into `~/.automaton` where that is the directory in use). Found in session 8 | `src/orchestration/workspace.ts` (the default of `basePath`); `src/orchestration/orchestrator.ts` and `src/orchestration/local-worker.ts` (`new AgentWorkspace(goalId)`); the tests that drive them, such as `src/__tests__/orchestration/orchestrator.test.ts` and `src/__tests__/integration/plan-execute-flow.test.ts` | Not planned yet: proposal P5 (below). Until then the directory is removed from the workbench after a full run, and CI starts from a clean machine each time |
-| K7 | A successful credit response with no amount becomes a live zero. Repeated missing amounts can mark the agent dead; the false zero also reaches the startup eligibility check | `src/conway/client.ts`, `getCreditsBalance()` returns `balance_cents ?? credits_cents ?? 0` | Reproduced offline at `2764a7c`. See the case table below. Proposed: reject missing or unusable values at the client boundary, preserve explicit zero and both field names, and exercise real client decoding in regression tests. Do not rely on this build for funded runs. |
+| K7 | A successful credit response with no amount becomes a live zero. Repeated missing amounts can mark the agent dead; the false zero also reaches the startup eligibility check | `src/conway/client.ts`, `getCreditsBalance()` returns `balance_cents ?? credits_cents ?? 0` | Reproduced offline at `2764a7c` (same runtime as `f2c80b8`). See the case table below. Step 3 acceptance failure; B4 plan in §5. |
 
 **K7: empty successful credit responses (18.12.2026).** A disposable check used the compiled
 Conway client, mocked HTTP responses, `buildTickContext`, the `check_credits` task and a new
@@ -1228,7 +1257,7 @@ changes during the rename.
 
 **Assistant**
 1. Work through the plan in §5 in order, starting at the first row that is not `done`
-   (C6: verify the final tree and check K7 against the Step 3 criterion).
+   (B4: finish the missing Step 3 case, then C6b).
 2. When the plan is complete, write the plan for Step 2 here before starting it.
 
 **User**
@@ -1307,6 +1336,7 @@ changes during the rename.
 | 18.12.2026 | C5, C6 | `docs(handoff): record C4 CI and plan the guides and final rename checks [skip ci]` | Docs only. Verified C4 CI logs and surveyed documentation against runtime startup, storage, CLI and scripts. |
 | 18.12.2026 | C5a | `docs(readme): explain AFTERZERO setup, upgrades and current limits [skip ci]` | Docs only. Checked 13 relative links and anchors, shell syntax, manifest versions, built runtime version and creator CLI help. No live launch. |
 | 18.12.2026 | C5b | `docs(guides): align AFTERZERO operations and architecture with the runtime [skip ci]` | Docs only. Frozen install and both builds, runtime version/help, creator help and unconfigured status checks. Verified 117 relative links/anchors across README and both guides, TOCs and headings, 8 Bash snippets by syntax, JSON and YAML excerpts, 37 schema tables and 16 heartbeat handlers. Ran the documented backup, verify and separate restore on a temporary SQLite fixture; confirmed the original changed row and restored snapshot differ as expected. K7 reproduced separately. Full run in C6. |
+| 18.12.2026 | C6a, B4 | `docs(handoff): record C6 checks and plan the missing balance fix [skip ci]` | Docs only. All 247 tracked files and modes matched GitHub tree `9321bbe`; all 46 direct commits matched §10 in order and included this file. MIT license and workflows unchanged from `43ef803`, `NOTICE` intact. Reviewed rename file list and four docs changed since C4. Frozen setup, unchanged lockfile (`e32ac9b` blob), typecheck, both builds, 1933/1933, runtime version and help, creator help and clean status. K7 still failed the separate repeated-empty-response check. |
 
 ### Session 1 delta log (historical)
 
@@ -1336,4 +1366,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 7 | 13.12.2026 | New assistant session in a workspace without a workbench and without the pointer note, for the second time. The token reached the repository at once. Built a new workbench, cloned the repo at `ac3d394`, read this file, the vision and the audit, and checked §10 against `git log` (the same commits in the same order; four subjects corrected in §10). The user sent the standing rules again with the goals document; all rules were already recorded and none changed, and the document is identical to `docs/VISION.md` apart from line endings. Recorded the order of work in §5 before any other change and added row A10. Closed A10 (the pointer note is written again, and §0 names the one line that starts a session without it). C2a: the names and the version a user sees are in `src/branding.ts`, and the messages and the banner of the runtime say AFTERZERO and `afterzero`; proposal P3 written. C2b: the packages are `afterzero` and `afterzero-cli`, the creator CLI names itself `afterzero-cli`, and the full suite passes (1811 of 1811); proposal P2 written (a child would run the upstream code); the CI run for C2a read and recorded (1795 of 1795). C3 planned in detail before the change, with the migration case by case. C3a: the forbidden command rules cover `.afterzero` and the `afterzero` process (the rename in C2 had left `pkill afterzero` unprotected); the CI run for C2b read and recorded (1811 of 1811) |
 | 8 | 13.12.2026 | New assistant session in a workspace without a workbench and without the pointer note, for the third time; the workspace is a different one from that of session 7, which explains the missing notes. The token reached the repository at once. Built a new workbench, cloned the repo at `7b44a8a`, read this file, the vision and the audit, and checked §10 against `git log` (no disagreement). The user sent the standing rules again with the goals document; all rules were already recorded and none changed, and the document is identical to `docs/VISION.md` apart from line endings. Read the CI run for C3a (pass, 1828 of 1828). Recorded the order of work in §5 before any other change and added row A11. Closed A11 (the pointer note is written in this workspace). C3b planned in detail before the change: four commits, and proposal P4 (stored paths depend on the link). C3b-1: the module `src/state-dir.ts` with 38 tests. C3b-2: the wallet and the configuration use it, 23 tests, full suite 1889 of 1889; found K6 (the suite writes into the real home directory) and wrote proposal P5 |
 | 9 | 18.12.2026 | Resumed on a separate Linux workbench at `59e021e`, compared §10 with Git, read the C3b-2 CI logs, verified setup and recorded the remaining C3 work before coding. C3b-3: switched the remaining runtime defaults and protected the Git state paths; 17 new tests, 1906/1906 passed. Verified C3b-3 CI, reproduced a linked-directory overwrite in temporary homes and split C3b-4 before activation. C3b-4a: guarded occupied destinations and stopped on inspection errors (83/83 focused tests). C3b-4b: activated the guarded migration for runtime commands (1915/1915 locally), tested the built CLI offline and verified the C3b-4a CI logs. C3c: creator CLI lookup and usage guidance, 1920/1920 locally, mock relay checks 8/8. Verified C3b-4b CI. C3 complete; P4 and P5 await decisions. P6 records the public RPC test traffic. Read C3c CI (1920/1920 on both versions); recorded C4 compatibility and tests before changing code. C4: added compatible runtime aliases, documented them and ran the full suite with a loopback RPC fixture (1933/1933 passed). Checked C4 CI on both Node versions and wrote the C5/C6 plan. P7 records the mismatch between provider help and startup key loading. C5a: replaced upstream README with a fork-specific build and operating guide. |
-| 10 | 18.12.2026 | Resumed at `2764a7c` against GitHub and §10. C5b: refreshed the two reference guides, checked the commands and database recovery in isolation, and reproduced K7 with the compiled client and mocked replies. |
+| 10 | 18.12.2026 | Resumed at `2764a7c` against GitHub and §10. C5b: refreshed the two reference guides, checked the commands and database recovery in isolation, and reproduced K7 with the compiled client and mocked replies. C6a: 1933/1933 passed; verified the full tree, both commands and history. Closed Steps 0 and 1. Recorded the remaining Step 3 repair (B4) before coding. |

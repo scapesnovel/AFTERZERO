@@ -759,6 +759,12 @@ copy of the signed defaults. The signed profile needs both `backend: "conway"` a
 selector-less files as `legacy` without obtaining a key from `config.json`. Fresh local
 creation uses `saveNewLocalConfig()` with exclusive creation and mode `0600`.
 
+[Local identity](src/identity/local.ts) uses an independent UUID v4 and ISO UTC creation
+time (`localId` and `localCreatedAt`) in the existing `identity` table. The lookup reads both
+keys in one query without writing. First use takes an immediate SQLite transaction and inserts
+the pair only if neither key exists. A partial or malformed record stops initialization;
+a legacy address, timestamp and `automatonId` are never reused or replaced. There is no signer.
+
 This is a staged API, **not** an account-free command yet. `--run` still uses the original
 signed loader for legacy files. That loader rejects local profiles and invalid reads rather
 than treating them as missing. Do not start a live installation to try out these helpers.

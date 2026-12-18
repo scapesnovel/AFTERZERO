@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 18.12.2026 17:59 UTC, session 11 |
+| Last updated | 18.12.2026 18:01 UTC, session 11 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1: Steps 0, 1 and 3 closed. Step 2: S2c verified. S2d planned. |
-| Where to continue | §5 Step 2: S2d-1, isolated heartbeat. P2, P4, P5 and D8 remain open. |
+| Current phase / step | Phase 1: Steps 0, 1 and 3 closed. Step 2: through S2d-1. No CLI activation yet. |
+| Where to continue | §5 Step 2: S2d-2, local memory tools. P2, P4, P5 and D8 remain open. |
 
 ---
 
@@ -738,7 +738,7 @@ zero accounts and zero money. Startup without a model must not claim to have don
 | S2a | Record D3 and D4 in §6 and settle compatibility in this plan. Confirm the enabled combinations, legacy config handling and the test matrix below. Push the decisions before code. | done: R17 and R18; implementation detail below. |
 | S2b | Separate backend choice from `sandboxId` in `src/types.ts` and `src/config.ts`. Use `backend: "local"` or `"conway"`. Add a stable local identity that is not a signing wallet. Test new, saved, invalid and legacy configurations and restarts. | done: typed profiles, read-only status and persistent local identity; 1998/1998 locally. |
 | S2c | Introduce narrow compute and finance interfaces in `src/backends/`. Isolate Conway access behind the selected adapter and separate wallet-dependent operations. Give local mode only the operations it can actually perform. Test unsupported actions and 403 behavior without a remote service. | done: narrow capabilities and pinned chat. 2050/2050 locally. |
-| S2d | Prepare local loop, heartbeat, planner, worker and inference paths before enabling startup. Keep cloud and wallet side effects off, suppress misleading prompts and test a turn plus a heartbeat with external calls denied. | in progress: plan below, no S2d code yet. |
+| S2d | Prepare local loop, heartbeat, planner, worker and inference paths before enabling startup. Keep cloud and wallet side effects off, suppress misleading prompts and test a turn plus a heartbeat with external calls denied. | in progress: S2d-1 done. Next S2d-2, local memory tools. |
 | S2e | Wire `src/index.ts`, setup and both command interfaces. A fresh local `--run` must not ask for a wallet, creator chain address or provider key. Explicit live operations must fail closed when unavailable. Update the help and operating guides alongside behavior. | todo |
 | S2f | Verify compiled entry points with disposable homes, no accounts, zero funds and a loopback model fixture. Repeat after a restart, check old installations, run the full isolated suite and read CI logs before closure. | todo |
 
@@ -923,6 +923,12 @@ Observation for later (P9, not part of the signed-path change): the shared lease
 an ISO timestamp with SQLite `datetime('now')` using two different separators. Check same-day
 expiry for signed tasks separately. Local recovery will only inspect its own row.
 
+**S2d-1 delivered.** `LeasedTasks` now holds the shared execution and history methods.
+The signed scheduler still builds its own context. `createLocalHeartbeat` considers only
+`local_heartbeat`, records `local_last_heartbeat` at most once per minute and uses the
+existing lease and history tables. Neither a signed context nor a model turn is needed.
+Disabled rows, counters, live leases and old signed state are preserved.
+
 ### Test status
 
 | Run | Commit | Typecheck | Build | Tests | Notes |
@@ -969,6 +975,7 @@ expiry for signed tasks separately. Local recovery will only inspect its own row
 | GitHub Actions CI, run `50353939374`, 18.12.2026 | `0a31b42` (S2c-1) | pass | not run by CI | **2015/2015** in 81 files on Node 20 and 22 | Four complete summaries, including 17 adapter tests. Durations 35/35 s on 20, 31/29 s on 22. No timeout. |
 | Full S2c, 18.12.2026 | `0a31b42` plus local inference | pass | pass | **2050/2050** in 82 files, 75.89 s | 35/35 loopback tests independently and again in the full suite. Checked both new test files with tsc; script stages 0, no skipped or todo cases, JSON matched discovery. Fresh HOME and loopback RPC (96 reads, 3 unsupported). |
 | GitHub Actions CI, run `50354548294`, 18.12.2026 | `2287cae` (S2c-2) | pass | not run by CI | **2050/2050** in 82 files on Node 20 and 22 | Both summaries per job include 35 loopback transport cases. Durations 38/35 s on 20, 39/36 s on 22. No timeout. |
+| S2d-1, 18.12.2026 | `903661f` plus local heartbeat | pass | pass | **122/122** in 7 files | Includes six local ticks/lease cases with signed context and fetch denied. Signed tests used the loopback RPC fixture. |
 
 ---
 
@@ -1499,13 +1506,14 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `src/identity/local.ts`, `src/__tests__/local-identity.test.ts` | Wallet-free identity pair; 13 tests for persistence, integrity, rollback and separation from other identities | Session 11, S2b-2 |
 | `src/backends/index.ts`, `src/__tests__/backend-capabilities.test.ts` | Explicit capability selection, separate signer checks and remote-only Conway client; 17 tests | Session 11, S2c-1 |
 | `src/backends/local-inference.ts`, `src/__tests__/local-inference.test.ts` | Credential-free loopback completions with no fallback; 35 tests | Session 11, S2c-2 |
+| `src/heartbeat/local.ts`, `src/__tests__/local-heartbeat.test.ts` | One local state-only heartbeat; six tests for existing state, restart, disable, concurrency and lease recovery | Session 11, S2d-1 |
 
 ---
 
 ## 9. Next actions
 
 **Assistant**
-1. Resume at S2d-1 in §5. Then S2d-2 and S2d-3; no CLI switch until S2e.
+1. Resume at S2d-2 in §5. Check S2d-1 CI. Keep the dispatcher cutover for S2e.
 2. Follow the agreed version of the plan, with the checks and commit rules in §1. Do not
    activate paid or external services on the user's behalf.
 
@@ -1595,6 +1603,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 18.12.2026 | S2c-1 | `feat(backends): separate signed capabilities and refuse implicit host access` | Strict source and new test typechecks, both builds, all 270 affected tests. |
 | 18.12.2026 | S2c-2 | `feat(backends): pin local inference to an explicit loopback model` | Strict checks, both builds, 35/35 loopback tests and 2050/2050 full suite. S2c-1 CI logs verified. |
 | 18.12.2026 | S2d | `docs(handoff): verify S2c and plan the offline heartbeat and cycle [skip ci]` | Docs only. Read both S2c-2 job logs. Reviewed scheduler ordering, leases, tool contexts, memory, history and prompt constraints. |
+| 18.12.2026 | S2d-1 | `feat(heartbeat): share leased execution without running signed tasks locally` | Source, separate new test typecheck, both builds and 122/122 affected tests. |
 
 ### Session 1 delta log (historical)
 
@@ -1625,4 +1634,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 8 | 13.12.2026 | New assistant session in a workspace without a workbench and without the pointer note, for the third time; the workspace is a different one from that of session 7, which explains the missing notes. The token reached the repository at once. Built a new workbench, cloned the repo at `7b44a8a`, read this file, the vision and the audit, and checked §10 against `git log` (no disagreement). The user sent the standing rules again with the goals document; all rules were already recorded and none changed, and the document is identical to `docs/VISION.md` apart from line endings. Read the CI run for C3a (pass, 1828 of 1828). Recorded the order of work in §5 before any other change and added row A11. Closed A11 (the pointer note is written in this workspace). C3b planned in detail before the change: four commits, and proposal P4 (stored paths depend on the link). C3b-1: the module `src/state-dir.ts` with 38 tests. C3b-2: the wallet and the configuration use it, 23 tests, full suite 1889 of 1889; found K6 (the suite writes into the real home directory) and wrote proposal P5 |
 | 9 | 18.12.2026 | Resumed on a separate Linux workbench at `59e021e`, compared §10 with Git, read the C3b-2 CI logs, verified setup and recorded the remaining C3 work before coding. C3b-3: switched the remaining runtime defaults and protected the Git state paths; 17 new tests, 1906/1906 passed. Verified C3b-3 CI, reproduced a linked-directory overwrite in temporary homes and split C3b-4 before activation. C3b-4a: guarded occupied destinations and stopped on inspection errors (83/83 focused tests). C3b-4b: activated the guarded migration for runtime commands (1915/1915 locally), tested the built CLI offline and verified the C3b-4a CI logs. C3c: creator CLI lookup and usage guidance, 1920/1920 locally, mock relay checks 8/8. Verified C3b-4b CI. C3 complete; P4 and P5 await decisions. P6 records the public RPC test traffic. Read C3c CI (1920/1920 on both versions); recorded C4 compatibility and tests before changing code. C4: added compatible runtime aliases, documented them and ran the full suite with a loopback RPC fixture (1933/1933 passed). Checked C4 CI on both Node versions and wrote the C5/C6 plan. P7 records the mismatch between provider help and startup key loading. C5a: replaced upstream README with a fork-specific build and operating guide. |
 | 10 | 18.12.2026 | Resumed at `2764a7c` against GitHub and §10. C5b: refreshed the two reference guides, checked the commands and database recovery in isolation, and reproduced K7 with the compiled client and mocked replies. C6a: 1933/1933 passed; verified the full tree, both commands and history. Closed Steps 0 and 1. Recorded the remaining Step 3 repair (B4) before coding. B4: rejected unreadable balances, updated both guides and verified the regression on both clients. The clean full rerun passed 1947/1947. C6b: repeated on the clean B4 commit, checked both CI job logs, closed Step 3 and wrote the Step 2 plan pending D3 and D4. S2a: user chose optional and off by default for both. Recorded R17/R18 and the implementation boundaries. |
-| 11 | 18.12.2026 | Resumed at `131d32d`. Checked GitHub and §10, prepared the isolated workbench, ran the 31-test baseline and recorded S2b-1 and S2b-2 before code. S2b-1: added typed profile selection, exclusive local configuration and status projection; 176/176 focused tests passed. S2b-2: verified S2b-1 CI. Added local identity persistence with 13 tests, 1998/1998 full. Read both S2b-2 CI logs. Wrote S2c-1 and S2c-2 plan before implementation. S2c-1: separated backend capabilities, guarded the signed client and checked stored identities; 270/270 focused tests passed. Verified S2c-1 CI. S2c-2: loopback-only model transport and 35 new tests, 2050/2050 full. Verified S2c-2 CI. Planned S2d before code and recorded P9. |
+| 11 | 18.12.2026 | Resumed at `131d32d`. Checked GitHub and §10, prepared the isolated workbench, ran the 31-test baseline and recorded S2b-1 and S2b-2 before code. S2b-1: added typed profile selection, exclusive local configuration and status projection; 176/176 focused tests passed. S2b-2: verified S2b-1 CI. Added local identity persistence with 13 tests, 1998/1998 full. Read both S2b-2 CI logs. Wrote S2c-1 and S2c-2 plan before implementation. S2c-1: separated backend capabilities, guarded the signed client and checked stored identities; 270/270 focused tests passed. Verified S2c-1 CI. S2c-2: loopback-only model transport and 35 new tests, 2050/2050 full. Verified S2c-2 CI. Planned S2d before code and recorded P9. S2d-1: added the state-only heartbeat, 122/122 focused tests passed. |

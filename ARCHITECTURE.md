@@ -429,7 +429,13 @@ The automaton has a 5-tier hierarchical memory system:
 
 **Files:** `src/heartbeat/`
 
-The heartbeat runs continuously in the background via `setTimeout` (no `setInterval` — overlap protection). It uses a `DurableScheduler` backed by the `heartbeat_schedule` DB table.
+The [local heartbeat](src/heartbeat/local.ts) shares the leased execution, timeout and
+history mechanisms, **not** the signed tick context or task catalog. One `local_heartbeat`
+row runs at most once per minute, updates `local_last_heartbeat`, and never wakes a relay,
+reads balances or acts on previously saved schedules. The local lease is checked by parsed
+time under a write transaction. Local CLI dispatch is still pending.
+
+The signed heartbeat runs continuously in the background via `setTimeout` (no `setInterval` — overlap protection). It uses a `DurableScheduler` backed by the `heartbeat_schedule` DB table.
 
 **Tick cycle:**
 ```

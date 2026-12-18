@@ -19,6 +19,7 @@ import type {
 import { buildTickContext } from "./tick-context.js";
 import {
   getHeartbeatSchedule,
+  getHeartbeatTask,
   updateHeartbeatSchedule,
   insertHeartbeatHistory,
   acquireTaskLease,
@@ -64,124 +65,24 @@ function tierMeetsMinimum(currentTier: string, minimumTier: string): boolean {
   return (TIER_ORDER[currentTier] ?? 0) >= (TIER_ORDER[minimumTier] ?? 0);
 }
 
-export class DurableScheduler {
-  private tickInProgress = false;
-  private readonly ownerId: string;
+/** Shared execution only. No implicit task discovery, wallet, balance read or tier. */
+export class LeasedTasks {
+  protected readonly ownerId = `scheduler-${Date.now().toString(36)}`;
 
   constructor(
-    private readonly db: DatabaseType,
-    private readonly config: HeartbeatConfig,
-    private readonly tasks: Map<string, HeartbeatTaskFn>,
-    private readonly legacyContext: HeartbeatLegacyContext,
+    protected readonly db: DatabaseType,
     private readonly onWakeRequest?: (reason: string) => void,
-  ) {
-    this.ownerId = `scheduler-${Date.now().toString(36)}`;
-  }
+  ) {}
 
-  /**
-   * Called on interval -- guards against overlap.
-   */
-  async tick(): Promise<void> {
-    if (this.tickInProgress) return;
-    this.tickInProgress = true;
-
-    try {
-      // Clear any expired leases first
-      clearExpiredLeases(this.db);
-
-      // Build shared context (single API call for balance)
-      const context = await buildTickContext(
-        this.db,
-        this.legacyContext.conway,
-        this.config,
-        this.legacyContext.identity.address,
-        this.legacyContext.identity.chainType,
-      );
-
-      // Get tasks that are due
-      const dueTasks = this.getDueTasks(context);
-
-      for (const task of dueTasks) {
-        await this.executeTask(task.taskName, context);
-      }
-
-      // Periodic cleanup
-      pruneExpiredDedupKeys(this.db);
-    } catch (err: any) {
-      logger.error("Tick failed", err instanceof Error ? err : undefined);
-    } finally {
-      this.tickInProgress = false;
-    }
-  }
-
-  /**
-   * Check which tasks are due based on DB schedule.
-   */
-  getDueTasks(context: TickContext): HeartbeatScheduleRow[] {
-    const schedule = getHeartbeatSchedule(this.db);
-    const now = new Date();
-
-    return schedule.filter((row) => {
-      // Skip disabled tasks
-      if (!row.enabled) return false;
-
-      // Skip tasks that require a higher survival tier
-      if (!tierMeetsMinimum(context.survivalTier, row.tierMinimum)) return false;
-
-      // Skip if lease is held by someone else
-      if (row.leaseOwner && row.leaseOwner !== this.ownerId) {
-        if (row.leaseExpiresAt && new Date(row.leaseExpiresAt) > now) {
-          return false;
-        }
-      }
-
-      // Check if a retry was explicitly scheduled via nextRunAt
-      if (row.nextRunAt && new Date(row.nextRunAt) <= now) {
-        return true;
-      }
-
-      // Check if task is due based on cron expression
-      if (row.cronExpression) {
-        try {
-          const currentDate = row.lastRunAt
-            ? new Date(row.lastRunAt)
-            : new Date(Date.now() - 86400000); // If never run, assume due
-
-          const interval = cronParser.parseExpression(row.cronExpression, {
-            currentDate,
-          });
-          const nextRun = interval.next().toDate();
-          return nextRun <= now;
-        } catch {
-          return false;
-        }
-      }
-
-      // Check if task is due based on intervalMs
-      if (row.intervalMs) {
-        if (!row.lastRunAt) return true;
-        const elapsed = now.getTime() - new Date(row.lastRunAt).getTime();
-        return elapsed >= row.intervalMs;
-      }
-
-      return false;
-    });
-  }
-
-  /**
-   * Execute a single task with timeout and lease.
-   */
-  async executeTask(taskName: string, ctx: TickContext): Promise<void> {
-    const taskFn = this.tasks.get(taskName);
-    if (!taskFn) return;
-
-    const schedule = getHeartbeatSchedule(this.db).find(
-      (r) => r.taskName === taskName,
-    );
+  protected async runLeased(
+    taskName: string,
+    run: () => Promise<{ shouldWake: boolean; message?: string }>,
+  ): Promise<boolean> {
+    const schedule = getHeartbeatTask(this.db, taskName);
     const timeoutMs = schedule?.timeoutMs ?? DEFAULT_TASK_TIMEOUT_MS;
 
     // Acquire lease
-    if (!this.acquireLease(taskName)) return;
+    if (!this.acquireLease(taskName)) return false;
 
     const startedAt = new Date().toISOString();
     const startMs = Date.now();
@@ -189,7 +90,7 @@ export class DurableScheduler {
 
     try {
       const result = await Promise.race([
-        taskFn(ctx, this.legacyContext),
+        run(),
         timeout.promise,
       ]);
 
@@ -202,6 +103,7 @@ export class DurableScheduler {
         this.onWakeRequest(reason);
         insertWakeEvent(this.db, 'heartbeat', reason, { taskName });
       }
+      return true;
     } catch (err: any) {
       const durationMs = Date.now() - startMs;
       const isTimeout = err.message?.includes("timed out");
@@ -220,6 +122,7 @@ export class DurableScheduler {
           this.scheduleRetry(taskName);
         }
       }
+      return false;
     } finally {
       timeout.clear();
       this.releaseLease(taskName);
@@ -356,5 +259,120 @@ export class DurableScheduler {
     updateHeartbeatSchedule(this.db, taskName, {
       nextRunAt: retryAt,
     });
+  }
+}
+
+/** The signed scheduler builds its tick context before evaluating the remote tasks. */
+export class DurableScheduler extends LeasedTasks {
+  private tickInProgress = false;
+
+  constructor(
+    db: DatabaseType,
+    private readonly config: HeartbeatConfig,
+    private readonly tasks: Map<string, HeartbeatTaskFn>,
+    private readonly legacyContext: HeartbeatLegacyContext,
+    onWakeRequest?: (reason: string) => void,
+  ) {
+    super(db, onWakeRequest);
+  }
+
+  /**
+   * Called on interval -- guards against overlap.
+   */
+  async tick(): Promise<void> {
+    if (this.tickInProgress) return;
+    this.tickInProgress = true;
+
+    try {
+      // Clear any expired leases first
+      clearExpiredLeases(this.db);
+
+      // Build shared context (single API call for balance)
+      const context = await buildTickContext(
+        this.db,
+        this.legacyContext.conway,
+        this.config,
+        this.legacyContext.identity.address,
+        this.legacyContext.identity.chainType,
+      );
+
+      // Get tasks that are due
+      const dueTasks = this.getDueTasks(context);
+
+      for (const task of dueTasks) {
+        await this.executeTask(task.taskName, context);
+      }
+
+      // Periodic cleanup
+      pruneExpiredDedupKeys(this.db);
+    } catch (err: any) {
+      logger.error("Tick failed", err instanceof Error ? err : undefined);
+    } finally {
+      this.tickInProgress = false;
+    }
+  }
+
+  /**
+   * Check which tasks are due based on DB schedule.
+   */
+  getDueTasks(context: TickContext): HeartbeatScheduleRow[] {
+    const schedule = getHeartbeatSchedule(this.db);
+    const now = new Date();
+
+    return schedule.filter((row) => {
+      // Skip disabled tasks
+      if (!row.enabled) return false;
+
+      // Skip tasks that require a higher survival tier
+      if (!tierMeetsMinimum(context.survivalTier, row.tierMinimum)) return false;
+
+      // Skip if lease is held by someone else
+      if (row.leaseOwner && row.leaseOwner !== this.ownerId) {
+        if (row.leaseExpiresAt && new Date(row.leaseExpiresAt) > now) {
+          return false;
+        }
+      }
+
+      // Check if a retry was explicitly scheduled via nextRunAt
+      if (row.nextRunAt && new Date(row.nextRunAt) <= now) {
+        return true;
+      }
+
+      // Check if task is due based on cron expression
+      if (row.cronExpression) {
+        try {
+          const currentDate = row.lastRunAt
+            ? new Date(row.lastRunAt)
+            : new Date(Date.now() - 86400000); // If never run, assume due
+
+          const interval = cronParser.parseExpression(row.cronExpression, {
+            currentDate,
+          });
+          const nextRun = interval.next().toDate();
+          return nextRun <= now;
+        } catch {
+          return false;
+        }
+      }
+
+      // Check if task is due based on intervalMs
+      if (row.intervalMs) {
+        if (!row.lastRunAt) return true;
+        const elapsed = now.getTime() - new Date(row.lastRunAt).getTime();
+        return elapsed >= row.intervalMs;
+      }
+
+      return false;
+    });
+  }
+
+  /**
+   * Execute a single task with timeout and lease.
+   */
+  async executeTask(taskName: string, ctx: TickContext): Promise<void> {
+    const taskFn = this.tasks.get(taskName);
+    if (!taskFn) return;
+
+    await this.runLeased(taskName, () => taskFn(ctx, this.legacyContext));
   }
 }

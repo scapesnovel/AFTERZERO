@@ -554,6 +554,13 @@ not initialize a missing wallet. A missing sandbox removes its compute capabilit
 blocks command, file and port methods even on the compatibility client and derived scopes.
 The CLI has not switched to this adapter yet.
 
+The [local model transport](src/backends/local-inference.ts) needs both `inferenceModel`
+and `ollamaBaseUrl` saved locally. It pins a single chat-completions origin (loopback IP
+or `localhost` mapped to `127.0.0.1`), sends no credentials and follows no redirects. It
+has no provider fallback, limit 90 seconds and 2 MiB per response. An incomplete selection
+returns no client. Use a trusted local server with a model installed locally: rejecting
+known cloud tags does not control what an independently configured server does upstream.
+
 **Direct client boundary.** Without the adapter's `requireSandbox` option, a normalized empty `sandboxId` (including whitespace or the strings
 `null` and `undefined`) means `exec`, `readFile` and `writeFile` operate **on the host**.
 `exposePort` returns a localhost URL and `removePort` is a no-op in this mode. A nonempty

@@ -10,7 +10,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 18.12.2026 11:27 UTC, session 9 |
+| Last updated | 18.12.2026 11:29 UTC, session 9 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1: Step 1 (rename) through C4 done. C5 (documentation) and C6 (verification and formal close) remain. Step 3 (K1 and K5) is implemented; Step 0 has the open CI proposal (D8). Both are due for formal close at C6 |
 | Where to continue | §5 "Work plan (sessions 2 to 9)": the first row that is not `done` |
@@ -434,6 +434,27 @@ remain user decisions, not requirements for C4. Do not implement either or chang
 - Next: C5 docs, then C6 verification. Write the detail before each. P4/P5 stay opt-in,
   and Step 2 is blocked on D3/D4.
 
+**C5 and C6 in detail (18.12.2026).** The last code commit for the rename is `29c7f6f`.
+Its CI logs have been checked (Test status). These are the remaining rows before Step 2:
+
+- **C5a**: replace the upstream README with a fork-specific overview. Distinguish the
+  zero-capital goal from what works today, preserve attribution, give reproducible source
+  build and isolated test commands, and document the directory migration, aliases, CLI,
+  project rules and operational limits. No live setup, registration, top-up or replication
+  is needed to verify a build.
+- **C5b**: update `DOCUMENTATION.md` and `ARCHITECTURE.md` for AFTERZERO. Correct the old
+  checkout/installer, commands, paths, backup arguments and test references. In the affected
+  setup sections align key loading, sandbox isolation, wallet options, spending caveats,
+  unknown balances and schema references with the code. Distinguish inherited behavior from
+  planned features. Leave unrelated subsystems, historical documents, `NOTICE`, `LICENSE`,
+  `constitution.md` and CI alone. Check relative links, headings and command examples; use
+  only disposable files for backup checks.
+- **C6**: verify the checkout and lockfile, run the full workbench script on the final tree
+  with a new temporary home and loopback RPC fixture, check both compiled commands, check
+  changed files and handoff history, and record results. Formally close Steps 0, 1 and 3 if
+  they pass. Keep D8/P1 explicitly open and separate from the baseline. Write the conditional
+  Step 2 plan before coding; do not decide D3/D4, P2, P4 or P5 on the user's behalf.
+
 | ID | Plan step | Change | Status |
 |---|---|---|---|
 | A1 | 0 | Record the new workflow (direct pushes, plan first, small commits), correct the repo facts from session 1, and write this plan | done |
@@ -454,8 +475,8 @@ remain user decisions, not requirements for C4. Do not implement either or chang
 | C2 | 1 | Package and CLI renamed to `afterzero` (`package.json`, `packages/cli`, `--help` and `--version` output). Two commits: C2a (the names and the version in one module, the messages of the runtime and the banner), C2b (the two packages, the lockfile and the texts of the CLI package) | done. `--version` prints "AFTERZERO v0.2.1", `--help` lists every flag as `afterzero --…`, and the hints that tell the user which command to run name `afterzero`. The packages are `afterzero` and `afterzero-cli`, each with one command of the same name |
 | C3 | 1 | Config directory `~/.afterzero/`, with a one-time automatic migration from `~/.automaton/`. Three parts: C3a (the rules that protect the directory cover both names), C3b (the directory and the migration, in four commits C3b-1 to C3b-4), C3c (the CLI package and the remaining texts). Detail below | done. C3a: both names protected. C3b: active directory, wallet guard, defaults and startup migration. C3c: creator CLI follows the same directory without migrating. Full suite 1920/1920 in 76 files. P4 and P5 remain proposals (§9) |
 | C4 | 1 | Environment prefix `AFTERZERO_`; the old `AUTOMATON_` names keep working as fallbacks | done. Three settings read at call time. Explicit RPC URL wins; new names precede old names; empty values fall back. Help and reference updated. 1933/1933 tests passed locally |
-| C5 | 1 | README rewritten for AFTERZERO; naming updated in `DOCUMENTATION.md` and `ARCHITECTURE.md` | todo |
-| C6 | 0, 1, 3 | Full suite on the result; record it below; close Steps 0, 1 and 3 in the table above | todo |
+| C5 | 1 | README rewritten for AFTERZERO; naming updated in `DOCUMENTATION.md` and `ARCHITECTURE.md` | in progress: C5a (README), then C5b (reference guides) |
+| C6 | 0, 1, 3 | Full suite on the result; record it below; close Steps 0, 1 and 3 in the table above | todo: final checks and formal closure planned above |
 
 **Scope of Step 1.** It is exactly what D7 and the audit list: package name, CLI name, config
 directory, environment prefix, `NOTICE` and README. It does not rename internal identifiers such
@@ -685,6 +706,7 @@ link under “File locations after setup”. The general name and example refres
 | Full suite after C3c, 18.12.2026 11:18 UTC | `75f8f12` plus C3c | pass | pass | **1920 of 1920** in 76 files, 91.06 s | Node 22.24.0, no filter, no skips. 4 new lookup tests and 1 CLI wiring test. Existing RPC requests include rate-limited reads (P6). |
 | GitHub Actions CI, run `50284606725`, 18.12.2026 | `e8d6573` (C3c) | pass | not run by CI | **1920 of 1920** in 76 files, Node 20 and 22 | Both CI steps printed the totals per job: 35 and 34 s on Node 20, 33 and 32 s on Node 22. |
 | Full suite, 18.12.2026 11:25 UTC | `28f0d85` plus C4 | pass | pass | **1933 of 1933** in 77 files, 80.86 s | Node 22.24.0. No filter or skips. 10 new runtime-env tests and 3 inference tests. Workbench `AFTERZERO_RPC_URL` pointed to a temporary loopback fixture (96 `eth_call` reads returned zero; 3 `eth_blockNumber` calls unsupported), not a live chain. |
+| GitHub Actions CI, run `50285687522`, 18.12.2026 | `29c7f6f` (C4) | pass | not run by CI | **1933 of 1933** in 77 files on Node 20 and 22 | Verified the four log summaries, not just the conclusion. Test steps: 29 and 30 s on Node 20, 27 and 26 s on Node 22. |
 
 ---
 
@@ -1122,6 +1144,13 @@ this adds variability and avoidable external traffic. Mock the balance service i
 about the transport, keeping live checks separate and opt-in. The new runtime path tests use
 a mock. No change to production providers or global test settings as part of C3.
 
+**Proposal P7: reconcile Conway key precedence at Step 2.** `--help` says `CONWAY_API_KEY`
+overrides configuration. `src/index.ts` and `src/config.ts` actually take the saved
+`conwayApiKey` or the provisioning file. `src/agent/loop.ts` can populate the variable later,
+not at bootstrap. Document the actual startup requirement now. At Step 2 decide on one
+consistent rule for the optional backend and align its help and tests. No provider behavior
+changes during the rename.
+
 ---
 
 ## 8. Repository additions by this fork
@@ -1240,6 +1269,7 @@ a mock. No change to production providers or global test settings as part of C3.
 | 18.12.2026 | C3c | `fix(cli): use the active installation for the signing wallet` | Typechecks (runtime and both test files), both builds and all 1920 tests passed. Compiled `send`: 8/8 cases against a local fetch stub vs. 3/8 before; no writes to test homes, signatures verified locally where applicable. No relay call or real wallet used. |
 | 18.12.2026 | C4 | `docs(handoff): verify C3 and plan the runtime environment aliases [skip ci]` | Docs only. Inspected both C3c job logs and all prefixed variables in source, tests and scripts. |
 | 18.12.2026 | C4 | `feat(config): prefer AFTERZERO settings and retain AUTOMATON fallbacks` | Runtime and four test files typechecked. Both packages built. 126/126 focused tests and 1933/1933 full suite. Six new behavior checks failed on the old code. Confirmed settings, alignment and fallback note in built `--help`. |
+| 18.12.2026 | C5, C6 | `docs(handoff): record C4 CI and plan the guides and final rename checks [skip ci]` | Docs only. Verified C4 CI logs and surveyed documentation against runtime startup, storage, CLI and scripts. |
 
 ### Session 1 delta log (historical)
 
@@ -1268,4 +1298,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 6 | 13.12.2026 | New assistant session in a workspace without a workbench and without the pointer note. The token could not reach the repository until the user added the repository to it. Built a new workbench, cloned the repo at `201c0f2`, read this file, the vision and the audit, and checked §10 against `git log` (no disagreement). The user sent the standing rules again with the goals document; all rules were already recorded and none changed, and the document is identical to `docs/VISION.md` apart from line endings. Read the CI run for B3c (pass). Recorded the order of work in §5 before any other change and added row A9. Closed A9 (the pointer note is in the assistant's workspace again). Finished B3d (the planner is told the balance that was read, or that it is unknown; K5 fixed), which completes the code of Step 3; the full suite passes on the workbench (1776 of 1776). Started Step 1: `NOTICE` (C1). Read the CI run for B3d (pass). Wrote the C2 detail into §5 before the change |
 | 7 | 13.12.2026 | New assistant session in a workspace without a workbench and without the pointer note, for the second time. The token reached the repository at once. Built a new workbench, cloned the repo at `ac3d394`, read this file, the vision and the audit, and checked §10 against `git log` (the same commits in the same order; four subjects corrected in §10). The user sent the standing rules again with the goals document; all rules were already recorded and none changed, and the document is identical to `docs/VISION.md` apart from line endings. Recorded the order of work in §5 before any other change and added row A10. Closed A10 (the pointer note is written again, and §0 names the one line that starts a session without it). C2a: the names and the version a user sees are in `src/branding.ts`, and the messages and the banner of the runtime say AFTERZERO and `afterzero`; proposal P3 written. C2b: the packages are `afterzero` and `afterzero-cli`, the creator CLI names itself `afterzero-cli`, and the full suite passes (1811 of 1811); proposal P2 written (a child would run the upstream code); the CI run for C2a read and recorded (1795 of 1795). C3 planned in detail before the change, with the migration case by case. C3a: the forbidden command rules cover `.afterzero` and the `afterzero` process (the rename in C2 had left `pkill afterzero` unprotected); the CI run for C2b read and recorded (1811 of 1811) |
 | 8 | 13.12.2026 | New assistant session in a workspace without a workbench and without the pointer note, for the third time; the workspace is a different one from that of session 7, which explains the missing notes. The token reached the repository at once. Built a new workbench, cloned the repo at `7b44a8a`, read this file, the vision and the audit, and checked §10 against `git log` (no disagreement). The user sent the standing rules again with the goals document; all rules were already recorded and none changed, and the document is identical to `docs/VISION.md` apart from line endings. Read the CI run for C3a (pass, 1828 of 1828). Recorded the order of work in §5 before any other change and added row A11. Closed A11 (the pointer note is written in this workspace). C3b planned in detail before the change: four commits, and proposal P4 (stored paths depend on the link). C3b-1: the module `src/state-dir.ts` with 38 tests. C3b-2: the wallet and the configuration use it, 23 tests, full suite 1889 of 1889; found K6 (the suite writes into the real home directory) and wrote proposal P5 |
-| 9 | 18.12.2026 | Resumed on a separate Linux workbench at `59e021e`, compared §10 with Git, read the C3b-2 CI logs, verified setup and recorded the remaining C3 work before coding. C3b-3: switched the remaining runtime defaults and protected the Git state paths; 17 new tests, 1906/1906 passed. Verified C3b-3 CI, reproduced a linked-directory overwrite in temporary homes and split C3b-4 before activation. C3b-4a: guarded occupied destinations and stopped on inspection errors (83/83 focused tests). C3b-4b: activated the guarded migration for runtime commands (1915/1915 locally), tested the built CLI offline and verified the C3b-4a CI logs. C3c: creator CLI lookup and usage guidance, 1920/1920 locally, mock relay checks 8/8. Verified C3b-4b CI. C3 complete; P4 and P5 await decisions. P6 records the public RPC test traffic. Read C3c CI (1920/1920 on both versions); recorded C4 compatibility and tests before changing code. C4: added compatible runtime aliases, documented them and ran the full suite with a loopback RPC fixture (1933/1933 passed). |
+| 9 | 18.12.2026 | Resumed on a separate Linux workbench at `59e021e`, compared §10 with Git, read the C3b-2 CI logs, verified setup and recorded the remaining C3 work before coding. C3b-3: switched the remaining runtime defaults and protected the Git state paths; 17 new tests, 1906/1906 passed. Verified C3b-3 CI, reproduced a linked-directory overwrite in temporary homes and split C3b-4 before activation. C3b-4a: guarded occupied destinations and stopped on inspection errors (83/83 focused tests). C3b-4b: activated the guarded migration for runtime commands (1915/1915 locally), tested the built CLI offline and verified the C3b-4a CI logs. C3c: creator CLI lookup and usage guidance, 1920/1920 locally, mock relay checks 8/8. Verified C3b-4b CI. C3 complete; P4 and P5 await decisions. P6 records the public RPC test traffic. Read C3c CI (1920/1920 on both versions); recorded C4 compatibility and tests before changing code. C4: added compatible runtime aliases, documented them and ran the full suite with a loopback RPC fixture (1933/1933 passed). Checked C4 CI on both Node versions and wrote the C5/C6 plan. P7 records the mismatch between provider help and startup key loading. |

@@ -335,6 +335,13 @@ in a list does not guarantee a usable backend, authorization or a supported wall
 | `memory` | `remember_fact`, `recall_facts`, `set_goal`, `complete_goal`, `save_procedure`, `recall_procedure`, `note_about_agent`, `review_memory`, `forget` |
 | `orchestration` | `create_goal`, `list_goals`, `cancel_goal`, `get_plan`, `complete_task`, `orchestrator_status` |
 
+The [local tool list](src/agent/local-tools.ts) contains only `save_local_note` and
+`list_local_notes`. They share the policy executor with the signed loop but receive only
+database access. A dedicated rule restricts arguments before writing. The session is scoped
+to the local ID; the note tools do not browse other working memory or any installed tools.
+Each turn is limited to ten calls, each saved note to 1,000 characters. The list returns
+at most eight notes, out of 20 retained. Unknown names return an error without execution.
+
 The main loop supplies `executeTool` with the policy engine and turn context. When both are
 present, it evaluates the request, tries to log the decision and returns an error for either
 `deny` or `quarantine`. Allowed calls execute, selected external results are sanitized, and

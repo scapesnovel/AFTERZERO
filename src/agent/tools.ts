@@ -3280,7 +3280,7 @@ function createInstalledToolExecutor(tool: {
  * Convert AutomatonTool list to OpenAI-compatible tool definitions.
  */
 export function toolsToInferenceFormat(
-  tools: AutomatonTool[],
+  tools: Pick<AutomatonTool, "name" | "description" | "parameters">[],
 ): InferenceToolDefinition[] {
   return tools.map((t) => ({
     type: "function" as const,
@@ -3296,11 +3296,11 @@ export function toolsToInferenceFormat(
  * Execute a tool call and return the result.
  * Optionally evaluates against the policy engine before execution.
  */
-export async function executeTool(
+export async function executeTool<Context extends Pick<ToolContext, "db"> = ToolContext>(
   toolName: string,
   args: Record<string, unknown>,
-  tools: AutomatonTool[],
-  context: ToolContext,
+  tools: AutomatonTool<Context>[],
+  context: Context,
   policyEngine?: PolicyEngine,
   turnContext?: {
     inputSource: InputSource | undefined;

@@ -171,13 +171,14 @@ export interface TokenUsage {
 
 // ─── Tool System ─────────────────────────────────────────────────
 
-export interface AutomatonTool {
+/** Signed tools keep the full default context; state-only tools can ask for less. */
+export interface AutomatonTool<Context extends Pick<ToolContext, "db"> = ToolContext> {
   name: string;
   description: string;
   parameters: Record<string, unknown>;
   execute: (
     args: Record<string, unknown>,
-    context: ToolContext,
+    context: Context,
   ) => Promise<string>;
   riskLevel: RiskLevel;
   category: ToolCategory;
@@ -559,9 +560,9 @@ export interface PolicyRule {
 }
 
 export interface PolicyRequest {
-  tool: AutomatonTool;
+  tool: Pick<AutomatonTool, "name" | "category" | "riskLevel">;
   args: Record<string, unknown>;
-  context: ToolContext;
+  context: Pick<ToolContext, "db">;
   turnContext: {
     inputSource: InputSource | undefined;
     turnToolCallCount: number;

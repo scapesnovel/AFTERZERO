@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import OpenAI from "openai";
+import { runtimeEnv } from "../runtime-env.js";
 
 export type ModelTier = "reasoning" | "fast" | "cheap";
 
@@ -491,7 +492,7 @@ export class ProviderRegistry {
   }
 
   private assertEmergencyPolicy(): void {
-    const rawCredits = process.env.AUTOMATON_CREDITS_BALANCE;
+    const rawCredits = runtimeEnv("CREDITS_BALANCE");
     if (!rawCredits) {
       return;
     }
@@ -501,7 +502,7 @@ export class ProviderRegistry {
       return;
     }
 
-    const taskType = (process.env.AUTOMATON_INFERENCE_TASK_TYPE || "").toLowerCase();
+    const taskType = (runtimeEnv("INFERENCE_TASK_TYPE") || "").toLowerCase();
     const plannerCall = taskType.includes("planner") || taskType.includes("planning");
 
     if (!plannerCall) {

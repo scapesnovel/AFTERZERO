@@ -55,6 +55,9 @@ export const CLI_FLAGS: readonly HelpEntry[] = [
 
 /** The environment variables that `--help` lists. */
 export const CLI_ENVIRONMENT: readonly HelpEntry[] = [
+  { name: "AFTERZERO_CREDITS_BALANCE", description: "Credit balance hint for unified inference" },
+  { name: "AFTERZERO_INFERENCE_TASK_TYPE", description: "Task type for the inference emergency policy" },
+  { name: "AFTERZERO_RPC_URL", description: "EVM RPC URL for USDC balances and ERC-8004" },
   { name: "CONWAY_API_URL", description: "Conway API URL (default: https://api.conway.tech)" },
   { name: "CONWAY_API_KEY", description: "Conway API key (overrides config)" },
   {
@@ -64,7 +67,10 @@ export const CLI_ENVIRONMENT: readonly HelpEntry[] = [
 ];
 
 /** Width of the left column of the `--help` listing. */
-const HELP_COLUMN_WIDTH = 25;
+const HELP_COLUMN_WIDTH = Math.max(
+  ...CLI_FLAGS.map(({ name }) => commandHint(name).length),
+  ...CLI_ENVIRONMENT.map(({ name }) => name.length),
+) + 2;
 
 /** The line `--version` prints, for example "AFTERZERO v0.2.1". */
 export function versionLine(): string {
@@ -93,6 +99,8 @@ export function helpText(): string {
     "",
     "Environment:",
     ...CLI_ENVIRONMENT.map((entry) => row(entry.name, entry.description)),
+    "",
+    "An unset or empty AFTERZERO_ setting falls back to the matching AUTOMATON_ name.",
     "",
   ].join("\n");
 }

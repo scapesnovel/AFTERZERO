@@ -104,7 +104,10 @@ describe("UnifiedInferenceClient", () => {
     mockState.queue.splice(0, mockState.queue.length);
     mockState.calls.splice(0, mockState.calls.length);
     process.env = { ...ORIGINAL_ENV };
+    delete process.env.AFTERZERO_CREDITS_BALANCE;
+    delete process.env.AFTERZERO_INFERENCE_TASK_TYPE;
     delete process.env.AUTOMATON_CREDITS_BALANCE;
+    delete process.env.AUTOMATON_INFERENCE_TASK_TYPE;
   });
 
   afterAll(() => {
@@ -140,6 +143,15 @@ describe("UnifiedInferenceClient", () => {
     expect(result.metadata.providerId).toBe("groq");
     expect(result.metadata.modelId).toBe("llama-3.3-70b-versatile");
     expect(result.metadata.tier).toBe("reasoning");
+  });
+
+  it("uses the current balance override ahead of an older one, even after client creation", async () => {
+    const client = createClient();
+    process.env.AUTOMATON_CREDITS_BALANCE = "1500";
+    process.env.AFTERZERO_CREDITS_BALANCE = "500";
+    queueCompletion();
+    const result = await client.chat({ tier: "reasoning", messages: BASE_MESSAGES });
+    expect(result.metadata.providerId).toBe("groq");
   });
 
   it("chat populates failedProviders as empty on first success", async () => {

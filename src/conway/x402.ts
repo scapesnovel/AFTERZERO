@@ -13,6 +13,7 @@ import {
   type PrivateKeyAccount,
 } from "viem";
 import { base, baseSepolia } from "viem/chains";
+import { runtimeEnv } from "../runtime-env.js";
 import { ResilientHttpClient } from "./http-client.js";
 import type { ChainType } from "../identity/chain.js";
 
@@ -258,7 +259,7 @@ export async function getUsdcBalanceDetailed(
   }
 
   try {
-    const rpcUrl = process.env.AUTOMATON_RPC_URL || undefined;
+    const rpcUrl = runtimeEnv("RPC_URL");
     const client = createPublicClient({
       chain,
       transport: http(rpcUrl, { timeout: 10_000 }),

@@ -147,6 +147,8 @@ beforeEach(() => {
   mockState.queue.splice(0, mockState.queue.length);
   mockState.calls.splice(0, mockState.calls.length);
   process.env = { ...ORIGINAL_ENV };
+  delete process.env.AFTERZERO_CREDITS_BALANCE;
+  delete process.env.AFTERZERO_INFERENCE_TASK_TYPE;
   delete process.env.AUTOMATON_CREDITS_BALANCE;
   delete process.env.AUTOMATON_INFERENCE_TASK_TYPE;
 });
@@ -422,6 +424,20 @@ describe("integration/inference-failover", () => {
       expect(result.metadata.modelId).toBe("alpha-fast");
       // But the requested tier is preserved in metadata
       expect(result.metadata.tier).toBe("reasoning");
+    });
+
+    it("uses the AFTERZERO balance alone and falls back when it is empty", async () => {
+      const client = makeClient(makeRegistry([makeProvider("alpha", 1)]));
+      process.env.AFTERZERO_CREDITS_BALANCE = "200";
+      queueCompletion();
+      expect((await client.chat({ tier: "fast", messages: BASE_MESSAGES })).metadata.modelId)
+        .toBe("alpha-cheap");
+
+      process.env.AFTERZERO_CREDITS_BALANCE = "";
+      process.env.AUTOMATON_CREDITS_BALANCE = "500";
+      queueCompletion();
+      expect((await client.chat({ tier: "reasoning", messages: BASE_MESSAGES })).metadata.modelId)
+        .toBe("alpha-fast");
     });
 
     it("downgrades fast to cheap tier when credits are in survival range", async () => {

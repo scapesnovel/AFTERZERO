@@ -23,6 +23,7 @@ import {
   type PrivateKeyAccount,
 } from "viem";
 import { base, baseSepolia } from "viem/chains";
+import { runtimeEnv } from "../runtime-env.js";
 import type {
   RegistryEntry,
   DiscoveredAgent,
@@ -91,10 +92,10 @@ type Network = "mainnet" | "testnet";
 
 /**
  * Resolve the RPC transport URL.
- * Priority: explicit parameter > AUTOMATON_RPC_URL env var > viem default (public RPC).
+ * Priority: explicit URL > AFTERZERO_RPC_URL > AUTOMATON_RPC_URL > viem default.
  */
 function resolveRpcUrl(rpcUrl?: string): string | undefined {
-  return rpcUrl || process.env.AUTOMATON_RPC_URL || undefined;
+  return rpcUrl || runtimeEnv("RPC_URL");
 }
 
 // ─── Preflight Check ────────────────────────────────────────────

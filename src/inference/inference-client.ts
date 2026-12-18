@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { runtimeEnv } from "../runtime-env.js";
 import type { ChatMessage } from "../types.js";
 import {
   ProviderRegistry,
@@ -473,7 +474,7 @@ export class UnifiedInferenceClient {
   }
 
   private isSurvivalMode(): boolean {
-    const rawCredits = process.env.AUTOMATON_CREDITS_BALANCE;
+    const rawCredits = runtimeEnv("CREDITS_BALANCE");
     if (!rawCredits) {
       return false;
     }

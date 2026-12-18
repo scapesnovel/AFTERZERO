@@ -210,8 +210,15 @@ node dist/index.js [command]
 
 ### Environment Variables
 
+AFTERZERO reads each of these three settings when needed. A non-empty `AFTERZERO_` value
+wins, including `0`. If it is empty or unset, the matching `AUTOMATON_` name is still
+accepted. Provider-specific names are unchanged.
+
 | Variable | Description |
 |---|---|
+| `AFTERZERO_CREDITS_BALANCE` | Credit hint for unified inference routing and emergency checks, not a ledger or a live balance. Fallback: `AUTOMATON_CREDITS_BALANCE`. |
+| `AFTERZERO_INFERENCE_TASK_TYPE` | Task label used by the inference emergency policy. Fallback: `AUTOMATON_INFERENCE_TASK_TYPE`. |
+| `AFTERZERO_RPC_URL` | EVM endpoint for Base USDC balance reads and ERC-8004. An explicit registry URL takes priority. Fallback: `AUTOMATON_RPC_URL`, then the chain default. |
 | `CONWAY_API_URL` | Conway API URL (default: `https://api.conway.tech`) |
 | `CONWAY_API_KEY` | Conway API key (overrides config file) |
 

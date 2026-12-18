@@ -54,6 +54,8 @@ describe("ProviderRegistry", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     process.env = { ...ORIGINAL_ENV };
+    delete process.env.AFTERZERO_CREDITS_BALANCE;
+    delete process.env.AFTERZERO_INFERENCE_TASK_TYPE;
     delete process.env.AUTOMATON_CREDITS_BALANCE;
     delete process.env.AUTOMATON_INFERENCE_TASK_TYPE;
   });
@@ -355,6 +357,17 @@ describe("ProviderRegistry", () => {
     process.env.AUTOMATON_CREDITS_BALANCE = "50";
     process.env.AUTOMATON_INFERENCE_TASK_TYPE = "planner_step";
 
+    expect(() => registry.resolveModel("reasoning")).not.toThrow();
+  });
+
+  it("respects zero under the new name and checks the current task, not the old one", () => {
+    const registry = createRegistryFromDefaults();
+    process.env.AUTOMATON_CREDITS_BALANCE = "1500";
+    process.env.AFTERZERO_CREDITS_BALANCE = "0";
+    process.env.AUTOMATON_INFERENCE_TASK_TYPE = "planner_step";
+    process.env.AFTERZERO_INFERENCE_TASK_TYPE = "agent_turn";
+    expect(() => registry.resolveModel("reasoning")).toThrow(/Emergency stop active/);
+    process.env.AFTERZERO_INFERENCE_TASK_TYPE = "PLANNER_STEP";
     expect(() => registry.resolveModel("reasoning")).not.toThrow();
   });
 

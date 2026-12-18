@@ -295,7 +295,13 @@ export function createConwayClient(options: ConwayClientOptions): ConwayClient {
 
   const getCreditsBalance = async (): Promise<number> => {
     const result = await request("GET", "/v1/credits/balance");
-    return result.balance_cents ?? result.credits_cents ?? 0;
+    // An invented zero can trigger a top-up or start the heartbeat's death timer.
+    // Reject an unreadable amount so each caller uses its normal failed-read path.
+    const cents: unknown = result?.balance_cents ?? result?.credits_cents;
+    if (typeof cents !== "number" || !Number.isFinite(cents)) {
+      throw new Error("Missing or invalid Conway credit balance");
+    }
+    return cents;
   };
 
   const getCreditsPricing = async (): Promise<PricingTier[]> => {

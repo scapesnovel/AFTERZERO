@@ -497,11 +497,11 @@ zero timer and balance gauge alone and does not trigger distress, a top-up or de
 `check_credits` task can set state to `dead` on a second zero reading at least an hour after
 the first, not at a guaranteed one-hour deadline. A positive reading clears the timer.
 
-**Transport limit.** `getCreditsBalance` currently returns `balance_cents ?? credits_cents ?? 0`.
-An otherwise successful response missing both values can therefore enter these decisions as
-**live zero**. That differs from a rejected request. Repeated empty replies can start the
-zero timer and set the agent state to `dead`. The same false zero can enter top-up checks.
-Verify against the provider; this is a known issue, not a supported way to report a balance.
+**Client boundary.** `getCreditsBalance` reads `balance_cents ?? credits_cents` and returns
+only a finite number. A missing or null primary field permits the fallback; a present but
+invalid primary field fails the read. There is no string coercion or default zero. The
+rejection follows the same caller-specific paths as a failed HTTP request. An explicit zero
+still starts the heartbeat grace period when `check_credits` runs.
 
 **Automatic spend.** With a known credit reading below 500 cents and at least 5 USDC,
 `src/survival/startup-topup.ts` can initiate a $5 EVM purchase via `bootstrapTopup`. The
@@ -838,7 +838,7 @@ are examples, not a fixed suite size.
 | Inbox | `inbox-processing.test.ts` | Message state machine |
 | Observability | `observability.test.ts` | Logger, metrics, alerts |
 | Fork and migration | `branding.test.ts`, `runtime-env.test.ts`, `state-dir-startup.test.ts`, `state-dir-git.test.ts` | Command names, environment aliases, filesystem and Git behavior |
-| Credit handling | `heartbeat-balance.test.ts`, `survival-unknown-balance.test.ts`, `orchestration/planner-context.test.ts` | Failed reads, cached and zero balances, planner labels |
+| Credit handling | `conway-credit-balance.test.ts`, `heartbeat-balance.test.ts`, `survival-unknown-balance.test.ts`, `orchestration/planner-context.test.ts` | HTTP decoding, failed reads, cached and zero balances, planner labels |
 | Planning | `integration/plan-execute-flow.test.ts`, `integration/inference-failover.test.ts` | Goals, execution and provider fallback |
 
 Mocks live in `src/__tests__/mocks.ts`. Other tests use real disposable files, Git, subprocesses

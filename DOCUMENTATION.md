@@ -399,11 +399,11 @@ every six hours. The outer process can keep the heartbeat running in this state.
 - The planner uses a supplied or cached credit reading. With neither, its own credit and
   tier labels are `unknown`.
 
-**Known limit:** a successful Conway response with neither balance field populated can still
-be interpreted as a live zero by [the client](src/conway/client.ts). That can start the zero
-timer and make an automatic purchase possible. Repeated empty replies can set the agent state
-to `dead`. Do not treat a displayed zero during a service problem as proof that you should
-send funds. Verify the provider record first.
+An HTTP success is not by itself a balance reading. [The client](src/conway/client.ts)
+requires a finite number in `balance_cents`, or `credits_cents` if the first field is absent
+or null. A missing amount, a numeric string or an invalid value is a failed read. The loop
+can still use its cache as described above. Only a reported numeric zero counts as a fresh
+zero. Verify the provider record before sending funds.
 
 ---
 

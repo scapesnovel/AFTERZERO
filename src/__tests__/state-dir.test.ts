@@ -529,7 +529,7 @@ describe("migrateStateDir: when the move cannot be made", () => {
   });
 
   it("uses the old directory where it is when a file has the new name", () => {
-    // No mock here: the operating system refuses to rename a directory onto a file.
+    // A real file at the destination must survive a migration attempt.
     makeStateDir(legacy, { wallet: true });
     fs.writeFileSync(current, "not a directory");
     const before = listing(home);
@@ -541,6 +541,63 @@ describe("migrateStateDir: when the move cannot be made", () => {
     expect(listing(home)).toEqual(before);
     expect(fs.readFileSync(current, "utf-8")).toBe("not a directory");
     expect(readWallet(legacy)).toBe(WALLET_BYTES);
+  });
+
+  it.each(["file", "dangling link"])("never replaces a %s when the old name is a link", (kind) => {
+    const volume = path.join(home, "volume");
+    makeStateDir(volume, { wallet: true });
+    fs.symlinkSync("volume", legacy, "dir");
+    if (kind === "file") fs.writeFileSync(current, "belongs to another program");
+    else fs.symlinkSync("offline", current, "dir");
+    const before = listing(home);
+    const rename = vi.spyOn(fs, "renameSync");
+
+    const result = migrateStateDir(home);
+
+    expect(result.outcome).toBe("legacy-in-place");
+    expect(result.warning).toContain(current);
+    expect(result.warning).not.toContain("ln -s");
+    expect(rename).not.toHaveBeenCalled();
+    expect(listing(home)).toEqual(before);
+    if (kind === "file") expect(fs.readFileSync(current, "utf8")).toBe("belongs to another program");
+    expect(walletInode(legacy)).toBe(walletInode(volume));
+  });
+
+  it("does not mistake an inspection error for a missing path", () => {
+    makeStateDir(legacy, { wallet: true });
+    const rename = vi.spyOn(fs, "renameSync");
+    vi.spyOn(fs, "statSync").mockImplementationOnce(() => {
+      throw failure("EACCES", "permission denied");
+    });
+    expect(() => migrateStateDir(home)).toThrow(StateDirError);
+    expect(rename).not.toHaveBeenCalled();
+    expect(readWallet(legacy)).toBe(WALLET_BYTES);
+  });
+
+  it("does not rename back over a new occupant of the old name", () => {
+    const volume = path.join(home, "volume");
+    makeStateDir(volume, { wallet: true });
+    fs.symlinkSync("volume", legacy, "dir");
+    const rename = vi.spyOn(fs, "renameSync");
+    vi.spyOn(fs, "symlinkSync").mockImplementationOnce(() => {
+      fs.writeFileSync(legacy, "new occupant");
+      throw failure("EEXIST", "path taken");
+    });
+    expect(() => migrateStateDir(home)).toThrow(StateDirError);
+    expect(rename).toHaveBeenCalledTimes(1);
+    expect(fs.readFileSync(legacy, "utf8")).toBe("new occupant");
+    expect(walletInode(current)).toBe(walletInode(volume));
+  });
+
+  it("accepts a compatibility link that was already restored before rollback", () => {
+    makeStateDir(legacy, { wallet: true });
+    const symlink = fs.symlinkSync;
+    vi.spyOn(fs, "symlinkSync").mockImplementationOnce(() => {
+      symlink(STATE_DIR_NAME, legacy, "dir");
+      throw failure("EEXIST", "link restored");
+    });
+    expect(migrateStateDir(home)).toEqual({ outcome: "linked", dir: current });
+    expect(walletInode(legacy)).toBe(walletInode(current));
   });
 
   it("undoes the rename when the link cannot be made", () => {

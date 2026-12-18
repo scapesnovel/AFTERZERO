@@ -50,13 +50,19 @@ export function stateDirLocations(home: string = homeDir()): StateDirLocations {
   };
 }
 
+/** Only a missing path is absent. A permissions error is not a fresh install. */
+function inspectPath(target: string, followLinks = true): fs.Stats | undefined {
+  try {
+    return followLinks ? fs.statSync(target) : fs.lstatSync(target);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw new StateDirError(`Cannot inspect ${target}: ${reasonOf(err)}`);
+  }
+}
+
 /** True when the path is a directory, or a link that leads to one. */
 function leadsToDirectory(target: string): boolean {
-  try {
-    return fs.statSync(target).isDirectory();
-  } catch {
-    return false;
-  }
+  return inspectPath(target)?.isDirectory() ?? false;
 }
 
 /** True when both paths lead to the same directory on the disk. */
@@ -69,7 +75,7 @@ function sameDirectory(a: string, b: string): boolean {
 }
 
 function hasWallet(dir: string): boolean {
-  return fs.existsSync(path.join(dir, WALLET_FILENAME));
+  return inspectPath(path.join(dir, WALLET_FILENAME)) !== undefined;
 }
 
 function reasonOf(err: unknown): string {
@@ -256,7 +262,16 @@ export function migrateStateDir(home: string): StateDirMigration {
     };
   }
 
-  // Only the old name leads to a directory: move it.
+  // Only the old name leads to a directory. If it is itself a symlink,
+  // rename would replace a regular file or dangling link at the new name.
+  if (inspectPath(current, false)) {
+    return {
+      outcome: "legacy-in-place",
+      dir: legacy,
+      warning: `${current} is occupied. Nothing was changed and ${legacy} stays in use.`,
+    };
+  }
+
   try {
     fs.renameSync(legacy, current);
   } catch (err) {
@@ -275,6 +290,15 @@ export function migrateStateDir(home: string): StateDirMigration {
     // A relative link: it still works after the home directory is moved.
     fs.symlinkSync(STATE_DIR_NAME, legacy, "dir");
   } catch (linkErr) {
+    // Never roll back over a path created since the move. If someone
+    // already restored the same link, no further action is necessary.
+    if (inspectPath(legacy, false)) {
+      if (sameDirectory(current, legacy)) return { outcome: "linked", dir: current };
+      throw new StateDirError(
+        `${PRODUCT_NAME} moved the state directory to ${current}, but ${legacy} is now occupied. ` +
+        `Both paths were left intact. Check them before restarting.`,
+      );
+    }
     try {
       fs.renameSync(current, legacy);
     } catch (undoErr) {

@@ -7,8 +7,7 @@
  * using the same canonical format as the runtime client.
  */
 
-import { getSigningWalletPath, loadConfig } from "afterzero/config.js";
-import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
+import { getSigningWalletPath, loadCreatorConfig, requireSignedWallet } from "afterzero/config.js";
 import { keccak256, toBytes } from "viem";
 import fs from "fs";
 
@@ -23,24 +22,19 @@ if (!toAddress || !messageText) {
   process.exit(1);
 }
 
-// Use the same installation as loadConfig(), without starting the runtime.
+// Check both opt-ins before even looking for wallet.json. Never initialize a signer.
+const config = loadCreatorConfig("send");
 const walletPath = getSigningWalletPath();
 
 if (!fs.existsSync(walletPath)) {
   console.log(`No wallet found at ${walletPath}`);
-  console.log("Run: afterzero --init");
+  console.log("Restore the original signing wallet before sending.");
   process.exit(1);
 }
 
-const walletData = JSON.parse(fs.readFileSync(walletPath, "utf-8"));
-const account: PrivateKeyAccount = privateKeyToAccount(walletData.privateKey as `0x${string}`);
-
-// Load config for relay URL
-const config = loadConfig();
-const relayUrl =
-  config?.socialRelayUrl ||
-  process.env.SOCIAL_RELAY_URL ||
-  "https://social.conway.tech";
+const { account } = requireSignedWallet(config);
+const relayUrl = config.socialRelayUrl;
+if (!relayUrl) throw new Error("No social relay configured.");
 
 try {
   // Phase 3.2: Sign the message using the same canonical format as runtime
@@ -64,7 +58,7 @@ try {
   });
 
   if (!resp.ok) {
-    throw new Error(`Relay returned ${resp.status}: ${await resp.text()}`);
+    throw new Error(`Relay returned ${resp.status}`);
   }
 
   const result = (await resp.json()) as { id?: string };
@@ -72,8 +66,7 @@ try {
   console.log(`  ID:   ${result.id || "n/a"}`);
   console.log(`  From: ${account.address}`);
   console.log(`  To:   ${toAddress}`);
-  console.log(`  Relay: ${relayUrl}`);
-} catch (err: any) {
-  console.error(`Failed to send message: ${err.message}`);
+} catch {
+  console.error("Failed to send message. Check the signing wallet and relay configuration.");
   process.exit(1);
 }

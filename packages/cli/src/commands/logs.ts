@@ -5,8 +5,8 @@
  */
 
 import chalk from "chalk";
-import { loadConfig, resolvePath } from "afterzero/config.js";
-import { createDatabase } from "afterzero/state/database.js";
+import { loadProfileStatus, resolvePath } from "afterzero/config.js";
+import { createDatabase, getLocalActivity } from "afterzero/state/database.js";
 
 const accent = chalk.rgb(131, 127, 255);
 
@@ -17,7 +17,7 @@ if (tailIdx !== -1 && args[tailIdx + 1]) {
   limit = parseInt(args[tailIdx + 1], 10) || 20;
 }
 
-const config = loadConfig();
+const config = loadProfileStatus();
 if (!config) {
   console.log(chalk.red("No automaton configuration found."));
   process.exit(1);
@@ -26,7 +26,7 @@ if (!config) {
 const dbPath = resolvePath(config.dbPath);
 const db = createDatabase(dbPath);
 
-const turns = db.getRecentTurns(limit);
+const turns = config.backend === "local" ? getLocalActivity(db, limit).turns : db.getRecentTurns(limit);
 
 function stateColor(state: string): string {
   switch (state) {

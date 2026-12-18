@@ -1,20 +1,28 @@
 declare module "afterzero/config.js" {
-  export interface AutomatonCliConfig {
+  export interface CliStatus {
+    backend: "legacy" | "local" | "conway";
+    name: string;
+    walletAddress?: string;
+    creatorAddress?: string;
+    sandboxId?: string;
+    dbPath: string;
+    inferenceModel?: string;
+  }
+
+  export interface SignedConfig {
+    backend: "conway";
+    walletEnabled: true;
     name: string;
     walletAddress: string;
-    creatorAddress: string;
-    sandboxId: string;
-    dbPath: string;
-    inferenceModel: string;
     conwayApiUrl: string;
     conwayApiKey: string;
-    openaiApiKey?: string;
-    anthropicApiKey?: string;
     socialRelayUrl?: string;
   }
 
   export function getSigningWalletPath(): string;
-  export function loadConfig(): AutomatonCliConfig | null;
+  export function loadProfileStatus(): CliStatus | null;
+  export function loadCreatorConfig(action: "send" | "fund"): SignedConfig;
+  export function requireSignedWallet(config: SignedConfig): { account: import("viem").PrivateKeyAccount };
   export function resolvePath(p: string): string;
 }
 
@@ -55,5 +63,12 @@ declare module "afterzero/state/database.js" {
     close(): void;
   }
 
+  export function getLocalActivity(db: AutomatonCliDatabase, limit?: number): {
+    id?: string;
+    state: string;
+    heartbeat?: string;
+    count: number;
+    turns: CliTurn[];
+  };
   export function createDatabase(path: string): AutomatonCliDatabase;
 }

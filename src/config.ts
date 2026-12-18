@@ -12,6 +12,7 @@ import type {
   AutomatonConfig, ConwayConfig, LocalConfig, ProfileStatus, RuntimeConfig,
   TreasuryPolicy, ModelStrategyConfig, SoulConfig,
 } from "./types.js";
+import { requireSignedWallet } from "./backends/index.js";
 import { PRODUCT_NAME, VERSION } from "./branding.js";
 import { DEFAULT_CONFIG, DEFAULT_TREASURY_POLICY, DEFAULT_MODEL_STRATEGY_CONFIG, DEFAULT_SOUL_CONFIG } from "./types.js";
 import { getAutomatonDir, getWalletPath } from "./identity/wallet.js";
@@ -169,6 +170,22 @@ function conwayConfig(raw: StoredFields): ConwayConfig {
   }
   return { ...mergeSignedConfig(raw), backend: "conway", walletEnabled: true };
 }
+
+/** Verify the profile first. In particular, never read a local or legacy wallet to send. */
+export function loadCreatorConfig(action: "send" | "fund"): ConwayConfig {
+  const config = loadRuntimeConfig();
+  if (config?.backend !== "conway" || config.walletEnabled !== true) {
+    throw new Error(`${action} requires an explicitly enabled Conway profile and signing wallet.`);
+  }
+  if (action === "send" && config.chainType !== "evm") throw new Error("Sending requires an EVM wallet.");
+  if (action === "fund") {
+    if (!config.conwayApiKey) throw new Error("Funding requires a saved Conway key.");
+    requireSignedWallet(config);
+  }
+  return config;
+}
+
+export { requireSignedWallet };
 
 /** Compatibility for the old signed callers only. Never feed them a local profile. */
 export function loadConfig(): AutomatonConfig | null {

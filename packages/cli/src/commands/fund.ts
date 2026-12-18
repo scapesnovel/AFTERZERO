@@ -4,7 +4,7 @@
  * Transfer Conway credits using the configured Conway API key.
  */
 
-import { loadConfig } from "afterzero/config.js";
+import { loadCreatorConfig } from "afterzero/config.js";
 
 const args = process.argv.slice(3);
 const amount = args[0];
@@ -19,23 +19,13 @@ if (!amount) {
   process.exit(1);
 }
 
-const config = loadConfig();
-if (!config) {
-  console.log("No automaton configuration found.");
-  process.exit(1);
-}
-
-if (!config.conwayApiKey) {
-  console.log("No Conway API key found in automaton config.");
-  process.exit(1);
-}
-
 const amountCents = parseAmountToCents(amount);
 if (amountCents <= 0) {
   console.log(`Invalid amount: ${amount}`);
   process.exit(1);
 }
 
+const config = loadCreatorConfig("fund");
 const destination = toAddress || config.walletAddress;
 
 const payload = {
@@ -61,8 +51,7 @@ for (const path of paths) {
   });
 
   if (!resp.ok) {
-    const text = await resp.text();
-    lastError = `${resp.status}: ${text}`;
+    lastError = `HTTP ${resp.status}`;
     if (resp.status === 404) {
       continue;
     }
@@ -85,7 +74,6 @@ const balanceAfter = success.balance_after_cents ?? success.new_balance_cents;
 
 console.log(`
 Transfer submitted.
-From key:  ${maskKey(config.conwayApiKey)}
 To:        ${destination}
 Amount:    $${(amountCents / 100).toFixed(2)} (${amountCents} cents)
 Status:    ${status}
@@ -105,9 +93,4 @@ function parseAmountToCents(raw: string): number {
   const dollars = Number(trimmed);
   if (!Number.isFinite(dollars)) return 0;
   return Math.round(dollars * 100);
-}
-
-function maskKey(key: string): string {
-  if (key.length < 8) return "***";
-  return `${key.slice(0, 4)}...${key.slice(-4)}`;
 }

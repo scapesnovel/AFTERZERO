@@ -209,6 +209,13 @@ It does not perform the runtime directory migration. These are command forms, no
 | `send <to-address> <message>` | Sign with the existing EVM wallet and send to the relay. Does not provision or create a wallet. |
 | `fund <amount> [--to ADDRESS]` | Transfer real Conway credits to the supplied destination or configured wallet. Not an agent policy simulation. |
 
+The creator CLI does not infer permission from a key, sandbox or wallet. Both write actions
+require `backend: "conway"` and `walletEnabled: true` in `automaton.json` and a matching
+stored wallet. `send` requires an EVM signer and relay; `fund` requires the saved Conway key.
+The old wizard does not yet write these selectors. A selector-less file is still readable as
+`legacy`; check and edit it deliberately before any live use. Local status and logs show only
+activity for the local ID. Neither read command needs provisioning or a signer.
+
 `status` and `logs` open the configured database through `createDatabase`, which can initialize
 or migrate it. For `fund`, an all-digit integer of at least 100 denotes **cents**; smaller
 integers and decimal amounts denote **dollars**. For example, `100` means $1 and `100.00`

@@ -62,7 +62,7 @@ Run them as `node dist/index.js` and `node packages/cli/dist/index.js`, respecti
 | `afterzero --setup` | Interactive setup. Can create a wallet, sign a provisioning request and write configuration. |
 | `afterzero --run` | Starts setup if needed, then runs the agent. May execute shell commands, contact services and spend funds. |
 | `afterzero-cli status` or `logs` | Reads the configured agent's database. |
-| `afterzero-cli send` or `fund` | External actions, not tests. `send` uses the active EVM signing wallet; `fund` transfers Conway credits. |
+| `afterzero-cli send` or `fund` | External actions. Both require explicit Conway and wallet opt-ins and a matching wallet. `send` is EVM-only; `fund` needs a saved key. |
 
 An empty `sandboxId` means commands and file operations run **on the host**. It does not
 remove the Conway requirement or disable payments. Do not use real credentials, sensitive

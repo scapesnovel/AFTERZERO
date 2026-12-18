@@ -6,6 +6,7 @@
  */
 
 import Database from "better-sqlite3";
+import { readLocalIdentity } from "../identity/local.js";
 import type BetterSqlite3 from "better-sqlite3";
 import fs from "fs";
 import path from "path";
@@ -74,6 +75,26 @@ import { ulid } from "ulid";
 import { createLogger } from "../observability/logger.js";
 
 const logger = createLogger("database");
+
+/** Local status never creates an identity or presents a former signer's turns as its own. */
+export function getLocalActivity(db: AutomatonDatabase, limit = 5) {
+  const identity = readLocalIdentity(db);
+  const prefix = identity ? `local:${identity.id}:*` : null;
+  const count = db.raw.prepare<[string | null], { n: number }>(
+    "SELECT COUNT(*) AS n FROM turns WHERE id GLOB ?",
+  ).get(prefix)?.n ?? 0;
+  const rows = db.raw.prepare<[string | null, number], { id: string }>(
+    "SELECT id FROM turns WHERE id GLOB ? ORDER BY timestamp DESC, rowid DESC LIMIT ?",
+  ).all(prefix, Math.max(0, limit));
+  const turns = rows.reverse().map(({ id }) => db.getTurnById(id)).filter((turn) => turn !== undefined);
+  return {
+    id: identity?.id,
+    state: db.getKV("local_state") ?? "not started",
+    heartbeat: db.getKV("local_last_heartbeat"),
+    count,
+    turns,
+  };
+}
 
 export function createDatabase(dbPath: string): AutomatonDatabase {
   // Ensure directory exists

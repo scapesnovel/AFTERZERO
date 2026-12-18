@@ -552,7 +552,10 @@ wallet records. Treasury limits, timeouts and log entries are not human authoriz
   files and provisioning output. Directory migration never copies a wallet.
 - Conway registration, social signatures and on-chain registration are separate. The runtime
   relay accepts a chain-aware identity; `afterzero-cli send` uses the active EVM wallet and
-  neither creates nor migrates it. ERC-8004 registration on Base needs EVM support.
+  neither creates nor migrates it. Both creator writes check explicit backend and wallet
+  opt-ins and a matching signer. Creator `status` and `logs` use the non-provisioning
+  projection, with `getLocalActivity` for namespaced local turns and state. ERC-8004
+  registration on Base needs EVM support.
 
 ---
 

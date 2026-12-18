@@ -17,7 +17,7 @@ describe("orchestration/workspace", () => {
   });
 
   afterEach(() => {
-    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
     for (const root of tmpRoots.splice(0)) {
       fs.rmSync(root, { recursive: true, force: true });
     }
@@ -170,14 +170,14 @@ describe("orchestration/workspace", () => {
     expect(file?.summary).toBe("x".repeat(100));
   });
 
-  it("createWorkspace uses homedir-based default path", () => {
+  it("createWorkspace uses the new state directory in an empty home", () => {
     const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), "workspace-home-"));
     tmpRoots.push(fakeHome);
 
-    vi.spyOn(os, "homedir").mockReturnValue(fakeHome);
+    vi.stubEnv("HOME", fakeHome);
 
     const ws = createWorkspace("goal-create");
-    expect(ws.basePath).toBe(path.join(fakeHome, ".automaton", "workspace", "goal-create"));
-    expect(fs.existsSync(path.join(fakeHome, ".automaton", "workspace", "goal-create", "outputs"))).toBe(true);
+    expect(ws.basePath).toBe(path.join(fakeHome, ".afterzero", "workspace", "goal-create"));
+    expect(fs.existsSync(path.join(fakeHome, ".afterzero", "workspace", "goal-create", "outputs"))).toBe(true);
   });
 });

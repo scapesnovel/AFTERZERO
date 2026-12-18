@@ -4,6 +4,7 @@ import chalk from "chalk";
 import type { AutomatonConfig, TreasuryPolicy } from "../types.js";
 import { DEFAULT_TREASURY_POLICY } from "../types.js";
 import { getWallet, getAutomatonDir } from "../identity/wallet.js";
+import { defaultStatePaths } from "../state-dir.js";
 import { provision } from "../identity/provision.js";
 import { createConfig, saveConfig } from "../config.js";
 import { writeDefaultHeartbeatConfig } from "../heartbeat/config.js";
@@ -199,7 +200,7 @@ export async function runSetupWizard(): Promise<AutomatonConfig> {
   console.log(chalk.green("  SOUL.md written"));
 
   // Default skills
-  const skillsDir = config.skillsDir || "~/.automaton/skills";
+  const skillsDir = config.skillsDir || defaultStatePaths().skillsDir;
   installDefaultSkills(skillsDir);
   console.log(chalk.green("  Default skills installed (conway-compute, conway-payments, survival)\n"));
 

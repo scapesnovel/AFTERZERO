@@ -6,6 +6,7 @@
  */
 
 import path from "node:path";
+import { resolveStateDir } from "../state-dir.js";
 import type {
   AutomatonIdentity,
   AutomatonConfig,
@@ -161,11 +162,7 @@ export async function runAgentLoop(
         process.env.OPENAI_BASE_URL = `${config.conwayApiUrl}/v1`;
       }
 
-      const providersPath = path.join(
-        process.env.HOME || process.cwd(),
-        ".automaton",
-        "inference-providers.json",
-      );
+      const providersPath = path.join(resolveStateDir(), "inference-providers.json");
       const registry = ProviderRegistry.fromConfig(providersPath);
 
       // If OPENAI_BASE_URL was set (Conway fallback), update the default

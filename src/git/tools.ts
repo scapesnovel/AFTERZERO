@@ -5,7 +5,35 @@
  * Used for both state versioning and code development.
  */
 
+import path from "node:path";
 import type { ConwayClient, GitStatus, GitLogEntry } from "../types.js";
+import { homeDir, stateDirLocations, WALLET_FILENAME } from "../state-dir.js";
+
+// The old state repository may predate these ignore rules. Git still
+// stages changes to tracked files even if a later .gitignore lists them.
+export const PRIVATE_STATE_FILES = [
+  WALLET_FILENAME, "config.json", "automaton.json", ".env", "*.key", "*.pem", "private-key*",
+  "state.db", "state.db-journal", "state.db-wal", "state.db-shm", "*.log", "*.err",
+] as const;
+
+function isStateRepo(repoPath: string): boolean {
+  const { current, legacy } = stateDirLocations();
+  // The client's working directory is the sandbox home, not the source tree.
+  const dir = path.resolve(homeDir(), repoPath);
+  return dir === path.resolve(current) || dir === path.resolve(legacy);
+}
+
+// Git pathspecs, not shell globs. Match at the repo root and below it.
+const privatePaths = PRIVATE_STATE_FILES.map((file) =>
+  escapeShellArg(`:(glob)**/${file}`),
+).join(" ");
+const publicPaths = " -- . " + PRIVATE_STATE_FILES.map((file) =>
+  escapeShellArg(`:(exclude,glob)**/${file}`),
+).join(" ");
+
+function stateFilter(repoPath: string): string {
+  return isStateRepo(repoPath) ? publicPaths : "";
+}
 
 /**
  * Get git status for a repository.
@@ -15,7 +43,7 @@ export async function gitStatus(
   repoPath: string,
 ): Promise<GitStatus> {
   const result = await conway.exec(
-    `cd ${escapeShellArg(repoPath)} && git status --porcelain -b 2>/dev/null`,
+    `cd ${escapeShellArg(repoPath)} && git status --porcelain -b${stateFilter(repoPath)} 2>/dev/null`,
     10000,
   );
 
@@ -65,7 +93,7 @@ export async function gitDiff(
 ): Promise<string> {
   const flag = staged ? "--cached" : "";
   const result = await conway.exec(
-    `cd ${escapeShellArg(repoPath)} && git diff ${flag} 2>/dev/null`,
+    `cd ${escapeShellArg(repoPath)} && git diff ${flag}${stateFilter(repoPath)} 2>/dev/null`,
     10000,
   );
   return result.stdout || "(no changes)";
@@ -80,12 +108,26 @@ export async function gitCommit(
   message: string,
   addAll: boolean = true,
 ): Promise<string> {
+  const cd = `cd ${escapeShellArg(repoPath)}`;
+  const filter = stateFilter(repoPath);
+  if (filter) {
+    // Never stage in a parent repository, commit a pre-staged private
+    // change, or reset the user's index. Fail closed if the check fails.
+    const check = await conway.exec(
+      `${cd} && test -e .git && git diff --cached --quiet -- ${privatePaths}`,
+      10000,
+    );
+    if (check.exitCode !== 0) {
+      throw new Error("State commit stopped: private files are staged or the index could not be checked.");
+    }
+  }
   if (addAll) {
-    await conway.exec(`cd ${escapeShellArg(repoPath)} && git add -A`, 10000);
+    const staged = await conway.exec(`${cd} && git add -A${filter}`, 10000);
+    if (filter && staged.exitCode !== 0) throw new Error("State staging failed; nothing was committed.");
   }
 
   const result = await conway.exec(
-    `cd ${escapeShellArg(repoPath)} && git commit -m ${escapeShellArg(message)} --allow-empty 2>&1`,
+    `${cd} && git commit -m ${escapeShellArg(message)} --allow-empty 2>&1`,
     10000,
   );
 
@@ -213,9 +255,10 @@ export async function gitInit(
     `cd ${escapeShellArg(repoPath)} && git init 2>&1`,
     10000,
   );
+  if (result.exitCode !== 0) throw new Error("Git initialization failed.");
   return result.stdout || "Git initialized";
 }
 
-function escapeShellArg(arg: string): string {
+export function escapeShellArg(arg: string): string {
   return `'${arg.replace(/'/g, "'\\''")}'`;
 }

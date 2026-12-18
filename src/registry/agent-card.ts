@@ -10,6 +10,8 @@
  * added CORS headers and Content-Type.
  */
 
+import path from "node:path";
+import { resolveStateDir } from "../state-dir.js";
 import type {
   AgentCard,
   AgentService,
@@ -146,6 +148,5 @@ export async function saveAgentCard(
   conway: ConwayClient,
 ): Promise<void> {
   const cardJson = serializeAgentCard(card);
-  const home = process.env.HOME || "/root";
-  await conway.writeFile(`${home}/.automaton/agent-card.json`, cardJson);
+  await conway.writeFile(path.join(resolveStateDir(), "agent-card.json"), cardJson);
 }

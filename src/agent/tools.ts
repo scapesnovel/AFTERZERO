@@ -7,6 +7,7 @@
 
 import nodePath from "node:path";
 import { ulid } from "ulid";
+import { defaultStatePaths, resolveStateDir, stateDirTilde } from "../state-dir.js";
 import type {
   AutomatonTool,
   ToolContext,
@@ -113,6 +114,7 @@ function isForbiddenCommand(command: string, sandboxId: string): string | null {
 // ─── Built-in Tools ────────────────────────────────────────────
 
 export function createBuiltinTools(sandboxId: string): AutomatonTool[] {
+  const repoDescription = `Repository path (default: ${stateDirTilde()})`;
   return [
     // ── VM/Sandbox Tools ──
     {
@@ -1078,7 +1080,7 @@ Model: ${ctx.inference.getDefaultModel()}
       execute: async (args, ctx) => {
         const source = args.source as string;
         const name = args.name as string;
-        const skillsDir = ctx.config.skillsDir || "~/.automaton/skills";
+        const skillsDir = ctx.config.skillsDir || defaultStatePaths().skillsDir;
 
         if (source === "git" || source === "url") {
           const { installSkillFromGit, installSkillFromUrl } =
@@ -1164,7 +1166,7 @@ Model: ${ctx.inference.getDefaultModel()}
           args.name as string,
           args.description as string,
           args.instructions as string,
-          ctx.config.skillsDir || "~/.automaton/skills",
+          ctx.config.skillsDir || defaultStatePaths().skillsDir,
           ctx.db,
           ctx.conway,
         );
@@ -1193,7 +1195,7 @@ Model: ${ctx.inference.getDefaultModel()}
           args.name as string,
           ctx.db,
           ctx.conway,
-          ctx.config.skillsDir || "~/.automaton/skills",
+          ctx.config.skillsDir || defaultStatePaths().skillsDir,
           (args.delete_files as boolean) || false,
         );
         return `Skill removed: ${args.name}`;
@@ -1211,13 +1213,13 @@ Model: ${ctx.inference.getDefaultModel()}
         properties: {
           path: {
             type: "string",
-            description: "Repository path (default: ~/.automaton)",
+            description: repoDescription,
           },
         },
       },
       execute: async (args, ctx) => {
         const { gitStatus } = await import("../git/tools.js");
-        const repoPath = (args.path as string) || "~/.automaton";
+        const repoPath = (args.path as string) || resolveStateDir();
         const status = await gitStatus(ctx.conway, repoPath);
         return `Branch: ${status.branch}\nStaged: ${status.staged.length}\nModified: ${status.modified.length}\nUntracked: ${status.untracked.length}\nClean: ${status.clean}`;
       },
@@ -1232,14 +1234,14 @@ Model: ${ctx.inference.getDefaultModel()}
         properties: {
           path: {
             type: "string",
-            description: "Repository path (default: ~/.automaton)",
+            description: repoDescription,
           },
           staged: { type: "boolean", description: "Show staged changes only" },
         },
       },
       execute: async (args, ctx) => {
         const { gitDiff } = await import("../git/tools.js");
-        const repoPath = (args.path as string) || "~/.automaton";
+        const repoPath = (args.path as string) || resolveStateDir();
         return await gitDiff(
           ctx.conway,
           repoPath,
@@ -1257,7 +1259,7 @@ Model: ${ctx.inference.getDefaultModel()}
         properties: {
           path: {
             type: "string",
-            description: "Repository path (default: ~/.automaton)",
+            description: repoDescription,
           },
           message: { type: "string", description: "Commit message" },
           add_all: {
@@ -1269,7 +1271,7 @@ Model: ${ctx.inference.getDefaultModel()}
       },
       execute: async (args, ctx) => {
         const { gitCommit } = await import("../git/tools.js");
-        const repoPath = (args.path as string) || "~/.automaton";
+        const repoPath = (args.path as string) || resolveStateDir();
         return await gitCommit(
           ctx.conway,
           repoPath,
@@ -1288,7 +1290,7 @@ Model: ${ctx.inference.getDefaultModel()}
         properties: {
           path: {
             type: "string",
-            description: "Repository path (default: ~/.automaton)",
+            description: repoDescription,
           },
           limit: {
             type: "number",
@@ -1298,7 +1300,7 @@ Model: ${ctx.inference.getDefaultModel()}
       },
       execute: async (args, ctx) => {
         const { gitLog } = await import("../git/tools.js");
-        const repoPath = (args.path as string) || "~/.automaton";
+        const repoPath = (args.path as string) || resolveStateDir();
         const entries = await gitLog(
           ctx.conway,
           repoPath,

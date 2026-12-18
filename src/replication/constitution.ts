@@ -8,6 +8,7 @@
 import fs from "fs";
 import pathLib from "path";
 import { createHash } from "crypto";
+import { resolveStateDir } from "../state-dir.js";
 import type { Database as DatabaseType } from "better-sqlite3";
 import type { ConwayClient } from "../types.js";
 
@@ -27,11 +28,7 @@ export async function propagateConstitution(
   sandboxId: string,
   db: DatabaseType,
 ): Promise<void> {
-  const constitutionPath = pathLib.join(
-    process.env.HOME || "/root",
-    ".automaton",
-    "constitution.md",
-  );
+  const constitutionPath = pathLib.join(resolveStateDir(), "constitution.md");
 
   const constitution = fs.readFileSync(constitutionPath, "utf-8");
   const hash = sha256(constitution);

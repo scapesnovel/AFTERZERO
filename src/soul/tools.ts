@@ -9,6 +9,7 @@
 
 import fs from "fs";
 import path from "path";
+import { resolveStateDir } from "../state-dir.js";
 import type BetterSqlite3 from "better-sqlite3";
 import type { SoulModel, SoulHistoryRow } from "../types.js";
 import { loadCurrentSoul, writeSoulMd, createHash, createDefaultSoul } from "./model.js";
@@ -37,8 +38,7 @@ export async function updateSoul(
   soulPath?: string,
 ): Promise<UpdateSoulResult> {
   try {
-    const home = process.env.HOME || "/root";
-    const resolvedPath = soulPath || path.join(home, ".automaton", "SOUL.md");
+    const resolvedPath = soulPath || path.join(resolveStateDir(), "SOUL.md");
 
     // Load current soul or create default
     let current = loadCurrentSoul(db, resolvedPath);

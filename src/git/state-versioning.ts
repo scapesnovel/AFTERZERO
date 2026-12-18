@@ -1,23 +1,14 @@
 /**
  * State Versioning
  *
- * Version control the automaton's own state files (~/.automaton/).
+ * Version control the files in the active state directory.
  * Every self-modification triggers a git commit with a descriptive message.
- * The automaton's entire identity history is version-controlled and replayable.
+ * Private state does not belong in the history.
  */
 
-import type { ConwayClient, AutomatonDatabase } from "../types.js";
-import { gitInit, gitCommit, gitStatus, gitLog } from "./tools.js";
-
-const AUTOMATON_DIR = "~/.automaton";
-
-function resolveHome(p: string): string {
-  const home = process.env.HOME || "/root";
-  if (p.startsWith("~")) {
-    return `${home}${p.slice(1)}`;
-  }
-  return p;
-}
+import type { ConwayClient } from "../types.js";
+import { resolveStateDir } from "../state-dir.js";
+import { escapeShellArg, gitInit, gitCommit, gitStatus, gitLog, PRIVATE_STATE_FILES } from "./tools.js";
 
 /**
  * Initialize git repo for the automaton's state directory.
@@ -26,40 +17,42 @@ function resolveHome(p: string): string {
 export async function initStateRepo(
   conway: ConwayClient,
 ): Promise<void> {
-  const dir = resolveHome(AUTOMATON_DIR);
+  const dir = resolveStateDir();
 
-  // Check if already initialized
+  // Preserve existing repositories (including linked worktrees) and their rules.
+  const quoted = escapeShellArg(dir);
   const checkResult = await conway.exec(
-    `test -d ${dir}/.git && echo "exists" || echo "nope"`,
+    `test -e ${quoted}/.git && echo "exists" || echo "nope"`,
     5000,
   );
 
-  if (checkResult.stdout.trim() === "exists") {
-    return;
-  }
+  if (checkResult.exitCode !== 0) throw new Error("Cannot inspect the state repository.");
+  if (checkResult.stdout.trim() === "exists") return;
 
   // Initialize
   await gitInit(conway, dir);
 
-  // Create .gitignore for sensitive files
-  const gitignore = `# Sensitive files - never commit
-wallet.json
-config.json
-state.db
-state.db-wal
-state.db-shm
-logs/
-*.log
-*.err
-`;
-
-  await conway.writeFile(`${dir}/.gitignore`, gitignore);
-
-  // Configure git user
-  await conway.exec(
-    `cd ${dir} && git config user.name "Automaton" && git config user.email "automaton@conway.tech"`,
+  // Do not replace a user's own file. The state path filters also apply
+  // when an older or custom .gitignore does not cover a private file.
+  const ignore = await conway.exec(
+    `test -e ${quoted}/.gitignore || test -L ${quoted}/.gitignore`,
     5000,
   );
+  if (ignore.exitCode !== 0 && ignore.exitCode !== 1) {
+    throw new Error("Cannot inspect the state repository's ignore rules.");
+  }
+  if (ignore.exitCode === 1) {
+    const rules = ["# Sensitive files - never commit", ...PRIVATE_STATE_FILES, "logs/", ""];
+    await conway.writeFile(`${dir}/.gitignore`, rules.join("\n"));
+  }
+
+  // Configure git user
+  const configured = await conway.exec(
+    `cd ${quoted} && git config user.name "Automaton" && git config user.email "automaton@conway.tech"`,
+    5000,
+  );
+
+  if (configured.exitCode !== 0) throw new Error("Cannot configure the state repository.");
 
   // Initial commit
   await gitCommit(conway, dir, "genesis: automaton state repository initialized");
@@ -74,7 +67,7 @@ export async function commitStateChange(
   description: string,
   category: string = "state",
 ): Promise<string> {
-  const dir = resolveHome(AUTOMATON_DIR);
+  const dir = resolveStateDir();
 
   // Check if there are changes
   const status = await gitStatus(conway, dir);
@@ -139,6 +132,6 @@ export async function getStateHistory(
   conway: ConwayClient,
   limit: number = 20,
 ) {
-  const dir = resolveHome(AUTOMATON_DIR);
+  const dir = resolveStateDir();
   return gitLog(conway, dir, limit);
 }

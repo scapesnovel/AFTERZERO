@@ -265,7 +265,7 @@ export async function editFile(
     oldContent = "(new file)";
   }
 
-  // 6. Pre-modification git snapshot (in repo root, not ~/.automaton/)
+  // 6. Pre-modification git snapshot (in repo root, not the state directory)
   try {
     const { gitCommit } = await import("../git/tools.js");
     await gitCommit(conway, process.cwd(), `pre-modify: ${reason}`);

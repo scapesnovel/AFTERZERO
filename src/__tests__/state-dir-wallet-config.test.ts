@@ -13,7 +13,9 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { privateKeyToAccount } from "viem/accounts";
-import { createConfig, getConfigPath, loadConfig, resolvePath, saveConfig } from "../config.js";
+import {
+  createConfig, getConfigPath, getSigningWalletPath, loadConfig, resolvePath, saveConfig,
+} from "../config.js";
 import {
   getAutomatonDir,
   getWallet,
@@ -91,6 +93,42 @@ afterEach(() => {
     process.env.HOME = savedHome;
   }
   fs.rmSync(home, { recursive: true, force: true });
+});
+
+describe("the creator CLI's read-only wallet lookup", () => {
+  it("names the expected wallet without creating it or a state directory", () => {
+    expect(getSigningWalletPath()).toBe(path.join(current, "wallet.json"));
+    expect(fs.readdirSync(home)).toEqual([]);
+    makeStateDir(legacy);
+    expect(getSigningWalletPath()).toBe(path.join(legacy, "wallet.json"));
+    expect(fs.readdirSync(legacy)).toEqual([]);
+    expect(nameExists(current)).toBe(false);
+  });
+
+  it("follows an existing wallet before and after a runtime migration but never initiates one", () => {
+    makeStateDir(legacy, { wallet: true });
+    const oldPath = getSigningWalletPath();
+    expect(oldPath).toBe(path.join(legacy, "wallet.json"));
+    const inode = fs.statSync(oldPath).ino;
+    expect(nameExists(current)).toBe(false);
+    expect(migrateStateDir(home).outcome).toBe("moved");
+    expect(getSigningWalletPath()).toBe(path.join(current, "wallet.json"));
+    expect(fs.statSync(getSigningWalletPath()).ino).toBe(inode);
+  });
+
+  it("chooses the current wallet when both installations have one", () => {
+    makeStateDir(current, { wallet: true });
+    makeStateDir(legacy, { wallet: true });
+    expect(getSigningWalletPath()).toBe(path.join(current, "wallet.json"));
+  });
+
+  it("refuses to sign as a different installation when only the old directory has a wallet", () => {
+    makeStateDir(current);
+    makeStateDir(legacy, { wallet: true });
+    expect(() => getSigningWalletPath()).toThrow(StateDirConflictError);
+    expect(fs.readdirSync(current)).toEqual([]);
+    expect(fs.readFileSync(path.join(legacy, "wallet.json"), "utf8")).toBe(TEST_WALLET_BYTES);
+  });
 });
 
 describe("the wallet: a new install", () => {

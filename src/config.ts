@@ -10,14 +10,20 @@ import fs from "fs";
 import path from "path";
 import type { AutomatonConfig, TreasuryPolicy, ModelStrategyConfig, SoulConfig } from "./types.js";
 import { DEFAULT_CONFIG, DEFAULT_TREASURY_POLICY, DEFAULT_MODEL_STRATEGY_CONFIG, DEFAULT_SOUL_CONFIG } from "./types.js";
-import { getAutomatonDir } from "./identity/wallet.js";
-import { defaultStatePaths } from "./state-dir.js";
+import { getAutomatonDir, getWalletPath } from "./identity/wallet.js";
+import { assertNoStrandedWallet, defaultStatePaths } from "./state-dir.js";
 import { loadApiKeyFromConfig } from "./identity/provision.js";
 import { createLogger } from "./observability/logger.js";
 import type { ChainType } from "./identity/chain.js";
 
 const logger = createLogger("config");
 const CONFIG_FILENAME = "automaton.json";
+
+/** Read-only lookup for the creator CLI. Never migrate or create a wallet to sign. */
+export function getSigningWalletPath(): string {
+  assertNoStrandedWallet();
+  return getWalletPath();
+}
 
 export function getConfigPath(): string {
   return path.join(getAutomatonDir(), CONFIG_FILENAME);

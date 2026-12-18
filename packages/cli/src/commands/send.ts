@@ -7,11 +7,10 @@
  * using the same canonical format as the runtime client.
  */
 
-import { loadConfig } from "afterzero/config.js";
+import { getSigningWalletPath, loadConfig } from "afterzero/config.js";
 import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
 import { keccak256, toBytes } from "viem";
 import fs from "fs";
-import path from "path";
 
 const args = process.argv.slice(3);
 const toAddress = args[0];
@@ -24,15 +23,11 @@ if (!toAddress || !messageText) {
   process.exit(1);
 }
 
-// Load wallet
-const walletPath = path.join(
-  process.env.HOME || "/root",
-  ".automaton",
-  "wallet.json",
-);
+// Use the same installation as loadConfig(), without starting the runtime.
+const walletPath = getSigningWalletPath();
 
 if (!fs.existsSync(walletPath)) {
-  console.log("No wallet found at ~/.automaton/wallet.json");
+  console.log(`No wallet found at ${walletPath}`);
   console.log("Run: afterzero --init");
   process.exit(1);
 }

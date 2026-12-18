@@ -1,7 +1,7 @@
 /**
  * Skills Loader
  *
- * Discovers and loads SKILL.md files from ~/.automaton/skills/
+ * Discovers and loads SKILL.md files from the configured skills directory.
  * Each skill is a directory containing a SKILL.md file with
  * YAML frontmatter + Markdown instructions.
  */

@@ -2,7 +2,7 @@
  * Skills Registry
  *
  * Install skills from remote sources:
- * - Git repos: git clone <url> ~/.automaton/skills/<name>
+ * - Git repos: git clone <url> <skillsDir>/<name>
  * - URLs: fetch a SKILL.md from any URL
  * - Self-created: the automaton writes its own SKILL.md files
  *
@@ -44,7 +44,7 @@ function validateSkillPath(skillsDir: string, name: string): string {
 
 /**
  * Install a skill from a git repository.
- * Clones the repo into ~/.automaton/skills/<name>/
+ * Clones the repo into <skillsDir>/<name>/
  * Uses execFileSync with argument arrays to prevent shell injection.
  */
 export async function installSkillFromGit(

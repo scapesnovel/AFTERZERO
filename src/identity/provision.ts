@@ -20,7 +20,7 @@ const httpClient = new ResilientHttpClient();
 const DEFAULT_API_URL = "https://api.conway.tech";
 
 /**
- * Load API key from ~/.automaton/config.json if it exists.
+ * Load the API key from config.json in the active state directory, if present.
  */
 export function loadApiKeyFromConfig(): string | null {
   const configPath = path.join(getAutomatonDir(), "config.json");
@@ -34,7 +34,7 @@ export function loadApiKeyFromConfig(): string | null {
 }
 
 /**
- * Save API key and wallet address to ~/.automaton/config.json
+ * Save the API key and wallet address to config.json in the active state directory.
  */
 function saveConfig(apiKey: string, walletAddress: string): void {
   const dir = getAutomatonDir();

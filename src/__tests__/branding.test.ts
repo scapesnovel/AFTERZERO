@@ -242,6 +242,16 @@ describe("branding: creator CLI", () => {
     }
   });
 
+  it("routes send through the runtime's read-only signing path, not a hardcoded wallet", () => {
+    const send = readText(`${sourceDir}/commands/send.ts`);
+    expect(send).toMatch(/import \{[^}]*getSigningWalletPath[^}]*\} from "afterzero\/config\.js"/);
+    expect(send).toContain("const walletPath = getSigningWalletPath()");
+    expect(send).toContain("No wallet found at ${walletPath}");
+    expect(send).not.toContain(STATE_DIR_NAME);
+    expect(send).not.toContain(LEGACY_STATE_DIR_NAME);
+    expect(send).not.toMatch(/\b(?:getWallet|migrateStateDir)\s*\(/);
+  });
+
   it("imports the runtime by its package name, and only what the package exports", () => {
     const exported = Object.keys(readJson("package.json").exports as Record<string, unknown>).map(
       (subpath) => (subpath === "." ? CLI_NAME : `${CLI_NAME}/${subpath.slice(2)}`),

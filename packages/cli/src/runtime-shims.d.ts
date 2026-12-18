@@ -13,6 +13,7 @@ declare module "afterzero/config.js" {
     socialRelayUrl?: string;
   }
 
+  export function getSigningWalletPath(): string;
   export function loadConfig(): AutomatonCliConfig | null;
   export function resolvePath(p: string): string;
 }

@@ -92,12 +92,28 @@ pnpm test        # Run all 897 tests
 
 ### File locations after setup
 
+AFTERZERO uses `~/.afterzero/` for new installations. The first runtime command that uses
+state (including `--status`) tries to rename an existing `~/.automaton/` to `~/.afterzero/`.
+It does not copy the wallet. Stop other instances before upgrading. Keep the relative link
+`~/.automaton` created by the move: saved database, heartbeat and skills paths may still use
+it. `--help` and `--version` do not migrate anything.
+
+- If the move is blocked, read the warning. The old directory stays active if the rename
+  fails or is rolled back. Use that directory in place of the new one in the examples.
+- With two separate directories, the new one wins unless only the old one has a wallet.
+  In that case startup stops. Identify which installation you want and set the other one
+  aside intact before retrying. Do not delete, overwrite or merge wallets.
+- `afterzero-cli send` looks up the wallet in the same directory as the configuration. It
+  does not run the move or create a wallet, and refuses the same ambiguous case.
+- State Git history is not a backup. Keep the directory and any backups private: they can
+  include signing keys and provider credentials. Older Git histories are not rewritten.
+
 ```
-~/.automaton/
-  wallet.json          Ethereum private key (mode 0600)
+~/.afterzero/
+  wallet.json          Signing key (mode 0600)
   automaton.json       Main configuration (mode 0600)
   heartbeat.yml        Heartbeat schedule
-  api-key              Conway API key
+  config.json          Conway provisioning details (mode 0600)
   constitution.md      The Three Laws (read-only, mode 0444)
   SOUL.md              Agent self-description (evolves)
   state.db             SQLite database (all persistent state)
@@ -119,12 +135,12 @@ node dist/index.js --setup
 
 ### Step 1: Wallet Generation
 
-An Ethereum wallet is generated automatically using `viem`. The private key is stored at `~/.automaton/wallet.json` with file permissions `0600` (owner read/write only).
+An Ethereum wallet is generated automatically using `viem`. The private key is stored at `~/.afterzero/wallet.json` with file permissions `0600` (owner read/write only).
 
 ```
 [1/6] Generating identity (wallet)...
 Wallet created: 0x1234...abcd
-Private key stored at: /root/.automaton/wallet.json
+Private key stored at: /root/.afterzero/wallet.json
 ```
 
 ### Step 2: API Key Provisioning

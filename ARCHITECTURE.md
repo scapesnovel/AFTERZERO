@@ -547,7 +547,14 @@ Operations exposed through `ConwayClient` include:
 - **Domains:** `searchDomains`, `registerDomain`, `listDnsRecords`, `addDnsRecord`, `deleteDnsRecord`
 - **Models:** `listModels`
 
-**Execution boundary.** A normalized empty `sandboxId` (including whitespace or the strings
+**Backend adapter.** [Backend selection](src/backends/index.ts) exposes a restricted
+compute interface and a balance-only finance source. Neither is available locally. The
+signed adapter checks both opt-ins, a saved key and a matching existing identity. It does
+not initialize a missing wallet. A missing sandbox removes its compute capability and
+blocks command, file and port methods even on the compatibility client and derived scopes.
+The CLI has not switched to this adapter yet.
+
+**Direct client boundary.** Without the adapter's `requireSandbox` option, a normalized empty `sandboxId` (including whitespace or the strings
 `null` and `undefined`) means `exec`, `readFile` and `writeFile` operate **on the host**.
 `exposePort` returns a localhost URL and `removePort` is a no-op in this mode. A nonempty
 ID routes these operations to Conway. HTTP 403 on sandbox execution or file I/O raises an

@@ -33,6 +33,8 @@ interface ConwayClientOptions {
   apiUrl: string;
   apiKey: string;
   sandboxId: string;
+  /** The backend adapter must never interpret a missing sandbox as host permission. */
+  requireSandbox?: boolean;
 }
 
 export function createConwayClient(options: ConwayClientOptions): ConwayClient {
@@ -104,9 +106,14 @@ export function createConwayClient(options: ConwayClientOptions): ConwayClient {
 
 
   // ─── Sandbox Operations (own sandbox) ────────────────────────
-  // When sandboxId is empty, automatically fall back to local execution.
-
-  const isLocal = !sandboxId;
+  // Existing low-level clients may explicitly operate on the host. The new
+  // adapter rejects all five operations without a sandbox, scoped clients included.
+  const requireSandbox = options.requireSandbox === true;
+  function useHost(): boolean {
+    if (sandboxId) return false;
+    if (requireSandbox) throw new Error("Conway compute requires a sandbox. Host access is disabled.");
+    return true;
+  }
 
   const execLocal = (command: string, timeout?: number): ExecResult => {
     try {
@@ -130,7 +137,7 @@ export function createConwayClient(options: ConwayClientOptions): ConwayClient {
     command: string,
     timeout?: number,
   ): Promise<ExecResult> => {
-    if (isLocal) return execLocal(command, timeout);
+    if (useHost()) return execLocal(command, timeout);
 
     // Remote sandboxes default to / as cwd. Wrap commands to run from /root
     // (matching local exec behavior) unless the command already sets a directory.
@@ -172,7 +179,7 @@ export function createConwayClient(options: ConwayClientOptions): ConwayClient {
     filePath: string,
     content: string,
   ): Promise<void> => {
-    if (isLocal) {
+    if (useHost()) {
       const resolved = resolveLocalPath(filePath);
       const dir = nodePath.dirname(resolved);
       if (!fs.existsSync(dir)) {
@@ -199,7 +206,7 @@ export function createConwayClient(options: ConwayClientOptions): ConwayClient {
   };
 
   const readFile = async (filePath: string): Promise<string> => {
-    if (isLocal) {
+    if (useHost()) {
       return fs.readFileSync(resolveLocalPath(filePath), "utf-8");
     }
     try {
@@ -223,7 +230,7 @@ export function createConwayClient(options: ConwayClientOptions): ConwayClient {
   };
 
   const exposePort = async (port: number): Promise<PortInfo> => {
-    if (isLocal) {
+    if (useHost()) {
       return {
         port,
         publicUrl: `http://localhost:${port}`,
@@ -243,7 +250,7 @@ export function createConwayClient(options: ConwayClientOptions): ConwayClient {
   };
 
   const removePort = async (port: number): Promise<void> => {
-    if (isLocal) return;
+    if (useHost()) return;
     await request("DELETE", `/v1/sandboxes/${sandboxId}/ports/${port}`);
   };
 
@@ -582,7 +589,7 @@ export function createConwayClient(options: ConwayClientOptions): ConwayClient {
   };
 
   const createScopedClient = (targetSandboxId: string): ConwayClient => {
-    return createConwayClient({ apiUrl, apiKey, sandboxId: targetSandboxId });
+    return createConwayClient({ apiUrl, apiKey, sandboxId: targetSandboxId, requireSandbox });
   };
 
   const client: ConwayClient = {
@@ -615,7 +622,7 @@ export function createConwayClient(options: ConwayClientOptions): ConwayClient {
   return client;
 }
 
-function normalizeSandboxId(value: string | null | undefined): string {
+export function normalizeSandboxId(value: string | null | undefined): string {
   const trimmed = (value || "").trim();
   if (!trimmed) return "";
   if (trimmed === "undefined" || trimmed === "null") return "";

@@ -157,7 +157,8 @@ permissions and JSON first. Repeating setup can replace configuration, heartbeat
 
 1. **Identity.** Select `evm` (default, secp256k1) or `solana` (Ed25519) for a new wallet.
    An existing `wallet.json` is loaded with its stored chain; the choice does not convert it.
-   A new wallet file is created with mode `0600`. Keep it private.
+   Creation is exclusive, with mode `0600`. Unreadable or dangling wallet files stop
+   initialization rather than creating a replacement. Keep the file private.
 2. **Provisioning.** The wizard attempts a signed Conway sign-in (SIWE for EVM, SIWS for
    Solana). A successful request saves `apiKey` in `config.json`. The wizard also offers
    manual entry on failure. Skipping that prompt does not lift the runtime's key requirement.

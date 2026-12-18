@@ -73,6 +73,33 @@ export function generateSolanaKeypair(): { secretKey: Uint8Array; publicKey: Uin
   };
 }
 
+export interface StoredWallet {
+  account: PrivateKeyAccount;
+  chainIdentity: ChainIdentity;
+  chainType: ChainType;
+}
+
+/** Reading an existing installation is not permission to create a new signer. */
+export function readStoredWallet(): StoredWallet | undefined {
+  const file = getWalletPath();
+  try {
+    if (!fs.lstatSync(file, { throwIfNoEntry: false })) return undefined;
+    if (!fs.statSync(file).isFile()) throw new Error();
+    const data: WalletData = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (data.chainType === "solana" && data.secretKey) {
+      const chainIdentity = new SolanaChainIdentity(bs58.decode(data.secretKey));
+      return { account: createSolanaStubAccount(chainIdentity.address), chainIdentity, chainType: "solana" };
+    }
+    if ((data.chainType === undefined || data.chainType === "evm") && data.privateKey) {
+      const account = privateKeyToAccount(data.privateKey);
+      return { account, chainIdentity: new EvmChainIdentity(account), chainType: "evm" };
+    }
+  } catch {
+    // Do not expose JSON, filesystem or key-decoder input in a command diagnostic.
+  }
+  throw new Error("Cannot read the stored wallet. Check wallet.json before continuing.");
+}
+
 /**
  * Get or create the automaton's wallet.
  * The private key IS the automaton's identity -- protect it.
@@ -84,35 +111,13 @@ export function generateSolanaKeypair(): { secretKey: Uint8Array; publicKey: Uin
  *
  * @param chainType - If creating a new wallet, which chain to use. Defaults to "evm".
  */
-export async function getWallet(chainType?: ChainType): Promise<{
-  account: PrivateKeyAccount;
-  chainIdentity: ChainIdentity;
-  chainType: ChainType;
-  isNew: boolean;
-}> {
+export async function getWallet(chainType?: ChainType): Promise<StoredWallet & { isNew: boolean }> {
+  const existing = readStoredWallet();
+  if (existing) return { ...existing, isNew: false };
   const stateDir = getAutomatonDir();
   const walletFile = path.join(stateDir, WALLET_FILENAME);
-
   if (!fs.existsSync(stateDir)) {
     fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 });
-  }
-
-  if (fs.existsSync(walletFile)) {
-    const walletData: WalletData = JSON.parse(
-      fs.readFileSync(walletFile, "utf-8"),
-    );
-    const resolvedChainType = walletData.chainType || "evm";
-
-    if (resolvedChainType === "solana" && walletData.secretKey) {
-      const secretKey = bs58.decode(walletData.secretKey);
-      const solanaIdentity = new SolanaChainIdentity(secretKey);
-      const account = createSolanaStubAccount(solanaIdentity.address);
-      return { account, chainIdentity: solanaIdentity, chainType: "solana", isNew: false };
-    }
-
-    // EVM path (default)
-    const account = privateKeyToAccount(walletData.privateKey!);
-    return { account, chainIdentity: new EvmChainIdentity(account), chainType: "evm", isNew: false };
   }
 
   // Create new wallet, but never next to an existing one.
@@ -130,7 +135,7 @@ export async function getWallet(chainType?: ChainType): Promise<{
     };
 
     fs.writeFileSync(walletFile, JSON.stringify(walletData, null, 2), {
-      mode: 0o600,
+      flag: "wx", mode: 0o600,
     });
 
     const account = createSolanaStubAccount(address);
@@ -148,7 +153,7 @@ export async function getWallet(chainType?: ChainType): Promise<{
   };
 
   fs.writeFileSync(walletFile, JSON.stringify(walletData, null, 2), {
-    mode: 0o600,
+    flag: "wx", mode: 0o600,
   });
 
   return { account, chainIdentity: new EvmChainIdentity(account), chainType: "evm", isNew: true };

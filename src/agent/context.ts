@@ -91,6 +91,7 @@ export function buildContextMessages(
   options?: {
     budget?: TokenBudget;
     inference?: InferenceClient;
+    localMode?: boolean;
   },
 ): ChatMessage[] {
   const budget = options?.budget ?? DEFAULT_TOKEN_BUDGET;
@@ -164,7 +165,7 @@ export function buildContextMessages(
     }
 
     // The agent's thinking as assistant message
-    if (turn.thinking) {
+    if (turn.thinking || (options?.localMode && turn.toolCalls.length)) {
       const msg: ChatMessage = {
         role: "assistant",
         content: turn.thinking,
@@ -210,7 +211,7 @@ export function buildContextMessages(
     const repeatedTools = Object.entries(toolFrequency)
       .filter(([, count]) => count >= 3)
       .map(([name]) => name);
-    if (repeatedTools.length > 0) {
+    if (repeatedTools.length > 0 && !options?.localMode) {
       messages.push({
         role: "user",
         content:

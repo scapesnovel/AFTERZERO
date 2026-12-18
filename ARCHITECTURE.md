@@ -287,7 +287,15 @@ not installed by the upstream launcher. See [CLI reference](DOCUMENTATION.md#cli
 
 **File:** `src/agent/loop.ts`
 
-The agent loop implements a ReAct (Reason + Act) cycle:
+[Local cycle](src/agent/local-cycle.ts) is a separate, non-signing path. One call checks the
+local heartbeat and, only if configured, makes a single loopback completion. The shared context
+builder uses the inline constitutional principles and only turns marked with the local ID
+from the last 20 records. It keeps tool-only replies and omits signed advice to create files
+or services. Only note operations are available. A SQLite savepoint groups note, turn and
+tool writes after the reply; no model means no turn. A recorded model reply is not proof
+of external work or income. No remote-first planner, worker or installed tool runs here.
+
+The signed agent loop implements a ReAct (Reason + Act) cycle:
 
 ```
 for each turn:

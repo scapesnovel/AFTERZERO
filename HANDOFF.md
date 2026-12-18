@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 18.12.2026 17:10 UTC, session 10 |
+| Last updated | 18.12.2026 17:37 UTC, session 11 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1: Steps 0, 1 and 3 closed. Step 2 decisions recorded (R17/R18); S2b next. No Step 2 code yet. |
-| Where to continue | §5 "Step 2 conditional plan": S2b. D3 and D4 answered; P2, P4, P5 and D8 not decided. |
+| Current phase / step | Phase 1: Steps 0, 1 and 3 closed. Step 2: S2a done; S2b plan recorded before code. |
+| Where to continue | §5 Step 2: S2b-1, profile selection. P2, P4, P5 and D8 remain open. |
 
 ---
 
@@ -145,7 +145,7 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 |---|---|---|
 | 0 | Test bench, handoff, delivery layout, baseline test run | Closed in C6a. Baseline A2, repairs A4/A5/A7, completed workbench and CI runs. D8/P1 remains separate: the CI steps can still hide timeouts. |
 | 1 | Fork setup: rename to AFTERZERO, `NOTICE`, README | Closed in C6a. C1 to C5 complete; attribution intact, both builds and compiled commands checked. |
-| 2 | Conway-optional bootstrap (`backend: local \| conway`) | S2a done. Wallets/USDC and Conway both stay optional and off by default. Implementation starts at S2b. |
+| 2 | Conway-optional bootstrap (`backend: local \| conway`) | S2a done. S2b in progress. Wallets/USDC and Conway stay optional and off by default in the new design. No CLI activation yet. |
 | 3 | Fix the dead-state sentinel bug (§7, K1) | Closed in C6b. B1 to B4 cover K1, K5 and K7. Unreadable credit amounts no longer become live zero. Valid readings and the existing cache policy are unchanged. |
 | 4 | Ledger v1 (double-entry, entities, runway) | Not started |
 | 5 | Survival model based on runway and free quota | Not started |
@@ -155,7 +155,7 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 | 9 | Snapshot/restore for temporary environments | Not started |
 | 10 | Docs and tests update | Ongoing |
 
-### Work plan (sessions 2 to 10)
+### Work plan (sessions 2 to 11)
 
 Each row is one small change, or a few commits where noted. Every commit is pushed as soon as it
 is made, and it updates the Status column of its row. Status values: `todo`, `in progress`, `done`.
@@ -736,7 +736,7 @@ zero accounts and zero money. Startup without a model must not claim to have don
 | ID | Change and evidence required before the next row | Status |
 |---|---|---|
 | S2a | Record D3 and D4 in §6 and settle compatibility in this plan. Confirm the enabled combinations, legacy config handling and the test matrix below. Push the decisions before code. | done: R17 and R18; implementation detail below. |
-| S2b | Separate backend choice from `sandboxId` in `src/types.ts` and `src/config.ts`. Use `backend: "local"` or `"conway"`. Add a stable local identity that is not a signing wallet. Test new, saved, invalid and legacy configurations and restarts. | todo |
+| S2b | Separate backend choice from `sandboxId` in `src/types.ts` and `src/config.ts`. Use `backend: "local"` or `"conway"`. Add a stable local identity that is not a signing wallet. Test new, saved, invalid and legacy configurations and restarts. | in progress: plan below; no code yet. |
 | S2c | Introduce narrow compute and finance interfaces in `src/backends/`. Isolate Conway access behind the selected adapter and separate wallet-dependent operations. Give local mode only the operations it can actually perform. Test unsupported actions and 403 behavior without a remote service. | todo |
 | S2d | Prepare local loop, heartbeat, planner, worker and inference paths before enabling startup. Keep cloud and wallet side effects off, suppress misleading prompts and test a turn plus a heartbeat with external calls denied. | todo |
 | S2e | Wire `src/index.ts`, setup and both command interfaces. A fresh local `--run` must not ask for a wallet, creator chain address or provider key. Explicit live operations must fail closed when unavailable. Update the help and operating guides alongside behavior. | todo |
@@ -809,6 +809,37 @@ sequence of commits with tests. Do not route a new profile through a partly adap
   own push. Finish with the full script in a fresh home. The ledger, new survival model,
   quota/failover work, approval queue and snapshot command stay in their later steps. No
   change to CI, P2, P4 or P5 is authorized by this plan.
+
+**Session 11, S2b in detail (18.12.2026, before code).** Fast-forward check at
+`131d32d`: all 248 tracked files and modes match GitHub, including the frozen lockfile.
+All 50 direct-push subjects match §10 in order; each changed this file. The new workbench
+uses disposable Linux checkouts, Node 22.24.0 and pnpm 10.28.1 with `scripts/colab/setup.sh`
+(frozen, same two environment adjustments as session 10). Keep the setup home separate
+from each test home. Typecheck and both builds passed on the unchanged checkout, as did
+31/31 in `state-dir-wallet-config` and `state-dir-startup` (two files, not a full run).
+
+- **S2b-1, configuration.** Add a typed profile reader to `src/config.ts` and `src/types.ts`.
+  Only a missing `automaton.json` means unconfigured. Read the backend before looking up
+  provisioning, never from `sandboxId`, a key or the environment. Project local settings
+  from allowed fields only, keep saved paths, and provide an exclusive mode-0600 writer for
+  fresh defaults without provider settings or a wallet. Local runs have no wallet; the separate
+  wallet-only command belongs to S2e. An existing selector-less file can supply status, not
+  permission to run. Require literal `conway` and `walletEnabled: true` for the new signed
+  loader, saved key before provisioning file. Reject conflicting or malformed settings
+  without echoing private input. Guard the old loader against invalid or local profiles;
+  its existing legacy callers switch over together in S2e, not in this change. Document
+  that boundary. Test with temporary homes and inert fixtures, including failed reads,
+  explicit opt-ins, no credential lookup for local/legacy status and no overwrites.
+- **S2b-2, identity.** Add `src/identity/local.ts` with a read-only lookup and an atomic
+  get-or-create for separate `localId` and `localCreatedAt` keys. Use the existing SQLite
+  table and a transaction, not an address or a signer. Preserve old identity data and stop
+  on incomplete or invalid local records instead of replacing them. Test creation, rollback,
+  persistence after reopening, separate installations and coexistence with legacy data.
+- For each commit typecheck source and new tests separately, build both packages, run the
+  affected tests and update the architecture notes here and in `ARCHITECTURE.md` as relevant.
+  Finish S2b with the full unfiltered script, disposable HOME and loopback RPC fixture. Inspect
+  stage exits, Vitest JSON and job logs. S2c follows the existing plan; no change to the CLI
+  dispatch, database schema, live services, pending proposals or CI in S2b.
 
 ### Test status
 
@@ -1375,7 +1406,7 @@ for the unfiltered run. This is separate from CI timeout handling (P1).
 ## 9. Next actions
 
 **Assistant**
-1. Resume at S2b in §5. D3 and D4 are answered and recorded as R17 and R18.
+1. Resume at S2b-1 in §5. Follow R17/R18 and keep the CLI cutover for S2e.
 2. Follow the agreed version of the plan, with the checks and commit rules in §1. Do not
    activate paid or external services on the user's behalf.
 
@@ -1458,6 +1489,7 @@ for the unfiltered run. This is separate from CI timeout handling (P1).
 | 18.12.2026 | B4 | `fix(conway): reject missing credit amounts instead of assuming zero` | Source and separate strict test typecheck passed; runtime and creator builds, runtime version/help, creator help, 305/305 focused, 1947/1947 unfiltered on a clean rerun. Nine new checks failed before the change; all 14 now pass. Replayed K7, checked both guides and 117 relative links. No CI file edits. |
 | 18.12.2026 | C6b, Step 2 plan | `docs(handoff): close verification and outline account-free startup [skip ci]` | Docs only. Matched the B4 checkout to GitHub and §10. Fresh checkout 1947/1947, typecheck and both builds passed. Verified both compiled commands and four CI summaries on Node 20 and 22. Closed Step 3. Conditional plan only, pending D3 and D4. P8 records the workbench wrapper issue. |
 | 18.12.2026 | S2a | `docs(handoff): record optional wallets and Conway before local startup [skip ci]` | Docs only. Confirmed GitHub head `be60953`; recorded both user choices and checked the startup, worker, creator CLI, scheduler, inference and state contracts before implementation. |
+| 18.12.2026 | S2b | `docs(handoff): split backend selection and local identity checks before S2b [skip ci]` | Docs only. Checked Git, handoff, current config and identity readers, frozen setup, typecheck, both builds and 31/31 baseline tests. |
 
 ### Session 1 delta log (historical)
 
@@ -1488,3 +1520,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 8 | 13.12.2026 | New assistant session in a workspace without a workbench and without the pointer note, for the third time; the workspace is a different one from that of session 7, which explains the missing notes. The token reached the repository at once. Built a new workbench, cloned the repo at `7b44a8a`, read this file, the vision and the audit, and checked §10 against `git log` (no disagreement). The user sent the standing rules again with the goals document; all rules were already recorded and none changed, and the document is identical to `docs/VISION.md` apart from line endings. Read the CI run for C3a (pass, 1828 of 1828). Recorded the order of work in §5 before any other change and added row A11. Closed A11 (the pointer note is written in this workspace). C3b planned in detail before the change: four commits, and proposal P4 (stored paths depend on the link). C3b-1: the module `src/state-dir.ts` with 38 tests. C3b-2: the wallet and the configuration use it, 23 tests, full suite 1889 of 1889; found K6 (the suite writes into the real home directory) and wrote proposal P5 |
 | 9 | 18.12.2026 | Resumed on a separate Linux workbench at `59e021e`, compared §10 with Git, read the C3b-2 CI logs, verified setup and recorded the remaining C3 work before coding. C3b-3: switched the remaining runtime defaults and protected the Git state paths; 17 new tests, 1906/1906 passed. Verified C3b-3 CI, reproduced a linked-directory overwrite in temporary homes and split C3b-4 before activation. C3b-4a: guarded occupied destinations and stopped on inspection errors (83/83 focused tests). C3b-4b: activated the guarded migration for runtime commands (1915/1915 locally), tested the built CLI offline and verified the C3b-4a CI logs. C3c: creator CLI lookup and usage guidance, 1920/1920 locally, mock relay checks 8/8. Verified C3b-4b CI. C3 complete; P4 and P5 await decisions. P6 records the public RPC test traffic. Read C3c CI (1920/1920 on both versions); recorded C4 compatibility and tests before changing code. C4: added compatible runtime aliases, documented them and ran the full suite with a loopback RPC fixture (1933/1933 passed). Checked C4 CI on both Node versions and wrote the C5/C6 plan. P7 records the mismatch between provider help and startup key loading. C5a: replaced upstream README with a fork-specific build and operating guide. |
 | 10 | 18.12.2026 | Resumed at `2764a7c` against GitHub and §10. C5b: refreshed the two reference guides, checked the commands and database recovery in isolation, and reproduced K7 with the compiled client and mocked replies. C6a: 1933/1933 passed; verified the full tree, both commands and history. Closed Steps 0 and 1. Recorded the remaining Step 3 repair (B4) before coding. B4: rejected unreadable balances, updated both guides and verified the regression on both clients. The clean full rerun passed 1947/1947. C6b: repeated on the clean B4 commit, checked both CI job logs, closed Step 3 and wrote the Step 2 plan pending D3 and D4. S2a: user chose optional and off by default for both. Recorded R17/R18 and the implementation boundaries. |
+| 11 | 18.12.2026 | Resumed at `131d32d`. Checked GitHub and §10, prepared the isolated workbench, ran the 31-test baseline and recorded S2b-1 and S2b-2 before code. |

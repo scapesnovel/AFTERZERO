@@ -10,7 +10,7 @@
 import fs from "fs";
 import path from "path";
 import { getWallet, getAutomatonDir } from "./identity/wallet.js";
-import { defaultStatePaths } from "./state-dir.js";
+import { defaultStatePaths, homeDir, migrateStateDir, StateDirError } from "./state-dir.js";
 import { provision, loadApiKeyFromConfig } from "./identity/provision.js";
 import { loadConfig, resolvePath } from "./config.js";
 import { createDatabase } from "./state/database.js";
@@ -35,7 +35,7 @@ import { DEFAULT_TREASURY_POLICY } from "./types.js";
 import { createLogger, setGlobalLogLevel, StructuredLogger } from "./observability/logger.js";
 import { prettySink } from "./observability/pretty-sink.js";
 import { runStartupTopup } from "./survival/startup-topup.js";
-import { commandHint, helpText, versionLine } from "./branding.js";
+import { CLI_FLAGS, commandHint, helpText, versionLine } from "./branding.js";
 import { randomUUID } from "crypto";
 import { keccak256, toHex } from "viem";
 
@@ -55,6 +55,20 @@ async function main(): Promise<void> {
     logger.info(helpText());
     process.exit(0);
   }
+
+  // Help and version have already returned. No recognised command means
+  // usage hints only: even with an old install, do not touch the filesystem.
+  if (!CLI_FLAGS.some(({ name }) => args.includes(name))) {
+    logger.info(`Run "${commandHint("--help")}" for usage information.`);
+    logger.info(`Run "${commandHint("--run")}" to start the automaton.`);
+    return;
+  }
+
+  // Run once, before reading genesis, the wallet or the configuration.
+  // Keep diagnostics off stdout, which other programs read for --init.
+  const migration = migrateStateDir(homeDir());
+  if (migration.notice) console.error(migration.notice);
+  if (migration.warning) console.error(`Warning: ${migration.warning}`);
 
   if (args.includes("--init")) {
     // Read chain type from genesis.json if written by parent during spawn
@@ -114,12 +128,7 @@ async function main(): Promise<void> {
   if (args.includes("--run")) {
     StructuredLogger.setSink(prettySink);
     await run();
-    return;
   }
-
-  // Default: show help
-  logger.info(`Run "${commandHint("--help")}" for usage information.`);
-  logger.info(`Run "${commandHint("--run")}" to start the automaton.`);
 }
 
 // ─── Status Command ────────────────────────────────────────────
@@ -481,6 +490,10 @@ function sleep(ms: number): Promise<void> {
 // ─── Entry Point ───────────────────────────────────────────────
 
 main().catch((err) => {
-  logger.error(`Fatal: ${err.message}`);
+  if (err instanceof StateDirError) {
+    console.error(err.message);
+  } else {
+    logger.error(`Fatal: ${err.message}`);
+  }
   process.exit(1);
 });

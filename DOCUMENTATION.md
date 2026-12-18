@@ -147,8 +147,10 @@ is intentional. Check the active installation before changing or restoring anyth
 
 ## Setup Wizard
 
-`node dist/index.js --setup` runs the wizard and exits. `--run` calls it if the main
-configuration cannot be loaded, then continues into live operation. **If an existing
+`node dist/index.js --setup` runs the wizard and exits. `--run` calls it only when the main
+configuration is missing, then continues into live operation. An unreadable file, broken
+file link, invalid JSON or unrecognized backend stops loading instead. The new local profile
+reader is not yet a `--run` mode. The old signed loader refuses local profiles. **If an existing
 installation unexpectedly asks for setup, stop.** Check the home, compatibility link, file
 permissions and JSON first. Repeating setup can replace configuration, heartbeat settings,
 `SOUL.md` and the bundled skills. It is not a harmless status check.

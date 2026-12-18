@@ -8,7 +8,11 @@
 
 import fs from "fs";
 import path from "path";
-import type { AutomatonConfig, TreasuryPolicy, ModelStrategyConfig, SoulConfig } from "./types.js";
+import type {
+  AutomatonConfig, ConwayConfig, LocalConfig, ProfileStatus, RuntimeConfig,
+  TreasuryPolicy, ModelStrategyConfig, SoulConfig,
+} from "./types.js";
+import { PRODUCT_NAME, VERSION } from "./branding.js";
 import { DEFAULT_CONFIG, DEFAULT_TREASURY_POLICY, DEFAULT_MODEL_STRATEGY_CONFIG, DEFAULT_SOUL_CONFIG } from "./types.js";
 import { getAutomatonDir, getWalletPath } from "./identity/wallet.js";
 import { assertNoStrandedWallet, defaultStatePaths } from "./state-dir.js";
@@ -29,64 +33,185 @@ export function getConfigPath(): string {
   return path.join(getAutomatonDir(), CONFIG_FILENAME);
 }
 
-/**
- * Load the automaton config from disk.
- * Merges with defaults for any missing fields.
- */
-export function loadConfig(): AutomatonConfig | null {
-  const configPath = getConfigPath();
-  if (!fs.existsSync(configPath)) {
-    return null;
-  }
+type StoredFields = Record<string, unknown>;
 
+/** A damaged, inaccessible or dangling file must never trigger first-run setup. */
+function readStoredConfig(): StoredFields | null {
+  const file = getConfigPath();
+  let value: unknown;
   try {
-    const raw = JSON.parse(fs.readFileSync(configPath, "utf-8"));
-    const apiKey = raw.conwayApiKey || loadApiKeyFromConfig();
-
-    // Deep-merge treasury policy with defaults
-    const treasuryPolicy: TreasuryPolicy = {
-      ...DEFAULT_TREASURY_POLICY,
-      ...(raw.treasuryPolicy ?? {}),
-    };
-
-    // Validate all treasury values are positive numbers
-    for (const [key, value] of Object.entries(treasuryPolicy)) {
-      if (key === "x402AllowedDomains") continue; // array, not number
-      if (typeof value === "number" && (value < 0 || !Number.isFinite(value))) {
-        logger.warn(`Invalid treasury value for ${key}: ${value}, using default`);
-        (treasuryPolicy as any)[key] = (DEFAULT_TREASURY_POLICY as any)[key];
-      }
-    }
-
-    // Deep-merge model strategy config with defaults
-    const modelStrategy: ModelStrategyConfig = {
-      ...DEFAULT_MODEL_STRATEGY_CONFIG,
-      ...(raw.modelStrategy ?? {}),
-    };
-
-    // Deep-merge soul config with defaults
-    const soulConfig: SoulConfig = {
-      ...DEFAULT_SOUL_CONFIG,
-      ...(raw.soulConfig ?? {}),
-    };
-
-    return {
-      ...DEFAULT_CONFIG,
-      ...defaultStatePaths(),
-      ...raw,
-      sandboxId:
-        typeof raw.sandboxId === "string"
-          ? raw.sandboxId.trim()
-          : DEFAULT_CONFIG.sandboxId,
-      conwayApiKey: apiKey,
-      treasuryPolicy,
-      modelStrategy,
-      soulConfig,
-      chainType: raw.chainType || "evm",
-    } as AutomatonConfig;
+    if (!fs.lstatSync(file, { throwIfNoEntry: false })) return null;
+    if (!fs.statSync(file).isFile()) throw new Error();
+    value = JSON.parse(fs.readFileSync(file, "utf8"));
   } catch {
-    return null;
+    // JSON parser errors can contain part of a credential.
+    throw new Error(`Cannot read ${CONFIG_FILENAME}. Check permissions and JSON before starting.`);
   }
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(`Expected a configuration object in ${CONFIG_FILENAME}.`);
+  }
+  return value as StoredFields;
+}
+
+function backendOf(raw: StoredFields): ProfileStatus["backend"] {
+  if (raw.walletEnabled !== undefined && typeof raw.walletEnabled !== "boolean") {
+    throw new Error("walletEnabled must be a boolean.");
+  }
+  switch (raw.backend) {
+    case undefined: return "legacy";
+    case "local":
+      if (raw.walletEnabled) throw new Error("Local mode does not use a signing wallet.");
+      return "local";
+    case "conway":
+      if (raw.walletEnabled !== true) throw new Error("Conway requires walletEnabled: true.");
+      return "conway";
+    default:
+      throw new Error('Invalid backend in automaton.json. Choose "local" or "conway".');
+  }
+}
+
+function text(raw: StoredFields, field: string, fallback?: string): string {
+  const value = raw[field] === undefined ? fallback : raw[field];
+  if (typeof value !== "string" || !value.trim() || value.includes("\0")) {
+    throw new Error(`Invalid ${field} in ${CONFIG_FILENAME}.`);
+  }
+  return value;
+}
+
+function optionalText(raw: StoredFields, field: string): string | undefined {
+  return raw[field] === undefined || raw[field] === "" ? undefined : text(raw, field);
+}
+
+function localConfig(raw: StoredFields): LocalConfig {
+  const paths = defaultStatePaths();
+  const { logLevel = "info", maxTokensPerTurn = DEFAULT_CONFIG.maxTokensPerTurn ?? 4096 } = raw;
+  if (logLevel !== "debug" && logLevel !== "info" && logLevel !== "warn" && logLevel !== "error") {
+    throw new Error("Invalid logLevel in automaton.json.");
+  }
+  if (typeof maxTokensPerTurn !== "number" || !Number.isSafeInteger(maxTokensPerTurn) || maxTokensPerTurn < 1) {
+    throw new Error("Invalid maxTokensPerTurn in automaton.json.");
+  }
+  const dbPath = text(raw, "dbPath", paths.dbPath);
+  if (dbPath === ":memory:") throw new Error("Local mode needs a persistent dbPath.");
+  // Deliberately do not spread the saved object or the signed defaults here.
+  return {
+    backend: "local",
+    walletEnabled: false,
+    name: text(raw, "name", PRODUCT_NAME),
+    version: text(raw, "version", VERSION),
+    genesisPrompt: text(raw, "genesisPrompt", "Do useful work within the available local resources."),
+    creatorMessage: optionalText(raw, "creatorMessage"),
+    dbPath,
+    heartbeatConfigPath: text(raw, "heartbeatConfigPath", paths.heartbeatConfigPath),
+    skillsDir: text(raw, "skillsDir", paths.skillsDir),
+    inferenceModel: optionalText(raw, "inferenceModel"),
+    ollamaBaseUrl: optionalText(raw, "ollamaBaseUrl"),
+    logLevel,
+    maxTokensPerTurn,
+  };
+}
+
+/** No input to copy from a signed profile; a competing creator wins rather than being replaced. */
+export function saveNewLocalConfig(): LocalConfig {
+  const file = getConfigPath();
+  const config = localConfig({});
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  fs.writeFileSync(file, JSON.stringify(config, null, 2), { flag: "wx", mode: 0o600 });
+  return config;
+}
+
+/** A read-only projection. Even a signed status request needs no provisioning file. */
+export function loadProfileStatus(): ProfileStatus | null {
+  const raw = readStoredConfig();
+  if (!raw) return null;
+  const backend = backendOf(raw);
+  if (backend === "local") {
+    const { name, dbPath, version, inferenceModel } = localConfig(raw);
+    return { backend, name, dbPath, version, inferenceModel };
+  }
+  return {
+    backend,
+    name: text(raw, "name", PRODUCT_NAME),
+    dbPath: text(raw, "dbPath", defaultStatePaths().dbPath),
+    version: text(raw, "version", VERSION),
+    inferenceModel: optionalText(raw, "inferenceModel"),
+    walletAddress: optionalText(raw, "walletAddress"),
+    creatorAddress: optionalText(raw, "creatorAddress"),
+    sandboxId: typeof raw.sandboxId === "string" ? raw.sandboxId.trim() : undefined,
+  };
+}
+
+/** Resolve both opt-ins before loading any provisioning data, from one file snapshot. */
+export function loadRuntimeConfig(): RuntimeConfig | null {
+  const raw = readStoredConfig();
+  if (!raw) return null;
+  switch (backendOf(raw)) {
+    case "legacy":
+      throw new Error('Choose a backend in automaton.json before running. Use "local" without a wallet, or "conway" with walletEnabled: true.');
+    case "local": return localConfig(raw);
+    case "conway": return conwayConfig(raw);
+  }
+}
+
+function conwayConfig(raw: StoredFields): ConwayConfig {
+  for (const field of ["name", "genesisPrompt", "creatorAddress", "walletAddress"]) text(raw, field);
+  if (raw.sandboxId !== undefined && typeof raw.sandboxId !== "string") {
+    throw new Error("Invalid sandboxId in automaton.json.");
+  }
+  if (raw.chainType !== undefined && raw.chainType !== "evm" && raw.chainType !== "solana") {
+    throw new Error("Invalid chainType in automaton.json.");
+  }
+  if (raw.conwayApiKey !== undefined && typeof raw.conwayApiKey !== "string") {
+    throw new Error("Invalid Conway key in configuration.");
+  }
+  for (const field of ["dbPath", "skillsDir", "heartbeatConfigPath", "conwayApiUrl", "inferenceModel"]) {
+    if (raw[field] !== undefined) text(raw, field);
+  }
+  return { ...mergeSignedConfig(raw), backend: "conway", walletEnabled: true };
+}
+
+/** Compatibility for the old signed callers only. Never feed them a local profile. */
+export function loadConfig(): AutomatonConfig | null {
+  const raw = readStoredConfig();
+  if (!raw) return null;
+  switch (backendOf(raw)) {
+    case "local": throw new Error("A local profile cannot be used by the signed runtime.");
+    case "conway": return conwayConfig(raw);
+    case "legacy":
+      if (raw.walletEnabled !== undefined) throw new Error("Choose a backend in automaton.json first.");
+      return mergeSignedConfig(raw);
+  }
+}
+
+function mergeSignedConfig(raw: Partial<AutomatonConfig>): AutomatonConfig {
+  const apiKey = raw.conwayApiKey || loadApiKeyFromConfig() || "";
+  if (typeof apiKey !== "string" || (apiKey.length > 0 && !apiKey.trim())) {
+    throw new Error("Invalid Conway key in configuration.");
+  }
+  const treasuryPolicy: TreasuryPolicy = {
+    ...DEFAULT_TREASURY_POLICY,
+    ...raw.treasuryPolicy,
+  };
+  for (const [key, value] of Object.entries(treasuryPolicy)) {
+    if (key === "x402AllowedDomains") continue;
+    if (typeof value === "number" && (value < 0 || !Number.isFinite(value))) {
+      logger.warn("Invalid treasury value, using default");
+      Object.assign(treasuryPolicy, { [key]: DEFAULT_TREASURY_POLICY[key as keyof TreasuryPolicy] });
+    }
+  }
+  const modelStrategy: ModelStrategyConfig = { ...DEFAULT_MODEL_STRATEGY_CONFIG, ...raw.modelStrategy };
+  const soulConfig: SoulConfig = { ...DEFAULT_SOUL_CONFIG, ...raw.soulConfig };
+  return {
+    ...DEFAULT_CONFIG,
+    ...defaultStatePaths(),
+    ...raw,
+    sandboxId: typeof raw.sandboxId === "string" ? raw.sandboxId.trim() : "",
+    conwayApiKey: apiKey,
+    treasuryPolicy,
+    modelStrategy,
+    soulConfig,
+    chainType: raw.chainType || "evm",
+  } as AutomatonConfig;
 }
 
 /**

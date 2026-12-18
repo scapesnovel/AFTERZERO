@@ -77,6 +77,35 @@ export interface AutomatonConfig {
   chainType?: ChainType;
 }
 
+/** Only these fields cross the local boundary. No address, signer or remote defaults. */
+export interface LocalConfig extends Pick<AutomatonConfig,
+  | "name" | "genesisPrompt" | "creatorMessage" | "version" | "logLevel"
+  | "dbPath" | "skillsDir" | "heartbeatConfigPath" | "maxTokensPerTurn" | "ollamaBaseUrl"
+> {
+  backend: "local";
+  walletEnabled: false;
+  inferenceModel?: string;
+}
+
+export interface ConwayConfig extends AutomatonConfig {
+  backend: "conway";
+  walletEnabled: true;
+}
+
+export type RuntimeConfig = LocalConfig | ConwayConfig;
+
+/** Inspection, never authority to run. "legacy" is not a valid on-disk selector. */
+export interface ProfileStatus {
+  backend: RuntimeConfig["backend"] | "legacy";
+  name: string;
+  dbPath: string;
+  version: string;
+  inferenceModel?: string;
+  walletAddress?: string;
+  creatorAddress?: string;
+  sandboxId?: string;
+}
+
 /**
  * The defaults that do not depend on the machine. The three default paths
  * (`heartbeatConfigPath`, `dbPath`, `skillsDir`) are not here: they lie in

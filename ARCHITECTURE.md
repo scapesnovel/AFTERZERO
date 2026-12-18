@@ -76,7 +76,7 @@ afterzero (src/index.ts)
   state command -> migrateStateDir(homeDir()) -> stop on unsafe conflict
     --init / --provision / --status / --setup / --pick-model / --configure -> dispatch, exit
     --run
-      load configuration or run setup wizard
+      load signed configuration (stop on read/selector error) or run setup wizard if missing
       load or create wallet -> require saved Conway key
       open SQLite, migrate -> persist identity -> attempt Conway registration if needed
       initialize models, optional relay, policies, heartbeat entries, skills and state Git
@@ -751,6 +751,17 @@ use. A failed link triggers rollback if safe; an unsafe rollback or inspection e
 startup. Separate roots prefer the new one with a warning, except that a wallet only in the
 old root stops the migration. Do not remove the link: saved paths are not rewritten.
 See [the upgrade procedure](DOCUMENTATION.md#file-locations-after-setup).
+
+The new `loadRuntimeConfig()` reads a single snapshot before considering any provisioning
+file. Only absence returns `null`. A local profile is built from a small allowlist, not a
+copy of the signed defaults. The signed profile needs both `backend: "conway"` and
+`walletEnabled: true`; a sandbox ID is not a selector. `loadProfileStatus()` can inspect
+selector-less files as `legacy` without obtaining a key from `config.json`. Fresh local
+creation uses `saveNewLocalConfig()` with exclusive creation and mode `0600`.
+
+This is a staged API, **not** an account-free command yet. `--run` still uses the original
+signed loader for legacy files. That loader rejects local profiles and invalid reads rather
+than treating them as missing. Do not start a live installation to try out these helpers.
 
 Selected fields:
 

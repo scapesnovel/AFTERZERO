@@ -10,9 +10,9 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 18.12.2026 11:05 UTC, session 9 |
+| Last updated | 18.12.2026 11:08 UTC, session 9 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1, Step 3 (K1 and K5): all code is in (B2a to B3d) and the full suite passes on the workbench; the step is closed formally in C6. Step 1 (rename) is in progress: C1 (`NOTICE`) and C2 (the names of the packages and the commands) done, C3 (the configuration directory) is in progress: C3a (the protections), C3b-1 (the module that finds and moves the directory) and C3b-2 (wallet and configuration) and C3b-3 (the remaining runtime paths) done. Next is C3b-4 (run the migration on startup). Step 0 is finished apart from the `ci.yml` proposal (D8) and its formal close in C6 |
+| Current phase / step | Phase 1, Step 3 (K1 and K5): all code is in (B2a to B3d) and the full suite passes on the workbench; the step is closed formally in C6. Step 1 (rename) is in progress: C1 (`NOTICE`) and C2 (the names of the packages and the commands) done, C3 (the configuration directory) is in progress: C3a (the protections), C3b-1 (the module that finds and moves the directory) and C3b-2 (wallet and configuration) and C3b-3 (the remaining runtime paths) done. Next is C3b-4a (preserve occupied paths) before C3b-4b (run the migration on startup). Step 0 is finished apart from the `ci.yml` proposal (D8) and its formal close in C6 |
 | Where to continue | §5 "Work plan (sessions 2 to 9)": the first row that is not `done` |
 
 ---
@@ -398,6 +398,22 @@ A clean retry with pnpm's built-in shell (`npm_config_shell_emulator=true`) pass
 No repository settings changed. The baseline typecheck and 87 tests in the four state-dir,
 wallet/config, workspace and local-worker harness files passed.
 
+**C3b-4 refinement (18.12.2026, before activation).** A real directory cannot be renamed
+onto a file on Linux, but a symbolic link can. In a disposable home at `9dfafcc`, an old
+name linked to a directory caused the existing move to replace an unrelated file or a dangling
+link at the new name. A simulated link failure with a new occupant at the old name also let
+the undo replace that occupant. This contradicts the no-overwrite rule in the C3 table.
+
+1. **C3b-4a:** before a rename, check the destination entry itself, without following links.
+   Keep the old directory in use with a warning when the new name is already occupied by a
+   non-directory. Do not treat inspection errors as absence. If the old name becomes occupied
+   before rollback, stop and leave both entries intact rather than undoing over it. Cover both
+   cases with temporary filesystem tests. Keep the single rename, relative link, normal
+   rollback, and the successful move of an old link when the new name is free. This is a
+   preflight check, not a filesystem lock: do not modify either name during migration.
+2. **C3b-4b:** wire the checked migration into the entry point, as planned. Verify it with the
+   real command dispatcher and isolated home directories, then run the full suite. C3c follows.
+
 | ID | Plan step | Change | Status |
 |---|---|---|---|
 | A1 | 0 | Record the new workflow (direct pushes, plan first, small commits), correct the repo facts from session 1, and write this plan | done |
@@ -549,7 +565,7 @@ in four commits instead of one, so that each is small and the program works afte
 | C3b-1 | New module `src/state-dir.ts` with its tests. Nothing uses it yet. It holds: which directory is in use (`~/.afterzero` if it exists, otherwise `~/.automaton` if it exists, otherwise `~/.afterzero`); the same written with a tilde, for texts and for paths that are stored; the default paths of the heartbeat file, the database and the skills inside it; the migration, case by case as in the table above; and the check for a wallet that sits in the old directory while the directory in use has none | done |
 | C3b-2 | `src/identity/wallet.ts`: `getAutomatonDir()` and `getWalletPath()` ask `state-dir.ts` at the time of the call (today the path is fixed when the module is loaded). `getWallet()` refuses to create a new wallet while the old directory holds one that the directory in use does not have. `src/config.ts` and `src/types.ts`: the three default paths of a new configuration come from the directory in use | done |
 | C3b-3 | The places that spell the directory out use the directory in use: `agent/loop.ts`, `agent/system-prompt.ts` (three paths and two sentences of the prompt), `soul/model.ts`, `soul/tools.ts`, `git/state-versioning.ts`, `orchestration/workspace.ts`, `registry/agent-card.ts`, the parent's own path in `replication/constitution.ts`, the default skills path in `index.ts`, `setup/wizard.ts` and `agent/tools.ts`, and the default path of the four git tools with its description. Two tests that expect `.automaton` in a new home directory are updated | done |
-| C3b-4 | `src/index.ts` runs the migration before every command that uses the directory (`--init`, `--provision`, `--status`, `--setup`, `--pick-model`, `--configure`, `--run`), prints what was done, and stops with exit code 1 where the table says the program stops. Full suite at the end | todo |
+| C3b-4 | `src/index.ts` runs the migration before every command that uses the directory (`--init`, `--provision`, `--status`, `--setup`, `--pick-model`, `--configure`, `--run`), prints what was done, and stops with exit code 1 where the table says the program stops. Full suite at the end | in progress: 4a (occupied paths), then 4b (startup and full suite) |
 
 Decided during the survey for C3b:
 - "In use" is decided at each call from what is on the disk. It costs two `stat` calls and is not
@@ -625,6 +641,7 @@ The workbench tests use local Git repositories, disposable homes and inert file 
 | Full suite after C3b-2, workbench, 13.12.2026 20:19 UTC | `5bd8006` with the C3b-2 change on top (the C3b-2 commit) | pass | pass | **1889 of 1889 pass** in 73 of 73 files, 59.6 s | Node 22.24.0. Run as `scripts/colab/test.sh` with no filter and nothing left out. 1889 = 1866 + 23 (`state-dir-wallet-config.test.ts`, new). Run in full although C3b is not finished, because the wallet and the configuration are used by most of the runtime. The run left `~/.automaton/workspace/` in the home directory of the workbench (K6); it was removed afterwards |
 | GitHub Actions CI, run `49159220790`, 13.12.2026 (read in session 9) | `59e021e` (C3b-2) | pass | not run by CI | **1889 of 1889** in 73 files, Node 20 and 22 | Both steps printed the totals on each version: 61 and 58 s on Node 20, 81 and 81 s on Node 22. Neither reached its limit. |
 | Full suite, 18.12.2026 11:03 UTC | `b5a1392` plus C3b-3 | pass | pass | **1906 of 1906** in 75 files, 84.05 s | Node 22.24.0, fresh home, no filter. The first attempt hit the sandbox limit (45 s); the rerun with 300 s finished, no skips. Existing tests made RPC requests to Base, some rate-limited; no live RPC result is claimed. |
+| GitHub Actions CI, run `50282150861`, 18.12.2026 | `9dfafcc` (C3b-3) | pass | not run by CI | **1906 of 1906** in 75 files, Node 20 and 22 | Confirmed totals twice per job. Test steps: 29 and 27 s on Node 20; 34 and 29 s on Node 22. |
 
 ---
 
@@ -1165,6 +1182,7 @@ that closes Step 1.
 | 13.12.2026 | C3b-2 | `feat(state-dir): keep the wallet and the configuration in the state directory in use` | Typecheck pass (source, and the new test file separately). `state-dir-wallet-config.test.ts`: 23 of 23 pass. With the old `wallet.ts`, `config.ts` and `types.ts` put back, 20 of the 23 fail, as expected. Full suite: 1889 of 1889 in 73 files. Also records the CI run for C3b-1, known issue K6 and proposal P5 |
 | 18.12.2026 | C3 | `docs(handoff): record the C3 baseline and directory checks before continuing [skip ci]` | Docs only. Tree `776ff08` and last 20 subjects checked. CI run `49159220790` verified from both job logs. |
 | 18.12.2026 | C3b-3 | `feat(state-dir): use the active state directory across the runtime and Git tools` | Source and four affected test files typechecked; both packages built. Full suite: 1906/1906 in 75 files. 13 of the first 41 focused tests failed on the previous code, including the two changed workspace expectations; all 43 passed after the fix and two additional Git checks. |
+| 18.12.2026 | C3b-4 | `docs(handoff): record the linked-directory edge case before startup migration [skip ci]` | Docs only. Reproduced with inert fixtures; no state installation used. Verified CI `50282150861` from both job logs. |
 
 ### Session 1 delta log (historical)
 
@@ -1193,4 +1211,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 6 | 13.12.2026 | New assistant session in a workspace without a workbench and without the pointer note. The token could not reach the repository until the user added the repository to it. Built a new workbench, cloned the repo at `201c0f2`, read this file, the vision and the audit, and checked §10 against `git log` (no disagreement). The user sent the standing rules again with the goals document; all rules were already recorded and none changed, and the document is identical to `docs/VISION.md` apart from line endings. Read the CI run for B3c (pass). Recorded the order of work in §5 before any other change and added row A9. Closed A9 (the pointer note is in the assistant's workspace again). Finished B3d (the planner is told the balance that was read, or that it is unknown; K5 fixed), which completes the code of Step 3; the full suite passes on the workbench (1776 of 1776). Started Step 1: `NOTICE` (C1). Read the CI run for B3d (pass). Wrote the C2 detail into §5 before the change |
 | 7 | 13.12.2026 | New assistant session in a workspace without a workbench and without the pointer note, for the second time. The token reached the repository at once. Built a new workbench, cloned the repo at `ac3d394`, read this file, the vision and the audit, and checked §10 against `git log` (the same commits in the same order; four subjects corrected in §10). The user sent the standing rules again with the goals document; all rules were already recorded and none changed, and the document is identical to `docs/VISION.md` apart from line endings. Recorded the order of work in §5 before any other change and added row A10. Closed A10 (the pointer note is written again, and §0 names the one line that starts a session without it). C2a: the names and the version a user sees are in `src/branding.ts`, and the messages and the banner of the runtime say AFTERZERO and `afterzero`; proposal P3 written. C2b: the packages are `afterzero` and `afterzero-cli`, the creator CLI names itself `afterzero-cli`, and the full suite passes (1811 of 1811); proposal P2 written (a child would run the upstream code); the CI run for C2a read and recorded (1795 of 1795). C3 planned in detail before the change, with the migration case by case. C3a: the forbidden command rules cover `.afterzero` and the `afterzero` process (the rename in C2 had left `pkill afterzero` unprotected); the CI run for C2b read and recorded (1811 of 1811) |
 | 8 | 13.12.2026 | New assistant session in a workspace without a workbench and without the pointer note, for the third time; the workspace is a different one from that of session 7, which explains the missing notes. The token reached the repository at once. Built a new workbench, cloned the repo at `7b44a8a`, read this file, the vision and the audit, and checked §10 against `git log` (no disagreement). The user sent the standing rules again with the goals document; all rules were already recorded and none changed, and the document is identical to `docs/VISION.md` apart from line endings. Read the CI run for C3a (pass, 1828 of 1828). Recorded the order of work in §5 before any other change and added row A11. Closed A11 (the pointer note is written in this workspace). C3b planned in detail before the change: four commits, and proposal P4 (stored paths depend on the link). C3b-1: the module `src/state-dir.ts` with 38 tests. C3b-2: the wallet and the configuration use it, 23 tests, full suite 1889 of 1889; found K6 (the suite writes into the real home directory) and wrote proposal P5 |
-| 9 | 18.12.2026 | Resumed on a separate Linux workbench at `59e021e`, compared §10 with Git, read the C3b-2 CI logs, verified setup and recorded the remaining C3 work before coding. C3b-3: switched the remaining runtime defaults and protected the Git state paths; 17 new tests, 1906/1906 passed. |
+| 9 | 18.12.2026 | Resumed on a separate Linux workbench at `59e021e`, compared §10 with Git, read the C3b-2 CI logs, verified setup and recorded the remaining C3 work before coding. C3b-3: switched the remaining runtime defaults and protected the Git state paths; 17 new tests, 1906/1906 passed. Verified C3b-3 CI, reproduced a linked-directory overwrite in temporary homes and split C3b-4 before activation. |

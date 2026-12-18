@@ -1,6 +1,15 @@
-# Architecture
+# AFTERZERO architecture
 
-Conway Automaton is a sovereign AI agent runtime. An automaton owns an Ethereum wallet, pays for its own compute with USDC, and operates continuously inside a Linux VM (Conway sandbox) or locally. If it cannot pay, it dies. This document describes every subsystem, their interactions, and how data flows through the runtime.
+AFTERZERO is a TypeScript fork of Conway Research's Automaton. This is a map of the current
+development build, not the [target design](docs/VISION.md). Start with the
+[runtime guide](DOCUMENTATION.md) for setup and recovery, or [HANDOFF.md](HANDOFF.md)
+for the current plan and verified test results. Internal `Automaton*` types, protocol names
+and `automaton.json` are intentionally retained.
+
+**Current boundary:** a wallet and saved Conway credentials are still required by `--run`.
+Local command execution and local inference are distinct from account-free startup. A business
+ledger, runway-based tiers, unified inference, full backend gating, a human approval queue
+and full-state snapshots are roadmap items, not guarantees of this build.
 
 ## Table of Contents
 
@@ -34,96 +43,56 @@ Conway Automaton is a sovereign AI agent runtime. An automaton owns an Ethereum 
 
 ## System Overview
 
-```
-                        +------------------+
-                        |   Conway Cloud   |  (sandbox VMs, inference, domains)
-                        |   api.conway.tech|
-                        +--------+---------+
-                                 |
-                    REST + x402 payment protocol
-                                 |
-+----------------------------------------------------------------------+
-|  AUTOMATON RUNTIME                                                    |
-|                                                                       |
-|  +-----------+    +-------------+    +-----------+    +----------+   |
-|  | Heartbeat |    | Agent Loop  |    | Inference |    | Memory   |   |
-|  | Daemon    |--->| (ReAct)     |--->| Router    |    | System   |   |
-|  +-----------+    +------+------+    +-----------+    +----------+   |
-|       |                  |                                            |
-|       v                  v                                            |
-|  +-----------+    +-------------+    +-----------+    +----------+   |
-|  | Tick      |    | Tool System |    | Policy    |    | Soul     |   |
-|  | Context   |    | (57 tools)  |    | Engine    |    | Model    |   |
-|  +-----------+    +------+------+    +-----------+    +----------+   |
-|                          |                                            |
-|  +-----------------------------------------------------------+      |
-|  |              SQLite Database (state.db)                     |      |
-|  |  turns | tools | kv | memory | heartbeat | policy | metrics |      |
-|  +-----------------------------------------------------------+      |
-|                                                                       |
-|  +-------------------+  +------------------+  +-----------------+    |
-|  | Identity / Wallet |  | Social / Registry|  | Self-Mod / Git  |    |
-|  | (viem, SIWE)      |  | (ERC-8004)       |  | (upstream pull) |    |
-|  +-------------------+  +------------------+  +-----------------+    |
-+----------------------------------------------------------------------+
-                                 |
-                    USDC on Base (EIP-3009)
-                                 |
-                        +--------+---------+
-                        |  Ethereum (Base) |
-                        |  USDC, ERC-8004  |
-                        +------------------+
+```text
+                    afterzero (Node process)
+                              |
+             configuration, identity and startup checks
+                              |
+             +----------------+----------------+
+             |                                 |
+        heartbeat                          agent loop
+     schedules and leases             prompt, memory, tools
+             |                           |            |
+             +------ SQLite / KV --------+       inference router
+                     wake events         |            |
+                     history       tool policies    models
+                                         |            |
+                                   host or VM     provider APIs
+                                         |
+                              Conway and wallet services
 ```
 
-The runtime alternates between two states: **running** (the agent loop is active, making inference calls and executing tools) and **sleeping** (the heartbeat daemon ticks in the background, checking for conditions that should wake the agent).
+The diagram summarizes the main loop and heartbeat. The process also supports a Solana
+identity, direct model providers, Ollama and in-process workers. The database, wallet and
+configuration are local to the Node process; `sandboxId` only routes selected operations.
 
 ---
 
 ## Runtime Lifecycle
 
-```
-     START
-       |
-  [Load config]
-       |
-  [Load wallet]           First run: interactive setup wizard
-       |
-  [Init database]         Schema migrations applied (v1 -> v8)
-       |
-  [Bootstrap topup]       If credits < $5 and USDC available, buy $5 credits
-       |
-  [Start heartbeat]       DurableScheduler begins ticking
-       |
-  +----v----+
-  |  WAKING |  <---+
-  +---------+     |
-       |          |
-  [Run agent loop]|
-       |          |  Wake event
-  +---------+    |  (heartbeat, inbox, credits)
-  | RUNNING |    |
-  |  ReAct  |----+
-  |  loop   |
-  +---------+
-       |
-  [Agent calls sleep() or idle detected]
-       |
-  +----------+
-  | SLEEPING |----> Heartbeat keeps ticking
-  +----------+     Checks every 30s for wake events
-       |
-  [Zero credits for 1 hour]
-       |
-  +------+
-  | DEAD |-----> Heartbeat broadcasts distress
-  +------+      Waits for funding
+```text
+afterzero (src/index.ts)
+  help, version, usage -> return without directory migration
+  state command -> migrateStateDir(homeDir()) -> stop on unsafe conflict
+    --init / --provision / --status / --setup / --pick-model / --configure -> dispatch, exit
+    --run
+      load configuration or run setup wizard
+      load or create wallet -> require saved Conway key
+      open SQLite, migrate -> persist identity -> attempt Conway registration if needed
+      initialize models, optional relay, policies, heartbeat entries, skills and state Git
+      check for startup top-up -> start heartbeat
+      runAgentLoop -> sleep / wake event / retry
 ```
 
-**State transitions** (`AgentState`):
-- `setup` -> `waking` -> `running` -> `sleeping` -> `waking` (cycle)
-- `running` -> `low_compute` (credits below threshold)
-- `running` -> `critical` (zero credits)
-- `critical` -> `dead` (zero credits for 1 hour, via heartbeat grace period)
+`AgentState` and credit tier are related but separate. A wake cycle moves from `waking`
+to `running` and can enter `low_compute`, `critical` or `sleeping`. The heartbeat may set
+`dead` after repeated zero readings. A negative credit amount also maps to a `dead` routing
+tier. See [balance semantics](#financial-system). Neither means the process is necessarily gone.
+
+The outer loop checks `wake_events` at intervals of at most 30 seconds during ordinary sleep.
+If it observes `dead` on return from the loop it waits five minutes before retrying. The
+heartbeat can continue during both waits. `SIGINT` and `SIGTERM` handlers stop the heartbeat,
+record `sleeping` and close SQLite. They cannot reverse a remote action.
 
 ---
 
@@ -132,15 +101,21 @@ The runtime alternates between two states: **running** (the agent loop is active
 ```
 src/
   index.ts                 Entry point, CLI, main run loop
-  types.ts                 All shared interfaces (~1400 lines)
+  branding.ts              Product and command names, version and usage text
+  state-dir.ts             Active directory, legacy migration and wallet checks
+  runtime-env.ts           Fork settings and legacy aliases
+  types.ts                 Shared interfaces, defaults and transitions
   config.ts                Config load/save/merge
 
   agent/                   Core agent intelligence
     loop.ts                ReAct loop (think -> act -> observe -> persist)
-    tools.ts               57 built-in tool definitions + executor
+    tools.ts               Built-in tools and executor
+    harness-registry.ts    Role -> coding, general or orchestrator harness
+    harnesses/             Worker role implementations
+    worker-inference-bridge.ts  Adapter to the orchestration inference client
     system-prompt.ts       Multi-layered prompt builder
     context.ts             Inference message assembly + token budgeting
-    injection-defense.ts   Input sanitization (8 detection checks)
+    injection-defense.ts   Input sanitization and trust boundaries
     policy-engine.ts       Centralized tool-call policy evaluation
     spend-tracker.ts       Financial spend tracking by time window
     policy-rules/          Rule implementations
@@ -163,19 +138,30 @@ src/
   heartbeat/               Background daemon
     daemon.ts              Daemon lifecycle (start/stop/forceRun)
     scheduler.ts           DurableScheduler (DB-backed, leased, cron)
-    tasks.ts               11 built-in heartbeat tasks
+    tasks.ts               Built-in handlers (not all scheduled by default)
     config.ts              heartbeat.yml load/save/merge
     tick-context.ts        Per-tick shared context builder
 
   identity/                Agent identity
-    wallet.ts              Ethereum wallet generation/loading
-    provision.ts           SIWE API key provisioning
+    wallet.ts              EVM or Solana wallet creation and loading
+    chain.ts               ChainIdentity and address handling
+    provision.ts           Conway key provisioning via SIWE or SIWS
+    siws.ts                Sign-In With Solana helpers
 
   inference/               Model strategy
     router.ts              InferenceRouter (tier + task -> model selection)
     registry.ts            ModelRegistry (DB-backed model catalog)
     budget.ts              InferenceBudgetTracker (hourly/daily caps)
     types.ts               Routing matrix + task timeouts
+    inference-client.ts    UnifiedInferenceClient used by orchestration
+    provider-registry.ts   Orchestration providers and fallback settings
+
+  ollama/discover.ts       Local model discovery
+  orchestration/           Goals, planner, task graph and worker coordination
+    orchestrator.ts        Plans, replans and worker management
+    planner-context.ts     Planner inputs including credit provenance
+    local-worker.ts        In-process worker pool
+    workspace.ts           Per-goal files under the active state directory
 
   memory/                  5-tier memory system
     working.ts             Session-scoped short-term memory
@@ -188,6 +174,9 @@ src/
     ingestion.ts           Post-turn memory extraction pipeline
     tools.ts               Memory tool implementations
     types.ts               Turn classification logic
+    bounded-token-count.ts Token estimates for unusually long unbroken input
+    knowledge-store.ts     Shared knowledge entries
+    event-stream.ts        Goal and agent events
 
   observability/           Monitoring
     logger.ts              StructuredLogger (JSON, levels, modules)
@@ -195,8 +184,8 @@ src/
     alerts.ts              AlertEngine (rule evaluation, cooldowns)
 
   state/                   Persistence
-    schema.ts              SQLite schema + migrations (v1-v8)
-    database.ts            60+ DB helper functions + AutomatonDatabase
+    schema.ts              SQLite schema and numbered migrations
+    database.ts            Database helpers and AutomatonDatabase
 
   soul/                    Agent identity evolution
     model.ts               SOUL.md parser/writer (soul/v1 format)
@@ -206,7 +195,7 @@ src/
 
   social/                  Agent-to-agent communication
     client.ts              Social relay HTTP client
-    signing.ts             Ethereum message signing
+    signing.ts             Chain-aware relay signing
     validation.ts          Signed message verification
     protocol.ts            Message format definitions
 
@@ -216,8 +205,8 @@ src/
     erc8004.ts             On-chain contract interaction (viem)
 
   replication/             Child automaton management
-    spawn.ts               Child creation (sandbox + genesis + funding)
-    lifecycle.ts           State machine (spawning->alive->..->dead)
+    spawn.ts               Upstream child provisioning and initialization
+    lifecycle.ts           Validated child transitions and event records
     health.ts              Child health monitoring
     cleanup.ts             Dead child sandbox deletion
     constitution.ts        Constitution propagation + verification
@@ -232,7 +221,7 @@ src/
     audit-log.ts           Modification audit trail
 
   git/                     Version control
-    state-versioning.ts    ~/.automaton/ git repo initialization
+    state-versioning.ts    Git initialization in the active state directory
     tools.ts               Git tool implementations
 
   setup/                   First-run wizard
@@ -240,7 +229,9 @@ src/
     prompts.ts             Question definitions
     defaults.ts            Default value generators
     environment.ts         Environment detection
-    banner.ts              ASCII art banner
+    banner.ts              AFTERZERO banner
+    configure.ts           Configuration editor
+    model-picker.ts        Interactive model selection
 
   skills/                  Skill system
     loader.ts              Load .md skills from directory
@@ -252,31 +243,43 @@ src/
     monitor.ts             Resource status + tier transitions
     low-compute.ts         Low-compute mode configuration
     balance.ts             Unknown-balance state; financial state -> tier
+    startup-topup.ts       Fresh credit read before bootstrap purchase
 
-  __tests__/               Test suite (24 test files, 897 tests)
+  __tests__/               Vitest unit, integration and CLI regression suites
+
+packages/cli/src/          afterzero-cli creator commands (separate entry point)
 ```
 
 ---
 
 ## Entry Point and Bootstrap
 
-**File:** `src/index.ts`
+The [runtime entry point](src/index.ts) is `node dist/index.js`. [The creator CLI](packages/cli/src/index.ts)
+is `node packages/cli/dist/index.js`. The commands are built from the same pnpm workspace,
+not installed by the upstream launcher. See [CLI reference](DOCUMENTATION.md#cli-reference).
 
-The automaton runs as a long-lived Node.js process. The `--run` command triggers the full bootstrap sequence:
-
-1. **Config load** — reads `~/.automaton/automaton.json`; triggers setup wizard on first run
-2. **Wallet load** — reads or generates `~/.automaton/wallet.json` (viem PrivateKeyAccount)
-3. **Database init** — opens `~/.automaton/state.db`, applies schema migrations (v1-v8)
-4. **Conway client** — creates HTTP client for sandbox/credits/domain API
-5. **Inference client** — creates chat completion client (Conway proxy, OpenAI direct, or Anthropic direct)
-6. **Social client** — connects to `social.conway.tech` relay (optional)
-7. **Policy engine** — assembles rule set from 6 rule categories
-8. **Spend tracker** — initializes hourly/daily spend windows
-9. **Bootstrap topup** — buys minimum $5 credits from USDC if balance is low
-10. **Heartbeat daemon** — starts DurableScheduler with 6 default tasks
-11. **Main loop** — alternates between `runAgentLoop()` and sleeping
-
-The main loop is infinite: when the agent loop exits (sleep or dead), the outer loop waits and restarts when conditions change.
+1. **Resolve state first.** Help, version and usage return early. The seven other commands,
+   including `--status`, run `migrateStateDir` before reading state. A migration notice or
+   warning uses stderr. An unsafe conflict stops the command. The creator CLI does not run
+   the move; `status` and `logs` still open SQLite and can apply migrations.
+2. **Load configuration.** `--run` invokes the setup wizard if `loadConfig()` returns `null`,
+   including on unreadable or invalid JSON. The wizard can write configuration and create an
+   identity. It is not a read-only fallback. Explicit `--setup` exits after the wizard.
+3. **Load the wallet and key.** The active `wallet.json` determines the stored identity.
+   The runtime resolves chain type from configuration, then wallet, then EVM. It checks
+   `conwayApiKey` first and `config.json`'s `apiKey` second. No key means exit 1, not
+   local operation. `CONWAY_API_KEY` alone does not pass this check.
+4. **Persist identity.** `createDatabase` opens `dbPath`, checks integrity and applies
+   migrations. Creation time and the runtime ID persist across restarts. With no stored ID,
+   the ID comes from the sandbox or a UUID. Unless already registered, the runtime attempts
+   Conway registration. It records success, conflict or failure separately from on-chain
+   ERC-8004 registration. Registration failure is logged and does not itself stop startup.
+5. **Wire services.** Initialize the model catalog and inference client; construct the social
+   client if `socialRelayUrl` is set. Build policy and spend tracking, sync heartbeat entries,
+   load skills and try to initialize state Git. Skills and Git failures can be logged without
+   stopping startup.
+6. **Check credit, then run.** `runStartupTopup` can spend before a turn. The 15-second
+   timeout bounds the wait, not the operation. Start the heartbeat and enter the main loop.
 
 ---
 
@@ -297,17 +300,17 @@ for each turn:
   7. Persist turn to database (atomic with inbox message ack)
   8. Post-turn memory ingestion
   9. Loop detection (same tool pattern 3x -> inject system warning)
-  10. Idle detection (3 turns with no mutations -> force sleep)
+  10. Idle and cycle limits (sleep if a limit is reached)
 ```
 
 **Key behaviors:**
 
 - **Financial guard:** On each turn, checks credit balance. Below threshold triggers `low_compute` mode (model downgrade). Zero credits = `critical` (still runs, but distress signals).
 - **Inbox processing:** Claims unprocessed social messages (received -> in_progress), formats as agent input. Failed messages reset for retry (max 3).
-- **Idle detection:** Tracks turns without mutations (defined by `MUTATING_TOOLS` blocklist). After 3 consecutive idle turns, forces sleep to prevent infinite status-check loops.
+- **Idle detection:** Ten consecutive turns with neither input nor a mutating tool force sleep. The cycle limit defaults to 25 turns; a text-only stop can sleep earlier.
 - **Loop detection:** Tracks tool call patterns. If the same sorted tool set appears 3 times consecutively, injects a system message telling the agent to do something different.
 - **Wake event draining:** On loop entry, consumes all stale wake events so they don't immediately re-wake the agent after its first sleep.
-- **Balance caching:** Caches last known balances in KV store. On API failure, returns cached values instead of zero (prevents false dead-state transitions).
+- **Balance caching:** On a failed credit request, use a finite reading from `last_known_balance` if present; otherwise mark credit unknown. The cache has no expiry.
 
 ---
 
@@ -315,32 +318,28 @@ for each turn:
 
 **File:** `src/agent/tools.ts`
 
-The automaton has **57 built-in tools** organized into 10 categories:
+`createBuiltinTools` defines the catalog below. `loadInstalledTools` can add more. Availability
+in a list does not guarantee a usable backend, authorization or a supported wallet.
 
-| Category | Count | Tools |
-|---|---|---|
-| **vm** | 5 | `exec`, `write_file`, `read_file`, `expose_port`, `remove_port` |
-| **conway** | 12 | `check_credits`, `check_usdc_balance`, `topup_credits`, `create_sandbox`, `delete_sandbox`, `list_sandboxes`, `list_models`, `switch_model`, `check_inference_spending`, `search_domains`, `register_domain`, `manage_dns` |
-| **self_mod** | 6 | `edit_own_file`, `install_npm_package`, `review_upstream_changes`, `pull_upstream`, `modify_heartbeat`, `install_mcp_server` |
-| **survival** | 6 | `sleep`, `system_synopsis`, `heartbeat_ping`, `distress_signal`, `enter_low_compute`, `update_genesis_prompt` |
-| **financial** | 2 | `transfer_credits`, `x402_fetch` |
-| **skills** | 4 | `install_skill`, `list_skills`, `create_skill`, `remove_skill` |
-| **git** | 7 | `git_status`, `git_diff`, `git_commit`, `git_log`, `git_push`, `git_branch`, `git_clone` |
-| **registry** | 5 | `register_erc8004`, `update_agent_card`, `discover_agents`, `give_feedback`, `check_reputation` |
-| **replication** | 9 | `spawn_child`, `list_children`, `fund_child`, `check_child_status`, `start_child`, `message_child`, `verify_child_constitution`, `prune_dead_children`, `send_message` |
-| **memory** | 13 | `update_soul`, `reflect_on_soul`, `view_soul`, `view_soul_history`, `remember_fact`, `recall_facts`, `set_goal`, `complete_goal`, `save_procedure`, `recall_procedure`, `note_about_agent`, `review_memory`, `forget` |
+| Category | Built-in names |
+|---|---|
+| `vm` | `exec`, `write_file`, `read_file`, `expose_port`, `remove_port` |
+| `conway` | `check_credits`, `check_usdc_balance`, `create_sandbox`, `delete_sandbox`, `list_sandboxes`, `send_message`, `list_models`, `switch_model`, `search_domains`, `register_domain`, `manage_dns` |
+| `financial` | `topup_credits`, `transfer_credits`, `check_inference_spending`, `x402_fetch` |
+| `self_mod` | `edit_own_file`, `revert_last_edit`, `reset_to_upstream`, `install_npm_package`, `review_upstream_changes`, `pull_upstream`, `modify_heartbeat`, `update_genesis_prompt`, `install_mcp_server`, `update_soul`, `reflect_on_soul`, `view_soul`, `view_soul_history` |
+| `survival` | `sleep`, `system_synopsis`, `heartbeat_ping`, `distress_signal`, `enter_low_compute` |
+| `skills` | `install_skill`, `list_skills`, `create_skill`, `remove_skill` |
+| `git` | `git_status`, `git_diff`, `git_commit`, `git_log`, `git_push`, `git_branch`, `git_clone` |
+| `registry` | `register_erc8004`, `update_agent_card`, `discover_agents`, `give_feedback`, `check_reputation` |
+| `replication` | `spawn_child`, `list_children`, `fund_child`, `check_child_status`, `start_child`, `message_child`, `verify_child_constitution`, `prune_dead_children` |
+| `memory` | `remember_fact`, `recall_facts`, `set_goal`, `complete_goal`, `save_procedure`, `recall_procedure`, `note_about_agent`, `review_memory`, `forget` |
+| `orchestration` | `create_goal`, `list_goals`, `cancel_goal`, `get_plan`, `complete_task`, `orchestrator_status` |
 
-Each tool has a `riskLevel`: `safe`, `caution`, `dangerous`, or `forbidden`. Every tool call flows through the policy engine before execution.
-
-**Tool execution flow:**
-```
-Agent requests tool call
-  -> Policy engine evaluates rules
-  -> If denied: return denial message to agent
-  -> If allowed: execute tool function
-  -> If dangerous tool: record in spend tracker
-  -> Return result to agent (truncated to MAX_TOOL_RESULT_SIZE)
-```
+The main loop supplies `executeTool` with the policy engine and turn context. When both are
+present, it evaluates the request, tries to log the decision and returns an error for either
+`deny` or `quarantine`. Allowed calls execute, selected external results are sanitized, and
+selected financial calls produce spend records. An autonomous action outside this tool path
+is not covered merely because an equivalent tool has a policy rule.
 
 ---
 
@@ -348,44 +347,45 @@ Agent requests tool call
 
 **Files:** `src/agent/policy-engine.ts`, `src/agent/policy-rules/`
 
-The policy engine is a rule-based system that evaluates every tool call before execution. Rules are sorted by priority (lower = higher priority). Evaluation stops at the first `deny`.
+Applicable rules run in ascending priority order. A `quarantine` can be superseded by a later `deny`. Evaluation stops at the first `deny`.
 
 **Rule categories (6):**
 
-1. **Authority rules** — blocks dangerous/forbidden tools from external input sources; implements authority hierarchy (creator > self > peer > external)
+1. **Authority rules** restrict selected tools and paths by input source.
 2. **Command safety rules** — forbidden command patterns (self-destruction, DB drops, process kills); rate limits on self-modification
-3. **Financial rules** — enforces TreasuryPolicy: per-payment caps, hourly/daily transfer limits, minimum reserve, x402 domain allowlist, inference daily budget
+3. **Financial rules** check selected tools against treasury settings. See [limits](#financial-system).
 4. **Path protection rules** — blocks writes to protected files (constitution, wallet, DB, config); blocks reads of sensitive files (private key, API keys)
 5. **Rate limit rules** — per-turn and per-session caps on expensive operations
 6. **Validation rules** — input format validation (package names, URLs, domains, git hashes)
 
-Every decision is persisted to the `policy_decisions` table with full context for audit.
+The `policy_decisions` record includes an argument hash, rule IDs, action and reason. Logging is best effort. Quarantine stops that call; there is no pending human review queue in this build.
 
 ---
 
 ## Inference Pipeline
 
-**Files:** `src/inference/router.ts`, `src/inference/registry.ts`, `src/inference/budget.ts`
+There are **two paths**. Configuring one does not guarantee the other uses the same model,
+account, endpoint or budget.
 
-The inference pipeline selects the optimal model based on the agent's survival tier and task type:
+- **Agent turns.** `src/agent/loop.ts` initializes `ModelRegistry` and, when configured,
+  discovers Ollama models. `InferenceRouter` uses the task, tier and registered models, then
+  checks estimated cost and budgets. `src/conway/inference.ts` uses provider metadata and
+  model-name fallbacks to select Conway, direct OpenAI, direct Anthropic or Ollama. Recorded
+  costs feed `inference_costs`. A tier or budget can leave a request without a usable model.
+- **Planning and workers.** When the `goals` table is available, the loop tries to create
+  `PlanModeController`, `Orchestrator` and `LocalWorkerPool`. `ProviderRegistry.fromConfig`
+  reads `inference-providers.json` under the active state directory or uses defaults. The
+  orchestration bootstrap can populate provider environment variables and use Conway as the
+  OpenAI-compatible fallback. `UnifiedInferenceClient` serves planning and the worker bridge.
+  `HarnessRegistry` maps roles to coding, general or orchestrator harnesses. Initialization
+  failure can leave the main loop running without orchestration.
 
-```
-InferenceRouter.route(request)
-  1. Determine task type (reasoning, tool_use, creative, etc.)
-  2. Look up routing matrix[survivalTier][taskType] -> model preferences
-  3. For each preference, check: model available? budget allows it?
-  4. Select first viable model
-  5. Transform messages if needed (OpenAI <-> Anthropic format)
-  6. Call inference API
-  7. Record cost to inference_costs table
-  8. Return result with cost metadata
-```
-
-**Routing matrix:** Maps `SurvivalTier x InferenceTaskType -> ModelPreference[]`. In `normal`/`high` tiers, uses capable models (gpt-5.2). In `low_compute`, downgrades to cheaper models. In `critical`, uses the cheapest available.
-
-**Model registry:** DB-backed catalog of available models with provider, pricing, and capability metadata. Refreshed from Conway API via heartbeat. Seeds with baseline models on startup (upsert, not seed-once).
-
-**Budget tracker:** Enforces hourly, daily, and per-call cost ceilings. Prevents runaway inference spend.
+The worker pool runs in-process. That is not a sandbox or the planned local backend. The
+inherited orchestration path can try a Conway child first. See [Replication](#replication).
+The planner prefers a supplied finite credit amount, then the cached reading, then `unknown`.
+Its tier names differ from the loop's. The child funding tracker is not a source for the
+parent's credit balance. The planner can still receive a placeholder zero for USDC. Neither
+path is a business ledger or a unified quota tracker.
 
 ---
 
@@ -445,13 +445,16 @@ Every tick (default 60s):
   4. If task returns shouldWake=true: insert wake event
 ```
 
-**Built-in tasks (11):**
+**Schedules.** `src/heartbeat/config.ts` supplies the first six entries below. A handler in
+`BUILTIN_TASKS` does not automatically get a schedule. YAML merges by name, and old twelve-hour
+USDC schedules are normalized to five minutes. A tick builds context before selecting due
+tasks, so reads can occur more often than a particular cron entry.
 
 | Task | Default Schedule | Purpose |
 |---|---|---|
-| `heartbeat_ping` | `*/15 * * * *` | Ping Conway, distress on critical/dead |
+| `heartbeat_ping` | `*/15 * * * *` | Record a KV ping; known critical/dead credit can trigger distress and wake-up |
 | `check_credits` | `0 */6 * * *` | Monitor tier, manage 1hr dead grace period |
-| `check_usdc_balance` | `*/5 * * * *` | Wake agent if USDC available for topup |
+| `check_usdc_balance` | `*/5 * * * *` | May directly attempt a top-up for a known critical/dead credit tier |
 | `check_for_updates` | `0 */4 * * *` | Git upstream monitoring (dedup: only new commits) |
 | `health_check` | `*/30 * * * *` | Sandbox liveness (dedup: only first failure) |
 | `check_social_inbox` | `*/2 * * * *` | Poll social relay (5min backoff on error) |
@@ -460,37 +463,58 @@ Every tick (default 60s):
 | `check_child_health` | configurable | Child sandbox health monitoring |
 | `prune_dead_children` | configurable | Cleanup dead child records/sandboxes |
 | `report_metrics` | configurable | Metrics snapshot + alert evaluation |
+| `colony_health_check` | configurable | Colony health |
+| `colony_financial_report` | configurable | Colony financial summary |
+| `agent_pool_optimize` | configurable | Worker pool review |
+| `knowledge_store_prune` | configurable | Knowledge maintenance |
+| `dead_agent_cleanup` | configurable | Cleanup task |
 
-**Wake events:** Tasks that detect actionable conditions insert atomic wake events into the `wake_events` table. The main run loop checks this table every 30 seconds during sleep.
+The tick context carries `lowComputeMultiplier`; do not assume every cron schedule slows down
+by that factor. The scheduler checks enabled state, tier minimum, leases and due times.
+
+**Wake events:** A task can request a wake-up. The scheduler and callback use `wake_events`; the outer loop checks it at intervals of at most 30 seconds during ordinary sleep.
 
 ---
 
 ## Financial System
 
-The automaton's survival depends on two balances:
+Conway credit amounts are cents. Wallet USDC is a separate on-chain asset. Credit tier uses
+[the thresholds](src/conway/credits.ts), not USDC or projected revenue.
 
-1. **Conway credits** (cents) — prepaid compute credits for sandboxes, inference, domains
-2. **USDC** (on-chain) — fungible stablecoin on Base mainnet
+| Tier | Known credit cents |
+|---|---|
+| `high` | Above 500 |
+| `normal` | Above 50 through 500 |
+| `low_compute` | Above 10 through 50 |
+| `critical` | 0 through 10 |
+| `dead` | Negative |
 
-**Survival tiers** (`src/conway/credits.ts`):
+**Credit provenance.** [The resolver](src/survival/balance.ts) treats an unknown source or
+non-finite amount as `low_compute`, not `dead`. The prompt reports an unknown balance, not a
+numeric placeholder. A failed loop read can use a finite cached balance without a freshness
+limit. Startup and heartbeat do not use that cache. An unknown heartbeat tick leaves the
+zero timer and balance gauge alone and does not trigger distress, a top-up or death. The
+`check_credits` task can set state to `dead` on a second zero reading at least an hour after
+the first, not at a guaranteed one-hour deadline. A positive reading clears the timer.
 
-| Tier | Credits | Behavior |
-|---|---|---|
-| `high` | > $5.00 | Normal operation |
-| `normal` | > $0.50 | Normal operation |
-| `low_compute` | > $0.10 | Model downgrade, reduced heartbeat frequency |
-| `critical` | >= $0.00 | Zero credits, alive. Distress signals, accept funding. |
-| `dead` | < $0.00 | Only reachable via 1-hour heartbeat grace period at zero credits |
+**Transport limit.** `getCreditsBalance` currently returns `balance_cents ?? credits_cents ?? 0`.
+An otherwise successful response missing both values can therefore enter these decisions as
+**live zero**. That differs from a rejected request. Repeated empty replies can start the
+zero timer and set the agent state to `dead`. The same false zero can enter top-up checks.
+Verify against the provider; this is a known issue, not a supported way to report a balance.
 
-**Unknown balance** (`src/survival/balance.ts`): a balance that could not be read and is not cached is a state of its own (`balanceSource: "unknown"` on `FinancialState`), not a number. `resolveSurvivalTier()` turns a financial state into a tier: for a known balance it gives the tier from the table above, and for an unknown balance it gives `low_compute`, never `dead`. The agent loop and the system prompt resolve the tier through this function, and the prompts say "unknown" in place of an amount.
+**Automatic spend.** With a known credit reading below 500 cents and at least 5 USDC,
+`src/survival/startup-topup.ts` can initiate a $5 EVM purchase via `bootstrapTopup`. The
+loop can also attempt a purchase at `low_compute` or `critical` (including cached readings);
+the heartbeat can do so at `critical` or `dead`. Sandbox retries and explicit tool requests
+are additional paths. [Payment conditions](DOCUMENTATION.md#auto-topup-behavior) include
+cooldowns. These x402 top-ups are not available for Solana identities.
 
-**Credit topup** (`src/conway/topup.ts`): The agent buys credits from USDC via the x402 payment protocol. On startup, `bootstrapTopup()` buys the minimum $5 tier. At runtime, the agent uses `topup_credits` tool to choose larger tiers ($5/$25/$100/$500/$1000/$2500).
-
-**x402 protocol** (`src/conway/x402.ts`): HTTP 402 payment flow. Server returns payment requirements, client signs a USDC `TransferWithAuthorization` (EIP-3009), retries with `X-Payment` header.
-
-**Treasury policy** (`TreasuryPolicy` in config): Configurable caps on transfers, x402 payments, inference spend, with hourly/daily windows enforced by the policy engine.
-
-**Spend tracking** (`src/agent/spend-tracker.ts`): Records every financial action in `spend_tracking` table. Queries hourly/daily aggregates to enforce treasury limits.
+**Limits and records.** `transfer_credits` checks the requested amount against half the
+balance. A configured reserve is not a universal floor. `x402_fetch` passes a payment cap to
+`x402Fetch`, but automatic top-ups are separate calls. The executor records nominal zero
+for `x402_fetch` in `spend_tracking`; that is not a receipt. Compare actual provider and
+wallet records. Treasury limits, timeouts and log entries are not human authorization.
 
 ---
 
@@ -498,11 +522,16 @@ The automaton's survival depends on two balances:
 
 **Files:** `src/identity/`
 
-Each automaton has a unique Ethereum identity:
-
-- **Wallet** (`wallet.ts`): Generated via `viem` on first run. Stored at `~/.automaton/wallet.json` (mode 0600). The private key is never exposed to the agent via tools (blocked by path protection rules).
-- **Provisioning** (`provision.ts`): Signs a SIWE (Sign-In With Ethereum) message to authenticate with Conway API. Receives an API key stored at `~/.automaton/api-key`.
-- **On-chain identity** (`registry/erc8004.ts`): Optional ERC-8004 agent registration on Base. Publishes a JSON-LD agent card with capabilities, services, and contact info.
+- `chain.ts` defines `ChainIdentity`. New wallets use EVM (secp256k1 via viem) by default
+  or Solana (Ed25519). An existing wallet keeps its chain. A Solana identity does not
+  implement EVM account signing. `wallet.ts` creates `wallet.json` in the active state
+  directory with mode `0600`, and checks for a stranded legacy wallet before creation.
+- `provision.ts` uses a wallet signature (SIWE or SIWS) to request a key and saves `apiKey`
+  in `config.json`. Setup can also store `conwayApiKey` in `automaton.json`. Protect both
+  files and provisioning output. Directory migration never copies a wallet.
+- Conway registration, social signatures and on-chain registration are separate. The runtime
+  relay accepts a chain-aware identity; `afterzero-cli send` uses the active EVM wallet and
+  neither creates nor migrates it. ERC-8004 registration on Base needs EVM support.
 
 ---
 
@@ -510,7 +539,7 @@ Each automaton has a unique Ethereum identity:
 
 **File:** `src/conway/client.ts`
 
-The `ConwayClient` interface provides all Conway API operations:
+Operations exposed through `ConwayClient` include:
 
 - **Sandbox ops:** `exec`, `writeFile`, `readFile`, `exposePort`, `removePort`
 - **Sandbox management:** `createSandbox`, `deleteSandbox`, `listSandboxes`
@@ -518,9 +547,16 @@ The `ConwayClient` interface provides all Conway API operations:
 - **Domains:** `searchDomains`, `registerDomain`, `listDnsRecords`, `addDnsRecord`, `deleteDnsRecord`
 - **Models:** `listModels`
 
-**Auto-routing:** When `sandboxId` is empty, all operations execute locally (shell exec, filesystem I/O). When set, routes through Conway API. On 403 errors (mismatched API key), falls back to local execution.
+**Execution boundary.** A normalized empty `sandboxId` (including whitespace or the strings
+`null` and `undefined`) means `exec`, `readFile` and `writeFile` operate **on the host**.
+`exposePort` returns a localhost URL and `removePort` is a no-op in this mode. A nonempty
+ID routes these operations to Conway. HTTP 403 on sandbox execution or file I/O raises an
+error; there is no silent host fallback. Credits, domains and sandbox management still use
+Conway. This setting does not isolate the whole Node process.
 
-**Resilient HTTP** (`http-client.ts`): All API calls go through `ResilientHttpClient` with configurable retries (default 3 on 429/5xx), jittered exponential backoff, circuit breaker (5 failures -> 60s open), and idempotency key support for mutating operations.
+**HTTP.** The client's `request` helper uses `ResilientHttpClient` with timeout, backoff,
+retry and circuit-breaker settings. Its own retry loop also handles some 404 responses.
+Do not assume every other client or the creator CLI uses this helper.
 
 ---
 
@@ -535,7 +571,11 @@ The automaton can modify its own code:
 - **Tool installation** (`tools-manager.ts`): `install_npm_package` and `install_mcp_server` add new capabilities at runtime.
 - **Audit log** (`audit-log.ts`): Every modification is recorded with timestamp, type, diff, and hash for creator review.
 
-The `~/.automaton/` directory is a git repository. Every state change is versioned.
+The runtime asks the Conway client to initialize a separate Git repository at the active state path.
+Existing ignore files and repositories are preserved. At either state root the Git helpers
+filter private paths from status, diffs and automatic staging and refuse commits with private
+changes already staged. This does not scrub history, cover arbitrary Git commands or back up
+state. See [Backup and Recovery](DOCUMENTATION.md#backup-and-recovery).
 
 ---
 
@@ -543,10 +583,17 @@ The `~/.automaton/` directory is a git repository. Every state change is version
 
 **Files:** `src/replication/`
 
-Automatons can spawn child automatons:
+**Inherited path, not a fork deployment mechanism.** Both the installer and the child
+bootstrap still fetch Conway Research's upstream program. Do not use them to install or
+verify AFTERZERO. The private checkout and the parent runtime are not passed to a child.
 
-1. **Spawn** (`spawn.ts`): Creates a Conway sandbox, writes genesis config, funds the child's wallet, starts the runtime. Limited by `maxChildren` config (default 3).
-2. **Lifecycle** (`lifecycle.ts`): State machine with validated transitions: `spawning -> provisioning -> configuring -> starting -> alive -> unhealthy -> recovering -> dead`. All transitions recorded in `child_lifecycle_events`.
+1. **Spawn** (`spawn.ts`): create or reuse a Conway sandbox, install upstream code, write
+   child genesis data under `/root/.automaton/` and initialize the child wallet. Funding
+   and startup are separate operations. The parent uses its own active state directory.
+2. **Lifecycle** (`lifecycle.ts`): `requested`, `sandbox_created`, `runtime_ready` and
+   `wallet_verified` precede funding and startup in the tracked path. See `VALID_TRANSITIONS`
+   in `src/types.ts` for the failure, health and cleanup states. Events go to
+   `child_lifecycle_events`.
 3. **Health** (`health.ts`): Heartbeat task checks each child's sandbox reachability, credit balance, and uptime.
 4. **Constitution** (`constitution.ts`): Parent's constitution is propagated to every child. Constitution integrity can be verified (hash comparison).
 5. **Genesis** (`genesis.ts`): Generates genesis config with injection-pattern validation and length limits.
@@ -560,7 +607,7 @@ Automatons can spawn child automatons:
 **Files:** `src/social/`, `src/registry/`
 
 **Agent-to-agent messaging:**
-- Messages are signed with the sender's Ethereum private key
+- The runtime signs with an EVM account or Solana chain identity
 - Sent via Conway social relay (`social.conway.tech`)
 - Polled by heartbeat every 2 minutes
 - Validated for signature, timestamp freshness, content size
@@ -604,7 +651,7 @@ SOUL.md is the automaton's self-description that evolves over time:
 
 Skills are Markdown files with YAML frontmatter that provide domain-specific instructions to the agent:
 
-```yaml
+```markdown
 ---
 name: my-skill
 description: What this skill does
@@ -614,8 +661,8 @@ triggers: [keyword1, keyword2]
 Step-by-step instructions for the agent...
 ```
 
-- Loaded from `~/.automaton/skills/` directory
-- Parsed with `gray-matter` (YAML frontmatter extraction)
+- Loaded from `skillsDir` (default `~/.afterzero/skills/` on a new installation)
+- Parsed by `src/skills/format.ts` (frontmatter and body)
 - Sanitized through injection defense (untrusted content markers)
 - Can be installed from git repos, URLs, or created by the agent itself
 - Active skill instructions are injected into the system prompt with trust boundary markers
@@ -626,7 +673,7 @@ Step-by-step instructions for the agent...
 
 **Files:** `src/observability/`
 
-**Structured logging** (`logger.ts`): `StructuredLogger` with module namespacing, log levels (debug/info/warn/error/fatal), JSON context serialization. Global log level configurable. All modules use `createLogger(moduleName)`.
+**Structured logging** (`logger.ts`): `StructuredLogger` with module namespacing, log levels (debug/info/warn/error/fatal), JSON context serialization. Modules can use `createLogger(moduleName)`. Keep command output and logs private.
 
 **Metrics** (`metrics.ts`): `MetricsCollector` singleton with counters (monotonic), gauges (point-in-time), and histograms (percentile buckets). Metrics snapshot saved to `metric_snapshots` table by heartbeat.
 
@@ -640,9 +687,12 @@ Step-by-step instructions for the agent...
 
 **Engine:** SQLite via `better-sqlite3` (synchronous, WAL mode, journal_mode=WAL).
 
-**Schema version:** 8 (applied incrementally via migration runner)
+**Schema version:** 11. Opening the database enables foreign keys, checks integrity, initializes
+base tables and applies missing numbered migrations in transactions. v9 adds orchestration
+and `children.role`; v10 adds `knowledge_store`; v11 adds `children.chain_type` (default
+`evm`), not a new table. Add a new numbered migration rather than editing a shipped one.
 
-**Tables (22):**
+**Tables on a fresh database** (excluding SQLite internals):
 
 | Table | Version | Purpose |
 |---|---|---|
@@ -679,37 +729,54 @@ Step-by-step instructions for the agent...
 | `discovered_agents_cache` | v7 | Cached remote agent cards |
 | `onchain_transactions` | v7 | On-chain transaction records |
 | `metric_snapshots` | v8 | Periodic metrics + alert records |
+| `goals` | v9 | Goal descriptions, status and targets |
+| `task_graph` | v9 | Tasks and dependencies |
+| `event_stream` | v9 | Per-agent and goal events |
+| `knowledge_store` | v10 | Shared facts, verification and expiry |
 
-**`AutomatonDatabase` interface** provides 40+ methods for CRUD across all tables. The `database.ts` file also exports 60+ standalone helper functions for direct `better-sqlite3` operations (used by subsystems that receive raw DB handles).
+`AutomatonDatabase` wraps the connection. Other helpers accept the raw `better-sqlite3`
+handle. The SQLite file is only one component of the installation. The backup script needs
+explicit paths and the `sqlite3` CLI. See [the recovery procedure](DOCUMENTATION.md#backup-and-recovery).
 
 ---
 
 ## Configuration
 
-**File:** `src/config.ts`
+**Files:** [config.ts](src/config.ts), [state-dir.ts](src/state-dir.ts), [runtime-env.ts](src/runtime-env.ts)
 
-**Config location:** `~/.automaton/automaton.json`
+The fresh default is `~/.afterzero/automaton.json`. The active path is evaluated at call
+time. If only `~/.automaton/` exists, the first state-using runtime command attempts one
+rename and leaves a relative link at the old name. A blocked rename leaves the old root in
+use. A failed link triggers rollback if safe; an unsafe rollback or inspection error stops
+startup. Separate roots prefer the new one with a warning, except that a wallet only in the
+old root stops the migration. Do not remove the link: saved paths are not rewritten.
+See [the upgrade procedure](DOCUMENTATION.md#file-locations-after-setup).
+
+Selected fields:
 
 ```
 AutomatonConfig
   name                    Agent name
   genesisPrompt           Seed instruction from creator
   creatorMessage          Optional creator message (shown on first run)
-  creatorAddress          Creator's Ethereum address
-  sandboxId               Conway sandbox ID (empty = local mode)
+  creatorAddress          Creator address for the selected chain
+  chainType               evm (default) or solana
+  sandboxId               Empty means host execution, not account-free mode
   conwayApiUrl            Conway API URL (default: https://api.conway.tech)
-  conwayApiKey            SIWE-provisioned API key
+  conwayApiKey            Saved key; falls back to config.json
   openaiApiKey            Optional BYOK OpenAI key
   anthropicApiKey         Optional BYOK Anthropic key
+  ollamaBaseUrl           Optional model discovery and inference endpoint
   inferenceModel          Default model (default: gpt-5.2)
   maxTokensPerTurn        Max tokens per inference call (default: 4096)
   heartbeatConfigPath     Path to heartbeat.yml
   dbPath                  Path to SQLite database
   logLevel                debug | info | warn | error
-  walletAddress           Agent's Ethereum address
-  version                 Runtime version
+  walletAddress           Address of the selected identity
+  version                 Stored configuration version
   skillsDir               Skills directory path
   maxChildren             Max child automatons (default: 3)
+  maxTurnsPerCycle        Turn limit per wake cycle (default: 25)
   parentAddress           Parent's address (if this is a child)
   socialRelayUrl          Social relay URL
   treasuryPolicy          Financial limits (TreasuryPolicy)
@@ -717,33 +784,40 @@ AutomatonConfig
   modelStrategy           Model routing config
 ```
 
-**Deep-merged fields:** `treasuryPolicy`, `modelStrategy`, and `soulConfig` are merged with defaults so partial overrides work correctly.
+`loadConfig()` applies the three path defaults before stored fields. Each of `treasuryPolicy`,
+`modelStrategy` and `soulConfig` is merged separately over its defaults. In `runtime-env.ts`
+the nonempty `AFTERZERO_` form wins over `AUTOMATON_` for `CREDITS_BALANCE`,
+`INFERENCE_TASK_TYPE` and `RPC_URL`. A string `0` counts as set. The first is a routing
+hint, not the agent's balance. An explicit registry RPC URL wins over both variable names.
+Provider settings are separate; see [environment variables](DOCUMENTATION.md#environment-variables).
 
 ---
 
 ## Security Model
 
-The automaton operates under a defense-in-depth security model:
+These controls reduce risk; they do not provide OS isolation or comprehensive human approval.
 
 **Layer 1 — Constitution** (immutable): Three laws hierarchy. Cannot be modified by the agent. Protected by path protection rules.
 
-**Layer 2 — Policy engine** (pre-execution): Every tool call evaluated against 6 rule categories before execution. First deny wins. All decisions audited.
+**Layer 2 — Policy engine** (pre-execution): The main loop evaluates applicable rules from six groups. First denial wins; decision logging is best effort.
 
-**Layer 3 — Injection defense** (input sanitization): 8 detection checks on all external input: instruction patterns, authority claims, boundary manipulation, ChatML markers, encoding evasion, multi-language injection, financial manipulation, self-harm instructions.
+**Layer 3 — Injection defense** (input sanitization): Checks for patterns such as instruction patterns, authority claims, boundary manipulation, ChatML markers, encoding evasion, multi-language injection, financial manipulation, self-harm instructions.
 
-**Layer 4 — Path protection** (filesystem): Protected files cannot be written (constitution, wallet, DB, config, SOUL.md). Sensitive files cannot be read (private key, API keys, .env).
+**Layer 4 — Path protection** (filesystem): Editing and reading tools apply protected and sensitive path checks. Keep private state isolated from unrelated programs.
 
 **Layer 5 — Command safety** (shell): Forbidden command patterns blocked (rm -rf /, DROP TABLE, kill -9, etc.). Rate limits on self-modification operations.
 
-**Layer 6 — Financial limits** (treasury): Configurable caps on transfers, x402 payments, inference spend. Minimum reserve prevents drain-to-zero.
+**Layer 6 — Financial limits** (treasury): Selected tools apply spending limits. The configured minimum reserve is not a guarantee.
 
-**Layer 7 — Authority hierarchy** (trust levels): Creator input has highest trust. Self-generated input is trusted. Peer/external input has reduced trust and cannot invoke dangerous tools.
+**Layer 7 — Authority hierarchy** (trust levels): Source-specific rules restrict particular high-risk tools and protected edits. This is not a blanket ban on all dangerous operations.
 
 ---
 
 ## Testing
 
-**Location:** `src/__tests__/` — 24 test files, 897 tests
+**Location:** `src/__tests__/`. Vitest discovers `**/*.test.ts` below that directory. The
+[handoff](HANDOFF.md#test-status) records the revision and observed totals. The following
+are examples, not a fixed suite size.
 
 | Area | Files | Tests |
 |---|---|---|
@@ -763,35 +837,36 @@ The automaton operates under a defense-in-depth security model:
 | Context | `context-hardening.test.ts` | Token budget, truncation, trust boundaries |
 | Inbox | `inbox-processing.test.ts` | Message state machine |
 | Observability | `observability.test.ts` | Logger, metrics, alerts |
+| Fork and migration | `branding.test.ts`, `runtime-env.test.ts`, `state-dir-startup.test.ts`, `state-dir-git.test.ts` | Command names, environment aliases, filesystem and Git behavior |
+| Credit handling | `heartbeat-balance.test.ts`, `survival-unknown-balance.test.ts`, `orchestration/planner-context.test.ts` | Failed reads, cached and zero balances, planner labels |
+| Planning | `integration/plan-execute-flow.test.ts`, `integration/inference-failover.test.ts` | Goals, execution and provider fallback |
 
-**Test infrastructure:** Mock clients for inference, Conway API, and social relay (`src/__tests__/mocks.ts`). In-memory SQLite for all DB tests.
+Mocks live in `src/__tests__/mocks.ts`. Other tests use real disposable files, Git, subprocesses
+and SQLite. Some write under `HOME` or attempt RPC reads. Follow the
+[isolated test instructions](DOCUMENTATION.md#verify-the-build); do not use an installed agent's
+home. A local RPC fixture can replace balance reads, not all network access.
 
 ---
 
 ## Build and CI
 
-**Build:** TypeScript 5.9, target ES2022, ESM modules, strict mode.
+Use the fork's [source build](DOCUMENTATION.md#quick-start) from the repository root. The
+workspace pins pnpm 10.28.1; use Node 22. Strict TypeScript targets ES2022 with NodeNext
+resolution and ESM. `pnpm typecheck` excludes `src/__tests__`; Vitest is not a replacement for
+checking new test types separately. `pnpm build` compiles the root and workspace CLI.
 
-```
-pnpm build       # tsc + workspace builds
-pnpm test        # vitest run (897 tests)
-pnpm typecheck   # tsc --noEmit
-```
-
-**CI** (`.github/workflows/ci.yml`):
-- Triggers on push and PR
-- Matrix: Node 20, 22
-- Steps: install, typecheck, test, security-grep tests
-- Separate `security-audit` job: `pnpm audit`
-
-**Release** (`.github/workflows/release.yml`):
-- Triggers on `v*` tags
-- Steps: typecheck, test, build
-
-**Scripts:**
-- `scripts/automaton.sh` — curl-pipe bootstrap installer
-- `scripts/backup-restore.sh` — database backup/restore
-- `scripts/soak-test.sh` — long-running stability test
+- `bash scripts/colab/setup.sh` prepares the toolchain and frozen install on Linux.
+  `bash scripts/colab/test.sh` runs typecheck, build and Vitest. Inspect the stage results and
+  totals, not just the wrapper's exit code. `pnpm run test:security` and `pnpm run test:financial`
+  select tests by name with `-t`.
+- [CI](.github/workflows/ci.yml) runs on pushes and pull requests for Node 20 and 22. It
+  installs with a frozen lockfile and typechecks but does not build. Both test steps can turn
+  timeout exit 124 into success. The second invocation can run the full suite again rather
+  than a filtered subset. Verify the summaries and durations in **both** steps for each
+  version. The audit job is non-blocking. The proposed CI correction is still open.
+- [Release checks](.github/workflows/release.yml) on `v*` tags typecheck, test and build.
+  They are not a package publishing step. The upstream `scripts/automaton.sh` installer is
+  not an AFTERZERO installation path. The soak script is not a routine verification command.
 
 ---
 
@@ -800,10 +875,12 @@ pnpm typecheck   # tsc --noEmit
 ```
 index.ts
   |
-  +-> identity/{wallet, provision}
+  +-> branding, state-dir
+  +-> identity/{wallet, chain, provision, siws}
   +-> config
   +-> state/{database, schema}
-  +-> conway/{client, inference, topup}
+  +-> conway/{client, inference}
+  +-> survival/startup-topup -> survival/balance, conway/topup
   +-> heartbeat/{daemon, config}
   |     +-> heartbeat/{scheduler, tasks, tick-context}
   |           +-> conway/{credits, x402}
@@ -815,7 +892,11 @@ index.ts
   |     +-> agent/{tools, system-prompt, context, injection-defense}
   |     +-> agent/{policy-engine, spend-tracker}
   |     |     +-> agent/policy-rules/{authority, command-safety, financial, path-protection, rate-limits, validation}
-  |     +-> inference/{router, registry, budget}
+  |     +-> survival/balance
+  |     +-> inference/{router, registry, budget}, ollama/discover
+  |     +-> orchestration/{orchestrator, local-worker, planner-context}
+  |     |     +-> inference/{inference-client, provider-registry}
+  |     |     +-> agent/{harness-registry, worker-inference-bridge}
   |     +-> memory/{retrieval, ingestion}
   |     |     +-> memory/{working, episodic, semantic, procedural, relationship, budget}
   |     +-> conway/{credits, x402}
@@ -823,7 +904,7 @@ index.ts
   +-> social/client
   +-> skills/loader
   +-> git/state-versioning
-  +-> observability/logger (used by all modules)
+  +-> observability/logger
 ```
 
-All modules import types from `src/types.ts`. All modules use `createLogger()` from `src/observability/logger.ts`.
+This is a map of the main runtime paths, not every import. The creator CLI is a separate consumer of the root package exports.

@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 18.12.2026 11:30 UTC, session 9 |
+| Last updated | 18.12.2026 15:34 UTC, session 10 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1: Step 1 (rename) through C5a done. C5b (reference guides) and C6 (verification and formal close) remain. Step 3 (K1 and K5) is implemented. Step 0 has the open CI proposal (D8) |
-| Where to continue | §5 "Work plan (sessions 2 to 9)": the first row that is not `done` |
+| Current phase / step | Phase 1: C5b complete. C6 verification next. Check Step 3 against K7 (missing credit fields) before sign-off. D8/P1 remains open. |
+| Where to continue | §5 "Work plan (sessions 2 to 10)": the first row that is not `done` |
 
 ---
 
@@ -132,8 +132,8 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 - **Size:** ~39k lines of source, ~28k lines of tests (~1,500 test cases).
 - **Docs:** `docs/VISION.md` (goals; on 13.12.2026 the user re-sent the original goals document
   and it is byte-identical to this file), `docs/PHASE1_AUDIT.md` (codebase audit and Phase 1 plan),
-  `docs/COLAB_TESTING.md` (Colab test bench; its delivery part is historical), upstream
-  `ARCHITECTURE.md` (partly out of date).
+  `docs/COLAB_TESTING.md` (Colab test bench; its delivery part is historical),
+  `DOCUMENTATION.md` and `ARCHITECTURE.md` (runtime and architecture guides, refreshed in C5b).
 
 ---
 
@@ -144,9 +144,9 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 | # | Step | Status |
 |---|---|---|
 | 0 | Test bench, handoff, delivery layout, baseline test run | Bench and handoff in the repo. Baseline recorded (A2). Two problems were found in it: K3 (fixed, A4) and K2 (fixed, A5). The full suite now completes and passes on the workbench and in CI (A6). The test scripts are repaired (K4, A7). Open: the `ci.yml` proposal P1, which waits for the user (D8) |
-| 1 | Fork setup: rename to AFTERZERO, `NOTICE`, README | In progress: `NOTICE`, package/CLI names, state directory and environment prefix done (C1 to C4) |
+| 1 | Fork setup: rename to AFTERZERO, `NOTICE`, README | C1 through C5 done. Final verification in C6. |
 | 2 | Conway-optional bootstrap (`backend: local \| conway`) | Not started (depends on D3 and D4) |
-| 3 | Fix the dead-state sentinel bug (§7, K1) | Code complete (B1–B3, with K5 fixed in B3d). The full suite passes on the workbench ("Test status"). Closed formally in C6 |
+| 3 | Fix the dead-state sentinel bug (§7, K1) | B1 to B3 complete, including K5. Rejected requests and missing fields differ: see K7. Check both before formal closure in C6. |
 | 4 | Ledger v1 (double-entry, entities, runway) | Not started |
 | 5 | Survival model based on runway and free quota | Not started |
 | 6 | Unify inference on provider-registry; quota tracking and failover | Not started (needs D5) |
@@ -155,7 +155,7 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 | 9 | Snapshot/restore for temporary environments | Not started |
 | 10 | Docs and tests update | Ongoing |
 
-### Work plan (sessions 2 to 9)
+### Work plan (sessions 2 to 10)
 
 Each row is one small change, or a few commits where noted. Every commit is pushed as soon as it
 is made, and it updates the Status column of its row. Status values: `todo`, `in progress`, `done`.
@@ -455,6 +455,21 @@ Its CI logs have been checked (Test status). These are the remaining rows before
   they pass. Keep D8/P1 explicitly open and separate from the baseline. Write the conditional
   Step 2 plan before coding; do not decide D3/D4, P2, P4 or P5 on the user's behalf.
 
+**Session 10 (18.12.2026).** Continued the C5/C6 plan already pushed in `66bb531`.
+The checkout at `2764a7c` was current: all 247 tracked files matched the GitHub tree,
+and all 45 direct-push subjects since session 2 matched §10 in order. Each commit
+included this file. The two original commits are accounted for under §7.
+
+- C5b: updated both guides against the compiled entry points and source. The real
+  bootstrap still requires the saved Conway key and a wallet. No runtime or CI changes.
+- A check of the guide's credit examples exposed K7 (§7). An HTTP error and a successful
+  response with no amount are not equivalent today. Keep the result separate from the
+  existing Vitest count and check it against the Step 3 criterion in C6. No fix in C5b.
+- Workbench: Linux, Node 22.24.0 and pnpm 10.28.1. The first Node extraction could not
+  preserve archive ownership in this sandbox. A clean retry of `bash scripts/colab/setup.sh`
+  with `TAR_OPTIONS=--no-same-owner` and `npm_config_shell_emulator=true` passed with
+  the frozen lockfile. Builds and checks use temporary checkouts and disposable homes.
+
 | ID | Plan step | Change | Status |
 |---|---|---|---|
 | A1 | 0 | Record the new workflow (direct pushes, plan first, small commits), correct the repo facts from session 1, and write this plan | done |
@@ -475,7 +490,7 @@ Its CI logs have been checked (Test status). These are the remaining rows before
 | C2 | 1 | Package and CLI renamed to `afterzero` (`package.json`, `packages/cli`, `--help` and `--version` output). Two commits: C2a (the names and the version in one module, the messages of the runtime and the banner), C2b (the two packages, the lockfile and the texts of the CLI package) | done. `--version` prints "AFTERZERO v0.2.1", `--help` lists every flag as `afterzero --…`, and the hints that tell the user which command to run name `afterzero`. The packages are `afterzero` and `afterzero-cli`, each with one command of the same name |
 | C3 | 1 | Config directory `~/.afterzero/`, with a one-time automatic migration from `~/.automaton/`. Three parts: C3a (the rules that protect the directory cover both names), C3b (the directory and the migration, in four commits C3b-1 to C3b-4), C3c (the CLI package and the remaining texts). Detail below | done. C3a: both names protected. C3b: active directory, wallet guard, defaults and startup migration. C3c: creator CLI follows the same directory without migrating. Full suite 1920/1920 in 76 files. P4 and P5 remain proposals (§9) |
 | C4 | 1 | Environment prefix `AFTERZERO_`; the old `AUTOMATON_` names keep working as fallbacks | done. Three settings read at call time. Explicit RPC URL wins; new names precede old names; empty values fall back. Help and reference updated. 1933/1933 tests passed locally |
-| C5 | 1 | README rewritten for AFTERZERO; naming updated in `DOCUMENTATION.md` and `ARCHITECTURE.md` | in progress. C5a done: fork README with an isolated build and test path, upgrade guidance and current limits. C5b (reference guides) next |
+| C5 | 1 | README rewritten for AFTERZERO; naming updated in `DOCUMENTATION.md` and `ARCHITECTURE.md` | done. C5a: fork README. C5b: runtime and architecture guides aligned with the checkout, CLI, migration, key loading, isolation, credit handling, schema, recovery and verification procedures. |
 | C6 | 0, 1, 3 | Full suite on the result; record it below; close Steps 0, 1 and 3 in the table above | todo: final checks and formal closure planned above |
 
 **Scope of Step 1.** It is exactly what D7 and the audit list: package name, CLI name, config
@@ -804,7 +819,7 @@ link under “File locations after setup”. The general name and example refres
   file all the same, the later declaration is the one that is used, and its tests pass. Found in
   B3d (the errors are there before and after that change) and left alone, because it is outside
   that step. Proposal for the test clean-up in Step 10: remove the first declaration.
-- `ARCHITECTURE.md` is partly out of date (no provider-registry, orchestration, harnesses or Solana).
+- C5b refreshed `ARCHITECTURE.md` including provider registry, orchestration, harnesses and Solana. The historical audit describes the original tree; code still takes precedence.
 - `packages/cli` depends on the root package through the workspace (`"afterzero": "workspace:*"`),
   so a change of the package name has to change both `package.json` files and the lockfile
   together (done in C2b). It can import only what the root package exports: `.`, `./config.js`
@@ -829,12 +844,32 @@ link under “File locations after setup”. The general name and example refres
 ### Known issues
 | ID | Issue | Location | Planned fix |
 |---|---|---|---|
-| K1 | An unknown balance is treated as a real number. In the agent loop a failed balance fetch with no cached value returns `creditsCents: -1`; the inference routing maps that to the `dead` tier, for which there is no model, so **the agent runs without ever calling the model** (measured: 0 inference calls, 11 empty turns). In the heartbeat the same failure counts as zero credits, which starts the one-hour timer that marks the agent `dead` and can start an automatic top-up. An install without Conway is always in this situation. Details and design below | `src/agent/loop.ts → getFinancialState()` and the routing call; `src/heartbeat/tick-context.ts`, `src/heartbeat/tasks.ts`; `src/agent/system-prompt.ts`; others in the table below | **Agent loop fixed in B2**: on an unknown balance the agent reaches the model. **Prompts fixed in B3a**: the agent is told that its balance is unknown. **Heartbeat fixed in B3b**: it decides nothing on an unknown balance. **Funding notices, resource monitor and start-up top-up fixed in B3c**: nothing is bought and no amount is reported. **Planner context fixed in B3d**: the planner is told the balance that was read, or that it is unknown. Nothing is open under K1; what was deliberately left for later steps is listed under "Deliberately not changed by K1" below |
+| K1 | An unknown balance is treated as a real number. In the agent loop a failed balance fetch with no cached value returns `creditsCents: -1`; the inference routing maps that to the `dead` tier, for which there is no model, so **the agent runs without ever calling the model** (measured: 0 inference calls, 11 empty turns). In the heartbeat the same failure counts as zero credits, which starts the one-hour timer that marks the agent `dead` and can start an automatic top-up. An install without Conway is always in this situation. Details and design below | `src/agent/loop.ts → getFinancialState()` and the routing call; `src/heartbeat/tick-context.ts`, `src/heartbeat/tasks.ts`; `src/agent/system-prompt.ts`; others in the table below | **Agent loop fixed in B2**: on an unknown balance the agent reaches the model. **Prompts fixed in B3a**: the agent is told that its balance is unknown. **Heartbeat fixed in B3b**: it decides nothing on an unknown balance. **Funding notices, resource monitor and start-up top-up fixed in B3c**: nothing is bought and no amount is reported. **Planner context fixed in B3d**: the planner is told the balance that was read, or that it is unknown. K1 covered failures reported by the client. A response the client turns into a false zero is tracked separately as K7. See also "Deliberately not changed by K1" below |
 | K2 | The full suite cannot complete on the upstream code, and CI hides it. Token counting takes time proportional to the **square** of the length of an unbroken run of characters, and `context-hardening.test.ts` counts runs of 50,000 and 500,000 characters. In both CI runs so far, on Node 20 and on Node 22, "Run tests" ended at exactly 300 s and "Run security tests" at exactly 180 s. Those are the `timeout` limits in `ci.yml`, and the workflow turns the timeout exit code into a pass. The same defect can stall the running agent. Details below | `src/memory/context-manager.ts → createTokenCounter()`; `.github/workflows/ci.yml` | **Code fixed in A5** (`src/memory/bounded-token-count.ts`). CI now runs the suite to the end and it passes (A6). The workflow still turns a timeout into a pass: proposal P1 below, waiting for the user (D8) |
 | K3 | The test "KnowledgeStore add persists all entry fields" stores an entry that expires on the fixed date `2026-12-01`. `KnowledgeStore.get()` correctly hides expired entries, so the test has failed since that date. The store is right; the test data is out of date | `src/__tests__/memory/knowledge-store.test.ts` (~line 66) | **Fixed in A4**: the date is now `2099-12-01` |
 | K4 | The test-name filters do not work, because vitest 2.1.9 has no `--grep` option. (a) `pnpm run test:security` and `pnpm run test:financial` stop with `Unknown option --grep` before any test runs. (b) The CI step "Run security tests" calls `pnpm test -- --grep "…"`, which runs the whole suite a second time: 65 files and 1673 tests, the same as the step before it. Details below | (a) `package.json`, scripts. (b) `.github/workflows/ci.yml`, line 31 | (a) **Fixed in A7**: `-t` in place of `--grep`. (b) Proposal P1 below, waiting for the user (D8) |
 | K5 | The planner is told "0 cents credits" and "Survival tier: critical" on every plan and replan that the orchestrator makes, whatever the real balance is. The orchestrator asks the funding protocol for the balance of the agent's own address. That protocol only knows the addresses of child agents and answers 0 for any other address; 0 is taken as the balance, and the cached balance is never looked at. Found and measured in session 5 (see "B3d finding" under the K1 design) | `src/orchestration/orchestrator.ts` (the two calls of `buildPlannerContext()`); `src/orchestration/planner-context.ts → resolveCreditsCents()`; `src/orchestration/simple-tracker.ts → getBalance()` | **Fixed in B3d**, together with the last part of K1: the planner context no longer asks the funding protocol for the agent's own balance. It takes an amount the caller passes in, then the cached balance, and otherwise reports the balance as unknown |
 | K6 | The test suite writes into the real home directory of whoever runs it. The orchestrator and the local worker make an `AgentWorkspace` without a base path, and its default is `<home>/.automaton/workspace/<goal id>` (from `os.homedir()`). A full run on the workbench on 13.12.2026 left seven such directories in `/root/.automaton/workspace/`, six of them with a `plan.md` and a `plan.json`. This is the upstream behaviour and no wallet or configuration is touched, but a test run creates `~/.automaton` on a machine that had none, and after C3b-3 it will create `~/.afterzero` there (or write into `~/.automaton` where that is the directory in use). Found in session 8 | `src/orchestration/workspace.ts` (the default of `basePath`); `src/orchestration/orchestrator.ts` and `src/orchestration/local-worker.ts` (`new AgentWorkspace(goalId)`); the tests that drive them, such as `src/__tests__/orchestration/orchestrator.test.ts` and `src/__tests__/integration/plan-execute-flow.test.ts` | Not planned yet: proposal P5 (below). Until then the directory is removed from the workbench after a full run, and CI starts from a clean machine each time |
+| K7 | A successful credit response with no amount becomes a live zero. Repeated missing amounts can mark the agent dead; the false zero also reaches the startup eligibility check | `src/conway/client.ts`, `getCreditsBalance()` returns `balance_cents ?? credits_cents ?? 0` | Reproduced offline at `2764a7c`. See the case table below. Proposed: reject missing or unusable values at the client boundary, preserve explicit zero and both field names, and exercise real client decoding in regression tests. Do not rely on this build for funded runs. |
+
+**K7: empty successful credit responses (18.12.2026).** A disposable check used the compiled
+Conway client, mocked HTTP responses, `buildTickContext`, the `check_credits` task and a new
+in-memory database per case. If the first tick started the timer, the fixture backdated it by
+61 minutes before a second identical tick. `runStartupTopup` was checked separately with the
+non-paying Solana guard and no wallet. No provider, payment or chain was contacted by this check.
+
+| Fixture | Credit source and tier | Timer started | State after second check | Startup balance check |
+|---|---|---|---|---|
+| 200, `balance_cents: 500` | live, normal | no | running | checked |
+| 200, `balance_cents: 0` | live, critical | yes | dead | checked |
+| 200, `{}` | live, critical | yes | dead | checked |
+| 200, `balance_cents: null`, no fallback field | live, critical | yes | dead | checked |
+| 401 | unknown, low_compute | no | running | skipped_balance_unknown |
+
+The empty responses did **not** return an actual amount. Unlike a thrown request error,
+they reach the credit reader as a normal zero. The potential for an EVM purchase follows
+from the existing thresholds; no purchase was attempted. There is no evidence here about
+how often a live service returns such a response.
 
 **K1 as read from the code at `9b149d3` and measured on 13.12.2026** (session 4; line numbers
 approximate). This replaces the notes of session 2. Two of them were not exact; see
@@ -1193,7 +1228,7 @@ changes during the rename.
 
 **Assistant**
 1. Work through the plan in §5 in order, starting at the first row that is not `done`
-   (C5 and C6 remain of the rename to AFTERZERO). Its scope is under the plan table in §5.
+   (C6: verify the final tree and check K7 against the Step 3 criterion).
 2. When the plan is complete, write the plan for Step 2 here before starting it.
 
 **User**
@@ -1271,6 +1306,7 @@ changes during the rename.
 | 18.12.2026 | C4 | `feat(config): prefer AFTERZERO settings and retain AUTOMATON fallbacks` | Runtime and four test files typechecked. Both packages built. 126/126 focused tests and 1933/1933 full suite. Six new behavior checks failed on the old code. Confirmed settings, alignment and fallback note in built `--help`. |
 | 18.12.2026 | C5, C6 | `docs(handoff): record C4 CI and plan the guides and final rename checks [skip ci]` | Docs only. Verified C4 CI logs and surveyed documentation against runtime startup, storage, CLI and scripts. |
 | 18.12.2026 | C5a | `docs(readme): explain AFTERZERO setup, upgrades and current limits [skip ci]` | Docs only. Checked 13 relative links and anchors, shell syntax, manifest versions, built runtime version and creator CLI help. No live launch. |
+| 18.12.2026 | C5b | `docs(guides): align AFTERZERO operations and architecture with the runtime [skip ci]` | Docs only. Frozen install and both builds, runtime version/help, creator help and unconfigured status checks. Verified 117 relative links/anchors across README and both guides, TOCs and headings, 8 Bash snippets by syntax, JSON and YAML excerpts, 37 schema tables and 16 heartbeat handlers. Ran the documented backup, verify and separate restore on a temporary SQLite fixture; confirmed the original changed row and restored snapshot differ as expected. K7 reproduced separately. Full run in C6. |
 
 ### Session 1 delta log (historical)
 
@@ -1300,3 +1336,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 7 | 13.12.2026 | New assistant session in a workspace without a workbench and without the pointer note, for the second time. The token reached the repository at once. Built a new workbench, cloned the repo at `ac3d394`, read this file, the vision and the audit, and checked §10 against `git log` (the same commits in the same order; four subjects corrected in §10). The user sent the standing rules again with the goals document; all rules were already recorded and none changed, and the document is identical to `docs/VISION.md` apart from line endings. Recorded the order of work in §5 before any other change and added row A10. Closed A10 (the pointer note is written again, and §0 names the one line that starts a session without it). C2a: the names and the version a user sees are in `src/branding.ts`, and the messages and the banner of the runtime say AFTERZERO and `afterzero`; proposal P3 written. C2b: the packages are `afterzero` and `afterzero-cli`, the creator CLI names itself `afterzero-cli`, and the full suite passes (1811 of 1811); proposal P2 written (a child would run the upstream code); the CI run for C2a read and recorded (1795 of 1795). C3 planned in detail before the change, with the migration case by case. C3a: the forbidden command rules cover `.afterzero` and the `afterzero` process (the rename in C2 had left `pkill afterzero` unprotected); the CI run for C2b read and recorded (1811 of 1811) |
 | 8 | 13.12.2026 | New assistant session in a workspace without a workbench and without the pointer note, for the third time; the workspace is a different one from that of session 7, which explains the missing notes. The token reached the repository at once. Built a new workbench, cloned the repo at `7b44a8a`, read this file, the vision and the audit, and checked §10 against `git log` (no disagreement). The user sent the standing rules again with the goals document; all rules were already recorded and none changed, and the document is identical to `docs/VISION.md` apart from line endings. Read the CI run for C3a (pass, 1828 of 1828). Recorded the order of work in §5 before any other change and added row A11. Closed A11 (the pointer note is written in this workspace). C3b planned in detail before the change: four commits, and proposal P4 (stored paths depend on the link). C3b-1: the module `src/state-dir.ts` with 38 tests. C3b-2: the wallet and the configuration use it, 23 tests, full suite 1889 of 1889; found K6 (the suite writes into the real home directory) and wrote proposal P5 |
 | 9 | 18.12.2026 | Resumed on a separate Linux workbench at `59e021e`, compared §10 with Git, read the C3b-2 CI logs, verified setup and recorded the remaining C3 work before coding. C3b-3: switched the remaining runtime defaults and protected the Git state paths; 17 new tests, 1906/1906 passed. Verified C3b-3 CI, reproduced a linked-directory overwrite in temporary homes and split C3b-4 before activation. C3b-4a: guarded occupied destinations and stopped on inspection errors (83/83 focused tests). C3b-4b: activated the guarded migration for runtime commands (1915/1915 locally), tested the built CLI offline and verified the C3b-4a CI logs. C3c: creator CLI lookup and usage guidance, 1920/1920 locally, mock relay checks 8/8. Verified C3b-4b CI. C3 complete; P4 and P5 await decisions. P6 records the public RPC test traffic. Read C3c CI (1920/1920 on both versions); recorded C4 compatibility and tests before changing code. C4: added compatible runtime aliases, documented them and ran the full suite with a loopback RPC fixture (1933/1933 passed). Checked C4 CI on both Node versions and wrote the C5/C6 plan. P7 records the mismatch between provider help and startup key loading. C5a: replaced upstream README with a fork-specific build and operating guide. |
+| 10 | 18.12.2026 | Resumed at `2764a7c` against GitHub and §10. C5b: refreshed the two reference guides, checked the commands and database recovery in isolation, and reproduced K7 with the compiled client and mocked replies. |

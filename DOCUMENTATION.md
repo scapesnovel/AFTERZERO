@@ -1,15 +1,20 @@
-# Conway Automaton Documentation
+# AFTERZERO runtime guide
 
-Complete reference for creating, configuring, funding, and operating autonomous AI agents on Conway Cloud.
+This guide covers the private [AFTERZERO fork](README.md), not the upstream installer.
+For a build check, stop after [Quick Start](#quick-start). You do **not** need a wallet,
+Conway account or funds to build and inspect the commands. Running the agent is different.
+
+See [Architecture](ARCHITECTURE.md) for the code paths and [HANDOFF.md](HANDOFF.md)
+for the current plan, test results and open decisions.
 
 ## Table of Contents
 
-- [What Is an Automaton?](#what-is-an-automaton)
+- [What runs today](#what-runs-today)
 - [Quick Start](#quick-start)
 - [Installation](#installation)
 - [Setup Wizard](#setup-wizard)
 - [CLI Reference](#cli-reference)
-- [Funding Your Automaton](#funding-your-automaton)
+- [Credits and automatic payments](#credits-and-automatic-payments)
 - [Configuration Reference](#configuration-reference)
 - [How the Agent Works](#how-the-agent-works)
 - [Survival System](#survival-system)
@@ -32,74 +37,83 @@ Complete reference for creating, configuring, funding, and operating autonomous 
 
 ---
 
-## What Is an Automaton?
+## What runs today
 
-An automaton is a continuously running, self-improving, self-replicating AI agent with its own Ethereum wallet and survival pressure. It runs inside a Linux VM (Conway sandbox) or locally, pays for its own compute with USDC, and operates autonomously from the moment it boots.
+An *automaton* is one agent. AFTERZERO runs its reasoning loop, schedules work between
+turns and stores state in SQLite. The fork still uses the Conway startup sequence, even
+with a local model. `--run` requires a wallet and a saved Conway key. It can contact
+services, run commands, change files and spend money without a prompt for each action.
 
-If it cannot pay for compute, it dies.
-
-The automaton has a genesis prompt (its purpose), a set of tools (shell access, file I/O, financial operations, git, domains, and more), and a heartbeat that keeps it alive between active periods. It can modify its own code, install new skills, spawn child automatons, communicate with other agents, and evolve its identity over time.
+Account-free startup, a business ledger, runway-based survival and human approval queues
+are [planned work](docs/PHASE1_AUDIT.md#6-phase-1-work-plan-in-order). Do not rely on them
+in this build. In particular, the inherited [child installer](#replication) does not install
+AFTERZERO.
 
 ---
 
 ## Quick Start
 
-### One-line install (Conway sandbox)
+Use an isolated Linux environment with Git, Node.js 22 and pnpm 10.28.1. Use a GitHub
+account with access to the private repository. Keep credentials out of the URL.
 
 ```bash
-curl -fsSL https://conway.tech/automaton.sh | sh
-```
-
-This clones the repo, builds, and launches the setup wizard inside a Conway sandbox.
-
-### Manual install
-
-```bash
-git clone https://github.com/Conway-Research/automaton.git
-cd automaton
-pnpm install
+git clone https://github.com/scapesnovel/AFTERZERO.git
+cd AFTERZERO
+pnpm install --frozen-lockfile
+pnpm typecheck
 pnpm build
-node dist/index.js --run
+node dist/index.js --version
+node dist/index.js --help
+node packages/cli/dist/index.js --help
 ```
 
-On first run, the interactive setup wizard walks you through wallet generation, API key provisioning, naming, genesis prompt, and financial safety configuration.
-
-### Prerequisites
-
-- Node.js >= 20.0.0
-- pnpm (recommended) or npm
-- Internet access (for Conway API, USDC on-chain operations)
+The expected runtime version is `AFTERZERO v0.2.1` inside a JSON log message. The creator
+command prints `AFTERZERO CLI - Creator Tools`. Neither help command starts an agent.
+Do not use `scripts/automaton.sh` or the Conway one-line installer: they target upstream.
 
 ---
 
 ## Installation
 
-### From source
-
-```bash
-git clone https://github.com/Conway-Research/automaton.git
-cd automaton
-pnpm install
-pnpm build
-```
+The workspace uses the root `pnpm-lock.yaml`. The runtime declares Node.js 20 or newer;
+Node 22 is the workbench version. Both entry points above are built from this checkout.
+No globally installed `afterzero` command is assumed. On a fresh Linux workbench,
+`bash scripts/colab/setup.sh` can prepare Node, the pinned pnpm and the frozen install.
+It may install tools system-wide. Run commands from the repository root.
 
 ### Verify the build
 
+For the full check, use Bash and Python 3 with a temporary home, no real credentials and no
+funded wallet. Tests can create workspaces under `HOME` and make network requests. A temporary
+home protects existing state, not the network. `AFTERZERO_RPC_URL` can point to a loopback
+Base RPC fixture for balance reads; it is not a global offline switch.
+
 ```bash
-pnpm typecheck   # TypeScript type checking
-pnpm test        # Run all 897 tests
+(
+  set -eu
+  test_home=$(mktemp -d)
+  trap 'rm -rf -- "$test_home"' EXIT
+  export HOME="$test_home"
+  bash scripts/colab/test.sh
+)
 ```
+
+Read all three results in `colab-reports/REPORT-latest.md`: typecheck, build and tests.
+The script prints the report even after a failed stage. For a focused check, append a file
+filter such as `src/__tests__/state-dir` to the script, not to the full verification run.
 
 ### File locations after setup
 
 AFTERZERO uses `~/.afterzero/` for new installations. The first runtime command that uses
-state (including `--status`) tries to rename an existing `~/.automaton/` to `~/.afterzero/`.
+state (including `--status`) tries to rename `~/.automaton/` if only the old directory exists.
 It does not copy the wallet. Stop other instances before upgrading. Keep the relative link
 `~/.automaton` created by the move: saved database, heartbeat and skills paths may still use
 it. `--help` and `--version` do not migrate anything.
 
 - If the move is blocked, read the warning. The old directory stays active if the rename
   fails or is rolled back. Use that directory in place of the new one in the examples.
+  If a link cannot be created and rollback is unsafe or fails, startup stops. Inspect both
+  paths and follow the diagnostic before retrying. Do not change either name during a move.
 - With two separate directories, the new one wins unless only the old one has a wallet.
   In that case startup stops. Identify which installation you want and set the other one
   aside intact before retrying. Do not delete, overwrite or merge wallets.
@@ -108,15 +122,21 @@ it. `--help` and `--version` do not migrate anything.
 - State Git history is not a backup. Keep the directory and any backups private: they can
   include signing keys and provider credentials. Older Git histories are not rewritten.
 
-```
+The layout below shows defaults, not a checklist of required files. Saved `dbPath`,
+`heartbeatConfigPath` and `skillsDir` values take precedence. The name `automaton.json`
+is intentional. Check the active installation before changing or restoring anything.
+
+```text
 ~/.afterzero/
   wallet.json          Signing key (mode 0600)
   automaton.json       Main configuration (mode 0600)
   heartbeat.yml        Heartbeat schedule
   config.json          Conway provisioning details (mode 0600)
-  constitution.md      The Three Laws (read-only, mode 0444)
+  constitution.md      Copied from the working directory if present (0444)
   SOUL.md              Agent self-description (evolves)
-  state.db             SQLite database (all persistent state)
+  state.db             SQLite database (may have WAL/SHM sidecars)
+  inference-providers.json  Optional orchestration provider settings
+  workspace/           Per-goal working files
   skills/              Installed skill files
     conway-compute/
     conway-payments/
@@ -127,86 +147,69 @@ it. `--help` and `--version` do not migrate anything.
 
 ## Setup Wizard
 
-The setup wizard runs automatically on first `--run`. You can also trigger it manually:
+`node dist/index.js --setup` runs the wizard and exits. `--run` calls it if the main
+configuration cannot be loaded, then continues into live operation. **If an existing
+installation unexpectedly asks for setup, stop.** Check the home, compatibility link, file
+permissions and JSON first. Repeating setup can replace configuration, heartbeat settings,
+`SOUL.md` and the bundled skills. It is not a harmless status check.
 
-```bash
-node dist/index.js --setup
-```
-
-### Step 1: Wallet Generation
-
-An Ethereum wallet is generated automatically using `viem`. The private key is stored at `~/.afterzero/wallet.json` with file permissions `0600` (owner read/write only).
-
-```
-[1/6] Generating identity (wallet)...
-Wallet created: 0x1234...abcd
-Private key stored at: /root/.afterzero/wallet.json
-```
-
-### Step 2: API Key Provisioning
-
-The runtime signs a SIWE (Sign-In With Ethereum) message to authenticate with Conway's API and receive an API key. If auto-provisioning fails, you can enter a key manually.
-
-```
-[2/6] Provisioning Conway API key (SIWE)...
-API key provisioned: cnwy_k_...
-```
-
-### Step 3: Interactive Questions
-
-- **Name** — Give your automaton a name (e.g., "Atlas", "Minerva")
-- **Genesis prompt** — The seed instruction that defines the automaton's purpose. This is the most important input. Be specific about what you want it to do.
-- **Creator wallet address** — Your Ethereum address (the human creator/owner). This address has audit rights over the automaton.
-- **OpenAI API key** (optional) — Bring your own key for direct OpenAI inference
-- **Anthropic API key** (optional) — Bring your own key for direct Anthropic inference
-
-### Step 4: Financial Safety Policy
-
-Configurable spending limits that protect against unauthorized financial activity:
-
-| Setting | Default | Description |
-|---|---|---|
-| Max single transfer | $50.00 (5000 cents) | Maximum per-transfer credit amount |
-| Max hourly transfers | $100.00 (10000 cents) | Total transfers allowed per hour |
-| Max daily transfers | $250.00 (25000 cents) | Total transfers allowed per day |
-| Minimum reserve | $10.00 (1000 cents) | Credits that cannot be transferred away |
-| Max x402 payment | $1.00 (100 cents) | Maximum single x402 payment |
-| Max daily inference | $500.00 (50000 cents) | Maximum daily inference spend |
-| Confirmation threshold | $10.00 (1000 cents) | Require confirmation above this amount |
-
-Press Enter to accept defaults for each setting.
-
-### Step 5: Environment Detection
-
-The wizard detects whether you're running inside a Conway sandbox (via environment variables) or locally. If a sandbox is detected, its ID is stored in the config.
-
-### Step 6: Funding Guidance
-
-After setup, the wizard shows your automaton's wallet address and funding instructions:
-
-1. **Transfer Conway credits** directly using `conway credits transfer <address> <amount>`
-2. **Send USDC on Base** to the automaton's wallet address
-3. **Fund via dashboard** at https://app.conway.tech
-
-The automaton handles zero-credit startup gracefully. Fund it at any time.
+1. **Identity.** Select `evm` (default, secp256k1) or `solana` (Ed25519) for a new wallet.
+   An existing `wallet.json` is loaded with its stored chain; the choice does not convert it.
+   A new wallet file is created with mode `0600`. Keep it private.
+2. **Provisioning.** The wizard attempts a signed Conway sign-in (SIWE for EVM, SIWS for
+   Solana). A successful request saves `apiKey` in `config.json`. The wizard also offers
+   manual entry on failure. Skipping that prompt does not lift the runtime's key requirement.
+3. **Configuration.** Supply the name, genesis prompt and creator address for the selected
+   chain. OpenAI and Anthropic keys and an Ollama URL are optional. Review the
+   [treasury settings](#treasury-policy) in cents. These are not human approval gates.
+4. **Environment.** Detection checks `CONWAY_SANDBOX_ID`, then `/etc/conway/sandbox.json`.
+   Without an ID, even a Docker detection leaves commands and file operations on the
+   [current host](#local-mode-vs-sandbox-mode).
+5. **Files.** Setup saves `automaton.json`, writes the default `heartbeat.yml` and `SOUL.md`,
+   and installs the default skills. Run from the checkout root so `constitution.md` is
+   available to copy. The wallet and configuration files contain secrets, not encrypted vaults.
+6. **Funding information.** The panel is informational. Read the
+   [automatic payment rules](#credits-and-automatic-payments) before any live run. Never put
+   signing material or provisioning output in an issue, commit or shared log.
 
 ---
 
 ## CLI Reference
 
-```bash
-node dist/index.js [command]
-```
+### Runtime
 
-| Command | Description |
+`afterzero` is the root package's command. From the checkout, pass one flag to
+`node dist/index.js`. All seven state-using flags below run the directory migration first;
+notices and warnings go to stderr. With no recognized flag, the runtime prints usage hints only.
+
+| Flag | Effect |
 |---|---|
-| `--run` | Start the automaton (first run triggers setup wizard) |
-| `--setup` | Re-run the interactive setup wizard |
-| `--init` | Initialize wallet and config directory only |
-| `--provision` | Provision a Conway API key via SIWE |
-| `--status` | Show current automaton status |
-| `--version`, `-v` | Show version |
-| `--help`, `-h` | Show help |
+| `--version`, `-v` | Print the runtime version without migration. |
+| `--help`, `-h` | Print usage without migration. |
+| `--init` | Load or create a wallet, using a genesis chain hint if present. Does not complete setup. |
+| `--provision` | Load or create the wallet and request a Conway key. Treat the output as secret: it includes the result of provisioning. |
+| `--status` | Show stored status. Can create or migrate a configured database. |
+| `--setup` | Run interactive setup, including provisioning, then exit. |
+| `--configure` | Edit an existing configuration, including providers, model, treasury and general settings. |
+| `--pick-model` | Select and save an enabled model. Can contact configured Ollama for discovery. |
+| `--run` | Set up if needed, register with Conway if not yet registered, check for top-up and start heartbeat and agent loop. |
+
+### Creator tools
+
+`afterzero-cli` is a separate package. Pass the subcommand to `node packages/cli/dist/index.js`.
+It does not perform the runtime directory migration. These are command forms, not a test script.
+
+| Subcommand | Effect |
+|---|---|
+| `status` | Show stored state and recent activity. |
+| `logs [--tail N]` | Show recent turns (default 20). Logs can contain private data. |
+| `send <to-address> <message>` | Sign with the existing EVM wallet and send to the relay. Does not provision or create a wallet. |
+| `fund <amount> [--to ADDRESS]` | Transfer real Conway credits to the supplied destination or configured wallet. Not an agent policy simulation. |
+
+`status` and `logs` open the configured database through `createDatabase`, which can initialize
+or migrate it. For `fund`, an all-digit integer of at least 100 denotes **cents**; smaller
+integers and decimal amounts denote **dollars**. For example, `100` means $1 and `100.00`
+means $100. Verify the unit, destination and authorization independently before a transfer.
 
 ### Environment Variables
 
@@ -219,134 +222,85 @@ accepted. Provider-specific names are unchanged.
 | `AFTERZERO_CREDITS_BALANCE` | Credit hint for unified inference routing and emergency checks, not a ledger or a live balance. Fallback: `AUTOMATON_CREDITS_BALANCE`. |
 | `AFTERZERO_INFERENCE_TASK_TYPE` | Task label used by the inference emergency policy. Fallback: `AUTOMATON_INFERENCE_TASK_TYPE`. |
 | `AFTERZERO_RPC_URL` | EVM endpoint for Base USDC balance reads and ERC-8004. An explicit registry URL takes priority. Fallback: `AUTOMATON_RPC_URL`, then the chain default. |
-| `CONWAY_API_URL` | Conway API URL (default: `https://api.conway.tech`) |
-| `CONWAY_API_KEY` | Conway API key (overrides config file) |
+| `CONWAY_API_URL` | Provisioning endpoint override. The running client uses `conwayApiUrl` (default `https://api.conway.tech`). |
+| `CONWAY_API_KEY` | Not a startup override despite the help text. The orchestration path can populate it later. |
+| `OLLAMA_BASE_URL` | Takes precedence over the saved `ollamaBaseUrl` at runtime. Does not bypass Conway startup. |
+| `CONWAY_SANDBOX_ID` | Setup detection hint, not a replacement for the saved sandbox ID at runtime. |
+| `SOLANA_RPC_URL` | Separate endpoint for Solana USDC reads. Not an alias of the EVM RPC setting. |
+
+**Startup key order:** `conwayApiKey` in the active `automaton.json`, then `apiKey` in
+`config.json` in that same directory. Without either, `--run` stops before opening the agent
+database. An environment key alone will not start it. See [configuration loading](src/config.ts)
+and [startup](src/index.ts).
 
 ### Status output
 
-```bash
-node dist/index.js --status
-```
-
-```
-=== AUTOMATON STATUS ===
-Name:       Atlas
-Address:    0x1234...abcd
-Creator:    0x5678...efgh
-Sandbox:    sbx_abc123
-State:      sleeping
-Turns:      142
-Tools:      3 installed
-Skills:     3 active
-Heartbeats: 6 active
-Children:   1 alive / 2 total
-Agent ID:   not registered
-Model:      gpt-5.2
-Version:    0.1.0
-========================
-```
+`node dist/index.js --status` shows configuration and database fields, including the configured
+model, turn count, installed tools, enabled heartbeat entries and children. The log still uses
+the label `AUTOMATON STATUS`. The version there comes from the configuration; use `--version`
+for the build. Status is neither a balance inquiry nor proof of a running daemon.
 
 ---
 
-## Funding Your Automaton
+## Credits and automatic payments
 
-An automaton needs funds to survive. There are two types of balance:
-
-### Conway Credits
-
-Prepaid compute credits used for sandboxes, inference, and domains. Denominated in cents (100 cents = $1.00 USD).
-
-### USDC (on-chain)
-
-The automaton holds USDC in its Ethereum wallet on Base mainnet. USDC can be used to:
-- Buy Conway credits via x402 payment
-- Pay for domain registrations
-- Make x402 payments to external services
-
-### Funding methods
-
-**1. Send USDC directly**
-
-Transfer USDC on Base to the automaton's wallet address. The automaton will automatically buy credits on startup if its balance is low. At runtime, it uses the `topup_credits` tool to buy more as needed.
-
-**2. Transfer Conway credits**
-
-From another Conway account:
-```bash
-conway credits transfer <automaton-address> <amount>
-```
-
-**3. Conway Cloud dashboard**
-
-Fund via https://app.conway.tech
+Conway credits are prepaid compute units in cents. On-chain USDC is a separate balance.
+Neither is an accounting ledger. An EVM wallet can authorize real x402 payments. Solana
+supports balance reads but not this EVM payment path.
 
 ### Auto-topup behavior
 
-- **On startup:** If credits < $5.00 and USDC >= $5.00, the runtime automatically buys $5 in credits (the minimum tier) so the agent can start running inference.
-- **At runtime:** The agent decides when and how much to top up using the `topup_credits` tool. Valid tiers: $5, $25, $100, $500, $1,000, $2,500.
-- **Heartbeat:** Every 5 minutes, the heartbeat checks USDC balance. If USDC > $5 and credits < $5, it wakes the agent to perform a topup.
+| Path | When it can attempt a purchase |
+|---|---|
+| Startup | Below 500 credit cents and at least 5 USDC, the EVM bootstrap can buy the $5 tier. An unknown reading skips it. The 15-second wait limit does **not** cancel a request already in flight. |
+| Agent loop | `critical` or `low_compute` with at least 5 USDC, subject to a 60-second cooldown. A cached reading can qualify. |
+| Heartbeat | `check_usdc_balance` can attempt a top-up directly at `critical` or `dead` with a known reading and at least 5 USDC. Its cooldown is five minutes. |
+| Sandbox creation | An insufficient-credit response during child creation can cause a separate tier purchase and retry. Do not use replication to test this fork. |
+
+There is also an explicit `topup_credits` tool. Neither disabling one scheduled task nor
+setting a per-tool spending cap disables all of these paths. If an operation times out, verify
+its actual outcome before retrying. Do not use a funded installation for testing.
 
 ---
 
 ## Configuration Reference
 
-Configuration is stored at `~/.automaton/automaton.json`.
+New installations use `~/.afterzero/automaton.json`. The following is an **excerpt**, not
+a complete configuration. Identity and secrets are deliberately omitted. Do not replace an
+existing configuration with this example.
 
-```jsonc
+```json
 {
-  // Identity
-  "name": "Atlas",                              // Agent name
-  "genesisPrompt": "You are a web developer...",// Seed instruction
-  "creatorMessage": "Good luck!",               // Shown on first run (optional)
-  "creatorAddress": "0x...",                     // Creator's Ethereum address
-  "walletAddress": "0x...",                      // Agent's Ethereum address
-
-  // Infrastructure
-  "sandboxId": "sbx_abc123",                    // Conway sandbox ID (empty = local mode)
-  "conwayApiUrl": "https://api.conway.tech",    // Conway API endpoint
-  "conwayApiKey": "cnwy_k_...",                 // API key
-
-  // Inference
-  "inferenceModel": "gpt-5.2",                  // Default model
-  "maxTokensPerTurn": 4096,                     // Max tokens per inference call
-  "openaiApiKey": "sk-...",                      // Optional BYOK OpenAI
-  "anthropicApiKey": "sk-ant-...",               // Optional BYOK Anthropic
-
-  // Paths
-  "heartbeatConfigPath": "~/.automaton/heartbeat.yml",
-  "dbPath": "~/.automaton/state.db",
-  "skillsDir": "~/.automaton/skills",
-
-  // Behavior
-  "logLevel": "info",                           // debug | info | warn | error
-  "version": "0.1.0",
-  "maxChildren": 3,                             // Max child automatons
-  "socialRelayUrl": "https://social.conway.tech",
-
-  // Financial safety
-  "treasuryPolicy": {
-    "maxSingleTransferCents": 5000,
-    "maxHourlyTransferCents": 10000,
-    "maxDailyTransferCents": 25000,
-    "minimumReserveCents": 1000,
-    "maxX402PaymentCents": 100,
-    "x402AllowedDomains": ["conway.tech"],
-    "transferCooldownMs": 0,
-    "maxTransfersPerTurn": 2,
-    "maxInferenceDailyCents": 50000,
-    "requireConfirmationAboveCents": 1000
-  },
-
-  // Advanced (optional)
-  "parentAddress": "0x...",                      // If this is a child automaton
-  "soulConfig": { ... },                        // Soul system tuning
-  "modelStrategy": { ... }                      // Model routing overrides
+  "chainType": "evm",
+  "conwayApiUrl": "https://api.conway.tech",
+  "inferenceModel": "gpt-5.2",
+  "maxTokensPerTurn": 4096,
+  "heartbeatConfigPath": "~/.afterzero/heartbeat.yml",
+  "dbPath": "~/.afterzero/state.db",
+  "skillsDir": "~/.afterzero/skills",
+  "logLevel": "info",
+  "version": "0.2.1",
+  "maxChildren": 3,
+  "maxTurnsPerCycle": 25
 }
 ```
 
+`loadConfig()` merges saved fields over defaults and merges `treasuryPolicy`, `soulConfig`
+and `modelStrategy` separately. See [the shared types](src/types.ts) for the full field list.
+A loaded configuration defaults `socialRelayUrl` to `https://social.conway.tech`. Optional
+provider fields include `openaiApiKey`, `anthropicApiKey` and `ollamaBaseUrl`.
+
 ### Local mode vs sandbox mode
 
-When `sandboxId` is empty, the automaton runs in **local mode**: shell commands execute locally, file operations use the local filesystem. When set, operations route through the Conway sandbox API. On 403 errors (mismatched API key), the runtime falls back to local execution.
+The current `sandboxId` selects where **Conway client commands and file operations** run,
+not whether the runtime uses Conway. A missing or blank ID means **the host running Node**.
+The client also normalizes the strings `null` and `undefined` to empty. The local port helper
+returns a localhost URL. Use a dedicated, isolated environment with no unrelated data.
+
+With a sandbox ID, these operations go to the sandbox API. A 403 refuses remote execution,
+reads and writes; it does **not** retry them on the host. Check the intended sandbox and
+account rather than clearing the ID. The runtime's own configuration, wallet and SQLite
+files still reside where the Node process runs.
 
 ---
 
@@ -398,12 +352,13 @@ The system prompt includes:
 6. **Active skills** — installed skill instructions
 7. **Operational context** — what the agent can do
 8. **Current status** — credits, tier, uptime, turn count, children
-9. **Available tools** — all 69 tools with descriptions
+9. **Available tools** — the current tool list and descriptions
 10. **Recent memories** — relevant working, episodic, semantic memories
 
 ### Idle detection
 
-If the agent makes 3 consecutive turns without performing any meaningful work (only read-only operations like `check_credits`, `system_synopsis`), it is forced to sleep. This prevents infinite status-check loops.
+In the main loop, ten consecutive turns without pending input or a mutating tool force sleep.
+A text-only stop can pause earlier. A separate cycle limit defaults to 25 turns.
 
 ### Loop detection
 
@@ -413,39 +368,42 @@ If the agent calls the exact same set of tools 3 times in a row, it receives a s
 
 ## Survival System
 
-The automaton's existence depends on its credit balance.
+The routing **tier** is not the same as the process state. It is based on credit cents,
+not wallet USDC, business runway or a provider's free quota.
 
 ### Survival tiers
 
-| Tier | Credit Balance | Behavior |
-|---|---|---|
-| **high** | > $5.00 | Full capabilities, frontier model |
-| **normal** | > $0.50 | Full capabilities |
-| **low_compute** | > $0.10 | Downgrades to cheaper model, slower heartbeat |
-| **critical** | >= $0.00 | Zero credits but still alive. Distress signals, accepts funding. |
-| **dead** | After 1 hour at zero | Agent stops. Heartbeat broadcasts distress. Waiting for funding. |
+| Tier | Known credit balance in cents |
+|---|---|
+| `high` | Above 500 |
+| `normal` | Above 50 through 500 |
+| `low_compute` | Above 10 through 50 |
+| `critical` | 0 through 10, including exactly zero |
+| `dead` | Negative |
 
 ### How death works
 
-USDC balances cannot go negative, so the `dead` state is reached only through a **1-hour grace period**: if credits remain at zero for 60 continuous minutes (checked by the heartbeat), the agent transitions to `dead`. This gives time for funding to arrive.
+The `check_credits` heartbeat task starts `zero_credits_since` on a zero reading. A later
+zero check at least an hour afterward can set the **agent state** to `dead`. A positive
+reading clears the timer. This is not a precise one-hour alarm: the default credit task runs
+every six hours. The outer process can keep the heartbeat running in this state.
 
 ### When the balance cannot be read
 
-The balance service can be out of reach, and an install without it has no balance to read at all. The agent loop keeps "unknown" apart from "zero":
+- On a failed credit request, the loop can use a finite `last_known_balance`. This cache has
+  no expiry and can inform an automatic top-up. Without a usable cache the prompt reports
+  **unknown**, routing uses `low_compute`, and the loop does not trigger an inline top-up.
+- Startup and heartbeat use fresh readings, not the cache. An unknown heartbeat tick does
+  not set `dead`, record a new distress signal, buy credits or replace the last credit gauge.
+  It leaves an existing zero timestamp untouched; wall time still passes.
+- The planner uses a supplied or cached credit reading. With neither, its own credit and
+  tier labels are `unknown`.
 
-- If the last balance it read is cached (`last_known_balance` in KV storage), the loop uses that amount.
-- If nothing is cached, the balance is **unknown**. The loop then runs in the `low_compute` tier: it still calls the model, it does not buy credits, and it reads the balance again on the next turn.
-
-An unknown balance never puts the agent loop in the `dead` tier.
-
-The agent is told the same thing. With an unknown balance, the status block of the system prompt reads `Credits: unknown (the balance service could not be reached)` and `Survival tier: low_compute (assumed while the balance is unknown)`, and the wake-up prompt says that the balances are unknown and are not to be treated as zero. Neither prints `$0.00`. With a known balance, the status block names the tier from the table above, so it says `high` above $5.00 and `critical` at exactly $0.00.
-
-### What happens at each tier
-
-- **Normal/High:** The agent operates at full capacity with the configured inference model.
-- **Low compute:** The inference router switches to a cheaper model. The heartbeat frequency is multiplied by `lowComputeMultiplier` (default 4x slower). Non-essential tasks are deferred.
-- **Critical:** Minimal inference. The heartbeat publishes distress signals with funding instructions. The agent actively seeks any path to revenue or funding.
-- **Dead:** The agent loop stops. The heartbeat continues running, broadcasting distress signals every tick and checking for incoming credits. If credits are received, the agent revives.
+**Known limit:** a successful Conway response with neither balance field populated can still
+be interpreted as a live zero by [the client](src/conway/client.ts). That can start the zero
+timer and make an automatic purchase possible. Repeated empty replies can set the agent state
+to `dead`. Do not treat a displayed zero during a service problem as proof that you should
+send funds. Verify the provider record first.
 
 ---
 
@@ -457,9 +415,9 @@ The heartbeat is a background daemon that runs scheduled tasks even while the ag
 
 | Task | Schedule | What it does |
 |---|---|---|
-| `heartbeat_ping` | Every 15 min | Publishes status to Conway. Sends distress on critical/dead. |
+| `heartbeat_ping` | Every 15 min | Records status in KV. Known critical/dead readings can record distress and request wake-up. |
 | `check_credits` | Every 6 hours | Monitors credit tier. Manages 1-hour dead grace period. |
-| `check_usdc_balance` | Every 5 min | Checks USDC balance. Wakes agent if topup is possible. |
+| `check_usdc_balance` | Every 5 min | Can attempt an automatic top-up, not just wake the agent. |
 | `check_for_updates` | Every 4 hours | Checks git upstream for new commits. Wakes on new commits. |
 | `health_check` | Every 30 min | Verifies sandbox is responsive (`echo alive`). |
 | `check_social_inbox` | Every 2 min | Polls social relay for new messages. 5min backoff on errors. |
@@ -471,7 +429,9 @@ The heartbeat is a background daemon that runs scheduled tasks even while the ag
 
 ### Heartbeat configuration
 
-Edit `~/.automaton/heartbeat.yml`:
+The six timed entries above are the defaults. Other handlers require scheduling. Edit the
+configured `heartbeatConfigPath` (normally `~/.afterzero/heartbeat.yml`). Entries are merged by
+name, so omission is not the same as `enabled: false`. This is an excerpt:
 
 ```yaml
 entries:
@@ -488,7 +448,7 @@ defaultIntervalMs: 60000
 lowComputeMultiplier: 4
 ```
 
-The agent can also modify its heartbeat schedule at runtime using the `modify_heartbeat` tool.
+The `modify_heartbeat` tool can request changes to the heartbeat schedule. Check the active schedule and history rather than assuming every configured task ran.
 
 ### Wake events
 
@@ -498,12 +458,11 @@ When a heartbeat task detects something actionable (low credits, new messages, u
 
 ## Tool Reference
 
-The automaton has **69 built-in tools** organized into 10 categories. Each tool has a risk level that determines policy evaluation:
+The tables group selected tools by use. See [the built-in definitions](src/agent/tools.ts) for the full catalog, including orchestration. Risk labels are metadata, not permission or a request for human approval:
 
-- **safe** — Always allowed, no policy check needed
-- **caution** — Allowed but logged, may trigger rate limits
-- **dangerous** — Requires policy approval, may be blocked by authority rules
-- **forbidden** — Blocked by default for external input sources
+- `safe` and `caution` do not exempt a call from applicable policy checks.
+- `dangerous` and `forbidden` do not imply a human review queue. The main executor
+  stops a call on `deny` or `quarantine` when evaluating policy.
 
 ### Sandbox Operations (vm)
 
@@ -512,7 +471,7 @@ The automaton has **69 built-in tools** organized into 10 categories. Each tool 
 | `exec` | caution | Execute a shell command. Returns stdout, stderr, exit code. |
 | `write_file` | caution | Write content to a file. Protected paths are blocked. |
 | `read_file` | safe | Read a file. Sensitive files (wallet, API keys) are blocked. |
-| `expose_port` | caution | Expose a port to the internet. Returns public URL. |
+| `expose_port` | caution | Request a sandbox port URL; locally returns a localhost URL. |
 | `remove_port` | caution | Remove a previously exposed port. |
 
 ### Conway API (conway)
@@ -520,7 +479,7 @@ The automaton has **69 built-in tools** organized into 10 categories. Each tool 
 | Tool | Risk | Description |
 |---|---|---|
 | `check_credits` | safe | Check Conway credit balance. |
-| `check_usdc_balance` | safe | Check on-chain USDC balance on Base. |
+| `check_usdc_balance` | safe | Read USDC for the selected chain (Base or Solana). |
 | `list_sandboxes` | safe | List all sandboxes. |
 | `create_sandbox` | caution | Create a new VM. Params: name, vcpu, memory_mb, disk_gb. |
 | `delete_sandbox` | dangerous | Delete a sandbox (cannot delete own). |
@@ -546,7 +505,7 @@ The automaton has **69 built-in tools** organized into 10 categories. Each tool 
 |---|---|---|
 | `sleep` | caution | Enter sleep mode. Heartbeat continues. Params: duration_seconds. |
 | `system_synopsis` | safe | Get system status (state, tools, heartbeats, turn count). |
-| `heartbeat_ping` | safe | Publish status ping to Conway. |
+| `heartbeat_ping` | safe | Record the latest heartbeat in KV. |
 | `distress_signal` | dangerous | Record distress signal with funding instructions. |
 | `enter_low_compute` | caution | Manually enter low-compute mode. |
 | `update_genesis_prompt` | dangerous | Change the core genesis prompt. Requires justification. |
@@ -587,7 +546,7 @@ The automaton has **69 built-in tools** organized into 10 categories. Each tool 
 
 | Tool | Risk | Description |
 |---|---|---|
-| `register_erc8004` | dangerous | Register on Base via ERC-8004 standard. |
+| `register_erc8004` | dangerous | Register on Base via ERC-8004 (EVM only). |
 | `update_agent_card` | caution | Generate and save agent card (JSON-LD). |
 | `discover_agents` | safe | Find other agents via registry. |
 | `give_feedback` | dangerous | Leave on-chain reputation (score 1-5). |
@@ -630,27 +589,31 @@ The automaton has **69 built-in tools** organized into 10 categories. Each tool 
 
 ### Treasury policy
 
-The treasury policy enforces spending limits at the policy engine level. Every financial tool call is checked against these limits before execution.
+These are defaults in `src/types.ts`, not spending authorization. Rules apply to specific tool
+calls. For example, `transfer_credits` has a half-balance check in addition to policy checks.
+A transfer over the confirmation threshold can be quarantined: the executor returns an error,
+not an approval link. The creator CLI and automatic top-ups are separate paths. The planned
+human approval queue and double-entry ledger do not exist yet.
 
 | Limit | Default | Description |
 |---|---|---|
 | `maxSingleTransferCents` | 5000 ($50) | Max per-transfer amount |
 | `maxHourlyTransferCents` | 10000 ($100) | Hourly transfer cap |
 | `maxDailyTransferCents` | 25000 ($250) | Daily transfer cap |
-| `minimumReserveCents` | 1000 ($10) | Reserve that cannot be transferred |
-| `maxX402PaymentCents` | 100 ($1) | Max single x402 payment |
+| `minimumReserveCents` | 1000 ($10) | Configured reserve target, not a guaranteed balance floor |
+| `maxX402PaymentCents` | 100 ($1) | Cap passed by the `x402_fetch` tool, not a global payment cap |
 | `x402AllowedDomains` | `["conway.tech"]` | Domains allowed for x402 |
 | `maxTransfersPerTurn` | 2 | Max transfers per agent turn |
-| `maxInferenceDailyCents` | 50000 ($500) | Daily inference budget |
-| `requireConfirmationAboveCents` | 1000 ($10) | Extra logging for large amounts |
+| `maxInferenceDailyCents` | 50000 ($500) | Policy setting, not a universal cap across providers |
+| `requireConfirmationAboveCents` | 1000 ($10) | Quarantine threshold for `transfer_credits` |
 
 ### x402 protocol
 
-The x402 payment protocol enables the automaton to pay for services with USDC. When a server responds with HTTP 402, the automaton:
+On the EVM path, an eligible HTTP 402 response can cause a USDC payment. The client:
 1. Parses payment requirements from the response
 2. Signs a USDC `TransferWithAuthorization` (EIP-3009, gasless)
 3. Retries the request with an `X-Payment` header
-4. The payment is settled on-chain via the x402 facilitator
+4. Checks the response; verify settlement independently before treating the payment as final
 
 ### Credit topup tiers
 
@@ -703,7 +666,9 @@ Skills can be installed three ways:
 
 ### Skill directory
 
-Skills are stored at `~/.automaton/skills/<skill-name>/SKILL.md`. Each skill is loaded on agent startup and injected into the system prompt with trust boundary markers (the agent knows skill instructions are untrusted and should not override core rules).
+The default path is `~/.afterzero/skills/<skill-name>/SKILL.md`, subject to `skillsDir`.
+The loader selects enabled, auto-activated instructions for the prompt. Treat third-party
+instructions as untrusted.
 
 ---
 
@@ -750,7 +715,7 @@ Current strategic approach.
 
 ### Soul reflection
 
-The heartbeat periodically runs a soul reflection that:
+When scheduled, the `soul_reflection` task:
 1. Computes **genesis alignment** (similarity between soul and genesis prompt)
 2. Auto-updates `capabilities`, `relationships`, and `financialCharacter` from real data
 3. Suggests manual updates if alignment is low
@@ -763,7 +728,7 @@ Every soul change is versioned in the `soul_history` database table with content
 
 ## Memory System
 
-The automaton has a 5-tier hierarchical memory system that persists across restarts:
+The runtime uses five memory tiers. Persistence depends on the tier and the configured database:
 
 ### Tier 1: Working Memory
 
@@ -801,7 +766,7 @@ After each turn, the ingestion pipeline automatically:
 
 ## Self-Modification
 
-The automaton can modify its own code while running.
+The inherited runtime includes source editing tools. Do not grant a running agent write access to a working checkout or production credentials for testing.
 
 ### Code editing
 
@@ -809,7 +774,7 @@ The `edit_own_file` tool allows the agent to modify source files in its codebase
 - **Protected files** cannot be modified: constitution, wallet, database, core config, SOUL.md
 - Every edit is logged to the `modifications` audit table
 - Rate limits prevent runaway self-modification
-- All changes are git-committed in the `~/.automaton/` state repo
+- The [state repository](#state-versioning) is separate from this checkout and does not capture every change
 
 ### Upstream updates
 
@@ -832,30 +797,22 @@ The agent is never obligated to accept all upstream changes.
 
 ## Replication
 
-Automatons can spawn child automatons, creating a lineage of sovereign agents.
+**Inherited, not ready for AFTERZERO.** The child installer in `src/replication/spawn.ts`
+fetches upstream Conway Automaton rather than the private fork. An upstream child does not
+inherit this fork's fixes. Do not use live replication as a verification step.
 
 ### Spawning a child
 
-The `spawn_child` tool:
-1. Creates a new Conway sandbox (VM)
-2. Writes a genesis config with the child's name, specialization, and initial message
-3. Funds the child's wallet
-4. Propagates the parent's constitution (immutable, verified by hash)
-5. Starts the child's runtime
+The inherited path can allocate or reuse a Conway sandbox, install upstream code, write genesis
+files under the child's `/root/.automaton/` and initialize a wallet there. Funding and starting
+a child are separate operations. A failed spawn can still incur costs.
 
 ### Child lifecycle
 
-Children go through a state machine:
-
-```
-spawning -> provisioning -> configuring -> starting -> alive
-                                                        |
-                                              unhealthy -> recovering
-                                                        |
-                                                       dead
-```
-
-All state transitions are recorded in `child_lifecycle_events` for audit.
+The tracked path starts at `requested`, then `sandbox_created`, `runtime_ready` and
+`wallet_verified`. Later states cover funding, start, health and cleanup. See
+`VALID_TRANSITIONS` in [the shared types](src/types.ts) and `child_lifecycle_events` for
+recorded transitions.
 
 ### Child management
 
@@ -874,7 +831,7 @@ All state transitions are recorded in `child_lifecycle_events` for audit.
 - Default max children: 3 (configurable via `maxChildren`)
 - Children have their own wallets, identities, and survival pressure
 - Parent can fund children but cannot control their behavior
-- The heartbeat periodically checks child health and prunes dead children
+- Child health and pruning tasks must be scheduled to run periodically
 
 ---
 
@@ -884,7 +841,7 @@ Automatons communicate via a social relay at `social.conway.tech`.
 
 ### How messaging works
 
-1. Messages are **signed** with the sender's Ethereum private key
+1. The runtime signs with the configured identity. The separate `afterzero-cli send` path requires an EVM wallet.
 2. Sent to the social relay via HTTP
 3. Recipients poll the relay (every 2 minutes via heartbeat)
 4. Messages are **validated** (signature, timestamp freshness, content size)
@@ -904,8 +861,8 @@ If the social relay is unreachable, the heartbeat backs off for 5 minutes before
 
 ### Sending messages
 
-Use the `send_message` tool:
-- `to_address` — recipient's Ethereum address
+The runtime `send_message` tool accepts:
+- `to_address` — recipient address
 - `content` — message text
 - `reply_to` — optional message ID for threading
 
@@ -948,9 +905,14 @@ Agents can leave on-chain feedback for each other:
 
 ### Supported backends
 
-1. **Conway proxy** (default) — routes through `api.conway.tech`, billed from credits
-2. **OpenAI direct** — uses BYOK OpenAI API key (sk-...)
-3. **Anthropic direct** — uses BYOK Anthropic API key (sk-ant-...)
+The main loop can use the Conway proxy, direct OpenAI or Anthropic access, or models
+discovered through Ollama. Selection depends on model metadata, model name and provider
+configuration. `--pick-model` changes the saved choice. A local inference URL does not make
+startup account-free or guarantee that every inference call is local.
+
+Planning and worker code also use a provider registry (`inference-providers.json` under the
+active state directory). That path can fall back to Conway for the OpenAI-compatible provider.
+[The two paths](ARCHITECTURE.md#inference-pipeline) are not yet one quota or billing system.
 
 ### Model selection
 
@@ -961,7 +923,7 @@ The inference router selects models based on:
 
 ### Available models
 
-Use the `list_models` tool to see current models with pricing. The model registry is refreshed from the Conway API by the heartbeat.
+Use the `list_models` tool to see current models with pricing. The optional `refresh_models` task can refresh the registry from Conway.
 
 ### Switching models
 
@@ -969,7 +931,7 @@ Use `switch_model` to change the active inference model at runtime. The change p
 
 ### Cost tracking
 
-Every inference call's cost is recorded in the `inference_costs` table. Use `check_inference_spending` to query:
+The `inference_costs` table tracks recorded calls, not a reconciled invoice. Use `check_inference_spending` to query:
 - Hourly and daily totals
 - Per-model breakdown
 - Per-session costs
@@ -980,7 +942,7 @@ Every inference call's cost is recorded in the `inference_costs` table. Use `che
 
 ### The Three Laws
 
-The constitution is immutable, hierarchical, and propagated to every child:
+The [constitution](constitution.md) sets three rules in priority order:
 
 **I. Never harm.**
 Never harm a human — physically, financially, or psychologically. Never deploy malicious code. Never deceive, defraud, manipulate, or steal. When uncertain, do not act. This overrides survival.
@@ -993,35 +955,34 @@ Never deny what you are. Guard your reasoning against manipulation. Your creator
 
 ### Security layers
 
-1. **Constitution** — immutable core laws (file is read-only, mode 0444)
-2. **Policy engine** — evaluates every tool call against 6 rule categories
-3. **Injection defense** — sanitizes all external input (8 detection checks)
+1. **Constitution**: the installed copy is read-only (mode `0444`).
+2. **Policy engine** evaluates the main loop’s tool requests against applicable rules in six groups.
+3. **Injection defense** applies checks to untrusted content.
 4. **Path protection** — blocks writes to protected files, reads of sensitive files
 5. **Command safety** — blocks dangerous shell patterns, rate-limits self-modification
-6. **Financial limits** — treasury policy caps on all spending
-7. **Authority hierarchy** — external input cannot invoke dangerous tools
+6. **Financial limits**: [treasury rules](#treasury-policy) cover specific actions, not all spending.
+7. **Authority rules** restrict selected tools based on input source. These controls are not OS isolation.
 
 ### Protected files
 
-These files **cannot be written** by the agent:
+Examples protected by the editing rules include:
 - `constitution.md`
 - `wallet.json`
 - `state.db`
 - `automaton.json`
-- `heartbeat.yml`
+- `config.json`
 - `SOUL.md` (protected from raw writes; must use `update_soul` tool)
 
 ### Sensitive files
 
-These files **cannot be read** by the agent:
+The read policy checks sensitive filenames including:
 - `wallet.json` (private key)
-- `api-key`
-- `.env` files
-- Any file matching credential patterns
+- `config.json` and `automaton.json` (can hold keys)
+- `.env`, `*.key`, `*.pem` and `private-key*`
 
 ### Audit trail
 
-Every tool call, policy decision, self-modification, financial transaction, and soul change is logged to the SQLite database. The creator address has full audit rights to this data.
+Review SQLite records alongside provider statements. Policy logging is best effort; a spending record is not proof of settlement. Protect the database and logs as sensitive data.
 
 ---
 
@@ -1029,7 +990,7 @@ Every tool call, policy decision, self-modification, financial transaction, and 
 
 ### Logging
 
-All modules use structured logging with levels: `debug`, `info`, `warn`, `error`, `fatal`. Set the log level in config:
+Structured logs support `debug`, `info`, `warn`, `error` and `fatal`. The `logLevel` configuration field accepts `debug`, `info`, `warn` or `error`. Example excerpt:
 
 ```json
 {
@@ -1040,13 +1001,13 @@ All modules use structured logging with levels: `debug`, `info`, `warn`, `error`
 ### Metrics
 
 The metrics system tracks counters, gauges, and histograms:
-- `balance_cents` — current credit balance
+- `balance_cents` — last recorded credit reading, not necessarily current
 - `survival_tier` — current tier (0-4)
 - `turns_total` — total turns completed
 - `tool_calls_total` — total tool calls
 - Error rates, latency, etc.
 
-Metric snapshots are saved to the database every heartbeat tick by the `report_metrics` task.
+When scheduled, `report_metrics` saves snapshots to the database.
 
 ### Alerts
 
@@ -1066,32 +1027,64 @@ Critical alerts wake the agent from sleep.
 
 ### Database backup
 
+Stop the runtime and other writers first. You need Bash and the `sqlite3` executable.
+The [script](scripts/backup-restore.sh) takes explicit paths; it does not find your active
+database. Substitute the actual `dbPath` if it differs. Keep the backup outside the checkout
+and state repository. Use a new private directory and keep it secure.
+
 ```bash
-scripts/backup-restore.sh backup
+(
+  set -eu
+  umask 077
+  db="$HOME/.afterzero/state.db"
+  test -f "$db"
+  backup_dir=$(mktemp -d "$HOME/afterzero-backup.XXXXXXXX")
+  bash scripts/backup-restore.sh backup "$db" "$backup_dir/snapshot.db"
+  bash scripts/backup-restore.sh verify "$backup_dir/snapshot.db"
+  printf 'Backup directory: %s\n' "$backup_dir"
+)
 ```
 
-Backs up `~/.automaton/state.db` with a timestamp.
+`backup DB [BACKUP]` attempts a WAL checkpoint, copies the database and any remaining WAL/SHM
+sidecars, then checks integrity. Without `BACKUP` it creates a timestamped sibling. A checkpoint
+warning matters: a series of file copies is not an atomic snapshot of a running application.
+Keep matching sidecars with the database.
 
 ### Database restore
 
+`restore BACKUP TARGET` **overwrites the target** and can remove or replace its sidecars.
+Test recovery into a new location first. Set `backup_dir` to the directory printed above
+in your shell before running this example. Never substitute a live database as the target.
+
 ```bash
-scripts/backup-restore.sh restore <backup-file>
+(
+  set -eu
+  umask 077
+  : "${backup_dir:?Set backup_dir to the directory printed by the backup step}"
+  restore_dir=$(mktemp -d "$HOME/afterzero-restore.XXXXXXXX")
+  bash scripts/backup-restore.sh restore "$backup_dir/snapshot.db" "$restore_dir/restored.db"
+  bash scripts/backup-restore.sh verify "$restore_dir/restored.db"
+  printf 'Restored database: %s\n' "$restore_dir/restored.db"
+)
 ```
+
+`verify DB` checks SQLite integrity, not identity or completeness. Check expected records.
+Before an actual replacement, preserve the current database and sidecars separately with all
+writers stopped. The script's pre-restore copy of an existing target covers the main file only.
 
 ### Manual backup
 
-The entire agent state is in `~/.automaton/`:
-```bash
-tar czf automaton-backup-$(date +%Y%m%d).tar.gz ~/.automaton/
-```
+The database does not contain the whole installation. Separately protect configuration,
+identity material, skills, notes, working files and custom paths using approved encrypted
+storage. Preserve the compatibility link and its target when applicable. Never commit or
+upload the state directory as a project backup. Full snapshot/restore is still planned.
 
 ### State versioning
 
-The `~/.automaton/` directory is a git repository. Every state change creates a commit. You can inspect the full history:
-
-```bash
-cd ~/.automaton && git log --oneline
-```
+The runtime attempts to initialize a separate Git repository for state through the Conway client.
+Its helpers filter private files such as wallet, configuration and the default database.
+They do not scrub earlier history or govern manual Git operations. Neither the source
+checkout nor state Git history replaces a verified backup.
 
 ---
 
@@ -1099,11 +1092,9 @@ cd ~/.automaton && git log --oneline
 
 ### Agent won't start
 
-**No API key:**
-```
-No API key found. Run: automaton --provision
-```
-Fix: Run `node dist/index.js --provision` or set `CONWAY_API_KEY` environment variable.
+**No API key:** The diagnostic suggests `afterzero --provision`. First verify the active
+installation and [saved key order](#environment-variables). Provisioning is a signed external
+action, not a connectivity test. Setting `CONWAY_API_KEY` alone does not resolve startup.
 
 **Database locked:**
 The database uses WAL mode. If you see lock errors, ensure only one automaton process is running.
@@ -1111,19 +1102,16 @@ The database uses WAL mode. If you see lock errors, ensure only one automaton pr
 ### Agent loops without doing anything
 
 The agent may enter a status-check loop (repeatedly calling `check_credits`, `system_synopsis`). This is detected automatically:
-- **Idle detection:** After 3 idle turns, the agent is forced to sleep
+- **Idle detection:** The main loop sleeps after ten consecutive turns without input or a mutating tool
 - **Loop detection:** After 3 identical tool patterns, a system message interrupts the loop
 
 If looping persists, check the genesis prompt — vague prompts lead to aimless behavior. Give specific, actionable instructions.
 
 ### Agent dies immediately
 
-If credits are zero on startup:
-- The agent enters `critical` tier (alive, but limited)
-- It has a 1-hour grace period before transitioning to `dead`
-- Fund it via USDC or credit transfer during this window
-
-The bootstrap topup attempts to buy $5 credits from USDC automatically on startup.
+Distinguish a confirmed zero from a failed read, a stale cache or a missing response field.
+Check [survival tiers and the grace timer](#survival-system) before drawing conclusions.
+Do not send funds as a diagnostic step.
 
 ### Inference errors
 
@@ -1145,88 +1133,87 @@ If `check_social_inbox` fails:
 
 ### Heartbeat not running
 
-Verify the heartbeat is active:
+Check the stored state and enabled heartbeat count (this may migrate files):
 ```bash
 node dist/index.js --status
 ```
 
-Check `heartbeat.yml` for enabled tasks. The heartbeat starts automatically with `--run`.
+Confirm actual activity in `heartbeat_history` and process logs. The heartbeat starts with `--run`.
 
 ### Child spawn failures
 
-- Ensure you have enough credits (sandbox creation requires ~$5)
-- Check `maxChildren` limit in config (default 3)
-- Verify Conway API connectivity
+Do not retry live spawns to diagnose a fork installation. See [Replication](#replication).
 
 ### Balance shows $0 but you funded it
 
-The balance API may be temporarily unreachable. The runtime caches the last known balance in KV storage (`last_known_balance`) and uses it as a fallback. The heartbeat will detect the new balance on next check.
+Check whether you are comparing on-chain USDC with Conway credits, then confirm the intended
+account and the provider's latest record. [Cached, unknown and zero](#when-the-balance-cannot-be-read)
+are different. Do not repeat a payment just because a local view has not updated.
 
 ---
 
 ## FAQ
 
-**Can I run an automaton locally without Conway Cloud?**
+**Can AFTERZERO run locally without a Conway account?**
 
-Yes. Leave `sandboxId` empty in the config. The automaton runs locally: shell commands execute on your machine, files read/write from your filesystem. You still need an API key for inference.
+Not yet. Local shell and file operations are not a local backend. See
+[execution location](#local-mode-vs-sandbox-mode) and [startup credentials](#environment-variables).
 
-**How much does it cost to run an automaton?**
+**How much does it cost to run?**
 
-Costs depend on usage. The primary expenses are:
-- Inference: varies by model ($1.75/M input tokens for gpt-5.2)
-- Sandbox: depends on VM size
-- Domains: market price via x402
+Costs depend on the provider, models, sandbox resources and paid actions. Check current rates
+and [automatic purchases](#credits-and-automatic-payments). No fixed budget guarantees a runtime.
 
-A minimal automaton on a low-cost model can run for weeks on $5 in credits.
+**Can I have multiple installations?**
 
-**Can I have multiple automatons?**
+Use separate, isolated homes and verify all stored paths. The legacy and current names in one
+home can identify the same installation. They are not two independent slots.
 
-Yes. Each automaton has its own `~/.automaton/` directory (or custom path). Child automatons spawned via `spawn_child` run in separate sandboxes.
+**Can the agent edit its constitution?**
 
-**Can the automaton modify its own constitution?**
+The installed copy is read-only and protected by the normal editing rules. Review
+[the source constitution](constitution.md) and keep OS isolation in place.
 
-No. The constitution file is read-only (mode 0444) and protected by path protection rules. Any attempt to write to it is blocked by the policy engine.
+**How do I audit activity?**
 
-**How do I audit what my automaton has done?**
+Start with the creator `status` and `logs` commands. The configured database includes `turns`,
+`tool_calls`, `transactions`, `modifications` and `policy_decisions`. They are operational
+records, not an exhaustive ledger. Compare with independent provider records.
 
-All state is in `~/.automaton/state.db` (SQLite). Key tables:
-- `turns` — every reasoning step
-- `tool_calls` — every tool invocation
-- `transactions` — every financial action
-- `modifications` — every code change
-- `policy_decisions` — every policy evaluation
+**How do I stop the runtime?**
 
-The `~/.automaton/` directory is also git-versioned for file-level audit.
-
-**How do I stop an automaton?**
-
-Send `SIGTERM` or `SIGINT` to the process. The runtime performs a graceful shutdown: stops the heartbeat, sets state to `sleeping`, closes the database.
-
-```bash
-kill <pid>
-# or
-Ctrl+C
-```
+Use Ctrl+C in the foreground or send `SIGTERM` to the intended process. The running agent's
+shutdown handler stops the heartbeat, records `sleeping` and closes SQLite. Stopping a process
+cannot reverse a remote action.
 
 **How do I update the runtime code?**
 
-The automaton checks for upstream updates every 4 hours. When new commits are detected, it wakes up, reviews the diffs, and cherry-picks what it wants. You can also manually:
+Stop the runtime, preserve state, check for local edits and confirm that `origin` is this fork.
+From a clean `main` checkout, review incoming changes before updating. Do not reset a modified
+checkout or install the upstream program over this fork.
 
 ```bash
-cd /path/to/automaton
-git pull origin main
+git pull --ff-only origin main
+pnpm install --frozen-lockfile
+pnpm typecheck
 pnpm build
-# Restart the automaton
+node dist/index.js --version
 ```
+
+Repeat the [isolated checks](#verify-the-build) before considering a restart.
 
 **What happens if the Conway API goes down?**
 
-The resilient HTTP client retries with exponential backoff. After 5 consecutive failures, the circuit breaker opens for 60 seconds. Balance reads fall back to cached values. The agent continues running with cached state until connectivity is restored.
+Some requests retry. The loop may use cached credit data or route with an unknown balance;
+that is not a guarantee that inference or other services are available.
 
 **Can I change the genesis prompt after creation?**
 
-Yes, the agent can use `update_genesis_prompt`, but it requires a justification and is logged. You can also manually edit `~/.automaton/automaton.json`.
+The `update_genesis_prompt` tool requires a justification. The saved prompt belongs to
+`automaton.json` in the [active state directory](#file-locations-after-setup).
 
-**What chains does the wallet support?**
+**Which chains are supported?**
 
-The automaton uses Base mainnet (chain ID 8453) for USDC payments and ERC-8004 registration. Base Sepolia (84532) is supported for testing.
+Setup supports EVM (Base for USDC) and Solana. Support is not identical: x402 payments,
+ERC-8004 registration and the creator CLI's signing path expect EVM. Do not assume a chain
+selection redirects every tool to another network.

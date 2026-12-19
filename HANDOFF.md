@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 19.12.2026 16:10 UTC, session 15 |
+| Last updated | 19.12.2026 16:14 UTC, session 15 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1: Steps 0 through 5 closed. Step 6 in progress. |
-| Where to continue | Step 6: S6c, restrict provider configuration and eligibility. See §9. P2, P4, P5 and D8 remain open. |
+| Where to continue | Step 6: S6c.2, check credentials and bound SDK behavior. See §9. P2, P4, P5 and D8 remain open. |
 
 ---
 
@@ -149,7 +149,7 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 | 3 | Fix the dead-state sentinel bug (§7, K1) | Closed in C6b. B1 to B4 cover K1, K5 and K7. Unreadable credit amounts no longer become live zero. Valid readings and the existing cache policy are unchanged. |
 | 4 | Ledger v1 (double-entry, entities, runway) | Closed in S4g. Offline operator books, reconciliation and runway verified. |
 | 5 | Survival model based on runway and free quota | Closed in S5g. Local $0 operation, runway pacing, capacity pauses and signed fallback verified. |
-| 6 | Unify inference on provider-registry; quota tracking and failover | In progress. S6b complete; see the Step 6 plan below. |
+| 6 | Unify inference on provider-registry; quota tracking and failover | In progress. S6c.1 complete; see the Step 6 plan below. |
 | 7 | Human approval gates | Not started |
 | 8 | Tool gating by enabled backends | Not started |
 | 9 | Snapshot/restore for temporary environments | Not started |
@@ -1442,7 +1442,8 @@ setup, dependency, schema, CI, approval, ledger, constitution or open proposal c
 |---|---|---|
 | S6a | Record D5, audit both call paths and verify baseline. Push this plan first. | done: 264/264 baseline. |
 | S6b | Per-provider request and token windows, reservation and settlement, persistent cooldowns. Test boundaries, overlap, restart and bad state. | done: eight quota tests; no runtime wiring yet. |
-| S6c | Validate registry inputs and eligibility. Explicit provider lists are closed; no placeholder remote keys or hidden SDK retries. Test file loading and client selection. | todo |
+| S6c.1 | Validate provider inputs; keep explicit lists closed. Test file loading and overrides. | done: validation, custom routing entries and four new tests. |
+| S6c.2 | Check eligibility; no placeholder remote keys or hidden SDK retries. Test selection. | todo |
 | S6d | Apply quota to every unified attempt, including retries, direct and streamed calls. Fail over on quota, honor Retry-After and bound transient failures. Test with mocks. | todo |
 | S6e.1 | Preserve native Anthropic message and tool conversion in an adapter. Test fixture requests, replies and failures. | todo |
 | S6e.2 | Represent existing signed targets in the registry and add model-specific dispatch through the unified client. Test signed compatibility, limits and isolation. | todo |
@@ -1480,6 +1481,14 @@ Record and push any plan change first.
 With SQLite and an in-memory double: overlapping holds, late and repeated settlements,
 minute and day rollover, reported overages, zero caps, refused writes, corrupt state and
 clock rollback. A second client saw the original deadline. No runtime wiring yet.
+
+#### S6c.1 verification
+
+S6b CI verified. Split S6c into file validation and runtime eligibility. Missing files
+retain the compatibility catalog. Invalid JSON and malformed provider lists now fail
+closed; the two old tests expecting defaults were changed to assert rejection. Checked
+custom endpoint and quota parsing, duplicates and built-in credential isolation in the
+file loader. The old loop override remains until the runtime integration.
 
 ### Test status
 
@@ -1577,6 +1586,8 @@ clock rollback. A second client saw the original deadline. No runtime wiring yet
 | S5g, 19.12.2026 | `8937a48` clean, unfiltered | pass | both pass | **2345/2345** in 101 files, 104.75 s | All 12 changed test files strict-checked separately. No exclusions, pending tests or timeouts. |
 | S6a, 19.12.2026 | `698206b` baseline | pass | both pass | **264/264** in 10 files | Frozen Node 22.24.0, pnpm 10.28.1, isolated HOME, loopback RPC only. |
 | S6b, 19.12.2026 | `85d3d4d` plus S6b | pass | both pass | **201/201** | 9 files. New suite strict-checked; no RPC or blocked connections. |
+| GitHub Actions CI, run [`50509308040`](https://github.com/scapesnovel/AFTERZERO/actions/runs/50509308040), 19.12.2026 | `17a6efd` (S6b) | pass | not run by CI | **2353/2353** in 102 files on Node 20 and 22 | Both summaries per job verified; 32/34 s and 40/37 s, no timeout. |
+| S6c.1, 19.12.2026 | `17a6efd` plus S6c.1 | pass | both pass | **206/206** | 8 files. Strict registry suite; loopback RPC only. |
 
 ---
 
@@ -2129,7 +2140,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. Step 6: S6c, restrict provider configuration and eligibility.
+1. Step 6: S6c.2, check credentials and bound SDK behavior.
    Refresh `main` and compare §10 when resuming. Record any change of plan here first.
 2. Follow the agreed version of the plan, with the checks and commit rules in §1. Do not
    activate paid or external services on the user's behalf.
@@ -2251,6 +2262,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 19.12.2026 | S5g | `docs(handoff): close Step 5 after zero-capital and signed fallback checks [skip ci]` | Verified full suite, hosted job logs, compiled restarts and tree. Step 6 awaits D5. |
 | 19.12.2026 | S6a | `docs(handoff): plan shared inference and simulated provider failover [skip ci]` | Resolved D5 as mock-only. Verified main, history, builds and 264/264 focused baseline before code. |
 | 19.12.2026 | S6b | `feat(inference): reserve provider quota across UTC windows and restarts` | Added atomic per-provider counters and cooldowns. Strict checks, both builds and 201/201. |
+| 19.12.2026 | S6c.1 | `fix(inference): reject invalid provider lists instead of widening access` | Validated provider files and preserved empty lists. Strict checks, both builds and 206/206. |
 
 ### Session 1 delta log (historical)
 
@@ -2285,4 +2297,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 12 | 19.12.2026 | Resumed at `1c1bb8e`, verified GitHub, history, S2e-1 job logs and clean baseline. Sequenced S2e-2 and S2f before changing code. S2e-2a: added the isolated local process driver (172/172 focused). Verified S2e-2a CI. S2e-2b: command grammar and profile selection, 264/264 focused. Verified S2e-2b CI and recorded the mixed-history case before activation. S2e-2c.1: scoped recent turns and signed history (259/259 focused). Verified S2e-2c.1 CI. S2e-2c.2: switched all three flags together, guarded signed setup and updated the guides. 2159/2159 locally. S2f: verified the committed code, all four CI summaries and 97 compiled command checks across ten disposable homes. Step 2 closed. Step 4 is next, not started. |
 | 13 | 19.12.2026 | Refreshed `main` at `34e3524`, read the handoff and checked §10. S4a: recorded the Ledger v1 contract, operator boundary and checks before implementation. S4b: added v12 and checked fresh/upgrade/reopen, rollback and SQL constraints (272/272 focused). Verified S4b CI. S4c.1: added business books and checked cash journal postings and retries (196/196 focused). Verified S4c.1 CI. S4c.2: added release and full commitment settlement (93/93 focused). Verified S4c.2 CI. S4d: added per-entity P&L, cash reconciliation and runway (165/165 focused). Verified S4d CI. S4e: implemented the creator tools and checked policy logging and catalog isolation (299/299 focused). Verified S4e CI. S4f: connected the operator-only command, help and documentation (576/576 focused). S4g: verified S4f CI, clean checkout and 21 compiled commands. Ledger v1 closed; Step 5 not started. |
 | 14 | 19.12.2026 | Refreshed `main` at `4a708ea`, reviewed the handoff and §10, verified the frozen baseline and planned Step 5 before code. S5b: added the operating decision and its 15 tests; 107/107 focused. Verified S5b CI. S5c: added the parent adapter and scoped status storage (237/237 focused). S5d.1: added typed rate limits and checked 178/178 tests. Verified S5c and S5d.1 hosted summaries. S5d.2: activated local heartbeat and capacity checks with ledger-based pacing (416/416). Verified S5d.2 CI. S5e: shared historical tier in both commands (413/413). S5f.1: bounded planner cache, 381/381 focused. Verified S5e CI. Verified S5f.1 CI. S5f.2: live-only inline top-up, 349/349 focused. S5g: verified S5f.2 CI, 2345/2345 locally, seven compiled runs, both status commands, tree and history. Step 5 closed; D5 pending. |
-| 15 | 19.12.2026 | Refreshed main and compared all files and §10. D5 answered: simulations only. S6a: audited routing and pushed the plan before code (264/264 baseline). S6b: Added atomic per-provider counters and cooldowns. 201/201 focused. |
+| 15 | 19.12.2026 | Refreshed main and compared all files and §10. D5 answered: simulations only. S6a: audited routing and pushed the plan before code (264/264 baseline). S6b: Added atomic per-provider counters and cooldowns. 201/201 focused. S6c.1: Validated provider files and preserved empty lists. 206/206 focused. |

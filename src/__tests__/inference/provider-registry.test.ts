@@ -79,14 +79,12 @@ describe("ProviderRegistry", () => {
     expect(providers.find((provider) => provider.id === "together")?.enabled).toBe(false);
   });
 
-  it("fromConfig keeps defaults when JSON is invalid", () => {
+  it("fromConfig refuses broken JSON instead of enabling defaults", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "provider-registry-invalid-"));
     const filePath = path.join(dir, "invalid.json");
     fs.writeFileSync(filePath, "{ not json", "utf8");
 
-    const registry = ProviderRegistry.fromConfig(filePath);
-    expect(registry.getProviders().length).toBe(4);
-    expect(registry.resolveModel("reasoning").provider.id).toBe("openai");
+    expect(() => ProviderRegistry.fromConfig(filePath)).toThrow(/Invalid inference-providers/);
   });
 
   it("fromConfig applies provider overrides", () => {
@@ -95,7 +93,7 @@ describe("ProviderRegistry", () => {
         {
           id: "openai",
           name: "OpenAI Custom",
-          baseUrl: "https://api.custom/v1",
+          baseUrl: "https://api.openai.com/v1",
           apiKeyEnvVar: "OPENAI_API_KEY",
           enabled: true,
           priority: 4,
@@ -138,15 +136,53 @@ describe("ProviderRegistry", () => {
     expect(registry.resolveModel("fast").provider.id).toBe("openai");
   });
 
-  it("fromConfig ignores invalid providers payload", () => {
+  it("fromConfig rejects an invalid provider list", () => {
     const filePath = makeTempConfigFile({
       providers: {
         broken: true,
       },
     });
 
-    const registry = ProviderRegistry.fromConfig(filePath);
-    expect(registry.getProviders().length).toBe(4);
+    expect(() => ProviderRegistry.fromConfig(filePath)).toThrow(/Invalid inference-providers/);
+  });
+
+  it("honors an explicit stop and does not append fallback providers", () => {
+    const empty = ProviderRegistry.fromConfig(makeTempConfigFile({ providers: [] }));
+    expect(empty.resolveCandidates("reasoning")).toEqual([]);
+    const registry = ProviderRegistry.fromConfig(makeTempConfigFile({ providers: [{ id: "groq" }] }));
+    expect(registry.getProviders().map(p => p.id)).toEqual(["groq"]);
+  });
+
+  const entry = {
+    id: "alpha", baseUrl: "https://alpha.invalid/v1", apiKeyEnvVar: "AFTERZERO_PROVIDER_ALPHA_API_KEY",
+    enabled: true, maxRequestsPerMinute: 3, maxTokensPerMinute: 7000,
+    maxRequestsPerDay: 0, maxTokensPerDay: 10_000,
+    models: [{ id: "fixture", tier: "fast", maxOutputTokens: 100 }],
+  };
+
+  it("reads an explicit custom endpoint and preserves zero and daily limits", () => {
+    const registry = ProviderRegistry.fromConfig(makeTempConfigFile({ providers: [entry] }));
+    expect(registry.getProviders()).toMatchObject([entry]);
+  });
+
+  it("rejects malformed entries instead of widening limits or reusing credentials", () => {
+    for (const patch of [
+      { enabled: "yes" }, { maxTokensPerMinute: -1 }, { maxRequestsPerDay: null },
+      { maxRequestsPerMinute: 1.5 }, { maxTokensPerDay: "1" }, { key: "fixture" },
+      { models: [] }, { models: [{ id: "fixture", tier: "unknown" }] },
+      { baseUrl: "http://alpha.invalid/v1" }, { baseUrl: "https://example.invalid/?foo=bar" },
+      { apiKeyEnvVar: "OPENAI_API_KEY" }, { apiKeyEnvVar: undefined }, { baseUrl: undefined },
+    ]) {
+      const file = makeTempConfigFile({ providers: [{ ...entry, ...patch }] });
+      expect(() => ProviderRegistry.fromConfig(file)).toThrow("Invalid inference-providers.json");
+    }
+  });
+
+  it("rejects duplicates and repointed built-in services", () => {
+    for (const providers of [[entry, entry], [{ id: "local", baseUrl: entry.baseUrl }],
+      [{ id: "openai", baseUrl: entry.baseUrl }]]) {
+      expect(() => ProviderRegistry.fromConfig(makeTempConfigFile({ providers }))).toThrow();
+    }
   });
 
   it("fromConfig uses emergencyStopCredits from config", () => {

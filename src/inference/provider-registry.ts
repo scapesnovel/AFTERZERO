@@ -1,17 +1,16 @@
 import fs from "node:fs";
 import OpenAI from "openai";
+import type { QuotaLimits } from "./quota.js";
 import { runtimeEnv } from "../runtime-env.js";
 
 export type ModelTier = "reasoning" | "fast" | "cheap";
 
-export interface ProviderConfig {
+export interface ProviderConfig extends QuotaLimits {
   id: string;
   name: string;
   baseUrl: string;
   apiKeyEnvVar: string;
   models: ModelConfig[];
-  maxRequestsPerMinute: number;
-  maxTokensPerMinute: number;
   priority: number;
   enabled: boolean;
 }
@@ -252,6 +251,7 @@ export class ProviderRegistry {
     tierDefaults: Record<ModelTier, TierDefault> = DEFAULT_TIER_DEFAULTS,
     emergencyStopCredits = DEFAULT_EMERGENCY_STOP_CREDITS,
   ) {
+    if (new Set(providers.map(p => p.id)).size !== providers.length) throw new Error("Duplicate provider ID");
     this.providers = providers
       .map((provider) => deepCloneProvider(provider))
       .sort((a, b) => a.priority - b.priority);
@@ -275,16 +275,21 @@ export class ProviderRegistry {
     let tierDefaults = DEFAULT_TIER_DEFAULTS;
     let emergencyStopCredits = DEFAULT_EMERGENCY_STOP_CREDITS;
 
-    if (!fs.existsSync(configPath)) {
-      return new ProviderRegistry(providers, tierDefaults, emergencyStopCredits);
+    let contents: string;
+    try {
+      contents = fs.readFileSync(configPath, "utf-8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return new ProviderRegistry(providers);
+      throw new Error("Cannot read inference-providers.json");
     }
 
     try {
-      const raw = JSON.parse(fs.readFileSync(configPath, "utf-8")) as ProviderConfigFile;
-      const configuredProviders = normalizeProviders(raw.providers);
-      if (configuredProviders.length > 0) {
-        providers = configuredProviders;
-      }
+      const raw = JSON.parse(contents) as ProviderConfigFile;
+      if (!raw || typeof raw !== "object" || Array.isArray(raw) ||
+          Object.keys(raw).some(k => !["providers", "tierDefaults", "globalRateLimits"].includes(k)) ||
+          !Object.keys(raw).length) throw new Error();
+      // An explicit empty list is a stop, not a request for defaults.
+      if (raw.providers !== undefined) providers = normalizeProviders(raw.providers);
 
       if (raw.tierDefaults && typeof raw.tierDefaults === "object") {
         tierDefaults = {
@@ -295,11 +300,11 @@ export class ProviderRegistry {
       }
 
       const configuredEmergencyStop = raw.globalRateLimits?.emergencyStopCredits;
-      if (typeof configuredEmergencyStop === "number" && configuredEmergencyStop > 0) {
-        emergencyStopCredits = configuredEmergencyStop;
+      if (configuredEmergencyStop !== undefined) {
+        emergencyStopCredits = limit(configuredEmergencyStop, 1);
       }
     } catch {
-      // Keep defaults if config is invalid.
+      throw new Error("Invalid inference-providers.json");
     }
 
     return new ProviderRegistry(providers, tierDefaults, emergencyStopCredits);
@@ -513,67 +518,66 @@ export class ProviderRegistry {
   }
 }
 
+function limit(value: unknown, minimum = 0): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < minimum) throw new Error();
+  return value;
+}
+
 function normalizeProviders(input: unknown): ProviderConfig[] {
-  if (!Array.isArray(input)) {
-    return [];
-  }
-
-  const defaultsById = new Map(DEFAULT_PROVIDERS.map((provider) => [provider.id, provider]));
-  const normalized: ProviderConfig[] = [];
-
-  for (const rawProvider of input) {
-    if (!rawProvider || typeof rawProvider !== "object") {
-      continue;
-    }
-
-    const candidate = rawProvider as Record<string, unknown>;
-    const id = typeof candidate.id === "string" ? candidate.id : null;
-    if (!id) {
-      continue;
-    }
-
-    const fallback = defaultsById.get(id);
-    const models = normalizeModels(candidate.models, fallback?.models ?? []);
-    if (models.length === 0) {
-      continue;
-    }
-
-    normalized.push({
-      id,
-      name: stringOr(candidate.name, fallback?.name ?? id),
-      baseUrl: stringOr(candidate.baseUrl, fallback?.baseUrl ?? "https://api.openai.com/v1"),
-      apiKeyEnvVar: stringOr(candidate.apiKeyEnvVar, fallback?.apiKeyEnvVar ?? "OPENAI_API_KEY"),
-      models,
-      maxRequestsPerMinute: numberOr(candidate.maxRequestsPerMinute, fallback?.maxRequestsPerMinute ?? 600),
-      maxTokensPerMinute: numberOr(candidate.maxTokensPerMinute, fallback?.maxTokensPerMinute ?? 200000),
-      priority: numberOr(candidate.priority, fallback?.priority ?? 100),
-      enabled: booleanOr(candidate.enabled, fallback?.enabled ?? true),
+  if (!Array.isArray(input)) throw new Error();
+  const defaults = new Map(DEFAULT_PROVIDERS.map(p => [p.id, p]));
+  const providers: ProviderConfig[] = [];
+  for (const item of input) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error();
+    const p = item as Record<string, unknown>;
+    const id = p.id;
+    if (typeof id !== "string" || !/^[a-z][a-z0-9_-]{0,62}$/.test(id)) throw new Error();
+    const known = defaults.get(id);
+    const allowed = ["id", "name", "enabled", "priority", "models", "baseUrl", "apiKeyEnvVar",
+      "maxRequestsPerMinute", "maxTokensPerMinute", "maxRequestsPerDay", "maxTokensPerDay"];
+    if (Object.keys(p).some(k => !allowed.includes(k))) throw new Error();
+    const baseUrl = stringOr(p.baseUrl, known?.baseUrl ?? "");
+    const apiKeyEnvVar = stringOr(p.apiKeyEnvVar, known?.apiKeyEnvVar ?? "");
+    // Never send a built-in credential to a custom address or borrow an unrelated key.
+    const url = new URL(baseUrl);
+    if (url.username || url.password || url.search || url.hash || baseUrl !== baseUrl.trim()) throw new Error();
+    if (id === "local") {
+      if (!/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?\/v1\/?$/.test(baseUrl)) throw new Error();
+    } else if (url.protocol !== "https:" || (known && baseUrl !== known.baseUrl)) throw new Error();
+    const env = known?.apiKeyEnvVar ?? `AFTERZERO_PROVIDER_${id.toUpperCase().replaceAll("-", "_")}_API_KEY`;
+    if (apiKeyEnvVar !== env || providers.some(other => other.apiKeyEnvVar === env)) throw new Error();
+    const models = normalizeModels(p.models, known?.models ?? []);
+    if (!models.length) throw new Error();
+    providers.push({
+      id, baseUrl, apiKeyEnvVar, models,
+      name: stringOr(p.name, known?.name ?? id),
+      enabled: booleanOr(p.enabled, known?.enabled ?? false),
+      priority: limit(p.priority === undefined ? known?.priority ?? 100 : p.priority),
+      maxRequestsPerMinute: limit(p.maxRequestsPerMinute === undefined ? known?.maxRequestsPerMinute : p.maxRequestsPerMinute),
+      maxTokensPerMinute: limit(p.maxTokensPerMinute === undefined ? known?.maxTokensPerMinute : p.maxTokensPerMinute),
+      maxRequestsPerDay: p.maxRequestsPerDay === undefined ? undefined : limit(p.maxRequestsPerDay),
+      maxTokensPerDay: p.maxTokensPerDay === undefined ? undefined : limit(p.maxTokensPerDay),
     });
   }
-
-  return normalized.sort((a, b) => a.priority - b.priority);
+  return providers;
 }
 
 function normalizeModels(input: unknown, fallbackModels: ModelConfig[]): ModelConfig[] {
-  if (!Array.isArray(input)) {
-    return fallbackModels.map((model) => ({ ...model }));
-  }
+  if (input === undefined) return fallbackModels.map((model) => ({ ...model }));
+  if (!Array.isArray(input)) throw new Error();
 
   const models: ModelConfig[] = [];
 
   for (const rawModel of input) {
-    if (!rawModel || typeof rawModel !== "object") {
-      continue;
-    }
+    if (!rawModel || typeof rawModel !== "object") throw new Error();
 
     const candidate = rawModel as Record<string, unknown>;
     const id = typeof candidate.id === "string" ? candidate.id : null;
-    if (!id) {
-      continue;
-    }
+    if (!id?.trim() || id !== id.trim() || id.length > 256) throw new Error();
 
     const fallbackById = fallbackModels.find((model) => model.id === id);
     const tier = normalizeTier(candidate.tier, fallbackById?.tier);
+    if (models.some(m => m.tier === tier && m.id === id)) throw new Error();
     const fallback =
       fallbackModels.find((model) => model.id === id && model.tier === tier) ||
       fallbackModels.find((model) => model.id === id) ||
@@ -582,8 +586,8 @@ function normalizeModels(input: unknown, fallbackModels: ModelConfig[]): ModelCo
     models.push({
       id,
       tier,
-      contextWindow: numberOr(candidate.contextWindow, fallback?.contextWindow ?? 128000),
-      maxOutputTokens: numberOr(candidate.maxOutputTokens, fallback?.maxOutputTokens ?? 8192),
+      contextWindow: limit(candidate.contextWindow === undefined ? fallback?.contextWindow ?? 128000 : candidate.contextWindow, 1),
+      maxOutputTokens: limit(candidate.maxOutputTokens === undefined ? fallback?.maxOutputTokens ?? 8192 : candidate.maxOutputTokens, 1),
       costPerInputToken: numberOr(candidate.costPerInputToken, fallback?.costPerInputToken ?? 0),
       costPerOutputToken: numberOr(candidate.costPerOutputToken, fallback?.costPerOutputToken ?? 0),
       supportsTools: booleanOr(candidate.supportsTools, fallback?.supportsTools ?? true),
@@ -600,11 +604,8 @@ function normalizeTier(input: unknown, fallback: ModelTier | undefined): ModelTi
     return input;
   }
 
-  if (fallback) {
-    return fallback;
-  }
-
-  return "fast";
+  if (input === undefined && fallback) return fallback;
+  throw new Error();
 }
 
 function normalizeTierDefault(input: Partial<TierDefault> | undefined, fallback: TierDefault): TierDefault {
@@ -631,13 +632,19 @@ function deepCloneProvider(provider: ProviderConfig): ProviderConfig {
 }
 
 function stringOr(value: unknown, fallback: string): string {
-  return typeof value === "string" && value.length > 0 ? value : fallback;
+  if (value === undefined) return fallback;
+  if (typeof value !== "string" || !value.trim()) throw new Error();
+  return value;
 }
 
 function numberOr(value: unknown, fallback: number): number {
-  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+  if (value === undefined) return fallback;
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) throw new Error();
+  return value;
 }
 
 function booleanOr(value: unknown, fallback: boolean): boolean {
-  return typeof value === "boolean" ? value : fallback;
+  if (value === undefined) return fallback;
+  if (typeof value !== "boolean") throw new Error();
+  return value;
 }

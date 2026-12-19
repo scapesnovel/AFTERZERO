@@ -130,12 +130,31 @@ describe("planner context with a known or unknown balance (financial state)", ()
   });
 
   describe("planner prompt", () => {
-    it("shows a known balance and its tier as before", async () => {
+    it("ignores expired entries for both amounts and keeps live precedence", async () => {
+      setCachedBalance(db, { creditsCents: 9000, usdcBalance: 7 });
+      db.exec("UPDATE kv SET updated_at = datetime('now', '-6 minutes') WHERE key = 'last_known_balance'");
+      const context = await buildPlannerContext({ db });
+      expect(context.balanceSource).toBe("unknown");
+      expect(context.usdcBalance).toBe(0);
+      expect(buildPlannerPrompt(context)).not.toContain("9000 cents");
+      const live = await buildPlannerContext({ db, creditsCents: 0, usdcBalance: 1 });
+      expect(live.balanceSource).toBe("live");
+      expect(live.usdcBalance).toBe(1);
+    });
+
+    it("labels a cached wallet independently of supplied credits", async () => {
+      setCachedBalance(db, { creditsCents: 800, usdcBalance: 7 });
+      const prompt = buildPlannerPrompt(await buildPlannerContext({ db, creditsCents: 100 }));
+      expect(prompt).toContain("100 cents credits, 7 USDC (cached USDC)");
+      expect(prompt).not.toContain("(cached credits)");
+    });
+
+    it("labels a cached balance and keeps the tier", async () => {
       setCachedBalance(db, { creditsCents: 10_000, usdcBalance: 2 });
 
       const prompt = buildPlannerPrompt(await buildPlannerContext({ db }));
 
-      expect(prompt).toContain("- Current financial state: 10000 cents credits, 2 USDC");
+      expect(prompt).toContain("- Current financial state: 10000 cents credits, 2 USDC (cached credits) (cached USDC)");
       expect(prompt).toContain("- Survival tier: comfortable (critical/low/stable/comfortable)");
       expect(prompt).not.toContain("unknown");
     });

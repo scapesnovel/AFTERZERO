@@ -6,6 +6,7 @@ import { PLANNER_UNKNOWN_TIER } from "./planner.js";
 import type { PlannerContext, PlannerOutput } from "./planner.js";
 import type { AgentWorkspace } from "./workspace.js";
 import { getActiveGoals } from "../state/database.js";
+import { readCachedBalance } from "../survival/credit-cache.js";
 import type { CreditReading } from "../survival/balance.js";
 
 export interface PlannerContextOptions {
@@ -46,7 +47,7 @@ export const DEFAULT_PLANNER_AVAILABLE_ROLES = [
  *
  * The agent's own credit balance comes from the first of these that exists:
  *   1. a finite amount passed in by the caller;
- *   2. the cached balance (kv key "last_known_balance"), which the agent loop
+ *   2. a recent balance (kv key "last_known_balance"), which the agent loop
  *      writes after every successful read;
  *   3. neither, and then the balance is unknown.
  *
@@ -62,6 +63,7 @@ export async function buildPlannerContext(options: PlannerContextOptions): Promi
   return {
     creditsCents: credits.creditsCents,
     balanceSource: credits.balanceSource,
+    usdcCached: !Number.isFinite(options.usdcBalance) && cachedBalance?.usdcBalance !== undefined,
     usdcBalance,
     survivalTier: credits.balanceSource === "unknown"
       ? PLANNER_UNKNOWN_TIER
@@ -156,30 +158,6 @@ function loadRecentOutcomes(db: Database): Array<{
     }>;
   } catch {
     return [];
-  }
-}
-
-function readCachedBalance(db: Database): { creditsCents?: number; usdcBalance?: number } | null {
-  try {
-    const row = db.prepare("SELECT value FROM kv WHERE key = ?").get("last_known_balance") as
-      | { value: string }
-      | undefined;
-
-    if (!row?.value) {
-      return null;
-    }
-
-    const parsed = JSON.parse(row.value) as Record<string, unknown>;
-    return {
-      creditsCents: typeof parsed.creditsCents === "number" && Number.isFinite(parsed.creditsCents)
-        ? Math.max(0, Math.floor(parsed.creditsCents))
-        : undefined,
-      usdcBalance: typeof parsed.usdcBalance === "number" && Number.isFinite(parsed.usdcBalance)
-        ? parsed.usdcBalance
-        : undefined,
-    };
-  } catch {
-    return null;
   }
 }
 

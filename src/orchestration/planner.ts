@@ -51,6 +51,7 @@ export interface PlannerContext {
    * the tier are unknown.
    */
   balanceSource?: BalanceSource;
+  usdcCached?: boolean;
   usdcBalance: number;
   survivalTier: string;
   availableRoles: string[];
@@ -315,7 +316,7 @@ RECEIVE -> ANALYZE -> DECOMPOSE -> VALIDATE -> OUTPUT
 
 <context>
 You have access to (injected at runtime):
-- Current financial state: ${financialStateLine}
+- Current financial state: ${financialStateLine}${context.balanceSource === "cached" ? " (cached credits)" : ""}${context.usdcCached ? " (cached USDC)" : ""}
 - Survival tier: ${survivalTierLine}
 - Available predefined roles: ${roleList} (26 roles across 7 departments)
 - Previously created custom roles: ${customRoleList}

@@ -507,8 +507,9 @@ every six hours. The outer process can keep the heartbeat running in this state.
 - Startup and heartbeat use fresh readings, not the cache. An unknown heartbeat tick does
   not set `dead`, record a new distress signal, buy credits or replace the last credit gauge.
   It leaves an existing zero timestamp untouched; wall time still passes.
-- The planner uses a supplied or cached credit reading. With neither, its own credit and
-  tier labels are `unknown`.
+- The planner prefers supplied amounts. It labels cached credits and USDC separately,
+  accepting only nonnegative finite amounts written in the last five minutes. Without
+  a usable credit reading, its credit and tier labels are `unknown`.
 
 An HTTP success is not by itself a balance reading. [The client](src/conway/client.ts)
 requires a finite number in `balance_cents`, or `credits_cents` if the first field is absent

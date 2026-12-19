@@ -441,7 +441,10 @@ model, account, endpoint or budget.
 
 The worker pool runs in-process. That is not a sandbox or the local backend. The
 inherited orchestration path can try a Conway child first. See [Replication](#replication).
-The planner prefers a supplied finite credit amount, then the cached reading, then `unknown`.
+The planner prefers a supplied finite credit amount, then a nonnegative cached reading,
+then `unknown`. [The cache reader](src/survival/credit-cache.ts) uses the UTC `kv.updated_at`
+write time, not a timestamp in the JSON. It rejects future writes and ages over five minutes.
+The planner labels cached credits and cached USDC independently without a network request.
 Its tier names differ from the loop's. The child funding tracker is not a source for the
 parent's credit balance. The planner can still receive a placeholder zero for USDC. Neither
 path is a business ledger or a unified quota tracker.

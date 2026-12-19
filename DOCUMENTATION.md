@@ -1114,8 +1114,17 @@ bodies are not included in provider errors.
 
 The inference router selects models based on:
 - **Survival tier** — lower tiers use cheaper models
-- **Task type** — reasoning, tool_use, creative, etc.
-- **Budget** — hourly and daily caps enforced
+- **Task type** - agent turn, planning, summarization, safety check or heartbeat triage
+- **Budget** - per-call, hourly and session limits on routed agent calls
+
+For a signed provider list, choose the model ID in the signed profile. The router can
+use an unregistered ID without writing a permanent model row. For custom models specify
+both `costPerInputToken` and `costPerOutputToken` in USD per million tokens (legacy
+field names). Omitted prices require known catalog pricing for remote agent calls.
+The router budgets for the highest matching rates and records the serving provider's
+rate against reported usage. A zero is an operator estimate, not proof of free access.
+New reasoning, fast and cheap IDs require normal, low-compute and critical respectively
+or a higher tier. Blocked tasks stay blocked.
 
 ### Available models
 

@@ -5,7 +5,7 @@
  * routing matrix, message transformation, schema migration.
  */
 
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import Database from "better-sqlite3";
 import type BetterSqlite3 from "better-sqlite3";
 import { MIGRATION_V6 } from "../state/schema.js";
@@ -23,6 +23,7 @@ import {
   modelRegistrySetEnabled,
 } from "../state/database.js";
 import { ModelRegistry } from "../inference/registry.js";
+import { ProviderRegistry, type ProviderConfig } from "../inference/provider-registry.js";
 import { InferenceRouter } from "../inference/router.js";
 import { InferenceBudgetTracker } from "../inference/budget.js";
 import {
@@ -221,6 +222,60 @@ describe("InferenceRouter", () => {
     registry.initialize();
     budget = new InferenceBudgetTracker(db, DEFAULT_MODEL_STRATEGY_CONFIG);
     router = new InferenceRouter(db, registry, budget);
+  });
+
+  describe("explicit signed list", () => {
+    beforeEach(() => { vi.stubEnv("ROUTER_FIXTURE_KEY", "test-only"); });
+    afterEach(() => { vi.unstubAllEnvs(); });
+    function replica(id: string, price: number): ProviderConfig {
+      return { id, name: id, baseUrl: "https://fixture.invalid/v1", apiKeyEnvVar: "ROUTER_FIXTURE_KEY", enabled: true,
+        priority: 1, maxTokensPerMinute: 50000, maxRequestsPerMinute: 10,
+        models: [{ id: "chosen", tier: "reasoning", costPerInputToken: price, costPerOutputToken: price,
+          maxOutputTokens: 1000, contextWindow: 10000, supportsTools: true, supportsVision: false, supportsStreaming: false }] };
+    }
+    function listed(entries: ProviderConfig[], limit = 0) {
+      return new InferenceRouter(db, registry, new InferenceBudgetTracker(db, {
+        ...DEFAULT_MODEL_STRATEGY_CONFIG, inferenceModel: "chosen", criticalModel: "chosen",
+        lowComputeModel: "chosen", perCallCeilingCents: limit,
+      }), new ProviderRegistry(entries));
+    }
+    const request = { sessionId: "listed", taskType: "agent_turn" as const, tier: "normal" as const,
+      messages: [{ role: "user" as const, content: "ping" }] };
+
+    it("does not revive the catalog on an empty or unusable list", () => {
+      expect(listed([]).selectModel("normal", "agent_turn")).toBeNull();
+      const entry = replica("fixture", 0);
+      entry.models[0].pricingKnown = false;
+      expect(listed([entry]).selectModel("normal", "agent_turn")).toBeNull();
+      entry.models[0].pricingKnown = true;
+      entry.models[0].supportsTools = false;
+      expect(listed([entry]).selectModel("normal", "agent_turn", true)).toBeNull();
+    });
+
+    it("rejects out-of-tier and prohibited tasks even for zero-priced entries", () => {
+      const custom = listed([replica("fixture", 0)]);
+      expect(custom.selectModel("normal", "agent_turn")?.modelId).toBe("chosen");
+      expect(custom.selectModel("low_compute", "agent_turn")).toBeNull();
+      expect(custom.selectModel("critical", "summarization")).toBeNull();
+      expect(custom.selectModel("dead", "agent_turn")).toBeNull();
+    });
+
+    it("checks the highest replica price before a request", async () => {
+      const custom = listed([replica("first", 1), replica("second", 100)], 2);
+      const result = await custom.route(request, async () => { throw new Error("unexpected dispatch"); });
+      expect(result.finishReason).toBe("budget_exceeded");
+    });
+
+    it("prices just the serving replica without permanently adding custom models", async () => {
+      const custom = listed([replica("first", 100), replica("second", 10)]);
+      const result = await custom.route(request, async (_, options) => {
+        expect(options).toMatchObject({ model: "chosen", maxTokens: 1000 });
+        return { providerId: "second", usage: { promptTokens: 1000, completionTokens: 1000 } };
+      });
+      expect(result).toMatchObject({ provider: "second", model: "chosen", costCents: 2 });
+      expect(inferenceGetSessionCosts(db, "listed")).toMatchObject([{ provider: "second", costCents: 2 }]);
+      expect(registry.get("chosen")).toBeUndefined();
+    });
   });
 
   describe("selectModel", () => {

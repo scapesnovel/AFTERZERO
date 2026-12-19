@@ -22,7 +22,9 @@ export interface ModelConfig {
   tier: ModelTier;
   contextWindow: number;
   maxOutputTokens: number;
+  /** Legacy names: USD per million tokens for router price estimates. */
   costPerInputToken: number;
+  pricingKnown?: boolean;
   costPerOutputToken: number;
   supportsTools: boolean;
   supportsVision: boolean;
@@ -650,6 +652,7 @@ function normalizeModels(input: unknown, fallbackModels: ModelConfig[]): ModelCo
     if (style !== undefined && style !== "max_tokens" && style !== "max_completion_tokens") throw new Error();
     models.push({
       id, parameterStyle: style,
+      pricingKnown: !!fallback || (candidate.costPerInputToken !== undefined && candidate.costPerOutputToken !== undefined),
       tier,
       contextWindow: limit(candidate.contextWindow === undefined ? fallback?.contextWindow ?? 128000 : candidate.contextWindow, 1),
       maxOutputTokens: limit(candidate.maxOutputTokens === undefined ? fallback?.maxOutputTokens ?? 8192 : candidate.maxOutputTokens, 1),

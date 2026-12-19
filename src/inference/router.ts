@@ -19,11 +19,15 @@ import type {
   ChatMessage,
   ModelPreference,
 } from "../types.js";
+import type { ProviderRegistry } from "./provider-registry.js";
 import { ModelRegistry } from "./registry.js";
 import { InferenceBudgetTracker } from "./budget.js";
 import { DEFAULT_ROUTING_MATRIX, TASK_TIMEOUTS } from "./types.js";
 
 type Database = BetterSqlite3.Database;
+
+type Rate = Pick<ModelEntry, "costPer1kInput" | "costPer1kOutput">;
+type Selection = ModelEntry & { rates?: Map<string, Rate> };
 
 interface RouterReply {
   message?: { content?: string };
@@ -38,7 +42,8 @@ export class InferenceRouter {
   private registry: ModelRegistry;
   private budget: InferenceBudgetTracker;
 
-  constructor(db: Database, registry: ModelRegistry, budget: InferenceBudgetTracker) {
+  constructor(db: Database, registry: ModelRegistry, budget: InferenceBudgetTracker,
+    private readonly providers?: ProviderRegistry) {
     this.db = db;
     this.registry = registry;
     this.budget = budget;
@@ -55,7 +60,7 @@ export class InferenceRouter {
     const { messages, taskType, tier, sessionId, turnId, tools } = request;
 
     // 1. Select model from routing matrix
-    const model = this.selectModel(tier, taskType);
+    const model = this.selectModel(tier, taskType, !!tools?.length);
     if (!model) {
       return {
         content: "",
@@ -158,9 +163,10 @@ export class InferenceRouter {
     const provider = response.providerId ?? model.provider;
     const inputTokens = response.usage?.promptTokens || 0;
     const outputTokens = response.usage?.completionTokens || 0;
+    const price = model.rates?.get(provider) ?? model;
     const actualCostCents = Math.ceil(
-      (inputTokens / 1000) * model.costPer1kInput / 100 +
-      (outputTokens / 1000) * model.costPer1kOutput / 100,
+      (inputTokens / 1000) * price.costPer1kInput / 100 +
+      (outputTokens / 1000) * price.costPer1kOutput / 100,
     );
 
     // 8. Record cost
@@ -192,51 +198,59 @@ export class InferenceRouter {
     };
   }
 
-  /**
-   * Select the best model for a given tier and task type.
-   *
-   * Priority:
-   *   1. First routing-matrix candidate present in the registry
-   *   2. User-configured model(s) from ModelStrategyConfig
-   *      (free/Ollama models are allowed at any tier, including dead)
-   */
-  selectModel(tier: SurvivalTier, taskType: InferenceTaskType): ModelEntry | null {
-    const TIER_ORDER: Record<string, number> = {
-      dead: 0, critical: 1, low_compute: 2, normal: 3, high: 4,
-    };
-
-    const tierRank = TIER_ORDER[tier] ?? 0;
-
-    // 1. Try routing-matrix candidates
+  /** The task matrix gates selection even for zero-priced or unregistered entries. */
+  selectModel(tier: SurvivalTier, taskType: InferenceTaskType, needsTools = false): Selection | null {
     const preference = this.getPreference(tier, taskType);
-    if (preference && preference.candidates.length > 0) {
-      for (const candidateId of preference.candidates) {
-        const entry = this.registry.get(candidateId);
-        if (entry && entry.enabled) {
-          return entry;
+    if (!preference?.candidates.length) return null;
+    const strategy = this.budget.config;
+    const chosen = tier === "critical" ? strategy.criticalModel : tier === "low_compute"
+      ? strategy.lowComputeModel : strategy.inferenceModel;
+    const list = this.providers?.hasProviderList ? this.providers.getProviders().filter(p => p.enabled) : undefined;
+    const ids = list ? [chosen, ...preference.candidates] : [...preference.candidates, chosen];
+    if (strategy.enableModelFallback) ids.push(strategy.inferenceModel, strategy.lowComputeModel, strategy.criticalModel);
+    const ranks = { dead: 0, critical: 1, low_compute: 2, normal: 3, high: 4 };
+    for (const id of new Set(strategy.enableModelFallback ? ids : ids.slice(0, 1))) {
+      if (!id) continue;
+      const row = this.registry.get(id);
+      if (row && (!row.enabled || (needsTools && !row.supportsTools))) continue;
+      const matrix = preference.candidates.includes(id);
+      if (row && !matrix && ranks[tier] < ranks[row.tierMinimum]) continue;
+      if (!list) {
+        if (row) return row;
+        continue;
+      }
+
+      // Named resolution picks the first occurrence per provider. Check the maximum
+      // rates across those replicas before dispatch; price the actual one afterwards.
+      const matches = list.flatMap(p => {
+        const model = p.models.find(m => m.id === id);
+        return model && (!needsTools || model.supportsTools) ? [{ provider: p.id, model }] : [];
+      });
+      if (!matches.length) continue;
+      const minimum = { reasoning: "normal", fast: "low_compute", cheap: "critical" } as const;
+      if (!matrix && matches.some(m => ranks[minimum[m.model.tier]] > ranks[tier])) continue;
+      const rates = new Map<string, Rate>();
+      for (const { provider, model } of matches) {
+        // A missing price is not a free service. Only fall back to known catalog rates.
+        if (model.pricingKnown === false && provider !== "local" && provider !== "ollama") {
+          if (!row || (!row.costPer1kInput && !row.costPer1kOutput)) break;
+          rates.set(provider, row);
+        } else {
+          rates.set(provider, { costPer1kInput: model.costPerInputToken * 10, costPer1kOutput: model.costPerOutputToken * 10 });
         }
       }
+      if (rates.size !== matches.length) continue;
+      const first = matches[0].model;
+      return {
+        modelId: id, displayName: row?.displayName ?? id, provider: row?.provider ?? "other", enabled: true,
+        tierMinimum: row?.tierMinimum ?? minimum[first.tier], rates,
+        costPer1kInput: Math.max(...Array.from(rates.values(), r => r.costPer1kInput)),
+        costPer1kOutput: Math.max(...Array.from(rates.values(), r => r.costPer1kOutput)),
+        maxTokens: Math.min(row?.maxTokens ?? Infinity, Math.max(...matches.map(m => m.model.maxOutputTokens))),
+        contextWindow: first.contextWindow, supportsTools: first.supportsTools, supportsVision: first.supportsVision,
+        parameterStyle: first.parameterStyle ?? "max_tokens", lastSeen: null, createdAt: "", updatedAt: "",
+      };
     }
-
-    // 2. Fall back to user-configured models.
-    //    This handles local/Ollama setups where routing-matrix models are absent.
-    const strategy = this.budget.config;
-    const fallbackIds: (string | undefined)[] =
-      tier === "critical" || tier === "dead"
-        ? [strategy.criticalModel, strategy.inferenceModel, strategy.lowComputeModel]
-        : [strategy.inferenceModel, strategy.lowComputeModel, strategy.criticalModel];
-
-    for (const modelId of fallbackIds) {
-      if (!modelId) continue;
-      const entry = this.registry.get(modelId);
-      if (!entry || !entry.enabled) continue;
-      const isFree = entry.costPer1kInput === 0 && entry.costPer1kOutput === 0;
-      const tierOk = tierRank >= (TIER_ORDER[entry.tierMinimum] ?? 0);
-      if (isFree || tierOk) {
-        return entry;
-      }
-    }
-
     return null;
   }
 

@@ -1,7 +1,8 @@
 import OpenAI from "openai";
 import { ProviderQuota } from "./quota.js";
 import { runtimeEnv } from "../runtime-env.js";
-import type { ChatMessage } from "../types.js";
+import type { ChatMessage, InferenceToolDefinition } from "../types.js";
+import { anthropicRequest, anthropicResponse } from "./anthropic.js";
 import {
   ProviderRegistry,
   type ModelTier,
@@ -214,10 +215,15 @@ export class UnifiedInferenceClient {
     if ((params.tools?.length && !model.supportsTools) || (params.stream && !model.supportsStreaming)) {
       throw new Unavailable(0);
     }
-    const bounded = { ...params, maxTokens };
+    if (resolved.native && (params.stream || params.responseFormat?.type === "json_object" ||
+        (params.toolChoice !== undefined && params.toolChoice !== "auto"))) throw new Unavailable(0);
+    const payload = resolved.native
+      ? anthropicRequest({ model: model.id, tokenLimit: maxTokens, messages: params.messages,
+          temperature: params.temperature, tools: params.tools as InferenceToolDefinition[] | undefined })
+      : { ...this.buildChatCompletionRequest(model.id, { ...params, maxTokens }), stream: !!params.stream };
     // Estimate from the serialized request (including tools), not just message text.
     // This is a local guardrail; providers may tokenize and charge differently.
-    const estimate = maxTokens + Buffer.byteLength(JSON.stringify(this.buildChatCompletionRequest(model.id, bounded)));
+    const estimate = maxTokens + Buffer.byteLength(JSON.stringify(payload));
     let retries = 0;
     while (true) {
       checkAbort(params.signal);
@@ -225,13 +231,7 @@ export class UnifiedInferenceClient {
       if (!settle) throw new Unavailable(Math.max(0, retries - 1));
       let result: UnifiedInferenceResult;
       try {
-        result = await this.executeSingleRequest(
-          resolved.client,
-          resolved.provider.id,
-          resolved.model,
-          requestedTier,
-          bounded,
-        );
+        result = await this.executeSingleRequest(resolved, payload, requestedTier, params.signal);
       } catch (error) {
         checkAbort(params.signal);
         const failure = classifyFailure(error);
@@ -272,20 +272,30 @@ export class UnifiedInferenceClient {
   }
 
   private async executeSingleRequest(
-    client: OpenAI,
-    providerId: string,
-    model: ModelConfig,
+    resolved: ResolvedModel,
+    payload: Record<string, unknown>,
     requestedTier: ModelTier,
-    params: SharedChatParams,
+    signal?: AbortSignal,
   ): Promise<UnifiedInferenceResult> {
     const startedAt = Date.now();
-    const payload = this.buildChatCompletionRequest(model.id, params);
-    if (params.stream) {
+    const { model, provider: { id: providerId } } = resolved;
+    if (resolved.native) {
+      const reply = anthropicResponse(await resolved.native(payload, signal), model.id);
+      return this.buildUnifiedResult({
+        providerId, model, requestedTier, latencyMs: Date.now() - startedAt,
+        content: reply.message.content, toolCalls: reply.toolCalls, responseId: reply.id,
+        finishReason: reply.finishReason,
+        usage: { inputTokens: reply.usage.promptTokens, outputTokens: reply.usage.completionTokens,
+          totalTokens: reply.usage.totalTokens },
+      });
+    }
+    const { client } = resolved;
+    if (payload.stream) {
       const stream = await client.chat.completions.create({
         ...payload,
         stream: true,
-      } as OpenAI.Chat.Completions.ChatCompletionCreateParamsStreaming, { signal: params.signal });
-      const streamed = await this.consumeStreamResponse(stream as any);
+      } as OpenAI.Chat.Completions.ChatCompletionCreateParamsStreaming, { signal });
+      const streamed = await this.consumeStreamResponse(stream);
       return this.buildUnifiedResult({
         providerId,
         model,
@@ -300,7 +310,7 @@ export class UnifiedInferenceClient {
     const completion = await client.chat.completions.create({
       ...payload,
       stream: false,
-    } as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming, { signal: params.signal });
+    } as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming, { signal });
 
     const choice = completion.choices?.[0];
     if (!choice?.message) {
@@ -575,7 +585,7 @@ function normalizeToolCalls(toolCalls: unknown): unknown[] | undefined {
 }
 
 function checkAbort(signal?: AbortSignal): void {
-  if (signal?.aborted) throw new Error("Inference request aborted");
+  if (signal?.aborted) throw new DOMException("Inference request aborted", "AbortError");
 }
 
 function sleep(ms: number): Promise<void> {

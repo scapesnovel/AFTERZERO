@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import OpenAI from "openai";
+import { ANTHROPIC_URL, sendMessages } from "./anthropic.js";
 import type { QuotaLimits } from "./quota.js";
 import { runtimeEnv } from "../runtime-env.js";
 
@@ -27,11 +28,13 @@ export interface ModelConfig {
   supportsStreaming: boolean;
 }
 
-export interface ResolvedModel {
+export type ResolvedModel = {
   provider: ProviderConfig;
   model: ModelConfig;
-  client: OpenAI;
-}
+} & (
+  | { client: OpenAI; native?: never }
+  | { client?: never; native: (payload: Record<string, unknown>, signal?: AbortSignal) => Promise<unknown> }
+);
 
 interface TierDefault {
   preferredProvider: string;
@@ -450,6 +453,11 @@ export class ProviderRegistry {
   private buildResolvedModel(provider: ProviderConfig, model: ModelConfig): ResolvedModel {
     const apiKey = this.resolveApiKey(provider);
     if (!apiKey) throw new Error("Inference provider is not configured");
+    if (provider.id === "anthropic") {
+      if (provider.baseUrl !== ANTHROPIC_URL) throw new Error("Invalid native endpoint");
+      return { provider: deepCloneProvider(provider), model: { ...model },
+        native: (payload, signal) => sendMessages(apiKey, payload, signal) };
+    }
     const client = new OpenAI({
       apiKey,
       baseURL: provider.baseUrl,
@@ -537,6 +545,11 @@ function limit(value: unknown, minimum = 0): number {
 function normalizeProviders(input: unknown): ProviderConfig[] {
   if (!Array.isArray(input)) throw new Error();
   const defaults = new Map(DEFAULT_PROVIDERS.map(p => [p.id, p]));
+  // Available only by explicit selection; never add native calls to the default tier list.
+  defaults.set("anthropic", {
+    id: "anthropic", name: "Anthropic", baseUrl: ANTHROPIC_URL, apiKeyEnvVar: "ANTHROPIC_API_KEY",
+    enabled: false, priority: 100, models: [], maxRequestsPerMinute: 0, maxTokensPerMinute: 0,
+  });
   const providers: ProviderConfig[] = [];
   for (const item of input) {
     if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error();

@@ -432,7 +432,10 @@ serialized request as an input token estimate plus the capped output allowance. 
 a database the counters are in memory for that client. Signed startup wiring follows.
 `chatModel` matches an exact ID across eligible providers in priority order. It uses the
 same retry, quota and circuit state as `chat` and `chatDirect`; `chatDirect` also pins
-the provider. An aborted attempt cannot initiate a fallback.
+the provider. An aborted attempt cannot initiate a fallback. An explicit `anthropic`
+entry uses the fixed Messages endpoint, with no SDK or internal retries. Its native
+payload, including tools, is metered before dispatch. Streaming, JSON mode and forced
+tool choices are not available on that adapter. No native models are enabled by default.
 
 Local mode uses only the [pinned chat transport](#conway-client), or waits with no model.
 There are **two signed paths**. Configuring one does not guarantee the other uses the same

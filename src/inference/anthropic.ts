@@ -1,5 +1,28 @@
-/** Native Messages protocol. Pure conversion only: no credentials, retries or routing. */
+/** Native Messages protocol: one pinned transport and pure request/response conversions. */
 import type { ChatMessage, InferenceResponse, InferenceToolCall, InferenceToolDefinition } from "../types.js";
+
+export const ANTHROPIC_URL = "https://api.anthropic.com/v1";
+
+/** A single wire attempt. Retry policy and accounting belong to the unified client. */
+export async function sendMessages(key: string, payload: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
+  const timeout = AbortSignal.timeout(60_000);
+  const response = await fetch(`${ANTHROPIC_URL}/messages`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    redirect: "error",
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    // Retain structured quota evidence only. Never forward the server's message.
+    const failure = new Error("Native inference request failed");
+    const data = response.status === 402 ? await response.json().catch(() => null) : null;
+    if (!response.bodyUsed) await response.body?.cancel().catch(() => {});
+    throw Object.assign(failure, { status: response.status, headers: response.headers,
+      code: data?.error?.code ?? data?.error?.type });
+  }
+  return response.json();
+}
 
 export function anthropicRequest(params: {
   model: string;

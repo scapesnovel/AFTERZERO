@@ -1,0 +1,127 @@
+/** Cash-basis USD books. These functions record operator observations, never payments. */
+import type Database from "better-sqlite3";
+
+export const INCOME_CATEGORIES = ["sales", "services", "other"] as const;
+export const EXPENSE_CATEGORIES = ["operations", "infrastructure", "inference", "other"] as const;
+const ACCOUNTS = [
+  "cash", "capital",
+  ...INCOME_CATEGORIES.map((name) => `income:${name}`),
+  ...EXPENSE_CATEGORIES.map((name) => `expense:${name}`),
+];
+
+interface Amount {
+  entityId: string;
+  reference: string;
+  amountCents: number;
+}
+
+export type JournalEntry = Amount & (
+  | { kind: "income"; category: typeof INCOME_CATEGORIES[number] }
+  | { kind: "expense"; category: typeof EXPENSE_CATEGORIES[number] }
+  | { kind: "capital" }
+);
+
+export interface Receipt {
+  entityId: string;
+  reference: string;
+  created: boolean;
+  recordedAtMs: number;
+}
+
+export function checkedCents(value: number): number {
+  if (!Number.isSafeInteger(value)) throw new RangeError("Expected a safe whole number of USD cents.");
+  return value;
+}
+
+function checkId(id: string) {
+  if (typeof id !== "string" || !/^[a-z][a-z0-9_-]{0,39}$/.test(id)) throw new Error("Invalid entity ID.");
+}
+
+function checkReference(ref: string) {
+  if (typeof ref !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(ref)) {
+    throw new Error("Invalid ledger reference.");
+  }
+}
+
+function checkAmount(input: Amount) {
+  checkReference(input.reference);
+  if (checkedCents(input.amountCents) <= 0) throw new RangeError("Amount must be positive.");
+}
+
+/** Verify the complete chart, including unused accounts. Never silently recreate missing state. */
+export function requireEntity(db: Database.Database, entityId: string): void {
+  checkId(entityId);
+  const rows = db.prepare<[string], { code: string }>(`
+    SELECT a.code FROM ledger_entities e LEFT JOIN ledger_accounts a ON a.entity_id = e.id
+    WHERE e.id = ?
+  `).all(entityId);
+  if (!rows.length) throw new Error("Unknown ledger entity.");
+  const found = new Set(rows.map((row) => row.code));
+  if (rows.length !== ACCOUNTS.length || !ACCOUNTS.every((code) => found.has(code))) {
+    throw new Error("Incomplete ledger chart. Inspect the database.");
+  }
+}
+
+/** A logical business under the parent, not a legal entity or an external account. */
+export function createBusiness(db: Database.Database, entityId: string) {
+  checkId(entityId);
+  if (entityId === "parent") throw new Error("The parent is not a business.");
+  return db.transaction(() => {
+    requireEntity(db, "parent");
+    const existing = db.prepare("SELECT 1 FROM ledger_entities WHERE id = ?").get(entityId);
+    if (!existing) {
+      db.prepare("INSERT INTO ledger_entities (id, parent_id) VALUES (?, 'parent')").run(entityId);
+    }
+    requireEntity(db, entityId);
+    return { entityId, created: !existing };
+  }).immediate();
+}
+
+function accounts(entry: JournalEntry): [string, string] {
+  switch (entry.kind) {
+    case "capital":
+      if (!("category" in entry)) return ["cash", "capital"];
+      break;
+    case "income":
+      if (INCOME_CATEGORIES.includes(entry.category)) return ["cash", `income:${entry.category}`];
+      break;
+    case "expense":
+      if (EXPENSE_CATEGORIES.includes(entry.category)) return [`expense:${entry.category}`, "cash"];
+      break;
+  }
+  throw new Error("Invalid entry kind or category.");
+}
+
+function checkTotals(db: Database.Database, entityId: string) {
+  const { gross } = db.prepare<[string], { gross: number }>(`
+    SELECT coalesce(sum(amount_cents), 0) AS gross FROM ledger_entries WHERE entity_id = ?
+  `).get(entityId)!;
+  checkedCents(gross);
+}
+
+/** Serialize retries and totals with the insert. The reference identifies a fact, not a request. */
+export function postEntry(db: Database.Database, entry: JournalEntry): Receipt {
+  checkAmount(entry);
+  const [debit, credit] = accounts(entry);
+  const { entityId, reference, amountCents } = entry;
+  return db.transaction(() => {
+    requireEntity(db, entityId);
+    const old = db.prepare<[string, string], {
+      debit: string; credit: string; amount_cents: number; recorded_at_ms: number;
+    }>(`SELECT debit, credit, amount_cents, recorded_at_ms FROM ledger_entries
+        WHERE entity_id = ? AND reference = ?`).get(entityId, reference);
+    if (old) {
+      if (old.debit !== debit || old.credit !== credit || old.amount_cents !== amountCents) {
+        throw new Error("Journal reference conflicts with a different entry.");
+      }
+      return { entityId, reference, created: false, recordedAtMs: old.recorded_at_ms };
+    }
+    const recordedAtMs = Date.now();
+    const result = db.prepare(`INSERT INTO ledger_entries
+      (entity_id, reference, debit, credit, amount_cents, recorded_at_ms) VALUES (?, ?, ?, ?, ?, ?)`)
+      .run(entityId, reference, debit, credit, amountCents, recordedAtMs);
+    if (result.changes !== 1) throw new Error("Journal entry was not stored.");
+    checkTotals(db, entityId);
+    return { entityId, reference, created: true, recordedAtMs };
+  }).immediate();
+}

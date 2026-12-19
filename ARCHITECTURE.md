@@ -8,8 +8,8 @@ and `automaton.json` are intentionally retained.
 
 **Current boundary:** a fresh `--run` starts locally with no accounts or funds. It maintains
 a heartbeat, and can use notes with a saved loopback model. Only a signed Conway profile
-can start the inherited agent loop, including automatic spending. A business
-ledger, runway-based tiers, unified inference, full backend gating, a human approval queue
+can start the inherited agent loop, including automatic spending. The business journal is
+separate. Runway-based tiers, unified inference, full backend gating, a human approval queue
 and full-state snapshots are roadmap items, not guarantees of this build.
 
 ## Table of Contents
@@ -176,6 +176,9 @@ src/
     types.ts               Routing matrix + task timeouts
     inference-client.ts    UnifiedInferenceClient used by orchestration
     provider-registry.ts   Orchestration providers and fallback settings
+
+  ledger/                  Offline, per-entity USD books
+    ledger.ts              Entities and cash-basis journal
 
   ollama/discover.ts       Local model discovery
   orchestration/           Goals, planner, task graph and worker coordination
@@ -531,7 +534,18 @@ by that factor. The scheduler checks enabled state, tier minimum, leases and due
 
 ## Financial System
 
-Only the signed path uses this system. Conway credit amounts are cents. Wallet USDC is a separate on-chain asset. Credit tier uses
+### Business journal
+
+[Ledger v1](src/ledger/ledger.ts) uses the configured SQLite database, not provider balances.
+`createBusiness` adds a book under `parent`. `postEntry` inserts one balanced pair: cash
+against revenue or capital, or an expense against cash. There is no automatic import.
+Negative book cash is a discrepancy to investigate, not permission to borrow. References
+are case-sensitive, unique per book and stable on exact retries. The API takes a write
+lock before lookup and rolls back if gross postings on either side exceed safe integer cents.
+
+### Signed credit tiers
+
+Only the signed path uses these tiers. Conway credit amounts are cents. Wallet USDC is a separate on-chain asset. Credit tier uses
 [the thresholds](src/conway/credits.ts), not USDC or projected revenue.
 
 | Tier | Known credit cents |

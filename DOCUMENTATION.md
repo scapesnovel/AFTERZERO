@@ -52,7 +52,8 @@ An *automaton* is one agent. AFTERZERO stores state in SQLite and starts in one 
 
 The sections on credit tiers, automatic payments, the full agent loop, scheduled jobs,
 skills, self-modification, replication and external tools describe **signed mode only**.
-A business ledger, runway-based survival and human approval queues are still
+There is a separate [business journal](ARCHITECTURE.md#business-journal).
+Runway-based survival and human approval queues are still
 [planned work](docs/PHASE1_AUDIT.md#6-phase-1-work-plan-in-order). The inherited
 [child installer](#replication) does not install AFTERZERO.
 
@@ -678,7 +679,7 @@ These are defaults in `src/types.ts`, not spending authorization. Rules apply to
 calls. For example, `transfer_credits` has a half-balance check in addition to policy checks.
 A transfer over the confirmation threshold can be quarantined: the executor returns an error,
 not an approval link. The creator CLI and automatic top-ups are separate paths. The planned
-human approval queue and double-entry ledger do not exist yet.
+human approval queue does not exist yet. These settings do not enforce business journal balances.
 
 | Limit | Default | Description |
 |---|---|---|

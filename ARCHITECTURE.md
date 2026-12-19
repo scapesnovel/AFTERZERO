@@ -149,7 +149,7 @@ src/
 
   conway/                  Conway API integration
     client.ts              ConwayClient (sandbox ops, credits, domains)
-    inference.ts           InferenceClient (chat completions)
+    inference.ts           Signed agent interface to UnifiedInferenceClient
     http-client.ts         Resilient HTTP (retry, backoff, circuit breaker)
     credits.ts             Survival tier calculation
     topup.ts               x402 credit topup from USDC
@@ -451,8 +451,9 @@ model, account, endpoint or budget.
 
 - **Agent turns.** `src/agent/loop.ts` initializes `ModelRegistry` and, when configured,
   discovers Ollama models. `InferenceRouter` uses the task, tier and registered models, then
-  checks estimated cost and budgets. `src/conway/inference.ts` uses provider metadata and
-  model-name fallbacks to select Conway, direct OpenAI, direct Anthropic or Ollama.
+  checks estimated cost and budgets. `src/conway/inference.ts` now adapts the existing
+  agent interface to `chatModel`, preserving low-compute mode, tool IDs and token limits.
+  The profile selects Conway, direct OpenAI, direct Anthropic or Ollama.
   `src/inference/anthropic.ts` handles native system, tool and usage conversion. Recorded
   costs feed `inference_costs`. A tier or budget can leave a request without a usable model.
 - **Planning and workers.** When the `goals` table is available, the loop tries to create

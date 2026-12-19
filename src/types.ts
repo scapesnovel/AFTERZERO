@@ -378,6 +378,8 @@ export interface InferenceToolCall {
 }
 
 export interface InferenceResponse {
+  /** Actual inference provider, not a model catalog hint. */
+  providerId?: string;
   id: string;
   model: string;
   message: ChatMessage;
@@ -387,6 +389,7 @@ export interface InferenceResponse {
 }
 
 export interface InferenceOptions {
+  signal?: AbortSignal;
   model?: string;
   maxTokens?: number;
   temperature?: number;

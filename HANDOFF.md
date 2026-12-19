@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 19.12.2026 11:35 UTC, session 13 |
+| Last updated | 19.12.2026 12:39 UTC, session 14 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1: Steps 0 through 4 closed. Step 5 not started. |
-| Where to continue | Step 5: plan the survival model in §5 before coding. See §9. P2, P4, P5 and D8 remain open. |
+| Current phase / step | Phase 1: Steps 0 through 4 closed. Step 5 in progress. |
+| Where to continue | Step 5: implement and test S5b, the operating decision in §5. See §9. P2, P4, P5 and D8 remain open. |
 
 ---
 
@@ -148,14 +148,14 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 | 2 | Conway-optional bootstrap (`backend: local \| conway`) | Closed in S2f. Fresh `--run` starts locally with no accounts or funds. Optional notes via a saved loopback model. Signed operations require explicit opt-ins. |
 | 3 | Fix the dead-state sentinel bug (§7, K1) | Closed in C6b. B1 to B4 cover K1, K5 and K7. Unreadable credit amounts no longer become live zero. Valid readings and the existing cache policy are unchanged. |
 | 4 | Ledger v1 (double-entry, entities, runway) | Closed in S4g. Offline operator books, reconciliation and runway verified. |
-| 5 | Survival model based on runway and free quota | Not started |
+| 5 | Survival model based on runway and free quota | In progress. S5a complete; see the Step 5 plan below. |
 | 6 | Unify inference on provider-registry; quota tracking and failover | Not started (needs D5) |
 | 7 | Human approval gates | Not started |
 | 8 | Tool gating by enabled backends | Not started |
 | 9 | Snapshot/restore for temporary environments | Not started |
 | 10 | Docs and tests update | Ongoing |
 
-### Work plan (sessions 2 to 13)
+### Work plan (sessions 2 to 14)
 
 Each row is one small change, or a few commits where noted. Every commit is pushed as soon as it
 is made, and it updates the Status column of its row. Status values: `todo`, `in progress`, `done`.
@@ -1277,6 +1277,76 @@ exercise. These are fixtures, not actual earnings. The operator records facts; a
 verification, money movement, survival integration and approvals are not part of Ledger v1.
 Step 4 closed. Step 5 has not started.
 
+### Step 5 plan (session 14, 19.12.2026)
+
+Start at `4a708ea`. All 281 files and modes matched GitHub, all 77 direct subjects
+matched §10 in order, and each commit included this file. The acceptance condition in
+`docs/PHASE1_AUDIT.md` §6 is useful operation at $0 without distress loops. See also
+`docs/VISION.md` §§3.2, 3.3, 4.3 and 11. The existing local loop is the account-free
+path. Its only candidate for work without a provider charge is an explicitly selected
+loopback model. Neither a saved name, a key, a token price nor a credit balance proves
+available free quota. No other free quota source exists yet.
+
+| ID | Change and checks, in push order | Status |
+|---|---|---|
+| S5a | Audit the signals, signed fallback and operator boundary. Verify baseline and push this plan before implementation. | done: clean checkout and 147 focused tests. |
+| S5b | Pure operating tiers in `src/survival/` with table tests for capacity, service failure, shortfall, runway boundaries and missing evidence. | todo |
+| S5c | Read the parent report internally and persist only a bounded, local-ID-scoped last observation. Test real ledger changes, book isolation, untrusted records and reopen. | todo |
+| S5d.1 | Distinguish HTTP 429 and safe Retry-After timing on the pinned local transport. Keep a single request and cover it on loopback. | todo |
+| S5d.2 | Activate the decision in the local cycle and driver. Test heartbeat readiness, waiting, success, recovery, pacing, rollback and cancellation. Update operating guides. | todo |
+| S5e | Show the last observation in both local status commands, never as a live probe. Test legacy, signed, uninitialized and local views. | todo |
+| S5f.1 | Give the signed balance cache a shared five-minute freshness limit. Switch the planner first. Test timestamps, bad data, precedence and the existing planner callers. | todo |
+| S5f.2 | Use the same limit on signed loop fallback. No inline purchase from a cached reading or stale wallet value. Label cached context and test against signed doubles. | todo |
+| S5g | Verify the committed tree, clean full script, both CLIs, repeated $0 cycles, service recovery, history and actual hosted logs. Close only on evidence. | todo |
+
+**Operating contract before code**
+
+- Separate the operating decision from process state and from the signed, credit-only
+  routing matrix. The new decision never chooses a paid model, changes tools, moves money,
+  sends distress or sets `dead`. Local mode ignores credit caches, credit variables,
+  wallet data, old signed schedules and business balances. No switch to Conway on failure.
+- An enabled, successful current or recent local heartbeat and working state are essential.
+  No model means wait and tick without a turn. A configured, untested model permits the
+  existing single bounded request, not a claim of availability. A committed local reply is
+  evidence for that cycle only. A rate limit or failed cycle pauses model work for retry;
+  do not log a response body, fabricate work, follow redirects or infer a permanent quota.
+  Keep the interruptible one-minute tick. Respect longer valid Retry-After on rate limits
+  across ticks and restart, without polling the provider during the cooldown.
+- With working local capacity, use the reconciled `parent` snapshot only. No available
+  cents and no uncovered shortfall means `bootstrap`, including on an empty ledger or
+  fully earmarked cash. A shortfall, fewer than seven complete runway days, a positive
+  balance with no usable estimate or an unreadable book means `conserve`. Seven or more
+  estimated days means `normal`. Seven days is a first scheduling policy, not a forecast
+  or spending authority. Use Step 4's exact calculation. Conserve leaves a two-minute gap
+  after a turn instead of one; continue checking liveness during the gap. Report distinct
+  reasons, not invented amounts. The server is operator-controlled; a loopback response
+  cannot prove that the server itself has no costs.
+- Keep the observation separate from `local_state`. Store only a closed reason/tier,
+  observation time and any retry timing needed for pacing. Do not put the ledger, amounts,
+  references or tier into model context. No additional catalog, provider discovery,
+  credential, paid service, quota accounting or cross-provider failover (Step 6, needs D5).
+  Limit meaningful state changes to completed work; cancellation must not invent success.
+- Signed boundary (§7, K1): the loop and planner currently accept unbounded cached values.
+  Use the SQLite write time in UTC; missing, unreadable, future or expired data is not a
+  reading. Do not renew age on a fallback or treat cached debt as a live death decision.
+  Preserve a fresh usable fallback for routing, distinguish it from live data and require
+  fresh reads for inline top-up. Do not add a planner network call. Keep signed service
+  limits, live thresholds and opt-ins; neither the operator ledger nor local observations
+  can fund a signed request. This is not the Step 7 approvals implementation.
+
+**Verification.** Each code push: strict source and separate affected test compilation,
+both builds, focused Vitest, current docs and handoff. Use fresh homes, frozen dependencies,
+loopback RPC/model fixtures and mocks. Inspect both test summaries on both CI Node versions;
+D8/P1 still applies. Finish the step with unfiltered `bash scripts/colab/test.sh`, all
+stage exits and JSON matched to discovery, compiled smoke tests and GitHub comparison.
+No live account, chain, model, financial action, CI file, schema, lockfile, constitutional
+or other proposal change. Record any plan revision here and push before acting on it.
+
+Workbench: initial Node extraction could not restore archive ownership. A clean setup with
+`TAR_OPTIONS=--no-same-owner` and `npm_config_shell_emulator=true` passed the frozen
+`scripts/colab/setup.sh` (Node 22.24.0, pnpm 10.28.1, SQLite 3.49.2). Reuse only the
+matching frozen install in disposable copies. External Node sockets blocked during checks.
+
 ### Test status
 
 | Run | Commit | Typecheck | Build | Tests | Notes |
@@ -1355,6 +1425,7 @@ Step 4 closed. Step 5 has not started.
 | S4f, 19.12.2026 | `b5ff113` plus CLI | pass | pass | **576/576** in 30 files | Seven ledger test files separately strict-checked, no RPC or blocked requests. |
 | GitHub Actions CI, run [`50482216022`](https://github.com/scapesnovel/AFTERZERO/actions/runs/50482216022), 19.12.2026 | `27297a3` (S4f) | pass | not run by CI | **2283/2283** in 97 files on Node 20 and 22 | All four complete summaries, no timeout. Test steps 29/28 s on 20, 39/36 s on 22. |
 | S4g, 19.12.2026 | clean `27297a3` | pass | pass | **2283/2283** in all 97 files | Vitest 95.46 s, script 112.41 s. 124 new tests and 21 additional compiled invocations. See S4g for workbench cache note. |
+| S5a baseline, 19.12.2026 | `4a708ea` | pass | pass | **147/147** in 9 files | Local driver and cycle, ledger reports and runway, survival, heartbeat balance, signed loop and planner context. RPC fixture: 92 reads and three unsupported block requests. |
 
 ---
 
@@ -1902,7 +1973,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. Step 5: review survival, free-quota signals and ledger boundaries, then write and push the §5 plan before code.
+1. Step 5: implement and test S5b, the operating decision in §5.
    Refresh `main` and compare §10 when resuming. Record any change of plan here first.
 2. Follow the agreed version of the plan, with the checks and commit rules in §1. Do not
    activate paid or external services on the user's behalf.
@@ -2013,6 +2084,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 19.12.2026 | S4e | `feat(ledger): add policy-checked bookkeeping tools for the operator` | Verified S4d CI. Strict checks, both builds, 299/299 focused including offline rerun. |
 | 19.12.2026 | S4f | `feat(cli): expose offline ledger commands on initialized local profiles` | Verified S4e CI, strict checks, both builds, 576/576 focused. |
 | 19.12.2026 | S4g | `docs(handoff): close Step 4 after offline ledger verification [skip ci]` | Docs only. Clean `27297a3`: 281 files, 76 handoff subjects, strict checks, both builds, 2283/2283 local and four hosted summaries, 21 compiled checks. |
+| 19.12.2026 | S5a | `docs(handoff): plan zero-capital operation and survival checks [skip ci]` | Docs only. Checked GitHub, history, runtime and ledger signals, signed cache, both builds, typecheck and 147/147 baseline. |
 
 ### Session 1 delta log (historical)
 
@@ -2046,3 +2118,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 11 | 18.12.2026 | Resumed at `131d32d`. Checked GitHub and §10, prepared the isolated workbench, ran the 31-test baseline and recorded S2b-1 and S2b-2 before code. S2b-1: added typed profile selection, exclusive local configuration and status projection; 176/176 focused tests passed. S2b-2: verified S2b-1 CI. Added local identity persistence with 13 tests, 1998/1998 full. Read both S2b-2 CI logs. Wrote S2c-1 and S2c-2 plan before implementation. S2c-1: separated backend capabilities, guarded the signed client and checked stored identities; 270/270 focused tests passed. Verified S2c-1 CI. S2c-2: loopback-only model transport and 35 new tests, 2050/2050 full. Verified S2c-2 CI. Planned S2d before code and recorded P9. S2d-1: added the state-only heartbeat, 122/122 focused tests passed. S2d-2: checked S2d-1 CI, added policy-checked notes and verified 535/535 affected tests. S2d-3: verified S2d-2 CI. Added the local cycle; 9/9 focused and 2081/2081 full. Verified S2d-3 job logs and specified the two CLI changes and S2f checks. S2e-1: gated creator writes, separated status and logs, verified 362/362 tests and compiled refusal cases. |
 | 12 | 19.12.2026 | Resumed at `1c1bb8e`, verified GitHub, history, S2e-1 job logs and clean baseline. Sequenced S2e-2 and S2f before changing code. S2e-2a: added the isolated local process driver (172/172 focused). Verified S2e-2a CI. S2e-2b: command grammar and profile selection, 264/264 focused. Verified S2e-2b CI and recorded the mixed-history case before activation. S2e-2c.1: scoped recent turns and signed history (259/259 focused). Verified S2e-2c.1 CI. S2e-2c.2: switched all three flags together, guarded signed setup and updated the guides. 2159/2159 locally. S2f: verified the committed code, all four CI summaries and 97 compiled command checks across ten disposable homes. Step 2 closed. Step 4 is next, not started. |
 | 13 | 19.12.2026 | Refreshed `main` at `34e3524`, read the handoff and checked §10. S4a: recorded the Ledger v1 contract, operator boundary and checks before implementation. S4b: added v12 and checked fresh/upgrade/reopen, rollback and SQL constraints (272/272 focused). Verified S4b CI. S4c.1: added business books and checked cash journal postings and retries (196/196 focused). Verified S4c.1 CI. S4c.2: added release and full commitment settlement (93/93 focused). Verified S4c.2 CI. S4d: added per-entity P&L, cash reconciliation and runway (165/165 focused). Verified S4d CI. S4e: implemented the creator tools and checked policy logging and catalog isolation (299/299 focused). Verified S4e CI. S4f: connected the operator-only command, help and documentation (576/576 focused). S4g: verified S4f CI, clean checkout and 21 compiled commands. Ledger v1 closed; Step 5 not started. |
+| 14 | 19.12.2026 | Refreshed `main` at `4a708ea`, reviewed the handoff and §10, verified the frozen baseline and planned Step 5 before code. |

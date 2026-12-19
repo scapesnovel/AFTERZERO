@@ -266,6 +266,7 @@ src/
 
   survival/                Resource management
     operating.ts           Runway and service decision, separate from signed credit routing
+    local.ts               Parent report adapter and last local operating observation
     funding.ts             Funding request strategies
     monitor.ts             Resource status + tier transitions
     low-compute.ts         Low-compute mode configuration
@@ -583,7 +584,10 @@ access decision, not a receipt or a successful-payment log. No agent turn is cre
 (`waiting`) from zero available cash with a usable free path (`bootstrap`). An uncovered
 obligation, missing book, unquantifiable burn or less than a week of runway means `conserve`;
 seven or more estimated whole days means `normal`. Output is a tier and a fixed reason, not
-book data. This decision is not wired into either loop yet. It never permits spending.
+book data. The [local adapter](src/survival/local.ts) reads the parent report only for a
+usable service. A failed reconciliation is `book_unavailable`, not proof of zero cash.
+`local_survival:<local ID>` in `kv` holds only a reason, time and optional retry deadline.
+The tier is derived on read. This is not wired into either loop yet. It never permits spending.
 
 ### Signed credit tiers
 

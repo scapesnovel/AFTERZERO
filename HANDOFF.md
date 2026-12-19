@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 19.12.2026 12:40 UTC, session 14 |
+| Last updated | 19.12.2026 12:44 UTC, session 14 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1: Steps 0 through 4 closed. Step 5 in progress. |
-| Where to continue | Step 5: S5c, parent snapshot and scoped last observation. See §9. P2, P4, P5 and D8 remain open. |
+| Where to continue | Step 5: S5d.1, local rate-limit evidence and timing. See §9. P2, P4, P5 and D8 remain open. |
 
 ---
 
@@ -148,7 +148,7 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 | 2 | Conway-optional bootstrap (`backend: local \| conway`) | Closed in S2f. Fresh `--run` starts locally with no accounts or funds. Optional notes via a saved loopback model. Signed operations require explicit opt-ins. |
 | 3 | Fix the dead-state sentinel bug (§7, K1) | Closed in C6b. B1 to B4 cover K1, K5 and K7. Unreadable credit amounts no longer become live zero. Valid readings and the existing cache policy are unchanged. |
 | 4 | Ledger v1 (double-entry, entities, runway) | Closed in S4g. Offline operator books, reconciliation and runway verified. |
-| 5 | Survival model based on runway and free quota | In progress. S5b complete; see the Step 5 plan below. |
+| 5 | Survival model based on runway and free quota | In progress. S5c complete; see the Step 5 plan below. |
 | 6 | Unify inference on provider-registry; quota tracking and failover | Not started (needs D5) |
 | 7 | Human approval gates | Not started |
 | 8 | Tool gating by enabled backends | Not started |
@@ -1291,7 +1291,7 @@ available free quota. No other free quota source exists yet.
 |---|---|---|
 | S5a | Audit the signals, signed fallback and operator boundary. Verify baseline and push this plan before implementation. | done: clean checkout and 147 focused tests. |
 | S5b | Pure operating tiers in `src/survival/` with table tests for capacity, service failure, shortfall, runway boundaries and missing evidence. | done: 15 new tests; no runtime wiring yet. |
-| S5c | Read the parent report internally and persist only a bounded, local-ID-scoped last observation. Test real ledger changes, book isolation, untrusted records and reopen. | todo |
+| S5c | Read the parent report internally and persist only a bounded, local-ID-scoped last observation. Test real ledger changes, book isolation, untrusted records and reopen. | done: 11 new ledger and storage cases. |
 | S5d.1 | Distinguish HTTP 429 and safe Retry-After timing on the pinned local transport. Keep a single request and cover it on loopback. | todo |
 | S5d.2 | Activate the decision in the local cycle and driver. Test heartbeat readiness, waiting, success, recovery, pacing, rollback and cancellation. Update operating guides. | todo |
 | S5e | Show the last observation in both local status commands, never as a live probe. Test legacy, signed, uninitialized and local views. | todo |
@@ -1353,6 +1353,14 @@ matching frozen install in disposable copies. External Node sockets blocked duri
 burn, one cent of shortfall, fractional daily burn, below/at/above one week and missing
 or unquantifiable data. Free capacity cannot override a service failure. No runtime change
 until S5d.2. See the new architecture note.
+
+#### S5c verification
+
+With a real v12 book, a fully reserved balance was `bootstrap` and another cent of
+obligation was `conserve`. A business entry and stale signed data had no effect. Checked
+seven days, an intervening hold, the 30-day edge, broken projection, write refusal,
+reopen and malformed records. Only an allowlisted reason, observation time and optional
+deadline are saved. Signed KV and the journal are unchanged by the adapter.
 
 ### Test status
 
@@ -1434,6 +1442,8 @@ until S5d.2. See the new architecture note.
 | S4g, 19.12.2026 | clean `27297a3` | pass | pass | **2283/2283** in all 97 files | Vitest 95.46 s, script 112.41 s. 124 new tests and 21 additional compiled invocations. See S4g for workbench cache note. |
 | S5a baseline, 19.12.2026 | `4a708ea` | pass | pass | **147/147** in 9 files | Local driver and cycle, ledger reports and runway, survival, heartbeat balance, signed loop and planner context. RPC fixture: 92 reads and three unsupported block requests. |
 | S5b, 19.12.2026 | `552d10c` plus tier decision | pass | pass | **107/107** in 6 files | Strict test check, survival, credit tiers and ledger report/runway. No requests. |
+| GitHub Actions CI, run [`50488574238`](https://github.com/scapesnovel/AFTERZERO/actions/runs/50488574238), 19.12.2026 | `308a3df` (S5b) | pass | not run by CI | **2298/2298** in 98 files on Node 20 and 22 | Both summaries per job verified; 41/36 s and 31/32 s, no timeout. |
+| S5c, 19.12.2026 | `308a3df` plus parent adapter | pass | pass | **237/237** in 14 files | Both new test files strict-checked. No RPC or blocked requests. |
 
 ---
 
@@ -1976,13 +1986,14 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `src/ledger/tools.ts`, `src/__tests__/ledger-tools.test.ts` | Creator-only book operations, policy and input checks (33 tests) | Session 13, S4e |
 | `src/ledger/command.ts`, `src/__tests__/ledger-command.test.ts` | Closed offline grammar, existing-state dispatch and 34 command tests | Session 13, S4f |
 | `src/survival/operating.ts`, `src/__tests__/survival-operating.test.ts` | Operating decision and 15 boundary tests | Session 14, S5b |
+| `src/survival/local.ts`, `src/__tests__/survival-local.test.ts` | Local observations, scoped persistence and report integration (11 tests) | Session 14, S5c |
 
 ---
 
 ## 9. Next actions
 
 **Assistant**
-1. Step 5: S5c, parent snapshot and scoped last observation.
+1. Step 5: S5d.1, local rate-limit evidence and timing.
    Refresh `main` and compare §10 when resuming. Record any change of plan here first.
 2. Follow the agreed version of the plan, with the checks and commit rules in §1. Do not
    activate paid or external services on the user's behalf.
@@ -2095,6 +2106,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 19.12.2026 | S4g | `docs(handoff): close Step 4 after offline ledger verification [skip ci]` | Docs only. Clean `27297a3`: 281 files, 76 handoff subjects, strict checks, both builds, 2283/2283 local and four hosted summaries, 21 compiled checks. |
 | 19.12.2026 | S5a | `docs(handoff): plan zero-capital operation and survival checks [skip ci]` | Docs only. Checked GitHub, history, runtime and ledger signals, signed cache, both builds, typecheck and 147/147 baseline. |
 | 19.12.2026 | S5b | `feat(survival): distinguish zero-capital bootstrap from service and runway constraints` | Plan `552d10c` on main first. Strict checks, both builds, 107/107 including 15 new decisions. |
+| 19.12.2026 | S5c | `feat(survival): derive private local observations from the parent ledger` | S5b CI logs verified. Strict checks, both builds, 237/237 including 11 observation tests. |
 
 ### Session 1 delta log (historical)
 
@@ -2128,4 +2140,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 11 | 18.12.2026 | Resumed at `131d32d`. Checked GitHub and §10, prepared the isolated workbench, ran the 31-test baseline and recorded S2b-1 and S2b-2 before code. S2b-1: added typed profile selection, exclusive local configuration and status projection; 176/176 focused tests passed. S2b-2: verified S2b-1 CI. Added local identity persistence with 13 tests, 1998/1998 full. Read both S2b-2 CI logs. Wrote S2c-1 and S2c-2 plan before implementation. S2c-1: separated backend capabilities, guarded the signed client and checked stored identities; 270/270 focused tests passed. Verified S2c-1 CI. S2c-2: loopback-only model transport and 35 new tests, 2050/2050 full. Verified S2c-2 CI. Planned S2d before code and recorded P9. S2d-1: added the state-only heartbeat, 122/122 focused tests passed. S2d-2: checked S2d-1 CI, added policy-checked notes and verified 535/535 affected tests. S2d-3: verified S2d-2 CI. Added the local cycle; 9/9 focused and 2081/2081 full. Verified S2d-3 job logs and specified the two CLI changes and S2f checks. S2e-1: gated creator writes, separated status and logs, verified 362/362 tests and compiled refusal cases. |
 | 12 | 19.12.2026 | Resumed at `1c1bb8e`, verified GitHub, history, S2e-1 job logs and clean baseline. Sequenced S2e-2 and S2f before changing code. S2e-2a: added the isolated local process driver (172/172 focused). Verified S2e-2a CI. S2e-2b: command grammar and profile selection, 264/264 focused. Verified S2e-2b CI and recorded the mixed-history case before activation. S2e-2c.1: scoped recent turns and signed history (259/259 focused). Verified S2e-2c.1 CI. S2e-2c.2: switched all three flags together, guarded signed setup and updated the guides. 2159/2159 locally. S2f: verified the committed code, all four CI summaries and 97 compiled command checks across ten disposable homes. Step 2 closed. Step 4 is next, not started. |
 | 13 | 19.12.2026 | Refreshed `main` at `34e3524`, read the handoff and checked §10. S4a: recorded the Ledger v1 contract, operator boundary and checks before implementation. S4b: added v12 and checked fresh/upgrade/reopen, rollback and SQL constraints (272/272 focused). Verified S4b CI. S4c.1: added business books and checked cash journal postings and retries (196/196 focused). Verified S4c.1 CI. S4c.2: added release and full commitment settlement (93/93 focused). Verified S4c.2 CI. S4d: added per-entity P&L, cash reconciliation and runway (165/165 focused). Verified S4d CI. S4e: implemented the creator tools and checked policy logging and catalog isolation (299/299 focused). Verified S4e CI. S4f: connected the operator-only command, help and documentation (576/576 focused). S4g: verified S4f CI, clean checkout and 21 compiled commands. Ledger v1 closed; Step 5 not started. |
-| 14 | 19.12.2026 | Refreshed `main` at `4a708ea`, reviewed the handoff and §10, verified the frozen baseline and planned Step 5 before code. S5b: added the operating decision and its 15 tests; 107/107 focused. |
+| 14 | 19.12.2026 | Refreshed `main` at `4a708ea`, reviewed the handoff and §10, verified the frozen baseline and planned Step 5 before code. S5b: added the operating decision and its 15 tests; 107/107 focused. Verified S5b CI. S5c: added the parent adapter and scoped status storage (237/237 focused). |

@@ -179,6 +179,8 @@ src/
 
   ledger/                  Offline, per-entity USD books
     ledger.ts              Entities, cash-basis journal, commitments and reserves
+    reports.ts             Trial balance, cash reconciliation and category totals
+    runway.ts              Recent expense rate and available-cash runway
 
   ollama/discover.ts       Local model discovery
   orchestration/           Goals, planner, task graph and worker coordination
@@ -548,6 +550,18 @@ cancels an open hold. Only a matching `postEntry` expense can settle a commitmen
 `commitmentRef` is unique in that book. The open-hold view excludes that commitment as
 soon as the expense exists, so rollback restores both sides. Hold references have their
 own namespace; retrying a closed hold does not reopen it.
+
+[The report](src/ledger/reports.ts) checks the chart, both posting sides against the
+journal, settlements and cash = capital + income - expenses in one read transaction. A
+broken check fails the report. Optional cash comparison uses observed minus book cash;
+without an observation it is `unchecked`. Do not equate a balanced journal to verified funds.
+
+Available cash is book cash less open commitments and reserves, floored at zero with a
+separate shortfall. [Runway](src/ledger/runway.ts) divides this by the last 30 days of
+recorded gross expenses per day, rounded down to whole days using the exact ratio. Excludes
+the lower window edge, includes now. A zero denominator gives `no_recorded_burn` and no
+number of days; `beyond_range` also has null days. This estimate assumes no new income,
+can overstate runway on sparse data and has no effect on survival tiers or approval.
 
 ### Signed credit tiers
 

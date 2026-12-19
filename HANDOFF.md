@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 19.12.2026 11:20 UTC, session 13 |
+| Last updated | 19.12.2026 11:23 UTC, session 13 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1: Steps 0, 1, 2 and 3 closed. Step 4 in progress through S4c.2. |
-| Where to continue | Step 4, Ledger v1: S4d next. See §5 and §9. P2, P4, P5 and D8 remain open. |
+| Current phase / step | Phase 1: Steps 0, 1, 2 and 3 closed. Step 4 in progress through S4d. |
+| Where to continue | Step 4, Ledger v1: S4e next. See §5 and §9. P2, P4, P5 and D8 remain open. |
 
 ---
 
@@ -147,7 +147,7 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 | 1 | Fork setup: rename to AFTERZERO, `NOTICE`, README | Closed in C6a. C1 to C5 complete; attribution intact, both builds and compiled commands checked. |
 | 2 | Conway-optional bootstrap (`backend: local \| conway`) | Closed in S2f. Fresh `--run` starts locally with no accounts or funds. Optional notes via a saved loopback model. Signed operations require explicit opt-ins. |
 | 3 | Fix the dead-state sentinel bug (§7, K1) | Closed in C6b. B1 to B4 cover K1, K5 and K7. Unreadable credit amounts no longer become live zero. Valid readings and the existing cache policy are unchanged. |
-| 4 | Ledger v1 (double-entry, entities, runway) | In progress: S4c.2 complete; S4d next. |
+| 4 | Ledger v1 (double-entry, entities, runway) | In progress: S4d complete; S4e next. |
 | 5 | Survival model based on runway and free quota | Not started |
 | 6 | Unify inference on provider-registry; quota tracking and failover | Not started (needs D5) |
 | 7 | Human approval gates | Not started |
@@ -1135,7 +1135,7 @@ part of `docs/PHASE1_AUDIT.md` §6, not permission to access an account or move 
 | S4b | Append `MIGRATION_V12`, bump the version and register it with the transactional runner. Test fresh, v11 upgrade, collision rollback, reopen, chart, constraints and old data. | done: v12 installed; upgrade and rollback tested. |
 | S4c.1 | Entity and journal API in `src/ledger/ledger.ts`. Test paired entries, income vs capital, expenses, entity boundaries, validation, exact retries, conflicts and rollback. | done: separate books, capital, income and expenses; 18 journal tests. |
 | S4c.2 | Reserve and commitment lifecycle. Test holds, release, exact expense settlement, retries, failure atomicity and isolation. | done: hold lifecycle and one matching expense tested. |
-| S4d | `src/ledger/runway.ts` and `reports.ts`. Check balanced books, optional cash comparison, P&L, restricted cash, categories, deficits, window edges, zero burn, bad data and precision. | todo |
+| S4d | `src/ledger/runway.ts` and `reports.ts`. Check balanced books, optional cash comparison, P&L, restricted cash, categories, deficits, window edges, zero burn, bad data and precision. | done: per-book reporting, optional comparison and gross 30-day burn tested. |
 | S4e | Implement the three financial tools and supporting book operations in a separate, policy-checked creator tool set. Test registration, authorization, strict arguments and no financial side effects. | todo |
 | S4f | Make this tool set usable offline via `afterzero --ledger` on an initialized local profile. Test parsing, profile guards, persistence and end-to-end results. Update help and guides. | todo |
 | S4g | Clean checkout verification, compiled offline exercises, full unfiltered workbench run, actual job logs, history and protected files. Record results and close only on evidence. | todo |
@@ -1222,6 +1222,16 @@ wrong amount, wrong entity, non-expense, missing and duplicate requests, ignored
 unsafe sums of open holds and unsafe shortfall in both write orders. Confirmed the previous
 push in the four completed CI summaries.
 
+#### S4d verification
+
+One SQLite snapshot checks the chart, posting sides, counts, journal totals, settlement
+links and cash equation. The comparison is optional: `match`, `mismatch` (observed minus
+book), or `unchecked`; internal balance is a separate property. A fixture with 1,000 cents
+capital, 5,100 revenue, 601 expenses, 300 committed and 500 reserved yielded 4,499 profit,
+5,499 cash, 4,699 available and 234 complete days at 601/30 cents per day. Also checked
+old operational rows, no-burn and negative cash, exact window edges, missing projected legs,
+future data, large ratios and unsafe totals. No survival behaviour changed.
+
 ### Test status
 
 | Run | Commit | Typecheck | Build | Tests | Notes |
@@ -1292,6 +1302,8 @@ push in the four completed CI summaries.
 | S4c.1, 19.12.2026 | `720f693` plus journal API | pass | pass | **196/196** in 8 files | Strict-checked both ledger test files and built the root and CLI. |
 | GitHub Actions CI, run [`50480945345`](https://github.com/scapesnovel/AFTERZERO/actions/runs/50480945345), 19.12.2026 | `90618b7` (S4c.1) | pass | not run by CI | **2184/2184** in 92 files on Node 20 and 22 | All four complete summaries, no timeout. Test steps 30/28 s on 20, 38/37 s on 22. |
 | S4c.2, 19.12.2026 | `90618b7` plus holds | pass | pass | **93/93** in 6 files | All three ledger suites strict-checked. SQLite transactions, financial rules and spend tracking included. |
+| GitHub Actions CI, run [`50481145006`](https://github.com/scapesnovel/AFTERZERO/actions/runs/50481145006), 19.12.2026 | `51165d0` (S4c.2) | pass | not run by CI | **2195/2195** in 93 files on Node 20 and 22 | All four complete summaries, no timeout. Test steps 35/32 s on 20, 42/42 s on 22. |
+| S4d, 19.12.2026 | `51165d0` plus reports and runway | pass | pass | **165/165** in 10 files | Five ledger files strict-checked. Included financial, spend, transaction and existing survival balance suites with mocks. |
 
 ---
 
@@ -1830,13 +1842,14 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `src/__tests__/ledger-schema.test.ts` | v12 migration, fresh and old data, rollback and SQL invariants (7 tests) | Session 13, S4b |
 | `src/ledger/ledger.ts`, `src/__tests__/ledger-journal.test.ts` | Business chart checks, journal and exact retries, 18 tests | Session 13, S4c.1 |
 | `src/__tests__/ledger-holds.test.ts` | Hold lifecycle, settlement, ranges and rollback in `ledger.ts` (11 tests) | Session 13, S4c.2 |
+| `src/ledger/reports.ts`, `src/ledger/runway.ts`, `src/__tests__/ledger-{reports,runway}.test.ts` | Snapshot reconciliation, cash-basis reports, burn and runway (11 and 10 tests) | Session 13, S4d |
 
 ---
 
 ## 9. Next actions
 
 **Assistant**
-1. Step 4: S4d next. Compute per-entity P&L, reconcile cash and estimate runway.
+1. Step 4: S4e next. Build the policy-checked creator ledger tools and tests.
    Refresh `main` and compare §10 when resuming. Record any change of plan here first.
 2. Follow the agreed version of the plan, with the checks and commit rules in §1. Do not
    activate paid or external services on the user's behalf.
@@ -1943,6 +1956,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 19.12.2026 | S4b | `feat(state): add transactional v12 double-entry ledger schema` | S4a `88969f3` pushed first. Earlier schema intact, strict test and source checks, both builds, 272/272 in 16 files. |
 | 19.12.2026 | S4c.1 | `feat(ledger): isolate business books and record balanced cash entries` | Verified S4b CI. Strict test and source checks, both builds and 196/196 focused. |
 | 19.12.2026 | S4c.2 | `feat(ledger): track reserves and settle commitments exactly once` | Verified S4c.1 CI. Strict checks, both builds and 93/93 focused. |
+| 19.12.2026 | S4d | `feat(ledger): reconcile each book and calculate cash runway` | Verified S4c.2 CI. Strict checks, both builds and 165/165 focused. |
 
 ### Session 1 delta log (historical)
 
@@ -1975,4 +1989,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 10 | 18.12.2026 | Resumed at `2764a7c` against GitHub and §10. C5b: refreshed the two reference guides, checked the commands and database recovery in isolation, and reproduced K7 with the compiled client and mocked replies. C6a: 1933/1933 passed; verified the full tree, both commands and history. Closed Steps 0 and 1. Recorded the remaining Step 3 repair (B4) before coding. B4: rejected unreadable balances, updated both guides and verified the regression on both clients. The clean full rerun passed 1947/1947. C6b: repeated on the clean B4 commit, checked both CI job logs, closed Step 3 and wrote the Step 2 plan pending D3 and D4. S2a: user chose optional and off by default for both. Recorded R17/R18 and the implementation boundaries. |
 | 11 | 18.12.2026 | Resumed at `131d32d`. Checked GitHub and §10, prepared the isolated workbench, ran the 31-test baseline and recorded S2b-1 and S2b-2 before code. S2b-1: added typed profile selection, exclusive local configuration and status projection; 176/176 focused tests passed. S2b-2: verified S2b-1 CI. Added local identity persistence with 13 tests, 1998/1998 full. Read both S2b-2 CI logs. Wrote S2c-1 and S2c-2 plan before implementation. S2c-1: separated backend capabilities, guarded the signed client and checked stored identities; 270/270 focused tests passed. Verified S2c-1 CI. S2c-2: loopback-only model transport and 35 new tests, 2050/2050 full. Verified S2c-2 CI. Planned S2d before code and recorded P9. S2d-1: added the state-only heartbeat, 122/122 focused tests passed. S2d-2: checked S2d-1 CI, added policy-checked notes and verified 535/535 affected tests. S2d-3: verified S2d-2 CI. Added the local cycle; 9/9 focused and 2081/2081 full. Verified S2d-3 job logs and specified the two CLI changes and S2f checks. S2e-1: gated creator writes, separated status and logs, verified 362/362 tests and compiled refusal cases. |
 | 12 | 19.12.2026 | Resumed at `1c1bb8e`, verified GitHub, history, S2e-1 job logs and clean baseline. Sequenced S2e-2 and S2f before changing code. S2e-2a: added the isolated local process driver (172/172 focused). Verified S2e-2a CI. S2e-2b: command grammar and profile selection, 264/264 focused. Verified S2e-2b CI and recorded the mixed-history case before activation. S2e-2c.1: scoped recent turns and signed history (259/259 focused). Verified S2e-2c.1 CI. S2e-2c.2: switched all three flags together, guarded signed setup and updated the guides. 2159/2159 locally. S2f: verified the committed code, all four CI summaries and 97 compiled command checks across ten disposable homes. Step 2 closed. Step 4 is next, not started. |
-| 13 | 19.12.2026 | Refreshed `main` at `34e3524`, read the handoff and checked §10. S4a: recorded the Ledger v1 contract, operator boundary and checks before implementation. S4b: added v12 and checked fresh/upgrade/reopen, rollback and SQL constraints (272/272 focused). Verified S4b CI. S4c.1: added business books and checked cash journal postings and retries (196/196 focused). Verified S4c.1 CI. S4c.2: added release and full commitment settlement (93/93 focused). |
+| 13 | 19.12.2026 | Refreshed `main` at `34e3524`, read the handoff and checked §10. S4a: recorded the Ledger v1 contract, operator boundary and checks before implementation. S4b: added v12 and checked fresh/upgrade/reopen, rollback and SQL constraints (272/272 focused). Verified S4b CI. S4c.1: added business books and checked cash journal postings and retries (196/196 focused). Verified S4c.1 CI. S4c.2: added release and full commitment settlement (93/93 focused). Verified S4c.2 CI. S4d: added per-entity P&L, cash reconciliation and runway (165/165 focused). |

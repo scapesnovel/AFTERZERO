@@ -103,14 +103,28 @@ export function getLocalActivity(db: AutomatonDatabase, limit = 5) {
 }
 
 /** The signed history view excludes local turns, not raw SQL or the rest of the database. */
-export function createDatabase(dbPath: string, history: "all" | "signed" = "all"): AutomatonDatabase {
-  // Ensure directory exists
+export function createDatabase(
+  dbPath: string, history: "all" | "signed" = "all", mode: "create" | "existing-local" = "create",
+): AutomatonDatabase {
+  const existing = mode === "existing-local";
   const dir = path.dirname(dbPath);
-  if (!fs.existsSync(dir)) {
+  if (!existing && !fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   }
 
-  const db = new Database(dbPath);
+  const db = new Database(dbPath, { fileMustExist: existing });
+  if (existing) {
+    // Check the same handle before any schema writes. Local identities first shipped on v11.
+    try {
+      const version = db.prepare<[], number>("SELECT max(version) FROM schema_version").pluck().get();
+      if (!version || version < 11 || version > SCHEMA_VERSION || !readLocalIdentity({ raw: db })) {
+        throw new Error();
+      }
+    } catch {
+      db.close();
+      throw new Error("Expected an initialized local database with a supported schema and identity.");
+    }
+  }
 
   // Enable WAL mode for better concurrent read performance
   db.pragma("journal_mode = WAL");

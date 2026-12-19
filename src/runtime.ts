@@ -5,6 +5,7 @@ import { selectBackend, requireSignedWallet, type SignedBackend } from "./backen
 import { commandHint, helpText, PRODUCT_NAME, versionLine } from "./branding.js";
 import { loadProfileStatus, resolvePath } from "./config.js";
 import { getOrCreateLocalIdentity } from "./identity/local.js";
+import { runLedgerCommand } from "./ledger/command.js";
 import { provision, saveProvisioning } from "./identity/provision.js";
 import { createLogger } from "./observability/logger.js";
 import {
@@ -22,6 +23,11 @@ export async function runCommand(command: RuntimeCommand, runSigned: RunSigned):
   switch (command.action) {
     case "--version": return logger.info(versionLine());
     case "--help": return logger.info(helpText());
+    case "--ledger": {
+      const result = await runLedgerCommand(command);
+      process.stdout.write(result + "\n");
+      return;
+    }
     case "usage":
       logger.info(`Run "${commandHint("--help")}" for usage information.`);
       logger.info(`Run "${commandHint("--run")}" to start the selected backend (local on a fresh install).`);

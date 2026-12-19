@@ -286,7 +286,7 @@ not installed by the upstream launcher. See [CLI reference](DOCUMENTATION.md#cli
 
 1. **Parse before touching state.** [Command selection](src/runtime-command.ts) accepts
    only documented combinations. [Dispatch](src/runtime.ts) handles version, help and usage
-   before `migrateStateDir`. Diagnostics go to stderr. An unsafe conflict stops the command.
+   before `migrateStateDir`. The ledger also bypasses the directory move. Diagnostics go to stderr. An unsafe conflict stops the command.
    The creator CLI does not run the move. Both status commands and creator `logs` can open
    SQLite and apply migrations without authorizing a signed operation.
 2. **Resolve one profile.** `selectStartup` reads `loadRuntimeConfig`. Only a missing file
@@ -537,6 +537,11 @@ by that factor. The scheduler checks enabled state, tier minimum, leases and due
 ## Financial System
 
 ### Business journal
+
+`--ledger` dispatches [one operator request](src/ledger/command.ts) before directory
+migration. It requires an existing local profile and a database with a valid local identity
+on schema 11 or 12. The existing-local open mode checks the same handle before initializing
+or migrating the schema. Neither backend starts. See [usage](DOCUMENTATION.md#offline-ledger).
 
 [Ledger v1](src/ledger/ledger.ts) uses the configured SQLite database, not provider balances.
 `createBusiness` adds a book under `parent`. `postEntry` inserts one balanced pair: cash
@@ -968,6 +973,7 @@ are examples, not a fixed suite size.
 | Core loop | `loop.test.ts` | State transitions, tool execution, idle detection, inbox |
 | Security | `injection-defense.test.ts`, `command-injection.test.ts`, `tools-security.test.ts` | Input sanitization, shell injection, tool risk levels |
 | Policy | `policy-engine.test.ts`, `authority-rules.test.ts`, `financial.test.ts`, `path-protection.test.ts` | Rule evaluation, authority, treasury, path blocks |
+| Ledger | `ledger-*.test.ts` | Migration, journal, holds, reports, runway, policy and operator commands |
 | Financial | `spend-tracker.test.ts` | Spend recording, limit checks, pruning |
 | Heartbeat | `heartbeat.test.ts`, `heartbeat-scheduler.test.ts` | Tasks, scheduler, tick context, leases |
 | Network | `http-client.test.ts` | Retries, backoff, circuit breaker, idempotency |

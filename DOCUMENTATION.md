@@ -243,13 +243,14 @@ before any retry; do not delete the wallet or assume a request failed because se
 
 `afterzero` is the root package's command. Pass one of the forms below to `node dist/index.js`.
 Version and help take priority. No arguments prints usage. Other unknown or mixed options
-are rejected **before** migration. Valid state commands run directory migration first;
+are rejected **before** migration. Except for `--ledger`, valid state commands run directory migration first;
 notices and warnings go to stderr.
 
 | Flag | Effect |
 |---|---|
 | `--version`, `-v` | Print the runtime version without migration. |
 | `--help`, `-h` | Print usage without migration. |
+| `--ledger [TOOL key=value ...]` | [Offline ledger](#offline-ledger) in existing local state only. No directory move. |
 | `--init` | Create or reuse a local profile and ID, then exit. |
 | `--setup` | Like `--init`, with local setup guidance. No wizard or model request. |
 | `--run` | Run the saved profile. Fresh installations default to local. A signed run may spend money at startup. |
@@ -672,6 +673,66 @@ catalog, including orchestration. Risk labels are metadata, not permission or a 
 ---
 
 ## Financial Management
+
+### Offline ledger
+
+`afterzero --ledger` prints a JSON report for `parent`. Use `node dist/index.js` in place
+of `afterzero` from a built checkout. Requires an initialized local installation. Opening
+an existing local v11 database upgrades it to v12; even a report logs a policy decision.
+Missing, ambiguous, legacy or signed profiles are not a way to start new books. Do not
+share a database between installations. The operator is the local OS user, not an
+authenticated remote caller; protect the files and terminal and do not expose this command
+as a model tool. Arguments can appear in shell history. Use only opaque references, never
+private information or credentials. No wallet, model, bank connection or payments.
+
+Try this fictional example **only in a new disposable home** from the repository root:
+
+```bash
+(
+  set -eu
+  scratch=$(mktemp -d)
+  trap 'rm -rf -- "$scratch"' EXIT
+  export HOME="$scratch"
+  node dist/index.js --init --backend local
+  node dist/index.js --ledger record_income entity_id=parent reference=job1 amount_cents=5000 category=services
+  node dist/index.js --ledger record_hold entity_id=parent reference=server amount_cents=600 kind=commitment
+  node dist/index.js --ledger record_expense entity_id=parent reference=bill1 amount_cents=600 category=infrastructure commitment_ref=server
+  node dist/index.js --ledger record_hold entity_id=parent reference=buffer amount_cents=400 kind=reserve
+  node dist/index.js --ledger financial_report entity_id=parent observed_cash_cents=4400
+)
+```
+
+Expected: $50 revenue, $6 expenses, $44 profit and book cash, no open commitment, $4
+reserved, $40 available. At $6 gross spending per 30 days that gives 200 whole days.
+
+Supply one tool name followed by the fields below in any order. Brackets mean optional.
+
+| Tool | Fields |
+|---|---|
+| `create_business` | `entity_id` (a book under parent, not legal formation) |
+| `record_capital` | `entity_id reference amount_cents` (cash contribution, not revenue) |
+| `record_income` | `entity_id reference amount_cents category` (sales, services, other) |
+| `record_expense` | `entity_id reference amount_cents category [commitment_ref]` (operations, infrastructure, inference, other) |
+| `record_hold` | `entity_id reference amount_cents kind` (commitment or reserve) |
+| `release_hold` | `entity_id reference` (cancel an open hold without posting) |
+| `financial_report` | `[entity_id] [observed_cash_cents]` (signed integer, including zero) |
+
+Use positive whole USD cents, no leading zeros, decimals or exponents. Entity IDs start
+with a lowercase letter, then lowercase letters, digits, underscores or hyphens (40 total).
+References start with an ASCII letter or digit, then those characters or `._:-` (64 total).
+Each book has separate journal and hold references. Reuse the same reference and fields
+for a retry; a changed posting conflicts. Verify facts before recording: the journal is
+append-only, with no editing, reversal or backdating command. Only a full matching expense
+settles a commitment. Holds do not change profit. No automatic imports from other tables.
+
+Reports are per book, not consolidated. Cash-basis profit is lifetime revenue less paid
+expenses. Book cash includes capital. Subtract open holds for available cash, floored at
+zero; `shortfallCents` shows any uncovered deficit. Balanced entries do not prove actual
+funds. `reconciliation.cash` is `unchecked` without an independent observation, otherwise
+`match` or `mismatch` with observed minus book cents. A mismatch does not adjust the books.
+Runway uses recorded expenses over the trailing 30 days, excluding the lower boundary,
+assuming no future income. Sparse records can overstate it. Null days mean no recorded
+burn or an estimate beyond safe range, not unlimited funds. Survival tiers are unchanged.
 
 ### Treasury policy
 

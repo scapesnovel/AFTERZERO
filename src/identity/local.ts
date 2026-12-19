@@ -10,7 +10,7 @@ export interface LocalIdentity {
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /** Read both keys in one snapshot. Status must not create or repair an identity. */
-export function readLocalIdentity(db: AutomatonDatabase): LocalIdentity | undefined {
+export function readLocalIdentity(db: Pick<AutomatonDatabase, "raw">): LocalIdentity | undefined {
   const rows = db.raw.prepare<[], { key: string; value: string }>(
     "SELECT key, value FROM identity WHERE key IN ('localId', 'localCreatedAt')",
   ).all();

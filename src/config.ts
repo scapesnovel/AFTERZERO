@@ -143,10 +143,14 @@ export function loadProfileStatus(): ProfileStatus | null {
 }
 
 /** Resolve both opt-ins before loading any provisioning data, from one file snapshot. */
-export function loadRuntimeConfig(): RuntimeConfig | null {
+export function loadRuntimeConfig(expected?: RuntimeConfig["backend"]): RuntimeConfig | null {
   const raw = readStoredConfig();
   if (!raw) return null;
-  switch (backendOf(raw)) {
+  const backend = backendOf(raw);
+  if (expected && backend !== "legacy" && backend !== expected) {
+    throw new Error(`This command requires a ${expected} profile. The saved backend cannot be overridden.`);
+  }
+  switch (backend) {
     case "legacy":
       throw new Error('Choose a backend in automaton.json before running. Use "local" without a wallet, or "conway" with walletEnabled: true.');
     case "local": return localConfig(raw);

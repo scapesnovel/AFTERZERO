@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 19.12.2026 10:12 UTC, session 12 |
+| Last updated | 19.12.2026 10:14 UTC, session 12 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1: Steps 0, 1 and 3 closed. Step 2: creator CLI guarded. Local runtime switch pending. |
-| Where to continue | §5 Step 2: S2e-2c, runtime switch. P2, P4, P5 and D8 remain open. |
+| Where to continue | §5 Step 2: S2e-2c.1, turn isolation. P2, P4, P5 and D8 remain open. |
 
 ---
 
@@ -1026,6 +1026,23 @@ provisioning fallback. A CLI selector can constrain but never rewrite an existin
 Existing unconfigured files require a conscious local choice or manual recovery. The
 runtime still uses the old entry point until S2e-2c.
 
+**S2e-2c refinement before activation (19.12.2026).** Keeping local state separate
+also matters if the operator later selects the signed backend on the same database. At
+`260aa91`, one signed and one local fixture turn gave a count of two and a local result in
+the unscoped history used by the old signed loop. In the opposite direction, twenty newer
+signed fixtures hid the one local turn because the cycle filtered *after* taking twenty.
+A scoped query found the turn. No model or signing operation was involved.
+
+- **S2e-2c.1, before the command switch:** filter local turns by the current UUID before
+  limiting them. Provide signed history reads excluding the reserved `local:` namespace
+  for signed startup, signed/legacy status and creator reads. Test with interleaved rows,
+  retain unscoped low-level database access, update the guides and check both packages.
+  No schema migration, data rewrite or change to global leases. These are logical views,
+  not an OS boundary; keep unrelated installations in separate homes.
+- **S2e-2c.2:** the single activation and full verification as agreed above. Use the signed
+  view for the inherited loop. No change to the flag combinations, behavior of the old
+  installer, automatic spending rules or approval requirements. S2f still follows.
+
 ### Test status
 
 | Run | Commit | Typecheck | Build | Tests | Notes |
@@ -1084,6 +1101,7 @@ runtime still uses the old entry point until S2e-2c.
 | S2e-2a, 19.12.2026 | `0a767b5` plus local driver | pass | pass | **172/172** in 10 files | Five new tests including interruption of the real wait, cancelled model double, retry delay and separate state across a restart. |
 | GitHub Actions CI, run `50474588887`, 19.12.2026 | `67332dd` (S2e-2a) | pass | not run by CI | **2092/2092** in 87 files on Node 20 and 22 | Four summaries including the five driver tests. 39/39 s on 20, 36/35 s on 22. No timeout. |
 | S2e-2b, 19.12.2026 | `67332dd` plus command selection | pass | pass | **264/264** in 14 files | Includes option, wallet-only, migration and failed profile checks. Disposable homes and fixtures; no remote operations. |
+| GitHub Actions CI, run `50474842766`, 19.12.2026 | `260aa91` (S2e-2b) | pass | not run by CI | **2129/2129** in 88 files on Node 20 and 22 | Four complete summaries including all 37 command tests. 31/29 s on 20 and 38/37 s on 22. No timeout. |
 
 ---
 
@@ -1626,7 +1644,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. S2e-1 CI checked. Resume at S2e-2c in §5. Verify both entry points in S2f.
+1. S2e-1 CI checked. Resume at S2e-2c.1 in §5. Verify both entry points in S2f.
 2. Follow the agreed version of the plan, with the checks and commit rules in §1. Do not
    activate paid or external services on the user's behalf.
 
@@ -1724,6 +1742,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 19.12.2026 | S2e-2, S2f | `docs(handoff): verify creator CI and sequence the local runtime switch [skip ci]` | Docs only. Clean `1c1bb8e` matched all 262 GitHub files/modes and 62 handoff subjects. Frozen setup, both builds, typecheck and 99/99 focused tests. Read all four S2e-1 CI summaries. |
 | 19.12.2026 | S2e-2a | `feat(agent): drive local cycles with a cancellable delay and isolated status` | Strict source and test typechecks, both builds and 172/172 affected tests. No CLI activation. |
 | 19.12.2026 | S2e-2b | `feat(cli): validate runtime intent before selecting an installation` | Strict source and test typechecks, both builds and 264/264 affected tests. Verified both S2e-2a CI logs. |
+| 19.12.2026 | S2e-2c | `docs(handoff): specify turn isolation on backend changes before cutover [skip ci]` | Docs only. Verified S2e-2b job totals. Measured both history directions with inert SQLite turns, no services. |
 
 ### Session 1 delta log (historical)
 
@@ -1755,4 +1774,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 9 | 18.12.2026 | Resumed on a separate Linux workbench at `59e021e`, compared §10 with Git, read the C3b-2 CI logs, verified setup and recorded the remaining C3 work before coding. C3b-3: switched the remaining runtime defaults and protected the Git state paths; 17 new tests, 1906/1906 passed. Verified C3b-3 CI, reproduced a linked-directory overwrite in temporary homes and split C3b-4 before activation. C3b-4a: guarded occupied destinations and stopped on inspection errors (83/83 focused tests). C3b-4b: activated the guarded migration for runtime commands (1915/1915 locally), tested the built CLI offline and verified the C3b-4a CI logs. C3c: creator CLI lookup and usage guidance, 1920/1920 locally, mock relay checks 8/8. Verified C3b-4b CI. C3 complete; P4 and P5 await decisions. P6 records the public RPC test traffic. Read C3c CI (1920/1920 on both versions); recorded C4 compatibility and tests before changing code. C4: added compatible runtime aliases, documented them and ran the full suite with a loopback RPC fixture (1933/1933 passed). Checked C4 CI on both Node versions and wrote the C5/C6 plan. P7 records the mismatch between provider help and startup key loading. C5a: replaced upstream README with a fork-specific build and operating guide. |
 | 10 | 18.12.2026 | Resumed at `2764a7c` against GitHub and §10. C5b: refreshed the two reference guides, checked the commands and database recovery in isolation, and reproduced K7 with the compiled client and mocked replies. C6a: 1933/1933 passed; verified the full tree, both commands and history. Closed Steps 0 and 1. Recorded the remaining Step 3 repair (B4) before coding. B4: rejected unreadable balances, updated both guides and verified the regression on both clients. The clean full rerun passed 1947/1947. C6b: repeated on the clean B4 commit, checked both CI job logs, closed Step 3 and wrote the Step 2 plan pending D3 and D4. S2a: user chose optional and off by default for both. Recorded R17/R18 and the implementation boundaries. |
 | 11 | 18.12.2026 | Resumed at `131d32d`. Checked GitHub and §10, prepared the isolated workbench, ran the 31-test baseline and recorded S2b-1 and S2b-2 before code. S2b-1: added typed profile selection, exclusive local configuration and status projection; 176/176 focused tests passed. S2b-2: verified S2b-1 CI. Added local identity persistence with 13 tests, 1998/1998 full. Read both S2b-2 CI logs. Wrote S2c-1 and S2c-2 plan before implementation. S2c-1: separated backend capabilities, guarded the signed client and checked stored identities; 270/270 focused tests passed. Verified S2c-1 CI. S2c-2: loopback-only model transport and 35 new tests, 2050/2050 full. Verified S2c-2 CI. Planned S2d before code and recorded P9. S2d-1: added the state-only heartbeat, 122/122 focused tests passed. S2d-2: checked S2d-1 CI, added policy-checked notes and verified 535/535 affected tests. S2d-3: verified S2d-2 CI. Added the local cycle; 9/9 focused and 2081/2081 full. Verified S2d-3 job logs and specified the two CLI changes and S2f checks. S2e-1: gated creator writes, separated status and logs, verified 362/362 tests and compiled refusal cases. |
-| 12 | 19.12.2026 | Resumed at `1c1bb8e`, verified GitHub, history, S2e-1 job logs and clean baseline. Sequenced S2e-2 and S2f before changing code. S2e-2a: added the isolated local process driver (172/172 focused). Verified S2e-2a CI. S2e-2b: command grammar and profile selection, 264/264 focused. |
+| 12 | 19.12.2026 | Resumed at `1c1bb8e`, verified GitHub, history, S2e-1 job logs and clean baseline. Sequenced S2e-2 and S2f before changing code. S2e-2a: added the isolated local process driver (172/172 focused). Verified S2e-2a CI. S2e-2b: command grammar and profile selection, 264/264 focused. Verified S2e-2b CI and recorded the mixed-history case before activation. |

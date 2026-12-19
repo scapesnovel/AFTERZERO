@@ -178,7 +178,7 @@ src/
     provider-registry.ts   Orchestration providers and fallback settings
 
   ledger/                  Offline, per-entity USD books
-    ledger.ts              Entities and cash-basis journal
+    ledger.ts              Entities, cash-basis journal, commitments and reserves
 
   ollama/discover.ts       Local model discovery
   orchestration/           Goals, planner, task graph and worker coordination
@@ -542,6 +542,12 @@ against revenue or capital, or an expense against cash. There is no automatic im
 Negative book cash is a discrepancy to investigate, not permission to borrow. References
 are case-sensitive, unique per book and stable on exact retries. The API takes a write
 lock before lookup and rolls back if gross postings on either side exceed safe integer cents.
+
+`recordHold` earmarks a reserve or commitment without posting expense. `releaseHold`
+cancels an open hold. Only a matching `postEntry` expense can settle a commitment. Its
+`commitmentRef` is unique in that book. The open-hold view excludes that commitment as
+soon as the expense exists, so rollback restores both sides. Hold references have their
+own namespace; retrying a closed hold does not reopen it.
 
 ### Signed credit tiers
 

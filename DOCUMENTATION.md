@@ -1112,6 +1112,90 @@ HTTP 500, 502, 503 and 504 can retry up to three times if quota permits, or paus
 a supplied deadline. Authentication and invalid requests stop that call. Response
 bodies are not included in provider errors.
 
+### Offline example: same model, two simulated endpoints
+
+This is the shape used in the compiled simulation. The `.invalid` hosts are deliberately
+unusable, not services to sign up for. No keys are included. The simulation intercepted
+`fetch` in memory. Do not run a signed installation to test this example.
+
+```json
+{
+  "providers": [
+    {
+      "id": "first",
+      "baseUrl": "https://first.invalid/v1",
+      "apiKeyEnvVar": "AFTERZERO_PROVIDER_FIRST_API_KEY",
+      "enabled": true,
+      "priority": 1,
+      "maxRequestsPerMinute": 4,
+      "maxTokensPerMinute": 10000,
+      "maxRequestsPerDay": 10,
+      "models": [
+        {
+          "id": "demo",
+          "tier": "fast",
+          "maxOutputTokens": 128,
+          "costPerInputToken": 1,
+          "costPerOutputToken": 4
+        }
+      ]
+    },
+    {
+      "id": "second",
+      "baseUrl": "https://second.invalid/v1",
+      "apiKeyEnvVar": "AFTERZERO_PROVIDER_SECOND_API_KEY",
+      "enabled": true,
+      "priority": 2,
+      "maxRequestsPerMinute": 4,
+      "maxTokensPerMinute": 10000,
+      "maxRequestsPerDay": 10,
+      "models": [
+        {
+          "id": "demo",
+          "tier": "fast",
+          "maxOutputTokens": 128,
+          "costPerInputToken": 1,
+          "costPerOutputToken": 4
+        }
+      ]
+    }
+  ]
+}
+```
+
+With `inferenceModel` set to `demo`, the normal agent turn can select `demo`.
+With neither test credential present, neither entry is available. With both simulated,
+the first 429 sends the same model ID to `second` once. For `Retry-After: 180`, a worker
+still uses `second` just before three minutes, even after reopening the database. At
+three minutes the first entry is eligible again. There is no automatic probe or job.
+For tier calls the first matching model in each provider's `models` array is used;
+`tierDefaults` can prioritize providers before numeric priority. Named calls use
+ascending priority, then file order. Use `parameterStyle: "max_completion_tokens"` on
+a custom model that expects that field instead of `max_tokens`.
+
+The signed process keeps counters and cooldowns under `inference_quota:v1:<id>` in
+SQLite `kv`. Keep IDs stable. Request and token windows reset at UTC minute and day
+boundaries. `maxTokensPerDay` is optional too. A zero cap blocks calls. Each attempt
+reserves a request, the serialized payload size in bytes as an input estimate and the
+bounded output allowance. Reported positive usage adjusts the token estimate. Failed
+or unmetered calls keep the reservation. Quotas are local limits, not synchronized
+account balances or permission to spend. Do not use multiple accounts to evade limits.
+
+### Signed profile compatibility
+
+Without a provider list, saved direct keys keep their existing adapters; there is no
+implicit fallback to other accounts on 429. With a list, `openai` and `anthropic` use
+their fixed endpoints and saved direct keys first, then `OPENAI_API_KEY` and
+`ANTHROPIC_API_KEY` respectively. `anthropic` requires explicit models, `enabled: true`
+and nonzero minute limits. Native Messages supports neither streams nor forced JSON
+or tool selection here. `conway` uses the signed profile URL and saved key only.
+`ollama` requires a configured signed Ollama endpoint and explicit models. `local`
+in this list is a signed-mode loopback entry, not the separate local backend.
+`groq` and `together` require their own `GROQ_API_KEY` and `TOGETHER_API_KEY` when
+listed and enabled. `OPENAI_BASE_URL` cannot redirect a built-in credential.
+An empty list stops inference, not other signed services. Only use trusted endpoints
+that may receive the prompt and tool results.
+
 ### Model selection
 
 The inference router selects models based on:
@@ -1130,15 +1214,20 @@ or a higher tier. Blocked tasks stay blocked.
 
 ### Available models
 
-Use the `list_models` tool to see current models with pricing. The optional `refresh_models` task can refresh the registry from Conway.
+The signed `list_models` tool queries Conway, not the custom list. The optional
+`refresh_models` task can refresh the model catalog from Conway. Neither proves
+that a listed provider is available or that a model is free.
 
 ### Switching models
 
-Use `switch_model` to change the active inference model at runtime. The change persists to config.
+`switch_model` saves a catalog choice to the signed configuration. Restart to reload
+the selection. For file-only model IDs edit the signed `inferenceModel` directly; set
+`modelStrategy.lowComputeModel` and `modelStrategy.criticalModel` separately where
+appropriate. An explicit list must contain eligible models for the intended calls.
 
 ### Cost tracking
 
-The `inference_costs` table tracks recorded calls, not a reconciled invoice. Use `check_inference_spending` to query:
+The `inference_costs` table tracks routed calls, not a reconciled invoice. Summary, planner and worker calls share quota but are not covered by this router budget. Use `check_inference_spending` to query:
 - Hourly and daily totals
 - Per-model breakdown
 - Per-session costs

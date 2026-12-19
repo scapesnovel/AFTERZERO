@@ -563,6 +563,14 @@ the lower window edge, includes now. A zero denominator gives `no_recorded_burn`
 number of days; `beyond_range` also has null days. This estimate assumes no new income,
 can overstate runway on sparse data and has no effect on survival tiers or approval.
 
+The [creator ledger catalog](src/ledger/tools.ts) is separate from both model catalogs.
+`record_income`, `record_expense`, `financial_report`, `record_capital`, `create_business`,
+`record_hold` and `release_hold` use the shared executor with a database-only context.
+The host must identify creator input separately from tool arguments. `ledger.operator`
+checks origin and the closed argument schema. Each recognized call requires a policy row
+with a `ledger:` request ID, even though logging elsewhere is best effort. This is an
+access decision, not a receipt or a successful-payment log. No agent turn is created.
+
 ### Signed credit tiers
 
 Only the signed path uses these tiers. Conway credit amounts are cents. Wallet USDC is a separate on-chain asset. Credit tier uses

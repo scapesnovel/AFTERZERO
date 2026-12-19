@@ -33,12 +33,15 @@ export function checkedCents(value: number): number {
   return value;
 }
 
+export const ENTITY_ID = /^[a-z][a-z0-9_-]{0,39}$/;
+export const REFERENCE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
+
 function checkId(id: string) {
-  if (typeof id !== "string" || !/^[a-z][a-z0-9_-]{0,39}$/.test(id)) throw new Error("Invalid entity ID.");
+  if (typeof id !== "string" || !ENTITY_ID.test(id)) throw new Error("Invalid entity ID.");
 }
 
 function checkReference(ref: string) {
-  if (typeof ref !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(ref)) {
+  if (typeof ref !== "string" || !REFERENCE.test(ref)) {
     throw new Error("Invalid ledger reference.");
   }
 }

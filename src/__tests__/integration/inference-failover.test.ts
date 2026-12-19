@@ -320,6 +320,50 @@ describe("integration/inference-failover", () => {
   // 3. Circuit breaker ↔ registry coordination
   // -------------------------------------------------------------------------
 
+  describe("named models", () => {
+    const request = { modelId: "alpha-fast", messages: BASE_MESSAGES };
+    function pair() {
+      const first = makeProvider("alpha", 1);
+      return makeClient(makeRegistry([makeProvider("beta", 2, { models: first.models }), first]));
+    }
+
+    it("switches providers in priority order on 429 and preserves the exact model", async () => {
+      queueError(429);
+      mockState.queue.push(() => ({ id: "reply", choices: [{ message: { content: "ok" }, finish_reason: "length" }] }));
+      const result = await pair().chatModel(request);
+      expect(result.metadata).toMatchObject({
+        providerId: "beta", failedProviders: ["alpha"], modelId: "alpha-fast", responseId: "reply", finishReason: "length",
+      });
+      expect(mockState.calls).toMatchObject([{ model: "alpha-fast" }, { model: "alpha-fast" }]);
+    });
+
+    it("shares capacity with tier calls without selecting another model in that tier", async () => {
+      const client = makeClient(makeRegistry([makeProvider("alpha", 1, { maxRequestsPerDay: 1 }), makeProvider("beta", 2)]));
+      queueCompletion();
+      await client.chat({ tier: "cheap", messages: BASE_MESSAGES });
+      await expect(client.chatModel(request)).rejects.toThrow(/All providers failed/);
+      await expect(client.chatModel({ ...request, modelId: "absent" })).rejects.toThrow(/No providers/);
+      expect(mockState.calls).toHaveLength(1);
+    });
+
+    it("enforces the emergency stop for named calls", async () => {
+      process.env.AFTERZERO_CREDITS_BALANCE = "20";
+      await expect(pair().chatModel(request)).rejects.toThrow(/Emergency stop/);
+      expect(mockState.create).not.toHaveBeenCalled();
+    });
+
+    it("never retries or switches providers after cancellation", async () => {
+      const controller = new AbortController();
+      mockState.queue.push(() => { controller.abort(); throw { status: 503 }; });
+      const client = pair();
+      const params = { ...request, signal: controller.signal };
+      await expect(client.chatModel(params)).rejects.toThrow(/aborted/);
+      await expect(client.chatModel(params)).rejects.toThrow(/aborted/);
+      expect(mockState.create).toHaveBeenCalledWith(expect.anything(), { signal: controller.signal });
+      expect(mockState.calls).toHaveLength(1);
+    });
+  });
+
   describe("provider quota shared by all models and call styles", () => {
     it("skips a full provider across tiers but cannot switch a pinned request", async () => {
       const client = makeClient(makeRegistry([

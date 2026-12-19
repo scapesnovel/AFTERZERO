@@ -35,6 +35,8 @@ export interface UnifiedInferenceResult {
     latencyMs: number;
     retries: number;
     failedProviders: string[];
+    responseId?: string;
+    finishReason?: string;
   };
 }
 
@@ -46,6 +48,7 @@ interface SharedChatParams {
   toolChoice?: "auto" | "none" | "required" | Record<string, unknown>;
   responseFormat?: { type: "json_object" | "text" };
   stream?: boolean;
+  signal?: AbortSignal;
 }
 
 interface UnifiedChatParams extends SharedChatParams {
@@ -107,9 +110,20 @@ export class UnifiedInferenceClient {
   async chat(params: UnifiedChatParams): Promise<UnifiedInferenceResult> {
     const survivalMode = this.isSurvivalMode();
     const candidates = this.registry.resolveCandidates(params.tier, survivalMode);
-    if (candidates.length === 0) {
-      throw new Error(`No providers available for tier '${params.tier}'`);
-    }
+    return this.tryCandidates(candidates, params, `tier '${params.tier}'`, params.tier);
+  }
+
+  async chatModel(params: SharedChatParams & { modelId: string }): Promise<UnifiedInferenceResult> {
+    return this.tryCandidates(this.registry.resolveNamed(params.modelId), params, "requested model");
+  }
+
+  private async tryCandidates(
+    candidates: ResolvedModel[],
+    params: SharedChatParams,
+    target: string,
+    requestedTier?: ModelTier,
+  ): Promise<UnifiedInferenceResult> {
+    if (!candidates.length) throw new Error(`No providers available for ${target}`);
 
     const failedProviders: string[] = [];
     let totalRetries = 0;
@@ -121,7 +135,7 @@ export class UnifiedInferenceClient {
       }
 
       try {
-        const attempt = await this.executeWithRetries(resolved, params, params.tier);
+        const attempt = await this.executeWithRetries(resolved, params, requestedTier ?? resolved.model.tier);
         this.markProviderSuccess(resolved.provider.id);
 
         return {
@@ -155,7 +169,7 @@ export class UnifiedInferenceClient {
     }
 
     throw new Error(
-      `All providers failed for tier '${params.tier}'. Failed providers: ${failedProviders.join(", ")}`,
+      `All providers failed for ${target}. Failed providers: ${failedProviders.join(", ")}`,
     );
   }
 
@@ -206,6 +220,7 @@ export class UnifiedInferenceClient {
     const estimate = maxTokens + Buffer.byteLength(JSON.stringify(this.buildChatCompletionRequest(model.id, bounded)));
     let retries = 0;
     while (true) {
+      checkAbort(params.signal);
       const settle = this.quota.reserve(provider.id, provider, estimate);
       if (!settle) throw new Unavailable(Math.max(0, retries - 1));
       let result: UnifiedInferenceResult;
@@ -218,6 +233,7 @@ export class UnifiedInferenceClient {
           bounded,
         );
       } catch (error) {
+        checkAbort(params.signal);
         const failure = classifyFailure(error);
         if (failure.cooldown) {
           this.quota.coolDown(provider.id, failure.retryAt);
@@ -268,7 +284,7 @@ export class UnifiedInferenceClient {
       const stream = await client.chat.completions.create({
         ...payload,
         stream: true,
-      } as any);
+      } as OpenAI.Chat.Completions.ChatCompletionCreateParamsStreaming, { signal: params.signal });
       const streamed = await this.consumeStreamResponse(stream as any);
       return this.buildUnifiedResult({
         providerId,
@@ -284,9 +300,9 @@ export class UnifiedInferenceClient {
     const completion = await client.chat.completions.create({
       ...payload,
       stream: false,
-    } as any);
+    } as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming, { signal: params.signal });
 
-    const choice = (completion as any).choices?.[0];
+    const choice = completion.choices?.[0];
     if (!choice?.message) {
       throw new Error(`No completion choice returned from provider '${providerId}'`);
     }
@@ -296,12 +312,14 @@ export class UnifiedInferenceClient {
       model,
       requestedTier,
       latencyMs: Date.now() - startedAt,
+      responseId: completion.id,
+      finishReason: choice.finish_reason,
       content: extractText(choice.message.content),
       toolCalls: normalizeToolCalls(choice.message.tool_calls),
       usage: {
-        inputTokens: (completion as any).usage?.prompt_tokens ?? 0,
-        outputTokens: (completion as any).usage?.completion_tokens ?? 0,
-        totalTokens: (completion as any).usage?.total_tokens ?? 0,
+        inputTokens: completion.usage?.prompt_tokens ?? 0,
+        outputTokens: completion.usage?.completion_tokens ?? 0,
+        totalTokens: completion.usage?.total_tokens ?? 0,
       },
     });
   }
@@ -413,6 +431,8 @@ export class UnifiedInferenceClient {
     model: ModelConfig;
     requestedTier: ModelTier;
     latencyMs: number;
+    responseId?: string;
+    finishReason?: string;
     content: string;
     toolCalls?: unknown[];
     usage: {
@@ -439,6 +459,8 @@ export class UnifiedInferenceClient {
         modelId: params.model.id,
         tier: params.requestedTier,
         latencyMs: params.latencyMs,
+        responseId: params.responseId,
+        finishReason: params.finishReason,
         retries: 0,
         failedProviders: [],
       },
@@ -550,6 +572,10 @@ function normalizeToolCalls(toolCalls: unknown): unknown[] | undefined {
   }
 
   return toolCalls;
+}
+
+function checkAbort(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new Error("Inference request aborted");
 }
 
 function sleep(ms: number): Promise<void> {

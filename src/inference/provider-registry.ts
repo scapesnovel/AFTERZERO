@@ -360,6 +360,17 @@ export class ProviderRegistry {
     return results;
   }
 
+  /** Named calls may change providers but never the selected model. */
+  resolveNamed(modelId: string): ResolvedModel[] {
+    this.assertEmergencyPolicy();
+    const results: ResolvedModel[] = [];
+    for (const provider of this.providers) {
+      const model = provider.models.find(candidate => candidate.id === modelId);
+      if (model && this.isProviderActive(provider)) results.push(this.buildResolvedModel(provider, model));
+    }
+    return results;
+  }
+
   getModel(providerId: string, modelId: string): ResolvedModel {
     this.assertEmergencyPolicy();
     const provider = this.providers.find((candidate) => candidate.id === providerId);

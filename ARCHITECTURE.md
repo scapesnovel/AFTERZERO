@@ -430,6 +430,9 @@ or evidence of free capacity. `UnifiedInferenceClient` meters
 every attempted call, including retries and streams. It reserves the UTF-8 size of the
 serialized request as an input token estimate plus the capped output allowance. Without
 a database the counters are in memory for that client. Signed startup wiring follows.
+`chatModel` matches an exact ID across eligible providers in priority order. It uses the
+same retry, quota and circuit state as `chat` and `chatDirect`; `chatDirect` also pins
+the provider. An aborted attempt cannot initiate a fallback.
 
 Local mode uses only the [pinned chat transport](#conway-client), or waits with no model.
 There are **two signed paths**. Configuring one does not guarantee the other uses the same

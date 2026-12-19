@@ -422,6 +422,12 @@ The `policy_decisions` record includes an argument hash, rule IDs, action and re
 
 ## Inference Pipeline
 
+[Provider quota](src/inference/quota.ts) reserves requests and estimated tokens synchronously
+in fixed UTC minutes and days. One row per provider in `kv`, updated under an immediate
+transaction, holds counters and a cooldown, never prompts or credentials. A missing usage
+report does not refund a reservation. This is local admission control, not a provider bill
+or evidence of free capacity. The tracker is not wired to the clients yet.
+
 Local mode uses only the [pinned chat transport](#conway-client), or waits with no model.
 There are **two signed paths**. Configuring one does not guarantee the other uses the same
 model, account, endpoint or budget.

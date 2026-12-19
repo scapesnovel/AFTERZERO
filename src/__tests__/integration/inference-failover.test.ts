@@ -234,16 +234,12 @@ describe("integration/inference-failover", () => {
   // -------------------------------------------------------------------------
 
   describe("failover between providers", () => {
-    it("falls over to secondary provider after primary exhausts retries on 429", async () => {
+    it("switches to secondary immediately on 429", async () => {
       const alpha = makeProvider("alpha", 1);
       const beta = makeProvider("beta", 2);
       const registry = makeRegistry([alpha, beta], "alpha");
       const client = makeClient(registry);
 
-      // Alpha gets 4 calls: 3 retried + final failure (exhausted retry budget)
-      queueError(429, "alpha-rate-limit");
-      queueError(429, "alpha-rate-limit");
-      queueError(429, "alpha-rate-limit");
       queueError(429, "alpha-rate-limit");
       queueCompletion("from-beta");
 
@@ -256,7 +252,8 @@ describe("integration/inference-failover", () => {
       expect(result.content).toBe("from-beta");
       expect(result.metadata.providerId).toBe("beta");
       expect(result.metadata.failedProviders).toContain("alpha");
-      expect(result.metadata.retries).toBe(3);
+      expect(result.metadata.retries).toBe(0);
+      expect(mockState.calls).toHaveLength(2);
     });
 
     it("falls over to secondary provider after primary exhausts retries on 503", async () => {
@@ -293,7 +290,7 @@ describe("integration/inference-failover", () => {
 
       await expect(
         client.chat({ tier: "reasoning", messages: BASE_MESSAGES }),
-      ).rejects.toThrow("bad-request");
+      ).rejects.toThrow(/HTTP 400/);
 
       // Only one OpenAI call should have been made (alpha, no retry/failover)
       expect(mockState.create).toHaveBeenCalledTimes(1);
@@ -306,7 +303,7 @@ describe("integration/inference-failover", () => {
       const client = makeClient(registry);
 
       // Both exhaust their 3-retry budget (4 calls each)
-      for (let i = 0; i < 4; i++) queueError(429, `alpha-${i}`);
+      for (let i = 0; i < 4; i++) queueError(503, `alpha-${i}`);
       for (let i = 0; i < 4; i++) queueError(500, `beta-${i}`);
 
       vi.useFakeTimers();
@@ -396,7 +393,7 @@ describe("integration/inference-failover", () => {
         queueError(400, `trip-${i}`);
         await expect(
           client.chatDirect({ providerId: "alpha", modelId: "alpha-reasoning", messages: BASE_MESSAGES }),
-        ).rejects.toThrow(`trip-${i}`);
+        ).rejects.toThrow(/HTTP 400/);
       }
 
       // Now chat() should skip alpha (circuit open) and go straight to beta
@@ -553,9 +550,6 @@ describe("integration/inference-failover", () => {
       const client = makeClient(registry);
 
       // In survival mode, reasoning -> fast; alpha-fast fails, beta-fast succeeds
-      queueError(429);
-      queueError(429);
-      queueError(429);
       queueError(429);
       queueCompletion("beta-survival");
 

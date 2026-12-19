@@ -9,7 +9,8 @@ import {
   type ResolvedModel,
 } from "./provider-registry.js";
 
-const RETRYABLE_STATUS_CODES = new Set([429, 500, 503]);
+import { classifyFailure } from "./provider-error.js";
+
 const RETRY_BACKOFF_MS = [1000, 2000, 4000] as const;
 const CIRCUIT_BREAKER_FAILURE_THRESHOLD = 5;
 const CIRCUIT_BREAKER_DISABLE_MS = 5 * 60_000;
@@ -217,13 +218,17 @@ export class UnifiedInferenceClient {
           bounded,
         );
       } catch (error) {
-        const retryable = this.isRetryableError(error);
-        if (!retryable) {
+        const failure = classifyFailure(error);
+        if (failure.cooldown) {
+          this.quota.coolDown(provider.id, failure.retryAt);
+          throw new Unavailable(retries);
+        }
+        if (!failure.transient) {
           throw new ProviderAttemptError({
             providerId: resolved.provider.id,
             retries,
             retryable: false,
-            originalError: error,
+            originalError: failure.safe,
           });
         }
 
@@ -232,7 +237,7 @@ export class UnifiedInferenceClient {
             providerId: resolved.provider.id,
             retries,
             retryable: true,
-            originalError: error,
+            originalError: failure.safe,
           });
         }
 
@@ -440,11 +445,6 @@ export class UnifiedInferenceClient {
     };
   }
 
-  private isRetryableError(error: unknown): boolean {
-    const status = getStatusCode(error);
-    return status !== undefined && RETRYABLE_STATUS_CODES.has(status);
-  }
-
   private isProviderCircuitOpen(providerId: string): boolean {
     const state = this.circuitBreaker.get(providerId);
     if (!state) {
@@ -550,40 +550,6 @@ function normalizeToolCalls(toolCalls: unknown): unknown[] | undefined {
   }
 
   return toolCalls;
-}
-
-function getStatusCode(error: unknown): number | undefined {
-  if (!error || typeof error !== "object") {
-    return undefined;
-  }
-
-  const candidate = error as {
-    status?: unknown;
-    response?: { status?: unknown };
-    cause?: { status?: unknown };
-    message?: unknown;
-  };
-
-  if (typeof candidate.status === "number") {
-    return candidate.status;
-  }
-
-  if (typeof candidate.response?.status === "number") {
-    return candidate.response.status;
-  }
-
-  if (typeof candidate.cause?.status === "number") {
-    return candidate.cause.status;
-  }
-
-  if (typeof candidate.message === "string") {
-    const match = candidate.message.match(/\b(429|500|503)\b/);
-    if (match) {
-      return Number(match[1]);
-    }
-  }
-
-  return undefined;
 }
 
 function sleep(ms: number): Promise<void> {

@@ -1103,6 +1103,13 @@ Missing or blank credentials make a remote provider unavailable. The registry do
 forward environment credentials to its loopback `local` entry. SDK retries and redirects
 are disabled. The emergency credit check also applies to pinned calls.
 
+A 429 or recognized quota error pauses that provider for `Retry-After` (seconds or a
+standard GMT date), or one minute when no usable deadline exists. Tier calls try the
+next eligible provider without retrying the limited one. Pinned calls do not switch.
+HTTP 500, 502, 503 and 504 can retry up to three times if quota permits, or pause for
+a supplied deadline. Authentication and invalid requests stop that call. Response
+bodies are not included in provider errors.
+
 ### Model selection
 
 The inference router selects models based on:

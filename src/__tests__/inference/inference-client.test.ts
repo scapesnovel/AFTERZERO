@@ -165,8 +165,8 @@ describe("UnifiedInferenceClient", () => {
 
   it("chat retries transient errors and succeeds on the same provider", async () => {
     const client = createClient();
-    queueError(429);
-    queueError(429);
+    queueError(503);
+    queueError(503);
     queueCompletion({ content: "after-retry" });
 
     vi.useFakeTimers();
@@ -184,7 +184,7 @@ describe("UnifiedInferenceClient", () => {
     vi.useRealTimers();
   });
 
-  it.each([429, 500, 503])(
+  it.each([500, 502, 503, 504])(
     "fails over to next provider on retryable %s errors",
     async (status) => {
       const client = createClient();
@@ -209,28 +209,64 @@ describe("UnifiedInferenceClient", () => {
     },
   );
 
+  it("switches once on 429, respects the deadline across tiers and reuses the recovered provider", async () => {
+    const client = createClient();
+    vi.useFakeTimers();
+    try {
+      mockState.queue.push(async () => { throw { status: 429, headers: new Headers({ "Retry-After": "180" }) }; });
+      queueCompletion(); queueCompletion(); queueCompletion();
+      const first = await client.chat({ tier: "reasoning", messages: BASE_MESSAGES });
+      expect(first.metadata).toMatchObject({ retries: 0, failedProviders: ["openai"], providerId: "groq" });
+      await vi.advanceTimersByTimeAsync(179_999);
+      await expect(client.chatDirect({ providerId: "openai", modelId: "gpt-4.1-mini", messages: BASE_MESSAGES }))
+        .rejects.toThrow(/capacity/);
+      expect((await client.chat({ tier: "reasoning", messages: BASE_MESSAGES })).metadata.providerId).toBe("groq");
+      await vi.advanceTimersByTimeAsync(1);
+      expect((await client.chat({ tier: "reasoning", messages: BASE_MESSAGES })).metadata.providerId).toBe("openai");
+      expect(mockState.calls).toHaveLength(4);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("bounds exhaustion, including structured quota with no Retry-After", async () => {
+    const client = createClient();
+    mockState.queue.push(async () => { throw { status: 402, code: "insufficient_quota" }; });
+    queueError(429);
+    const request = { tier: "reasoning" as const, messages: BASE_MESSAGES };
+    await expect(client.chat(request)).rejects.toThrow(/All providers failed/);
+    await expect(client.chat(request)).rejects.toThrow(/All providers failed/);
+    expect(mockState.calls).toHaveLength(2);
+  });
+
+  it("does not forward provider text or replay on a failed credential", async () => {
+    const client = createClient();
+    queueError(401, "private-429");
+    await expect(client.chat({ tier: "fast", messages: BASE_MESSAGES }))
+      .rejects.toThrow(/^Inference provider returned HTTP 401$/);
+    expect(mockState.calls).toHaveLength(1);
+  });
+
   it("does not fail over on non-retryable provider error", async () => {
     const client = createClient();
     queueError(400, "bad request");
 
     await expect(
       client.chat({ tier: "reasoning", messages: BASE_MESSAGES }),
-    ).rejects.toThrow("bad request");
+    ).rejects.toThrow(/HTTP 400/);
   });
 
   it("stops retrying after max retry budget", async () => {
     const client = createClient();
 
     // openai exhausted
-    queueError(429, "openai-1");
-    queueError(429, "openai-2");
-    queueError(429, "openai-3");
-    queueError(429, "openai-4");
+    queueError(503, "openai-1");
+    queueError(503, "openai-2");
+    queueError(503, "openai-3");
+    queueError(503, "openai-4");
     // groq exhausted
-    queueError(429, "groq-1");
-    queueError(429, "groq-2");
-    queueError(429, "groq-3");
-    queueError(429, "groq-4");
+    queueError(503, "groq-1");
+    queueError(503, "groq-2");
+    queueError(503, "groq-3");
+    queueError(503, "groq-4");
 
     vi.useFakeTimers();
     const pending = expect(
@@ -287,7 +323,7 @@ describe("UnifiedInferenceClient", () => {
           modelId: "gpt-4.1",
           messages: BASE_MESSAGES,
         }),
-      ).rejects.toThrow(`hard-fail-${i}`);
+      ).rejects.toThrow(/HTTP 400/);
     }
 
     queueCompletion({ content: "should-not-run" });
@@ -330,7 +366,7 @@ describe("UnifiedInferenceClient", () => {
     queueError(400, "first-fail");
     await expect(
       client.chatDirect({ providerId: "openai", modelId: "gpt-4.1", messages: BASE_MESSAGES }),
-    ).rejects.toThrow("first-fail");
+    ).rejects.toThrow(/HTTP 400/);
 
     queueCompletion({ content: "recovered" });
     await expect(
@@ -341,7 +377,7 @@ describe("UnifiedInferenceClient", () => {
       queueError(400, `again-${i}`);
       await expect(
         client.chatDirect({ providerId: "openai", modelId: "gpt-4.1", messages: BASE_MESSAGES }),
-      ).rejects.toThrow(`again-${i}`);
+      ).rejects.toThrow(/HTTP 400/);
     }
 
     queueCompletion({ content: "still-open" });
@@ -375,7 +411,7 @@ describe("UnifiedInferenceClient", () => {
       queueError(400, "trip-circuit");
       await expect(
         client.chatDirect({ providerId: "openai", modelId: "gpt-4.1", messages: BASE_MESSAGES }),
-      ).rejects.toThrow("trip-circuit");
+      ).rejects.toThrow(/HTTP 400/);
     }
 
     await expect(
@@ -386,7 +422,7 @@ describe("UnifiedInferenceClient", () => {
   it("chatDirect includes retry metadata", async () => {
     const client = createClient();
 
-    queueError(429);
+    queueError(503);
     queueCompletion({ content: "after-direct-retry" });
 
     vi.useFakeTimers();
@@ -453,7 +489,7 @@ describe("UnifiedInferenceClient", () => {
     mockState.queue.push(async () => ({ choices: [] }));
 
     await expect(client.chat({ tier: "reasoning", messages: BASE_MESSAGES })).rejects.toThrow(
-      /No completion choice returned/,
+      /provider request failed/,
     );
   });
 
@@ -538,7 +574,7 @@ describe("UnifiedInferenceClient", () => {
     queueUnknownError("openai-hard-fail");
     // non-retryable error should stop immediately, without trying fallback provider
     await expect(client.chat({ tier: "reasoning", messages: BASE_MESSAGES })).rejects.toThrow(
-      /openai-hard-fail/,
+      /provider request failed/,
     );
   });
 

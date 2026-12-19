@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 19.12.2026 16:16 UTC, session 15 |
+| Last updated | 19.12.2026 16:18 UTC, session 15 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1: Steps 0 through 5 closed. Step 6 in progress. |
-| Where to continue | Step 6: S6d.2, handle provider quota responses and Retry-After. See §9. P2, P4, P5 and D8 remain open. |
+| Where to continue | Step 6: S6e.1, isolate the native Anthropic adapter with fixtures. See §9. P2, P4, P5 and D8 remain open. |
 
 ---
 
@@ -149,7 +149,7 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 | 3 | Fix the dead-state sentinel bug (§7, K1) | Closed in C6b. B1 to B4 cover K1, K5 and K7. Unreadable credit amounts no longer become live zero. Valid readings and the existing cache policy are unchanged. |
 | 4 | Ledger v1 (double-entry, entities, runway) | Closed in S4g. Offline operator books, reconciliation and runway verified. |
 | 5 | Survival model based on runway and free quota | Closed in S5g. Local $0 operation, runway pacing, capacity pauses and signed fallback verified. |
-| 6 | Unify inference on provider-registry; quota tracking and failover | In progress. S6d.1 complete; see the Step 6 plan below. |
+| 6 | Unify inference on provider-registry; quota tracking and failover | In progress. S6d.2 complete; see the Step 6 plan below. |
 | 7 | Human approval gates | Not started |
 | 8 | Tool gating by enabled backends | Not started |
 | 9 | Snapshot/restore for temporary environments | Not started |
@@ -1445,7 +1445,7 @@ setup, dependency, schema, CI, approval, ledger, constitution or open proposal c
 | S6c.1 | Validate provider inputs; keep explicit lists closed. Test file loading and overrides. | done: validation, custom routing entries and four new tests. |
 | S6c.2 | Check eligibility; no placeholder remote keys or hidden SDK retries. Test selection. | done: eligibility and SDK options verified. |
 | S6d.1 | Apply quota to each unified attempt, including retries, direct and streamed calls. Test with mocks. | done: five additional integration cases. |
-| S6d.2 | Fail over on remote quota, honor Retry-After and bound transient failures. Test with mocks. | todo |
+| S6d.2 | Fail over on remote quota, honor Retry-After and bound transient failures. Test with mocks. | done: immediate 429 switch, structured codes, cooldown and safe errors. |
 | S6e.1 | Preserve native Anthropic message and tool conversion in an adapter. Test fixture requests, replies and failures. | todo |
 | S6e.2 | Represent existing signed targets in the registry and add model-specific dispatch through the unified client. Test signed compatibility, limits and isolation. | todo |
 | S6f | Wire one client through signed startup, loop, planner and workers. Retire duplicate dispatch and environment writes. Test routing, budget attribution and local independence. | todo |
@@ -1504,6 +1504,13 @@ Split local admission from remote quota handling. Tested concurrent callers, day
 different tiers, direct calls, a transient retry, successful settlement and streams without
 usage. A quota skip cannot trip the circuit breaker. Client-local until signed startup
 supplies the shared SQLite store. Remote 429 policy is next.
+
+#### S6d.2 verification
+
+Verified S6c.2 CI. A mocked 429 triggered exactly one primary attempt and one fallback.
+Checked a 180-second deadline across calls to other models, provider recovery, all full,
+quota code vs. billing refusal, 401 and text containing 429. Changed old 429 retry and
+raw error expectations; bounded 5xx retries and circuit-breaker tests remain in place.
 
 ### Test status
 
@@ -1606,6 +1613,8 @@ supplies the shared SQLite store. Remote 429 policy is next.
 | S6c.2, 19.12.2026 | `5372dcf` plus S6c.2 | pass | both pass | **242/242** | 10 files. Three changed suites strict-checked; loopback RPC only. |
 | GitHub Actions CI, run [`50509669861`](https://github.com/scapesnovel/AFTERZERO/actions/runs/50509669861), 19.12.2026 | `5372dcf` (S6c.1) | pass | not run by CI | **2357/2357** in 102 files on Node 20 and 22 | Both summaries per job verified; 33/31 s and 40/39 s, no timeout. |
 | S6d.1, 19.12.2026 | `94c06a4` plus S6d.1 | pass | both pass | **557/557** | 24 files. Strict failover suite; no RPC or blocked connections. |
+| GitHub Actions CI, run [`50509787906`](https://github.com/scapesnovel/AFTERZERO/actions/runs/50509787906), 19.12.2026 | `94c06a4` (S6c.2) | pass | not run by CI | **2361/2361** in 102 files on Node 20 and 22 | Both summaries per job verified; 34/32 s and 45/44 s, no timeout. |
+| S6d.2, 19.12.2026 | `caf4244` plus S6d.2 | pass | both pass | **611/611** | 26 files. Three strict test files; no RPC or blocked connections. |
 
 ---
 
@@ -2152,13 +2161,14 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `src/survival/credit-cache.ts`, `src/__tests__/credit-cache.test.ts` | Time-limited signed routing context (4 tests) | Session 14, S5f.1 |
 | `src/__tests__/signed-balance.test.ts` | Signed routing and inline eligibility with doubles (10 tests) | Session 14, S5f.2 |
 | `src/inference/quota.ts`, `src/__tests__/inference/quota.test.ts` | Provider windows, reservations and cooldowns (8 tests) | Session 15, S6b |
+| `src/inference/provider-error.ts`, `src/__tests__/inference/provider-error.test.ts` | Structured provider failures, quota and timing (3 tests) | Session 15, S6d.2 |
 
 ---
 
 ## 9. Next actions
 
 **Assistant**
-1. Step 6: S6d.2, handle provider quota responses and Retry-After.
+1. Step 6: S6e.1, isolate the native Anthropic adapter with fixtures.
    Refresh `main` and compare §10 when resuming. Record any change of plan here first.
 2. Follow the agreed version of the plan, with the checks and commit rules in §1. Do not
    activate paid or external services on the user's behalf.
@@ -2283,6 +2293,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 19.12.2026 | S6c.1 | `fix(inference): reject invalid provider lists instead of widening access` | Validated provider files and preserved empty lists. Strict checks, both builds and 206/206. |
 | 19.12.2026 | S6c.2 | `fix(inference): skip unavailable providers and disable hidden SDK retries` | Removed placeholder credentials and nested retries. Strict checks, both builds and 242/242. |
 | 19.12.2026 | S6d.1 | `feat(inference): meter every unified request before dispatch` | Applied provider limits across models, retries and streams. Strict checks, both builds and 557/557. |
+| 19.12.2026 | S6d.2 | `fix(inference): honor quota cooldowns and fail over without retrying 429` | Handled 429 and structured quota failures without echoing bodies. Strict checks, both builds and 611/611. |
 
 ### Session 1 delta log (historical)
 
@@ -2317,4 +2328,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 12 | 19.12.2026 | Resumed at `1c1bb8e`, verified GitHub, history, S2e-1 job logs and clean baseline. Sequenced S2e-2 and S2f before changing code. S2e-2a: added the isolated local process driver (172/172 focused). Verified S2e-2a CI. S2e-2b: command grammar and profile selection, 264/264 focused. Verified S2e-2b CI and recorded the mixed-history case before activation. S2e-2c.1: scoped recent turns and signed history (259/259 focused). Verified S2e-2c.1 CI. S2e-2c.2: switched all three flags together, guarded signed setup and updated the guides. 2159/2159 locally. S2f: verified the committed code, all four CI summaries and 97 compiled command checks across ten disposable homes. Step 2 closed. Step 4 is next, not started. |
 | 13 | 19.12.2026 | Refreshed `main` at `34e3524`, read the handoff and checked §10. S4a: recorded the Ledger v1 contract, operator boundary and checks before implementation. S4b: added v12 and checked fresh/upgrade/reopen, rollback and SQL constraints (272/272 focused). Verified S4b CI. S4c.1: added business books and checked cash journal postings and retries (196/196 focused). Verified S4c.1 CI. S4c.2: added release and full commitment settlement (93/93 focused). Verified S4c.2 CI. S4d: added per-entity P&L, cash reconciliation and runway (165/165 focused). Verified S4d CI. S4e: implemented the creator tools and checked policy logging and catalog isolation (299/299 focused). Verified S4e CI. S4f: connected the operator-only command, help and documentation (576/576 focused). S4g: verified S4f CI, clean checkout and 21 compiled commands. Ledger v1 closed; Step 5 not started. |
 | 14 | 19.12.2026 | Refreshed `main` at `4a708ea`, reviewed the handoff and §10, verified the frozen baseline and planned Step 5 before code. S5b: added the operating decision and its 15 tests; 107/107 focused. Verified S5b CI. S5c: added the parent adapter and scoped status storage (237/237 focused). S5d.1: added typed rate limits and checked 178/178 tests. Verified S5c and S5d.1 hosted summaries. S5d.2: activated local heartbeat and capacity checks with ledger-based pacing (416/416). Verified S5d.2 CI. S5e: shared historical tier in both commands (413/413). S5f.1: bounded planner cache, 381/381 focused. Verified S5e CI. Verified S5f.1 CI. S5f.2: live-only inline top-up, 349/349 focused. S5g: verified S5f.2 CI, 2345/2345 locally, seven compiled runs, both status commands, tree and history. Step 5 closed; D5 pending. |
-| 15 | 19.12.2026 | Refreshed main and compared all files and §10. D5 answered: simulations only. S6a: audited routing and pushed the plan before code (264/264 baseline). S6b: Added atomic per-provider counters and cooldowns. 201/201 focused. S6c.1: Validated provider files and preserved empty lists. 206/206 focused. S6c.2: Removed placeholder credentials and nested retries. 242/242 focused. S6d.1: Applied provider limits across models, retries and streams. 557/557 focused. |
+| 15 | 19.12.2026 | Refreshed main and compared all files and §10. D5 answered: simulations only. S6a: audited routing and pushed the plan before code (264/264 baseline). S6b: Added atomic per-provider counters and cooldowns. 201/201 focused. S6c.1: Validated provider files and preserved empty lists. 206/206 focused. S6c.2: Removed placeholder credentials and nested retries. 242/242 focused. S6d.1: Applied provider limits across models, retries and streams. 557/557 focused. S6d.2: Handled 429 and structured quota failures without echoing bodies. 611/611 focused. |

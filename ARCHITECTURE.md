@@ -327,6 +327,10 @@ builder uses the inline constitutional principles and only turns marked with the
 or services. Only note operations are available. A SQLite savepoint groups note, turn and
 tool writes after the reply; no model means no turn. A recorded model reply is not proof
 of external work or income. No remote-first planner, worker or installed tool runs here.
+The [loopback transport](src/backends/local-inference.ts) makes one attempt. An HTTP 429
+raises `LocalRateLimitError` with an optional future deadline from `Retry-After` (whole
+seconds or standard GMT HTTP date). Invalid or past dates supply no deadline. Neither the
+raw header nor the body is retained. The transport does not retry or select another model.
 
 Signed startup and signed/legacy status and logs use `createDatabase(path, "signed")`.
 Its turn counts, recent history and individual turn and tool reads exclude the reserved

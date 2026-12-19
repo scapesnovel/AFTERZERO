@@ -1,7 +1,7 @@
 import { once } from "node:events";
 import http from "node:http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createLocalInference } from "../backends/local-inference.js";
+import { createLocalInference, LocalRateLimitError } from "../backends/local-inference.js";
 import type { ChatMessage, LocalConfig, InferenceToolDefinition } from "../types.js";
 
 const messages: ChatMessage[] = [{ role: "user", content: "Fixture" }];
@@ -46,6 +46,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   const usedFetch = vi.mocked(fetch).mock.calls.length;
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   server.closeAllConnections();
@@ -119,6 +120,33 @@ describe("only explicitly configured local inference", () => {
   ])("does not manufacture a completed turn for invalid response #%#", async (invalid) => {
     respond = (res) => res.end(invalid);
     await expect(createLocalInference(config)!.chat(messages)).rejects.toThrow(/local|Local/);
+    expect(requests).toHaveLength(1);
+  });
+
+  const now = Date.UTC(2026, 3, 2);
+  it.each([
+    ["900", now + 900_000], ["001", now + 1_000], [new Date(now + 200_000).toUTCString(), now + 200_000],
+    [undefined, undefined], ["0", undefined], ["1.5", undefined], ["-5", undefined],
+    ["9999999999999999999999", undefined], [new Date(now - 1_000).toUTCString(), undefined],
+    ["private-invalid-header", undefined], ["2027-01-01", undefined],
+  ] as const)("reports a bounded 429 deadline for %s without retrying", async (header, retryAtMs) => {
+    vi.spyOn(Date, "now").mockReturnValue(now);
+    respond = (res) => {
+      if (header !== undefined) res.setHeader("Retry-After", header);
+      res.writeHead(429).end("private-response");
+    };
+    const error: unknown = await createLocalInference(config)!.chat(messages).catch((err: unknown) => err);
+    expect(error).toBeInstanceOf(LocalRateLimitError);
+    if (!(error instanceof LocalRateLimitError)) throw new Error("Missing rate limit");
+    expect(error.retryAtMs).toBe(retryAtMs);
+    expect(error.message).toBe("Local model returned HTTP 429.");
+    expect(JSON.stringify(error)).not.toContain("private");
+    expect(requests).toHaveLength(1);
+  });
+
+  it("does not infer a rate limit from a generic service error", async () => {
+    respond = (res) => res.writeHead(503, { "Retry-After": "200" }).end();
+    await expect(createLocalInference(config)!.chat(messages)).rejects.not.toBeInstanceOf(LocalRateLimitError);
     expect(requests).toHaveLength(1);
   });
 

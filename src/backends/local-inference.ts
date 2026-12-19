@@ -9,6 +9,25 @@ const MAX_BYTES = 2 * 1024 * 1024;
 const TIMEOUT_MS = 90_000;
 const ORIGIN = /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::[0-9]{1,5})?\/?$/i;
 
+/** Carry only the deadline. The header and response body are not status messages. */
+export class LocalRateLimitError extends Error {
+  readonly retryAtMs?: number;
+
+  constructor(retryAfter?: string) {
+    super("Local model returned HTTP 429.");
+    this.name = "LocalRateLimitError";
+    const value = retryAfter?.trim();
+    if (!value) return;
+    const now = Date.now();
+    // Accept delay-seconds or a canonical HTTP date, not Date.parse's loose numeric forms.
+    const seconds = /^\d+$/.test(value);
+    const until = seconds ? now + Number(value) * 1000 : Date.parse(value);
+    if (!Number.isSafeInteger(until) || until <= now || until > 8.64e15) return;
+    if (!seconds && new Date(until).toUTCString() !== value) return;
+    this.retryAtMs = until;
+  }
+}
+
 export interface LocalInference {
   readonly model: string;
   chat(messages: ChatMessage[], tools?: InferenceToolDefinition[], signal?: AbortSignal): Promise<InferenceResponse>;
@@ -43,6 +62,7 @@ async function complete(url: URL, body: string, signal?: AbortSignal): Promise<u
   });
   if (reply.statusCode !== 200) {
     reply.destroy();
+    if (reply.statusCode === 429) throw new LocalRateLimitError(reply.headers["retry-after"]);
     throw new Error(`Local model returned HTTP ${reply.statusCode}.`);
   }
   const chunks: Buffer[] = [];

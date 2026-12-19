@@ -7,6 +7,8 @@ import { runCommand } from "../runtime.js";
 import { parseRuntimeCommand } from "../runtime-command.js";
 import { getConfigPath, resolvePath, saveNewLocalConfig } from "../config.js";
 import { createDatabase, getLocalActivity } from "../state/database.js";
+import { getOrCreateLocalIdentity } from "../identity/local.js";
+import { recordLocalSurvival } from "../survival/local.js";
 import * as wallet from "../identity/wallet.js";
 import * as provision from "../identity/provision.js";
 import * as local from "../agent/local-runtime.js";
@@ -109,8 +111,27 @@ it("keeps local status distinct, even before initialization and beside old signe
     expect(messages[0]).toContain("Backend: local");
     expect(messages[0]).toContain("Local ID: not initialized");
     expect(messages[0]).toContain("Last tick: offline-tick");
+    expect(messages[0]).toContain("Last tier: not observed");
     expect(messages[0]).not.toMatch(/dead|old-wallet|Address|Sandbox/);
     expect(db.getIdentity("localId")).toBeUndefined();
+  } finally { db.close(); }
+});
+
+it("shows the same historical label in runtime and creator activity without rechecking the book", async () => {
+  const config = saveNewLocalConfig();
+  const db = createDatabase(resolvePath(config.dbPath));
+  try {
+    const { id } = getOrCreateLocalIdentity(db);
+    db.setKV("local_state", "stopped");
+    const observation = recordLocalSurvival(db, id, { servicesReady: true, freeCapacity: "available" });
+    const label = `bootstrap (zero available) at ${new Date(observation.observedAtMs).toISOString()}`;
+    db.raw.exec("DROP VIEW ledger_postings");
+    expect(getLocalActivity(db, 0).lastTier).toBe(label);
+    await command("--status");
+    expect(messages[0]).toContain(`Last tier: ${label}`);
+    expect(messages[0]).toContain("State: stopped");
+    expect(db.getKV("local_last_heartbeat")).toBeUndefined();
+    expect(db.getTurnCount()).toBe(0);
   } finally { db.close(); }
 });
 
@@ -123,6 +144,7 @@ it("shows legacy and Conway status without a wallet or provisioning lookup", asy
   await command("--status");
   expect(messages[1]).toContain("Backend: legacy");
   expect(messages[2]).toContain("Backend: conway");
+  expect(messages.join(" ")).not.toContain("Last tier");
   expect(wallet.readStoredWallet).not.toHaveBeenCalled();
   expect(provision.loadApiKeyFromConfig).not.toHaveBeenCalled();
 });

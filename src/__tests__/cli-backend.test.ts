@@ -6,6 +6,7 @@ import { getConfigPath, loadCreatorConfig, saveNewLocalConfig, requireSignedWall
 import * as wallet from "../identity/wallet.js";
 import { getOrCreateLocalIdentity } from "../identity/local.js";
 import { createDatabase, getLocalActivity } from "../state/database.js";
+import { recordLocalSurvival } from "../survival/local.js";
 
 let home: string;
 
@@ -65,6 +66,20 @@ it("allows explicit matching fixture profiles without sending anything", async (
   const config = loadCreatorConfig("send");
   expect(requireSignedWallet(config).chainIdentity.address).toBe(chainIdentity.address);
   expect(loadCreatorConfig("fund").walletAddress).toBe(chainIdentity.address);
+});
+
+it("projects only a validated local observation and the earliest retry time", () => {
+  const db = createDatabase(":memory:");
+  try {
+    const { id } = getOrCreateLocalIdentity(db);
+    db.setKV("current_tier", "high");
+    db.setKV(`local_survival:${id}`, "private-invalid-record");
+    expect(getLocalActivity(db).lastTier).toBe("not observed");
+    const retryAtMs = Date.now() + 180_000;
+    const result = recordLocalSurvival(db, id, { servicesReady: true, freeCapacity: "rate_limited", retryAtMs });
+    const time = new Date(result.observedAtMs).toISOString();
+    expect(getLocalActivity(db).lastTier).toBe(`waiting (rate limited) at ${time}; not before ${new Date(retryAtMs).toISOString()}`);
+  } finally { db.close(); }
 });
 
 it("keeps status and logs separate from old activity, including before initialization", () => {

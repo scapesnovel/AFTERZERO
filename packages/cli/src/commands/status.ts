@@ -42,6 +42,7 @@ console.log(label("Backend") + chalk.white(config.backend));
 if (local) {
   console.log(label("Local ID") + chalk.white(local.id ?? "not initialized"));
   console.log(label("Last tick") + chalk.white(local.heartbeat ?? "none"));
+  console.log(label("Last tier") + chalk.white(local.lastTier));
 } else {
   console.log(label("Address") + chalk.white(config.walletAddress ?? "not set"));
   console.log(label("Creator") + chalk.white(config.creatorAddress ?? "not set"));

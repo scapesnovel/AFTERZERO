@@ -599,6 +599,9 @@ goes to the model. Missing model, failed service or rate limit means no turn. Th
 checks again after a minute; a stored two-minute conservation gap or longer HTTP 429
 deadline takes precedence over new requests, not over liveness. Cooldowns apply across
 restarts with the same ID. Signed routing and spending do not consult this observation.
+`getLocalActivity` projects a validated `lastTier` label for both local status commands.
+The timestamp describes the observation, not process liveness. Missing or invalid records
+show `not observed`; no model probe or report read is necessary.
 
 ### Signed credit tiers
 

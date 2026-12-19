@@ -7,6 +7,7 @@
 
 import Database from "better-sqlite3";
 import { readLocalIdentity } from "../identity/local.js";
+import { localSurvivalLabel } from "../survival/local.js";
 import type BetterSqlite3 from "better-sqlite3";
 import fs from "fs";
 import path from "path";
@@ -97,6 +98,7 @@ export function getLocalActivity(db: AutomatonDatabase, limit = 5) {
     id: identity?.id,
     state: db.getKV("local_state") ?? "not started",
     heartbeat: db.getKV("local_last_heartbeat"),
+    lastTier: localSurvivalLabel(db, identity?.id),
     count,
     turns,
   };

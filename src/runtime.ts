@@ -127,7 +127,7 @@ function showStatus(): void {
     if (local) {
       const activity = getLocalActivity(db, 0);
       lines.push(`Local ID: ${activity.id ?? "not initialized"}`, `Last tick: ${activity.heartbeat ?? "none"}`,
-        `State: ${activity.state}`, `Turns: ${activity.count}`);
+        `State: ${activity.state}`, `Last tier: ${activity.lastTier}`, `Turns: ${activity.count}`);
     } else {
       const children = db.getChildren();
       lines.push(

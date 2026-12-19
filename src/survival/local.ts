@@ -41,6 +41,15 @@ export function readLocalSurvival(db: AutomatonDatabase, id: string): Observatio
   }
 }
 
+/** Both status commands show the same historical decision, never a live health claim. */
+export function localSurvivalLabel(db: AutomatonDatabase, id?: string): string {
+  const result = id ? readLocalSurvival(db, id) : undefined;
+  if (!result) return "not observed";
+  const { tier, reason, observedAtMs, retryAtMs } = result;
+  const notBefore = retryAtMs === undefined ? "" : `; not before ${new Date(retryAtMs).toISOString()}`;
+  return `${tier} (${reason.replaceAll("_", " ")}) at ${new Date(observedAtMs).toISOString()}${notBefore}`;
+}
+
 function parentBook(db: AutomatonDatabase) {
   try {
     return financialReport(db.raw, "parent");

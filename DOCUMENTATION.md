@@ -465,6 +465,13 @@ for that cycle. This does not certify that the server is free or will stay avail
 | `conserve` | A shortfall, less than seven whole days of runway, positive cash without a usable estimate or a failed book check. Allow at least two minutes after the turn. |
 | `normal` | Seven or more estimated whole days of parent runway. As for `bootstrap`, wait a minute after the cycle. |
 
+On a local profile, `afterzero --status` and `afterzero-cli status` show `Last tier`
+with a reason and observation time, or `not observed` before a usable record exists.
+A `not before` time is the earliest next attempt set by that decision, not a scheduled
+appointment. This is historical: a stopped process can show an earlier `bootstrap` turn.
+Neither command probes the model or recomputes the report. For current book data, use
+[`afterzero --ledger`](#offline-ledger).
+
 The process still checks its heartbeat each minute after a cycle. HTTP 429 delays requests
 for at least a minute and honors a longer `Retry-After` (seconds or a standard GMT HTTP
 date). It checks again on the first eligible tick, not at an exact time. Restarting with

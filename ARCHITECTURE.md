@@ -9,8 +9,7 @@ and `automaton.json` are intentionally retained.
 **Current boundary:** a fresh `--run` starts locally with no accounts or funds. It maintains
 a heartbeat, and can use notes with a saved loopback model. Only a signed Conway profile
 can start the inherited agent loop, including automatic spending. The business journal is
-operator-only. Local scheduling uses a private parent-book summary. Unified inference,
-full backend gating, a human approval queue
+operator-only. Local scheduling uses a private parent-book summary. Full backend gating, a human approval queue
 and full-state snapshots are roadmap items, not guarantees of this build.
 
 ## Table of Contents
@@ -175,8 +174,9 @@ src/
     registry.ts            ModelRegistry (DB-backed model catalog)
     budget.ts              InferenceBudgetTracker (hourly/daily caps)
     types.ts               Routing matrix + task timeouts
-    inference-client.ts    UnifiedInferenceClient used by orchestration
-    provider-registry.ts   Orchestration providers and fallback settings
+    inference-client.ts    UnifiedInferenceClient for all signed callers
+    provider-registry.ts   Signed providers and fallback settings
+    signed-runtime.ts      One signed registry, quota store, router and client
 
   ledger/                  Offline, per-entity USD books
     ledger.ts              Entities, cash-basis journal, commitments and reserves
@@ -304,11 +304,12 @@ not installed by the upstream launcher. See [CLI reference](DOCUMENTATION.md#cli
    check cannot create a replacement signer, open the signed database or fall back to local.
    The adapter supplies the guarded client and identity to `runSigned`.
 4. **Persist identity.** `createDatabase` opens `dbPath`, checks integrity and applies
-   migrations. Creation time and the runtime ID persist across restarts. With no stored ID,
+   migrations. Before registration, signed startup validates the provider file and builds
+   the shared client and model catalog. Creation time and the runtime ID persist across restarts. With no stored ID,
    the ID comes from the sandbox or a UUID. Unless already registered, the runtime attempts
    Conway registration. It records success, conflict or failure separately from on-chain
    ERC-8004 registration. Registration failure is logged and does not itself stop startup.
-5. **Wire services.** Initialize the model catalog and inference client; construct the social
+5. **Wire services.** Construct the social
    client if `socialRelayUrl` is set. Build policy and spend tracking, sync heartbeat entries,
    load skills and try to initialize state Git. Skills and Git failures can be logged without
    stopping startup.
@@ -429,7 +430,7 @@ report does not refund a reservation. This is local admission control, not a pro
 or evidence of free capacity. `UnifiedInferenceClient` meters
 every attempted call, including retries and streams. It reserves the UTF-8 size of the
 serialized request as an input token estimate plus the capped output allowance. Without
-a database the counters are in memory for that client. Signed startup wiring follows.
+a database the counters are in memory for that client. Signed startup supplies the shared SQLite database.
 `chatModel` matches an exact ID across eligible providers in priority order. It uses the
 same retry, quota and circuit state as `chat` and `chatDirect`; `chatDirect` also pins
 the provider. An aborted attempt cannot initiate a fallback. An explicit `anthropic`
@@ -446,24 +447,19 @@ discovery and implicit model selection, pins built-in URLs, and keeps raw Conway
 authorization distinct from bearer auth. Neither path takes `OPENAI_BASE_URL`.
 
 Local mode uses only the [pinned chat transport](#conway-client), or waits with no model.
-There are **two signed paths**. Configuring one does not guarantee the other uses the same
-model, account, endpoint or budget.
+Signed startup creates [one shared client](src/inference/signed-runtime.ts) per process.
+It reads `inference-providers.json` once in the active state directory. It never copies
+keys into the environment. Circuit and quota state span agent wakes; SQLite counters
+and cooldowns survive a restart. The local cycle does not use any of these components.
 
-- **Agent turns.** `src/agent/loop.ts` initializes `ModelRegistry` and, when configured,
-  discovers Ollama models. `InferenceRouter` uses the task, tier and registered models, then
-  checks estimated cost and budgets. `src/conway/inference.ts` now adapts the existing
-  agent interface to `chatModel`, preserving low-compute mode, tool IDs and token limits.
-  The profile selects Conway, direct OpenAI, direct Anthropic or Ollama.
-  `src/inference/anthropic.ts` handles native system, tool and usage conversion. Recorded
-  costs feed `inference_costs` under the actual provider ID. The router estimates the
-  message and tool input and uses the bounded output allowance before dispatch. It
-  preserves tool result IDs until the serving adapter is known. A tier or budget can
-  leave a request without a usable model.
+- **Agent turns and summaries.** `src/conway/inference.ts` adapts named calls to the
+  shared client. `InferenceRouter` checks model, tier, task and budgets for routed turns,
+  preserving tool IDs until dispatch. The actual provider ID goes to `inference_costs`.
+  Summaries share quota but do not go through that router. Signed model discovery is
+  available only in profile compatibility mode.
 - **Planning and workers.** When the `goals` table is available, the loop tries to create
-  `PlanModeController`, `Orchestrator` and `LocalWorkerPool`. `ProviderRegistry.fromConfig`
-  reads `inference-providers.json` under the active state directory or uses defaults. The
-  orchestration bootstrap can populate provider environment variables and use Conway as the
-  OpenAI-compatible fallback. `UnifiedInferenceClient` serves planning and the worker bridge.
+  `PlanModeController`, `Orchestrator` and `LocalWorkerPool`. The planner and the worker
+  bridge use tier calls on the same client, not the agent router's budget tracker.
   `HarnessRegistry` maps roles to coding, general or orchestrator harnesses. Initialization
   failure can leave the main loop running without orchestration.
 
@@ -475,7 +471,7 @@ write time, not a timestamp in the JSON. It rejects future writes and ages over 
 The planner labels cached credits and cached USDC independently without a network request.
 Its tier names differ from the loop's. The child funding tracker is not a source for the
 parent's credit balance. The planner can still receive a placeholder zero for USDC. Neither
-path is a business ledger or a unified quota tracker.
+balance source is a business ledger or proof of provider capacity.
 
 ---
 

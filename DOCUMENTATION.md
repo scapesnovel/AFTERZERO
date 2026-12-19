@@ -53,8 +53,7 @@ An *automaton* is one agent. AFTERZERO stores state in SQLite and starts in one 
 The sections on credit tiers, automatic payments, the full agent loop, scheduled jobs,
 skills, self-modification, replication and external tools describe **signed mode only**.
 There is a separate [business journal](ARCHITECTURE.md#business-journal).
-[Local pacing](#local-operating-tiers) uses the parent book privately. Unified provider
-routing and human approval queues are still
+[Local pacing](#local-operating-tiers) uses the parent book privately. Human approval queues are still
 [planned work](docs/PHASE1_AUDIT.md#6-phase-1-work-plan-in-order). The inherited
 [child installer](#replication) does not install AFTERZERO.
 
@@ -145,7 +144,7 @@ sidecars). The layout below includes optional and signed files. Saved `dbPath`,
   constitution.md      Copied from the working directory if present (0444)
   SOUL.md              Agent self-description (evolves)
   state.db             SQLite database (may have WAL/SHM sidecars)
-  inference-providers.json  Optional orchestration provider settings
+  inference-providers.json  Optional shared signed inference settings
   workspace/           Per-goal working files
   skills/              Installed skill files
     conway-compute/
@@ -301,7 +300,7 @@ accepted. Provider-specific names are unchanged.
 | `AFTERZERO_INFERENCE_TASK_TYPE` | Task label used by the inference emergency policy. Fallback: `AUTOMATON_INFERENCE_TASK_TYPE`. |
 | `AFTERZERO_RPC_URL` | EVM endpoint for Base USDC balance reads and ERC-8004. An explicit registry URL takes priority. Fallback: `AUTOMATON_RPC_URL`, then the chain default. |
 | `CONWAY_API_URL` | Signed wizard endpoint, saved as `conwayApiUrl` (default `https://api.conway.tech`). Existing signed profiles use their configured URL, including for `--provision`. |
-| `CONWAY_API_KEY` | Not a startup override. Signed orchestration can populate it later. |
+| `CONWAY_API_KEY` | Not a startup override. Inference never sets it. |
 | `OLLAMA_BASE_URL` | Overrides `ollamaBaseUrl` in signed mode only. Does not change the backend. |
 | `CONWAY_SANDBOX_ID` | Setup detection hint, not a replacement for the saved sandbox ID at runtime. |
 | `SOLANA_RPC_URL` | Separate endpoint for Solana USDC reads. Not an alias of the EVM RPC setting. |
@@ -1089,9 +1088,12 @@ Selection depends on model metadata, model name and provider configuration. `--p
 changes the saved signed choice. An Ollama URL in a signed profile does not remove the
 startup requirements or guarantee that every inference call is local.
 
-Planning and worker code also use a provider registry (`inference-providers.json` under the
-active state directory). That path can fall back to Conway for the OpenAI-compatible provider.
-[The two paths](ARCHITECTURE.md#inference-pipeline) are not yet one quota or billing system.
+Signed agent turns, summaries, planning and workers share [one provider registry and
+client](ARCHITECTURE.md#inference-pipeline). Restart to reload `inference-providers.json`
+in the active state directory. Without a list the signed profile selects the named
+adapter. Tier calls use the OpenAI catalog directly with a saved direct key, otherwise
+through Conway. No automatic third-party accounts. A provider list disables signed
+runtime discovery. The local default never loads this file.
 
 An explicit `providers` array is the entire candidate list. An empty array stops registry
 calls and invalid entries raise a configuration error rather than selecting defaults. Use
@@ -1329,10 +1331,10 @@ On the signed path, check available models with `list_models`. The default is `g
 For local mode, verify the installed model and saved endpoint, not provider keys.
 
 **Rate limited:**
-The resilient HTTP client retries on 429 with exponential backoff (up to 3 retries).
+Signed inference skips the limited provider until its cooldown ends. Local inference waits. No in-place 429 retry.
 
 **Circuit breaker open:**
-After 5 consecutive failures, the circuit breaker opens for 60 seconds. Wait and retry.
+After five counted inference failures the signed client opens the circuit for five minutes. Quota skips do not count.
 
 ### Social inbox errors
 

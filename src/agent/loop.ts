@@ -72,6 +72,8 @@ import { LocalWorkerPool } from "../orchestration/local-worker.js";
 import { SimpleAgentTracker, SimpleFundingProtocol } from "../orchestration/simple-tracker.js";
 import { HarnessRegistry } from "./harness-registry.js";
 import { createWorkerInferenceBridge } from "./worker-inference-bridge.js";
+import type { SignedInference } from "../inference/signed-runtime.js";
+import { ProviderQuota } from "../inference/quota.js";
 import { ProviderRegistry } from "../inference/provider-registry.js";
 import { UnifiedInferenceClient } from "../inference/inference-client.js";
 import { isIdleOnlyTool } from "./idle-only-tools.js";
@@ -80,6 +82,14 @@ const logger = createLogger("loop");
 const MAX_TOOL_CALLS_PER_TURN = 10;
 const MAX_CONSECUTIVE_ERRORS = 5;
 const MAX_REPETITIVE_TURNS = 3;
+
+/** Compatibility for callers that inject an InferenceClient outside signed startup. */
+function injectedRouter(db: AutomatonDatabase, strategy?: ModelStrategyConfig): InferenceRouter {
+  const models = new ModelRegistry(db.raw);
+  models.initialize();
+  return new InferenceRouter(db.raw, models,
+    new InferenceBudgetTracker(db.raw, { ...DEFAULT_MODEL_STRATEGY_CONFIG, ...strategy }));
+}
 
 export interface AgentLoopOptions {
   identity: AutomatonIdentity;
@@ -93,7 +103,7 @@ export interface AgentLoopOptions {
   spendTracker?: SpendTrackerInterface;
   onStateChange?: (state: AgentState) => void;
   onTurnComplete?: (turn: AgentTurn) => void;
-  ollamaBaseUrl?: string;
+  signedInference?: SignedInference;
 }
 
 /**
@@ -103,7 +113,7 @@ export interface AgentLoopOptions {
 export async function runAgentLoop(
   options: AgentLoopOptions,
 ): Promise<void> {
-  const { identity, config, db, conway, inference, social, skills, policyEngine, spendTracker, onStateChange, onTurnComplete, ollamaBaseUrl } =
+  const { identity, config, db, conway, inference, social, skills, policyEngine, spendTracker, onStateChange, onTurnComplete, signedInference } =
     options;
 
   const builtinTools = createBuiltinTools(identity.sandboxId);
@@ -118,21 +128,12 @@ export async function runAgentLoop(
     social,
   };
 
-  // Initialize inference router (Phase 2.3)
-  const modelStrategyConfig: ModelStrategyConfig = {
-    ...DEFAULT_MODEL_STRATEGY_CONFIG,
-    ...(config.modelStrategy ?? {}),
-  };
-  const modelRegistry = new ModelRegistry(db.raw);
-  modelRegistry.initialize();
-
-  // Discover Ollama models if configured
-  if (ollamaBaseUrl) {
+  // Only the signed factory can authorize discovery. A supplied list disables it.
+  if (signedInference?.discoveryUrl) {
     const { discoverOllamaModels } = await import("../ollama/discover.js");
-    await discoverOllamaModels(ollamaBaseUrl, db.raw);
+    await discoverOllamaModels(signedInference.discoveryUrl, db.raw);
   }
-  const budgetTracker = new InferenceBudgetTracker(db.raw, modelStrategyConfig);
-  const inferenceRouter = new InferenceRouter(db.raw, modelRegistry, budgetTracker);
+  const inferenceRouter = signedInference?.router ?? injectedRouter(db, config.modelStrategy);
 
   // Optional orchestration bootstrap (requires V9 goals/task tables)
   let planModeController: PlanModeController | undefined;
@@ -143,39 +144,11 @@ export async function runAgentLoop(
     try {
       planModeController = new PlanModeController(db.raw);
 
-      // Bridge automaton config API keys to env vars for the provider registry.
-      // The registry reads keys from process.env; the automaton config may have
-      // them from config.json or Conway provisioning.
-      if (config.openaiApiKey && !process.env.OPENAI_API_KEY) {
-        process.env.OPENAI_API_KEY = config.openaiApiKey;
-      }
-      if (config.anthropicApiKey && !process.env.ANTHROPIC_API_KEY) {
-        process.env.ANTHROPIC_API_KEY = config.anthropicApiKey;
-      }
-      // Conway Compute API is OpenAI-compatible. Use it as fallback when no
-      // direct OpenAI key is available. The conwayApiKey is always present
-      // (required for sandbox operations), so this ensures the orchestrator
-      // can always make inference calls.
-      if (config.conwayApiKey && !process.env.CONWAY_API_KEY) {
-        process.env.CONWAY_API_KEY = config.conwayApiKey;
-      }
-      // If no OpenAI key is set but Conway key is available, use Conway as
-      // the OpenAI provider (Conway Compute is OpenAI API-compatible).
-      if (!process.env.OPENAI_API_KEY && config.conwayApiKey) {
-        process.env.OPENAI_API_KEY = config.conwayApiKey;
-        process.env.OPENAI_BASE_URL = `${config.conwayApiUrl}/v1`;
-      }
-
-      const providersPath = path.join(resolveStateDir(), "inference-providers.json");
-      const registry = ProviderRegistry.fromConfig(providersPath);
-
-      // If OPENAI_BASE_URL was set (Conway fallback), update the default
-      // provider's baseUrl so the OpenAI client points to Conway Compute.
-      if (process.env.OPENAI_BASE_URL) {
-        registry.overrideBaseUrl("openai", process.env.OPENAI_BASE_URL);
-      }
-
-      const unifiedInference = new UnifiedInferenceClient(registry);
+      // Standalone embedders injecting only an agent mock retain their own planner setup.
+      const unifiedInference = signedInference?.shared ?? new UnifiedInferenceClient(
+        ProviderRegistry.fromConfig(path.join(resolveStateDir(), "inference-providers.json")),
+        new ProviderQuota(db.raw),
+      );
       const agentTracker = new SimpleAgentTracker(db);
       const funding = new SimpleFundingProtocol(conway, identity, db);
       const messaging = new ColonyMessaging(

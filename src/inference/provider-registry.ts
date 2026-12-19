@@ -274,14 +274,6 @@ export class ProviderRegistry {
     this.emergencyStopCredits = emergencyStopCredits;
   }
 
-  overrideBaseUrl(providerId: string, baseUrl: string): void {
-    if (this.#signed) throw new Error("Signed provider endpoints are fixed");
-    const provider = this.providers.find((p) => p.id === providerId);
-    if (provider) {
-      provider.baseUrl = baseUrl;
-    }
-  }
-
   static fromConfig(configPath: string): ProviderRegistry {
     return this.load(configPath);
   }

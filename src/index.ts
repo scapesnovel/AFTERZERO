@@ -13,7 +13,7 @@ import { resolvePath } from "./config.js";
 import { createDatabase } from "./state/database.js";
 import { parseRuntimeCommand } from "./runtime-command.js";
 import { runCommand } from "./runtime.js";
-import { createInferenceClient } from "./conway/inference.js";
+import { createSignedInference } from "./inference/signed-runtime.js";
 import { createHeartbeatDaemon } from "./heartbeat/daemon.js";
 import {
   loadHeartbeatConfig,
@@ -21,7 +21,6 @@ import {
 } from "./heartbeat/config.js";
 import { consumeNextWakeEvent, insertWakeEvent } from "./state/database.js";
 import { runAgentLoop } from "./agent/loop.js";
-import { ModelRegistry } from "./inference/registry.js";
 import { loadSkills } from "./skills/loader.js";
 import { initStateRepo } from "./git/state-versioning.js";
 import { createSocialClient } from "./social/client.js";
@@ -55,6 +54,8 @@ async function runSigned(config: ConwayConfig, backend: SignedBackend): Promise<
   // Initialize database
   const dbPath = resolvePath(config.dbPath);
   const db = createDatabase(dbPath, "signed");
+  // Validate the provider list before registration and retain the same client across wakes.
+  const signedInference = createSignedInference(config, db.raw);
 
   // Persist createdAt: only set if not already stored (never overwrite)
   const existingCreatedAt = db.getIdentity("createdAt");
@@ -118,29 +119,6 @@ async function runSigned(config: ConwayConfig, backend: SignedBackend): Promise<
         logger.warn(`[${new Date().toISOString()}] Automaton identity registration failed: ${err.message}`);
       }
     }
-  }
-
-  // Resolve Ollama base URL: env var takes precedence over config
-  const ollamaBaseUrl = process.env.OLLAMA_BASE_URL || config.ollamaBaseUrl;
-
-  // Create inference client — pass a live registry lookup so model names like
-  // "gpt-oss:120b" route to Ollama based on their registered provider, not heuristics.
-  const modelRegistry = new ModelRegistry(db.raw);
-  modelRegistry.initialize();
-  const inference = createInferenceClient({
-    apiUrl: config.conwayApiUrl,
-    apiKey,
-    defaultModel: config.inferenceModel,
-    maxTokens: config.maxTokensPerTurn,
-    lowComputeModel: config.modelStrategy?.lowComputeModel || "gpt-5-mini",
-    openaiApiKey: config.openaiApiKey,
-    anthropicApiKey: config.anthropicApiKey,
-    ollamaBaseUrl,
-    getModelProvider: (modelId) => modelRegistry.get(modelId)?.provider,
-  });
-
-  if (ollamaBaseUrl) {
-    logger.info(`[${new Date().toISOString()}] Ollama backend: ${ollamaBaseUrl}`);
   }
 
   // Create social client (chain-aware: pass ChainIdentity for Solana signing)
@@ -266,12 +244,12 @@ async function runSigned(config: ConwayConfig, backend: SignedBackend): Promise<
         config,
         db,
         conway,
-        inference,
+        inference: signedInference.inference,
+        signedInference,
         social,
         skills,
         policyEngine,
         spendTracker,
-        ollamaBaseUrl,
         onStateChange: (state: AgentState) => {
           logger.info(`[${new Date().toISOString()}] State: ${state}`);
         },

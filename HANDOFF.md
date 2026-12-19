@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 19.12.2026 16:47 UTC, session 15 |
+| Last updated | 19.12.2026 16:49 UTC, session 15 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1: Steps 0 through 5 closed. Step 6 in progress. |
-| Where to continue | Step 6: S6f.3, wire the shared runtime and remove environment writes. See §9. P2, P4, P5 and D8 remain open. |
+| Where to continue | Step 6: S6g, run the full offline checks, compiled smoke and final repository comparison. See §9. P2, P4, P5 and D8 remain open. |
 
 ---
 
@@ -149,7 +149,7 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 | 3 | Fix the dead-state sentinel bug (§7, K1) | Closed in C6b. B1 to B4 cover K1, K5 and K7. Unreadable credit amounts no longer become live zero. Valid readings and the existing cache policy are unchanged. |
 | 4 | Ledger v1 (double-entry, entities, runway) | Closed in S4g. Offline operator books, reconciliation and runway verified. |
 | 5 | Survival model based on runway and free quota | Closed in S5g. Local $0 operation, runway pacing, capacity pauses and signed fallback verified. |
-| 6 | Unify inference on provider-registry; quota tracking and failover | In progress. S6f.2b complete; see the Step 6 plan below. |
+| 6 | Unify inference on provider-registry; quota tracking and failover | In progress. S6f.3 complete; see the Step 6 plan below. |
 | 7 | Human approval gates | Not started |
 | 8 | Tool gating by enabled backends | Not started |
 | 9 | Snapshot/restore for temporary environments | Not started |
@@ -1454,7 +1454,7 @@ setup, dependency, schema, CI, approval, ledger, constitution or open proposal c
 | S6f.1 | Retire duplicate signed dispatch. Test the compatibility API against the shared client. | done: five compatibility tests and 60 affected suites. |
 | S6f.2a | Preserve tool IDs, budget before dispatch and attribute served requests. Test refusal and accounting. | done: provider attribution, timeout and budget refusal with strict types. |
 | S6f.2b | Select models in the closed provider list and test cost bounds and tier gates. | done: custom selection, tier and provider-specific price checks. |
-| S6f.3 | Wire one client through signed startup, loop, planner and workers. Remove environment writes. Test runtime sharing and local independence. | todo |
+| S6f.3 | Wire one client through signed startup, loop, planner and workers. Remove environment writes. Test runtime sharing and local independence. | done: one runtime client, three new tests, local and signed caller checks. |
 | S6g | Check simulated end-to-end failover, update operating guides and examples, run all checks and compare GitHub. Close only on evidence. | todo |
 
 **Contract.** Split a row into small pushes when needed. `inference-providers.json` in
@@ -1567,6 +1567,14 @@ Verified empty lists, tool support, missing prices, custom model choice and a
 higher-priced backup. A zero price cannot reopen dead or restricted tasks. Rates
 use the catalog conversion (USD per million times ten to hundredths of cents per
 thousand). These remain estimates, not account verification. Runtime wiring next.
+
+#### S6f.3 verification
+
+A simulated runtime test passed one request through the router, a 429 and a
+same-model fallback, then exercised planner and worker calls. A fresh instance on
+the same SQLite handle saw the existing cooldown and day cap. No environment bridge,
+reload during a wake, implicit fallback on bad lists, or discovery with a list. The
+standalone injected loop retains its state-directory seam. Local runtime unchanged.
 
 ### Test status
 
@@ -1688,6 +1696,8 @@ thousand). These remain estimates, not account verification. Runtime wiring next
 | S6f.2a, 19.12.2026 | `8d4adfe` plus S6f.2a | pass | both pass | **341/341** | 20 files including loop, unknown balance and both state directories. |
 | GitHub Actions CI, run [`50512833742`](https://github.com/scapesnovel/AFTERZERO/actions/runs/50512833742), 19.12.2026 | `0454b11` (S6f.2a) | pass | not run by CI | **2404/2404** in 108 files on Node 20 and 22 | Both summaries per job verified; 47/45 s and 34/34 s, no timeout. |
 | S6f.2b, 19.12.2026 | `0454b11` plus S6f.2b | pass | both pass | **345/345** | 20 files including both state paths and unknown balance. |
+| GitHub Actions CI, run [`50513076161`](https://github.com/scapesnovel/AFTERZERO/actions/runs/50513076161), 19.12.2026 | `93ef69e` (S6f.2b) | pass | not run by CI | **2408/2408** in 108 files on Node 20 and 22 | Both summaries per job verified; 34/33 s and 35/34 s, no timeout. |
+| S6f.3, 19.12.2026 | `93ef69e` plus S6f.3 | pass | both pass | **1080/1080** | 61 files. Loopback RPC, offline guard blocked 8 connections. |
 
 ---
 
@@ -1739,12 +1749,15 @@ thousand). These remain estimates, not account verification. Runtime wiring next
   `types.ts → SURVIVAL_THRESHOLDS`. No simulated credit tier for local startup. Local `--run` uses the separate Step 5
   operating decision after a real turn. It paces requests without granting access to the books.
 
-### Two signed inference stacks (to be unified, Step 6)
-- Main loop: `src/conway/inference.ts` (Conway / OpenAI / Anthropic / Ollama via model-name
-  heuristics plus the registry provider field).
-- Orchestration: `src/inference/inference-client.ts` + `provider-registry.ts`, config at
-  `inference-providers.json` in the active state directory. Built in `agent/loop.ts` around lines 150–175; it
-  falls back to pointing "openai" at Conway.
+### Signed inference (Step 6)
+- `src/inference/signed-runtime.ts` builds one provider registry and unified client before
+  registration, using `inference-providers.json` in active state. No process key bridge.
+- `src/conway/inference.ts` is the agent interface only. The router enforces task, tier
+  and budget constraints for routed calls. Named calls preserve the exact model ID.
+- Planner and workers share SQLite quota and cooldown with turns and summaries. Tier
+  calls can change models; pins cannot move. Quota is not a ledger or spending approval.
+- No list: use the signed profile. A supplied list replaces it for inference, including
+  empty. The local cycle remains separate. See DOCUMENTATION.md, Inference and Models.
 
 ### Gotchas
 - The full suite writes to `workspace/` under the active state directory (K6). Run it with a
@@ -2161,8 +2174,8 @@ a mock. No change to production providers or global test settings as part of C3.
 
 **P7 resolved, S2e-2c.2 (19.12.2026).** The runtime help and both guides now match the
 tested rule: signed startup takes `conwayApiKey` in `automaton.json`, then `apiKey` in
-`config.json`. `CONWAY_API_KEY` is not a startup override. The signed orchestration path
-can still populate that variable later. Local startup uses none of these credentials.
+`config.json`. `CONWAY_API_KEY` is not a startup override. Since S6f.3 signed inference
+does not write that variable either. Local startup uses none of these credentials.
 
 **Proposal P8: propagate failed stages from the workbench wrapper.** Not applied. During
 B4, a full run after the focused suite exhausted temporary storage. `test.sh` printed test
@@ -2240,13 +2253,14 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `src/inference/signed-profile.ts`, `src/__tests__/inference/signed-profile.test.ts` | Signed compatibility targets and live model lookup (5 tests) | Session 15, S6e.2c |
 | `src/__tests__/inference/signed-registry.test.ts` | Signed registry, endpoint and credential isolation (6 tests) | Session 15, S6e.2d |
 | `src/__tests__/inference/agent-client.test.ts` | Compatibility surface, model ceilings and shared capacity (5 tests) | Session 15, S6f.1 |
+| `src/inference/signed-runtime.ts`, `src/__tests__/inference/signed-runtime.test.ts` | Shared client, persistent quota and closed-list simulation (3 tests) | Session 15, S6f.3 |
 
 ---
 
 ## 9. Next actions
 
 **Assistant**
-1. Step 6: S6f.3, wire the shared runtime and remove environment writes.
+1. Step 6: S6g, run the full offline checks, compiled smoke and final repository comparison.
    Refresh `main` and compare §10 when resuming. Record any change of plan here first.
 2. Follow the agreed version of the plan, with the checks and commit rules in §1. Do not
    activate paid or external services on the user's behalf.
@@ -2380,6 +2394,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 19.12.2026 | S6f.1 | `refactor(inference): bind the agent interface to unified model dispatch` | Remove the independent signed transport. Keep low-compute selection, tool IDs and usage through a small adapter. Strict checks, both builds and 1070/1070. |
 | 19.12.2026 | S6f.2a | `fix(inference): preserve tool results and record the serving provider` | Check the bounded output budget, keep native result IDs intact and attribute routed cost to the serving provider. Strict checks, both builds and 341/341. |
 | 19.12.2026 | S6f.2b | `feat(inference): constrain routed models and prices to the provider list` | Select eligible custom model IDs without persisting them. Check replica rates before dispatch and record only the serving rate. Strict checks, both builds and 345/345. |
+| 19.12.2026 | S6f.3 | `refactor(inference): share one signed client and SQLite quota across wakes` | Create signed inference once before registration. Reuse it for turns, summaries, planning and workers without exporting keys. Strict checks, both builds and 1080/1080. |
 
 ### Session 1 delta log (historical)
 
@@ -2414,4 +2429,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 12 | 19.12.2026 | Resumed at `1c1bb8e`, verified GitHub, history, S2e-1 job logs and clean baseline. Sequenced S2e-2 and S2f before changing code. S2e-2a: added the isolated local process driver (172/172 focused). Verified S2e-2a CI. S2e-2b: command grammar and profile selection, 264/264 focused. Verified S2e-2b CI and recorded the mixed-history case before activation. S2e-2c.1: scoped recent turns and signed history (259/259 focused). Verified S2e-2c.1 CI. S2e-2c.2: switched all three flags together, guarded signed setup and updated the guides. 2159/2159 locally. S2f: verified the committed code, all four CI summaries and 97 compiled command checks across ten disposable homes. Step 2 closed. Step 4 is next, not started. |
 | 13 | 19.12.2026 | Refreshed `main` at `34e3524`, read the handoff and checked §10. S4a: recorded the Ledger v1 contract, operator boundary and checks before implementation. S4b: added v12 and checked fresh/upgrade/reopen, rollback and SQL constraints (272/272 focused). Verified S4b CI. S4c.1: added business books and checked cash journal postings and retries (196/196 focused). Verified S4c.1 CI. S4c.2: added release and full commitment settlement (93/93 focused). Verified S4c.2 CI. S4d: added per-entity P&L, cash reconciliation and runway (165/165 focused). Verified S4d CI. S4e: implemented the creator tools and checked policy logging and catalog isolation (299/299 focused). Verified S4e CI. S4f: connected the operator-only command, help and documentation (576/576 focused). S4g: verified S4f CI, clean checkout and 21 compiled commands. Ledger v1 closed; Step 5 not started. |
 | 14 | 19.12.2026 | Refreshed `main` at `4a708ea`, reviewed the handoff and §10, verified the frozen baseline and planned Step 5 before code. S5b: added the operating decision and its 15 tests; 107/107 focused. Verified S5b CI. S5c: added the parent adapter and scoped status storage (237/237 focused). S5d.1: added typed rate limits and checked 178/178 tests. Verified S5c and S5d.1 hosted summaries. S5d.2: activated local heartbeat and capacity checks with ledger-based pacing (416/416). Verified S5d.2 CI. S5e: shared historical tier in both commands (413/413). S5f.1: bounded planner cache, 381/381 focused. Verified S5e CI. Verified S5f.1 CI. S5f.2: live-only inline top-up, 349/349 focused. S5g: verified S5f.2 CI, 2345/2345 locally, seven compiled runs, both status commands, tree and history. Step 5 closed; D5 pending. |
-| 15 | 19.12.2026 | Refreshed main and compared all files and §10. D5 answered: simulations only. S6a: audited routing and pushed the plan before code (264/264 baseline). S6b: Added atomic per-provider counters and cooldowns. 201/201 focused. S6c.1: Validated provider files and preserved empty lists. 206/206 focused. S6c.2: Removed placeholder credentials and nested retries. 242/242 focused. S6d.1: Applied provider limits across models, retries and streams. 557/557 focused. S6d.2: Handled 429 and structured quota failures without echoing bodies. 611/611 focused. S6e.1: Extracted native protocol conversion. 307/307 focused. S6e.2a: Share the retry loop across named and tier calls. Preserve finish metadata and pass cancellation through. 572/572 focused. S6e.2b: Add a fixed native Messages adapter for explicit selection. Meter its wire payload and propagate aborts. 576/576 focused. S6e.2c: Separate endpoint and live model lookup from private credential selection. 203/203 focused. S6e.2d: Load signed defaults or a closed list, pin headers and honor model token parameters. 587/587 focused. S6f.1: Remove the independent signed transport. Keep low-compute selection, tool IDs and usage through a small adapter. 1070/1070 focused. S6f.2a: Check the bounded output budget, keep native result IDs intact and attribute routed cost to the serving provider. 341/341 focused. S6f.2b: Select eligible custom model IDs without persisting them. Check replica rates before dispatch and record only the serving rate. 345/345 focused. |
+| 15 | 19.12.2026 | Refreshed main and compared all files and §10. D5 answered: simulations only. S6a: audited routing and pushed the plan before code (264/264 baseline). S6b: Added atomic per-provider counters and cooldowns. 201/201 focused. S6c.1: Validated provider files and preserved empty lists. 206/206 focused. S6c.2: Removed placeholder credentials and nested retries. 242/242 focused. S6d.1: Applied provider limits across models, retries and streams. 557/557 focused. S6d.2: Handled 429 and structured quota failures without echoing bodies. 611/611 focused. S6e.1: Extracted native protocol conversion. 307/307 focused. S6e.2a: Share the retry loop across named and tier calls. Preserve finish metadata and pass cancellation through. 572/572 focused. S6e.2b: Add a fixed native Messages adapter for explicit selection. Meter its wire payload and propagate aborts. 576/576 focused. S6e.2c: Separate endpoint and live model lookup from private credential selection. 203/203 focused. S6e.2d: Load signed defaults or a closed list, pin headers and honor model token parameters. 587/587 focused. S6f.1: Remove the independent signed transport. Keep low-compute selection, tool IDs and usage through a small adapter. 1070/1070 focused. S6f.2a: Check the bounded output budget, keep native result IDs intact and attribute routed cost to the serving provider. 341/341 focused. S6f.2b: Select eligible custom model IDs without persisting them. Check replica rates before dispatch and record only the serving rate. 345/345 focused. S6f.3: Create signed inference once before registration. Reuse it for turns, summaries, planning and workers without exporting keys. 1080/1080 focused. |

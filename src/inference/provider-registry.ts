@@ -2,6 +2,7 @@ import fs from "node:fs";
 import OpenAI from "openai";
 import { ANTHROPIC_URL, sendMessages } from "./anthropic.js";
 import type { QuotaLimits } from "./quota.js";
+import { signedTargets, type SignedProfile } from "./signed-profile.js";
 import { runtimeEnv } from "../runtime-env.js";
 
 export type ModelTier = "reasoning" | "fast" | "cheap";
@@ -245,6 +246,7 @@ const DEFAULT_PROVIDERS: ProviderConfig[] = [
 ];
 
 export class ProviderRegistry {
+  readonly #signed?: ReturnType<typeof signedTargets>;
   private readonly providers: ProviderConfig[];
   private readonly tierDefaults: Record<ModelTier, TierDefault>;
   private readonly disablements = new Map<string, ProviderDisablement>();
@@ -254,7 +256,10 @@ export class ProviderRegistry {
     providers: ProviderConfig[],
     tierDefaults: Record<ModelTier, TierDefault> = DEFAULT_TIER_DEFAULTS,
     emergencyStopCredits = DEFAULT_EMERGENCY_STOP_CREDITS,
+    signed?: ReturnType<typeof signedTargets>,
+    readonly hasProviderList = true,
   ) {
+    this.#signed = signed;
     if (new Set(providers.map(p => p.id)).size !== providers.length) throw new Error("Duplicate provider ID");
     this.providers = providers
       .map((provider) => deepCloneProvider(provider))
@@ -268,6 +273,7 @@ export class ProviderRegistry {
   }
 
   overrideBaseUrl(providerId: string, baseUrl: string): void {
+    if (this.#signed) throw new Error("Signed provider endpoints are fixed");
     const provider = this.providers.find((p) => p.id === providerId);
     if (provider) {
       provider.baseUrl = baseUrl;
@@ -275,15 +281,29 @@ export class ProviderRegistry {
   }
 
   static fromConfig(configPath: string): ProviderRegistry {
-    let providers = DEFAULT_PROVIDERS.map((provider) => deepCloneProvider(provider));
+    return this.load(configPath);
+  }
+
+  static fromSigned(profile: SignedProfile, configPath?: string): ProviderRegistry {
+    return this.load(configPath, signedTargets(profile, DEFAULT_PROVIDERS[0]));
+  }
+
+  get discoveryUrl(): string | undefined {
+    return this.hasProviderList ? undefined : this.#signed?.discoveryUrl;
+  }
+
+  private static load(configPath?: string, signed?: ReturnType<typeof signedTargets>): ProviderRegistry {
+    let providers = signed?.defaults ?? DEFAULT_PROVIDERS;
     let tierDefaults = DEFAULT_TIER_DEFAULTS;
     let emergencyStopCredits = DEFAULT_EMERGENCY_STOP_CREDITS;
-
+    let explicit = false;
+    const build = () => new ProviderRegistry(providers, tierDefaults, emergencyStopCredits, signed, explicit);
+    if (configPath === undefined) return build();
     let contents: string;
     try {
       contents = fs.readFileSync(configPath, "utf-8");
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return new ProviderRegistry(providers);
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return build();
       throw new Error("Cannot read inference-providers.json");
     }
 
@@ -293,7 +313,10 @@ export class ProviderRegistry {
           Object.keys(raw).some(k => !["providers", "tierDefaults", "globalRateLimits"].includes(k)) ||
           !Object.keys(raw).length) throw new Error();
       // An explicit empty list is a stop, not a request for defaults.
-      if (raw.providers !== undefined) providers = normalizeProviders(raw.providers);
+      if (raw.providers !== undefined) {
+        explicit = true;
+        providers = normalizeProviders(raw.providers, signed?.pinned);
+      }
 
       if (raw.tierDefaults && typeof raw.tierDefaults === "object") {
         tierDefaults = {
@@ -311,7 +334,7 @@ export class ProviderRegistry {
       throw new Error("Invalid inference-providers.json");
     }
 
-    return new ProviderRegistry(providers, tierDefaults, emergencyStopCredits);
+    return build();
   }
 
   resolveModel(tier: ModelTier, survivalMode = false): ResolvedModel {
@@ -367,6 +390,11 @@ export class ProviderRegistry {
   /** Named calls may change providers but never the selected model. */
   resolveNamed(modelId: string): ResolvedModel[] {
     this.assertEmergencyPolicy();
+    if (this.#signed && !this.hasProviderList) {
+      const match = this.#signed.named(modelId);
+      const provider = this.providers.find(p => p.id === match?.providerId);
+      return match && provider && this.isProviderActive(provider) ? [this.buildResolvedModel(provider, match.model)] : [];
+    }
     const results: ResolvedModel[] = [];
     for (const provider of this.providers) {
       const model = provider.models.find(candidate => candidate.id === modelId);
@@ -386,6 +414,11 @@ export class ProviderRegistry {
       throw new Error(`Provider '${providerId}' is disabled`);
     }
 
+    if (this.#signed && !this.hasProviderList) {
+      const match = this.resolveNamed(modelId).find(target => target.provider.id === providerId);
+      if (!match) throw new Error("Model not available on this signed provider");
+      return match;
+    }
     const model = provider.models.find((candidate) => candidate.id === modelId);
     if (!model) {
       throw new Error(`Unknown model '${modelId}' on provider '${providerId}'`);
@@ -462,6 +495,7 @@ export class ProviderRegistry {
     const client = new OpenAI({
       apiKey,
       baseURL: provider.baseUrl,
+      defaultHeaders: provider.id === "conway" ? { Authorization: apiKey } : undefined,
       maxRetries: 0, // Each wire attempt must first reserve quota in our client.
       timeout: 60_000,
       fetchOptions: { redirect: "error" },
@@ -471,16 +505,18 @@ export class ProviderRegistry {
       logLevel: "off",
     });
 
-    return {
-      provider: deepCloneProvider(provider),
-      model: { ...model },
-      client,
-    };
+    const resolved = { provider: deepCloneProvider(provider), model: { ...model }, client };
+    // The SDK holds authentication material. Do not serialize it with model metadata.
+    Object.defineProperty(resolved, "client", { enumerable: false });
+    return resolved;
   }
 
   private resolveApiKey(provider: ProviderConfig): string | undefined {
     // The SDK requires a string even on loopback; never forward a remote credential.
     if (provider.id === "local") return "local";
+    if (provider.id === "conway" || provider.id === "ollama") return this.#signed?.credential(provider.id);
+    const saved = this.#signed?.credential(provider.id);
+    if (saved) return saved;
     return process.env[provider.apiKeyEnvVar]?.trim() || undefined;
   }
 
@@ -543,7 +579,7 @@ function limit(value: unknown, minimum = 0): number {
   return value;
 }
 
-function normalizeProviders(input: unknown): ProviderConfig[] {
+function normalizeProviders(input: unknown, pinned: ProviderConfig[] = []): ProviderConfig[] {
   if (!Array.isArray(input)) throw new Error();
   const defaults = new Map(DEFAULT_PROVIDERS.map(p => [p.id, p]));
   // Available only by explicit selection; never add native calls to the default tier list.
@@ -551,6 +587,7 @@ function normalizeProviders(input: unknown): ProviderConfig[] {
     id: "anthropic", name: "Anthropic", baseUrl: ANTHROPIC_URL, apiKeyEnvVar: "ANTHROPIC_API_KEY",
     enabled: false, priority: 100, models: [], maxRequestsPerMinute: 0, maxTokensPerMinute: 0,
   });
+  for (const target of pinned) defaults.set(target.id, target);
   const providers: ProviderConfig[] = [];
   for (const item of input) {
     if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error();
@@ -558,6 +595,7 @@ function normalizeProviders(input: unknown): ProviderConfig[] {
     const id = p.id;
     if (typeof id !== "string" || !/^[a-z][a-z0-9_-]{0,62}$/.test(id)) throw new Error();
     const known = defaults.get(id);
+    if ((id === "conway" || id === "ollama") && !known) throw new Error();
     const allowed = ["id", "name", "enabled", "priority", "models", "baseUrl", "apiKeyEnvVar",
       "maxRequestsPerMinute", "maxTokensPerMinute", "maxRequestsPerDay", "maxTokensPerDay"];
     if (Object.keys(p).some(k => !allowed.includes(k))) throw new Error();
@@ -568,7 +606,7 @@ function normalizeProviders(input: unknown): ProviderConfig[] {
     if (url.username || url.password || url.search || url.hash || baseUrl !== baseUrl.trim()) throw new Error();
     if (id === "local") {
       if (!/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?\/v1\/?$/.test(baseUrl)) throw new Error();
-    } else if (url.protocol !== "https:" || (known && baseUrl !== known.baseUrl)) throw new Error();
+    } else if (known ? baseUrl !== known.baseUrl : url.protocol !== "https:") throw new Error();
     const env = known?.apiKeyEnvVar ?? `AFTERZERO_PROVIDER_${id.toUpperCase().replaceAll("-", "_")}_API_KEY`;
     if (apiKeyEnvVar !== env || providers.some(other => other.apiKeyEnvVar === env)) throw new Error();
     const models = normalizeModels(p.models, known?.models ?? []);
@@ -608,8 +646,10 @@ function normalizeModels(input: unknown, fallbackModels: ModelConfig[]): ModelCo
       fallbackModels.find((model) => model.id === id) ||
       fallbackById;
 
+    const style = candidate.parameterStyle;
+    if (style !== undefined && style !== "max_tokens" && style !== "max_completion_tokens") throw new Error();
     models.push({
-      id,
+      id, parameterStyle: style,
       tier,
       contextWindow: limit(candidate.contextWindow === undefined ? fallback?.contextWindow ?? 128000 : candidate.contextWindow, 1),
       maxOutputTokens: limit(candidate.maxOutputTokens === undefined ? fallback?.maxOutputTokens ?? 8192 : candidate.maxOutputTokens, 1),

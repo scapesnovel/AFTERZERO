@@ -441,6 +441,9 @@ The [signed profile adapter](src/inference/signed-profile.ts) maps existing targ
 without writing environment keys. For compatibility, the default tier catalog goes to
 direct OpenAI if configured, otherwise Conway. Named lookups consult the current model
 row before name heuristics. An Ollama row with no endpoint cannot go to a hosted model.
+`ProviderRegistry.fromSigned` accepts a closed provider list instead. It disables
+discovery and implicit model selection, pins built-in URLs, and keeps raw Conway
+authorization distinct from bearer auth. Neither path takes `OPENAI_BASE_URL`.
 
 Local mode uses only the [pinned chat transport](#conway-client), or waits with no model.
 There are **two signed paths**. Configuring one does not guarantee the other uses the same

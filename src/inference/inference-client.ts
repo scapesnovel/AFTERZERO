@@ -220,7 +220,7 @@ export class UnifiedInferenceClient {
     const payload = resolved.native
       ? anthropicRequest({ model: model.id, tokenLimit: maxTokens, messages: params.messages,
           temperature: params.temperature, tools: params.tools as InferenceToolDefinition[] | undefined })
-      : { ...this.buildChatCompletionRequest(model.id, { ...params, maxTokens }), stream: !!params.stream };
+      : { ...this.buildChatCompletionRequest(resolved, { ...params, maxTokens }), stream: !!params.stream };
     // Estimate from the serialized request (including tools), not just message text.
     // This is a local guardrail; providers may tokenize and charge differently.
     const estimate = maxTokens + Buffer.byteLength(JSON.stringify(payload));
@@ -334,7 +334,8 @@ export class UnifiedInferenceClient {
     });
   }
 
-  private buildChatCompletionRequest(modelId: string, params: SharedChatParams): Record<string, unknown> {
+  private buildChatCompletionRequest({ provider, model }: ResolvedModel, params: SharedChatParams): Record<string, unknown> {
+    const modelId = model.id;
     const payload: Record<string, unknown> = {
       model: modelId,
       messages: params.messages.map((message) => ({
@@ -351,7 +352,9 @@ export class UnifiedInferenceClient {
     }
 
     if (params.maxTokens !== undefined) {
-      payload.max_tokens = params.maxTokens;
+      const modern = (provider.id === "openai" || provider.id === "conway") && /^(o[1-9]|gpt-5|gpt-4\.1)/.test(modelId);
+      const style = provider.id === "ollama" ? "max_tokens" : model.parameterStyle ?? (modern ? "max_completion_tokens" : "max_tokens");
+      payload[style] = params.maxTokens;
     }
 
     if (params.tools && params.tools.length > 0) {

@@ -2,14 +2,15 @@
  * Inference Router
  *
  * Routes inference requests through the model registry using
- * tier-based selection, budget enforcement, and provider-specific
- * message transformation.
+ * task and tier limits, budget enforcement and cost recording.
+ * Protocol conversion belongs to the adapter that actually serves the call.
  */
 
 import type BetterSqlite3 from "better-sqlite3";
-import { ulid } from "ulid";
 import type {
   InferenceRequest,
+  InferenceOptions,
+  TokenUsage,
   InferenceResult,
   ModelEntry,
   SurvivalTier,
@@ -23,6 +24,14 @@ import { InferenceBudgetTracker } from "./budget.js";
 import { DEFAULT_ROUTING_MATRIX, TASK_TIMEOUTS } from "./types.js";
 
 type Database = BetterSqlite3.Database;
+
+interface RouterReply {
+  message?: { content?: string };
+  providerId?: string;
+  usage?: Partial<TokenUsage>;
+  toolCalls?: unknown[];
+  finishReason?: string;
+}
 
 export class InferenceRouter {
   private db: Database;
@@ -41,7 +50,7 @@ export class InferenceRouter {
    */
   async route(
     request: InferenceRequest,
-    inferenceChat: (messages: any[], options: any) => Promise<any>,
+    inferenceChat: (messages: ChatMessage[], options: InferenceOptions) => Promise<RouterReply>,
   ): Promise<InferenceResult> {
     const { messages, taskType, tier, sessionId, turnId, tools } = request;
 
@@ -61,11 +70,14 @@ export class InferenceRouter {
       };
     }
 
-    // 2. Estimate cost and check budget
-    const estimatedTokens = messages.reduce((sum, m) => sum + (m.content?.length || 0) / 4, 0);
+    // 2. Budget for the requested output ceiling, not a fixed 1,000 tokens.
+    const preference = this.getPreference(tier, taskType);
+    const maxTokens = Math.min(request.maxTokens ?? preference?.maxTokens ?? model.maxTokens,
+      model.maxTokens, this.budget.config.maxTokensPerTurn);
+    const estimatedTokens = Buffer.byteLength(JSON.stringify({ messages, tools })) / 4;
     const estimatedCostCents = Math.ceil(
       (estimatedTokens / 1000) * model.costPer1kInput / 100 +
-      (request.maxTokens || 1000) / 1000 * model.costPer1kOutput / 100,
+      maxTokens / 1000 * model.costPer1kOutput / 100,
     );
 
     const budgetCheck = this.budget.checkBudget(estimatedCostCents, model.modelId);
@@ -103,11 +115,9 @@ export class InferenceRouter {
     const transformedMessages = this.transformMessagesForProvider(messages, model.provider);
 
     // 5. Build inference options
-    const preference = this.getPreference(tier, taskType);
-    const maxTokens = request.maxTokens || preference?.maxTokens || model.maxTokens;
     const timeout = TASK_TIMEOUTS[taskType] || 120_000;
 
-    const inferenceOptions: any = {
+    const inferenceOptions: InferenceOptions = {
       model: model.modelId,
       maxTokens,
       tools: tools,
@@ -115,7 +125,7 @@ export class InferenceRouter {
 
     // 6. Call inference with timeout
     const startTime = Date.now();
-    let response: any;
+    let response: RouterReply;
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeout);
@@ -125,10 +135,9 @@ export class InferenceRouter {
       } finally {
         clearTimeout(timer);
       }
-    } catch (error: any) {
+    } catch (error) {
       const latencyMs = Date.now() - startTime;
-      // If fallback is enabled, try next candidate
-      if (error.name === "AbortError") {
+      if (error instanceof Error && error.name === "AbortError") {
         return {
           content: `Inference timeout after ${timeout}ms`,
           model: model.modelId,
@@ -144,7 +153,9 @@ export class InferenceRouter {
     }
     const latencyMs = Date.now() - startTime;
 
-    // 7. Calculate actual cost
+    // 7. The catalog's provider is only a hint. Trust the adapter's selection,
+    // not a model or provider string from the remote response body.
+    const provider = response.providerId ?? model.provider;
     const inputTokens = response.usage?.promptTokens || 0;
     const outputTokens = response.usage?.completionTokens || 0;
     const actualCostCents = Math.ceil(
@@ -157,7 +168,7 @@ export class InferenceRouter {
       sessionId,
       turnId: turnId || null,
       model: model.modelId,
-      provider: model.provider,
+      provider,
       inputTokens,
       outputTokens,
       costCents: actualCostCents,
@@ -171,7 +182,7 @@ export class InferenceRouter {
     return {
       content: response.message?.content || "",
       model: model.modelId,
-      provider: model.provider,
+      provider,
       inputTokens,
       outputTokens,
       costCents: actualCostCents,
@@ -229,78 +240,10 @@ export class InferenceRouter {
     return null;
   }
 
-  /**
-   * Transform messages for a specific provider.
-   * Handles Anthropic's alternating-role requirement.
-   */
-  transformMessagesForProvider(messages: ChatMessage[], provider: ModelProvider): ChatMessage[] {
-    if (messages.length === 0) {
-      throw new Error("Cannot route inference with empty message array");
-    }
-
-    if (provider === "anthropic") {
-      return this.fixAnthropicMessages(messages);
-    }
-
-    // For OpenAI/Conway, merge consecutive same-role messages
+  /** Preserve tool results and IDs until the actual adapter is known. */
+  transformMessagesForProvider(messages: ChatMessage[], _provider: ModelProvider): ChatMessage[] {
+    if (!messages.length) throw new Error("Cannot route inference with empty message array");
     return this.mergeConsecutiveSameRole(messages);
-  }
-
-  /**
-   * Fix messages for Anthropic's API requirements:
-   * 1. Extract system messages
-   * 2. Merge consecutive same-role messages
-   * 3. Merge consecutive tool messages into a single user message
-   *    with multiple tool_result content blocks
-   */
-  private fixAnthropicMessages(messages: ChatMessage[]): ChatMessage[] {
-    const result: ChatMessage[] = [];
-
-    for (const msg of messages) {
-      // System messages are handled separately by the Anthropic client
-      if (msg.role === "system") {
-        result.push(msg);
-        continue;
-      }
-
-      // Tool messages become user messages with tool_result content
-      if (msg.role === "tool") {
-        const last = result[result.length - 1];
-        // If previous message was also a tool (now a user), merge into it
-        if (last && last.role === "user" && (last as any)._toolResultMerged) {
-          // Append to the merged content
-          last.content = last.content + "\n[tool_result:" + (msg.tool_call_id || "unknown") + "] " + msg.content;
-          continue;
-        }
-        // Otherwise create a new user message
-        const userMsg: ChatMessage & { _toolResultMerged?: boolean } = {
-          role: "user",
-          content: "[tool_result:" + (msg.tool_call_id || "unknown") + "] " + msg.content,
-          _toolResultMerged: true,
-        };
-        result.push(userMsg);
-        continue;
-      }
-
-      // For user/assistant: merge with previous if same role
-      const last = result[result.length - 1];
-      if (last && last.role === msg.role) {
-        last.content = (last.content || "") + "\n" + (msg.content || "");
-        if (msg.tool_calls) {
-          last.tool_calls = [...(last.tool_calls || []), ...msg.tool_calls];
-        }
-        continue;
-      }
-
-      result.push({ ...msg });
-    }
-
-    // Clean up internal markers
-    for (const msg of result) {
-      delete (msg as any)._toolResultMerged;
-    }
-
-    return result;
   }
 
   /**

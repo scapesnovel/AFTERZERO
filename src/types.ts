@@ -1239,13 +1239,13 @@ export interface InferenceRequest {
   sessionId: string;
   turnId?: string;
   maxTokens?: number; // override
-  tools?: unknown[];
+  tools?: InferenceToolDefinition[];
 }
 
 export interface InferenceResult {
   content: string;
   model: string;
-  provider: ModelProvider;
+  provider: string; // includes custom provider IDs
   inputTokens: number;
   outputTokens: number;
   costCents: number;

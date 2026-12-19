@@ -455,7 +455,10 @@ model, account, endpoint or budget.
   agent interface to `chatModel`, preserving low-compute mode, tool IDs and token limits.
   The profile selects Conway, direct OpenAI, direct Anthropic or Ollama.
   `src/inference/anthropic.ts` handles native system, tool and usage conversion. Recorded
-  costs feed `inference_costs`. A tier or budget can leave a request without a usable model.
+  costs feed `inference_costs` under the actual provider ID. The router estimates the
+  message and tool input and uses the bounded output allowance before dispatch. It
+  preserves tool result IDs until the serving adapter is known. A tier or budget can
+  leave a request without a usable model.
 - **Planning and workers.** When the `goals` table is available, the loop tries to create
   `PlanModeController`, `Orchestrator` and `LocalWorkerPool`. `ProviderRegistry.fromConfig`
   reads `inference-providers.json` under the active state directory or uses defaults. The

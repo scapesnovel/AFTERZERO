@@ -321,6 +321,32 @@ describe("InferenceRouter", () => {
       expect(costs[0].outputTokens).toBe(500);
     });
 
+    it("charges the serving provider rather than the model catalog hint", async () => {
+      const result = await router.route({ sessionId: "actual", tier: "normal", taskType: "agent_turn",
+        messages: [{ role: "user", content: "ping" }] }, async () => ({
+        message: { content: "served" }, providerId: "backup", usage: { promptTokens: 5, completionTokens: 3 },
+      }));
+      expect(result).toMatchObject({ provider: "backup", model: "gpt-5.2", costCents: 1 });
+      expect(inferenceGetSessionCosts(db, "actual")).toMatchObject([{ provider: "backup", costCents: 1 }]);
+    });
+
+    it("checks budget against the output allowance before dispatch and writes no cost on refusal", async () => {
+      const strict = new InferenceRouter(db, registry, new InferenceBudgetTracker(db, {
+        ...DEFAULT_MODEL_STRATEGY_CONFIG, perCallCeilingCents: 3,
+      }));
+      const result = await strict.route({ sessionId: "refused", tier: "normal", taskType: "agent_turn",
+        messages: [{ role: "user", content: "ping" }] }, async () => { throw new Error("unexpected dispatch"); });
+      expect(result.finishReason).toBe("budget_exceeded");
+      expect(inferenceGetSessionCosts(db, "refused")).toEqual([]);
+    });
+
+    it("does not record the cost of a cancelled request", async () => {
+      const result = await router.route({ sessionId: "cancelled", tier: "normal", taskType: "agent_turn",
+        messages: [{ role: "user", content: "ping" }] }, async () => { throw new DOMException("cancelled", "AbortError"); });
+      expect(result.finishReason).toBe("timeout");
+      expect(inferenceGetSessionCosts(db, "cancelled")).toEqual([]);
+    });
+
     it("returns error when budget is exhausted", async () => {
       const strictBudget = new InferenceBudgetTracker(db, {
         ...DEFAULT_MODEL_STRATEGY_CONFIG,
@@ -439,7 +465,7 @@ describe("InferenceRouter", () => {
       expect(result.length).toBe(3);
     });
 
-    it("handles Anthropic format: merges consecutive tool messages", () => {
+    it("leaves both tool results intact for the native adapter or a compatible fallback", () => {
       const messages = [
         { role: "user" as const, content: "Do something" },
         {
@@ -455,16 +481,8 @@ describe("InferenceRouter", () => {
       ];
       const result = router.transformMessagesForProvider(messages, "anthropic");
 
-      // The two tool messages should be merged into one user message
-      const userMessages = result.filter((m) => m.role === "user");
-      // Original user + merged tool results = 2 user messages
-      expect(userMessages.length).toBe(2);
-
-      // The merged tool result message should contain both results
-      const lastUser = result[result.length - 1];
-      expect(lastUser.role).toBe("user");
-      expect(lastUser.content).toContain("result1");
-      expect(lastUser.content).toContain("result2");
+      expect(result).toEqual(messages);
+      expect(result.slice(-2).map(message => message.tool_call_id)).toEqual(["tc1", "tc2"]);
     });
 
     it("Anthropic: alternating user/assistant maintained", () => {

@@ -265,6 +265,7 @@ src/
     format.ts              Frontmatter serialization
 
   survival/                Resource management
+    operating.ts           Runway and service decision, separate from signed credit routing
     funding.ts             Funding request strategies
     monitor.ts             Resource status + tier transitions
     low-compute.ts         Low-compute mode configuration
@@ -575,6 +576,14 @@ The host must identify creator input separately from tool arguments. `ledger.ope
 checks origin and the closed argument schema. Each recognized call requires a policy row
 with a `ledger:` request ID, even though logging elsewhere is best effort. This is an
 access decision, not a receipt or a successful-payment log. No agent turn is created.
+
+### Operating decision
+
+[The pure decision](src/survival/operating.ts) distinguishes missing capacity or service
+(`waiting`) from zero available cash with a usable free path (`bootstrap`). An uncovered
+obligation, missing book, unquantifiable burn or less than a week of runway means `conserve`;
+seven or more estimated whole days means `normal`. Output is a tier and a fixed reason, not
+book data. This decision is not wired into either loop yet. It never permits spending.
 
 ### Signed credit tiers
 

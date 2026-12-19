@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 19.12.2026 10:32 UTC, session 12 |
+| Last updated | 19.12.2026 10:41 UTC, session 12 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1: Steps 0, 1 and 3 closed. Step 2: local startup enabled, final verification pending. |
-| Where to continue | §5 Step 2: S2f, verify the committed checkout and CI. P2, P4, P5 and D8 remain open. |
+| Current phase / step | Phase 1: Steps 0, 1, 2 and 3 closed. Local startup verified. Step 4 not started. |
+| Where to continue | Step 4, Ledger v1: plan in §5 before code. See §9. P2, P4, P5 and D8 remain open. |
 
 ---
 
@@ -145,7 +145,7 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 |---|---|---|
 | 0 | Test bench, handoff, delivery layout, baseline test run | Closed in C6a. Baseline A2, repairs A4/A5/A7, completed workbench and CI runs. D8/P1 remains separate: the CI steps can still hide timeouts. |
 | 1 | Fork setup: rename to AFTERZERO, `NOTICE`, README | Closed in C6a. C1 to C5 complete; attribution intact, both builds and compiled commands checked. |
-| 2 | Conway-optional bootstrap (`backend: local \| conway`) | S2a to S2e done. Local startup is the default for fresh installations. S2f verification pending. |
+| 2 | Conway-optional bootstrap (`backend: local \| conway`) | Closed in S2f. Fresh `--run` starts locally with no accounts or funds. Optional notes via a saved loopback model. Signed operations require explicit opt-ins. |
 | 3 | Fix the dead-state sentinel bug (§7, K1) | Closed in C6b. B1 to B4 cover K1, K5 and K7. Unreadable credit amounts no longer become live zero. Valid readings and the existing cache policy are unchanged. |
 | 4 | Ledger v1 (double-entry, entities, runway) | Not started |
 | 5 | Survival model based on runway and free quota | Not started |
@@ -740,7 +740,7 @@ zero accounts and zero money. Startup without a model must not claim to have don
 | S2c | Introduce narrow compute and finance interfaces in `src/backends/`. Isolate Conway access behind the selected adapter and separate wallet-dependent operations. Give local mode only the operations it can actually perform. Test unsupported actions and 403 behavior without a remote service. | done: narrow capabilities and pinned chat. 2050/2050 locally. |
 | S2d | Prepare local loop, heartbeat, planner, worker and inference paths before enabling startup. Keep cloud and wallet side effects off, suppress misleading prompts and test a turn plus a heartbeat with external calls denied. | done: state-only tick, tools, persisted local turn and no-model wait. 2081/2081 locally. |
 | S2e | Wire `src/index.ts`, setup and both command interfaces. A fresh local `--run` must not ask for a wallet, creator chain address or provider key. Explicit live operations must fail closed when unavailable. Update the help and operating guides alongside behavior. | done: creator CLI, runtime defaults, signed-only paths, help and guides switched. P7 resolved. |
-| S2f | Verify compiled entry points with disposable homes, no accounts, zero funds and a loopback model fixture. Repeat after a restart, check old installations, run the full isolated suite and read CI logs before closure. | todo |
+| S2f | Verify compiled entry points with disposable homes, no accounts, zero funds and a loopback model fixture. Repeat after a restart, check old installations, run the full isolated suite and read CI logs before closure. | done: `03f7402` verified, 2159/2159 on the workbench and in all four CI summaries. Step 2 closed. |
 
 **Implementation detail recorded before code.** Each row is a separate commit or a small
 sequence of commits with tests. Do not route a new profile through a partly adapted live path.
@@ -1075,6 +1075,53 @@ separate compiled-command smoke test denied socket, fetch and subprocess attempt
 inert provider settings. It observed a tick, zero turns, clean SIGTERM, ID reuse, status,
 empty logs and refused signed actions. Repeat on the committed tree in S2f before closure.
 
+**S2f delivered, 19.12.2026. Phase 1 Step 2 closed.** The audit criterion is met:
+`node dist/index.js --run` started on a fresh, disposable home with zero accounts and
+zero money. No wallet, creator address, API key or model was needed. The separate signed
+path is opt-in, not an automatic fallback. Verification at `03f7402`:
+
+- GitHub tree `049b536` matched all 269 checkout files and modes. All 68 direct subjects
+  matched §10 in order, each with this handoff. Clean worktree, `git fsck` and whitespace
+  check passed. No changes since `131d32d` to CI, dependency manifests or lockfiles,
+  `LICENSE`, `NOTICE`, `constitution.md`, vision, audit, installer, spawn, workbench runner
+  or schema (still v11). The pnpm lock blob is `e32ac9b`.
+- Rebuilt from the clean commit with fresh HOME, the frozen dependency set, Node 22.24.0
+  and pnpm 10.28.1. Checked seven affected test files separately under strict TypeScript.
+  `bash scripts/colab/test.sh` had an empty filter and three zero stage exits. Vitest JSON
+  matched every discovered file, with no failed, skipped or pending assertions. The RPC
+  fixture handled 96 balance reads and 3 unsupported block queries. A workbench-only socket
+  guard blocked 12 attempts to example.com from the inherited suite. No CI or test-runner
+  changes. Checked both test steps on each Node version in the actual job logs, not just
+  the workflow result (D8/P1 remains unresolved).
+- **14 local lifecycle invocations.** With inert provider variables, the first two real
+  ticks were 60.003 seconds apart with zero turns. A model name alone still waited. Only
+  the pinned loopback fixture received requests, with no credentials and only the two note
+  tools. Saved a note and listed it across a process restart. SQLite held two zero-cost
+  turns, the same UUID and creation time, and no signed identity or financial activity.
+  Checked both status commands, creator logs and SQLite integrity. SIGINT and SIGTERM
+  stopped cleanly, including cancellation during a pending request. A 503 gave a retry
+  delay, no extra turn and no response body in the log.
+- **55 installation and refusal invocations.** Tested fresh local setup and initialization,
+  help/version precedence, bad options, old and conflicting roots, preserving the relative
+  link and wallet/database files, a deliberate legacy edit, old schedules and signed cache,
+  missing or malformed profiles and wallets, invalid model origin and refused writes. The
+  first scratch schedule lacked its required cron field. Corrected the fixture only and
+  reran the whole matrix. Both local and signed histories remained scoped in the tests.
+- **28 signed-path invocations with doubles only.** Used inert identities, prompts and
+  transport, and replaced the top-up, signed heartbeat and loop with test doubles. Checked
+  wallet-only selection, exclusive EVM and Solana setup, provisioning without key output,
+  mismatch refusals, signed key precedence, command and creator routing, host refusal
+  without a sandbox, and shutdown. These checks demonstrate dispatch, not live service
+  compatibility. No real credentials, account, signing service, model provider, payment,
+  relay or sandbox was used. The 97 compiled command checks across 10 temporary homes
+  recorded no unexpected socket, fetch, DNS or subprocess attempts.
+
+The local path is a limited bootstrap, not economic autonomy. It does not reconcile
+accounts, run arbitrary tools or implement approval queues. The signed path can still
+spend automatically; its startup timeout does not cancel an in-flight purchase. Keep
+independent installations in separate homes. Step 4 (Ledger v1) is the next planning
+boundary. No Step 4 work or unrelated proposals are implemented in this change.
+
 ### Test status
 
 | Run | Commit | Typecheck | Build | Tests | Notes |
@@ -1137,6 +1184,8 @@ empty logs and refused signed actions. Repeat on the committed tree in S2f befor
 | S2e-2c.1, 19.12.2026 | `6022a14` plus history views | pass | pass | **259/259** in 14 files | First attempt hit the 45 s sandbox limit. Complete rerun with 300 s budget. Two added regressions; RPC fixture handled 92 balance reads and 3 unsupported block queries. |
 | GitHub Actions CI, run `50475354891`, 19.12.2026 | `2b140ad` (S2e-2c.1) | pass | not run by CI | **2131/2131** in 88 files on Node 20 and 22 | Both test steps completed on each version. 40/39 s on 20 and 36/34 s on 22. No timeout. |
 | S2e-2c.2, 19.12.2026 | `2b140ad` plus runtime activation | pass | pass | **375/375** in 20 focused files; **2159/2159** in all 90 files (78.09 s) | Separate strict check of seven changed test files. Full `bash scripts/colab/test.sh` with loopback RPC (96 balance queries and 3 unsupported block requests). Both builds. 12 additional compiled command checks. |
+| GitHub Actions CI, run [`50476739777`](https://github.com/scapesnovel/AFTERZERO/actions/runs/50476739777), 19.12.2026 | `03f7402` (S2e-2c.2) | pass | not run by CI | **2159/2159** in 90 files on Node 20 and 22 | Verified both summaries in each job: 31/29 s on 20, 45/43 s on 22, no timeout. |
+| S2f, 19.12.2026 | clean `03f7402` | pass | pass | **2159/2159** in all 90 files, 93.77 s | Fresh home and full script. Strict test checks. 97 additional compiled invocations (14 local, 55 installations/guards, 28 with signed doubles). |
 
 ---
 
@@ -1413,8 +1462,9 @@ Deliberately not changed by K1 (recorded so that they are not lost):
 - **The heartbeat does not read the cache.** A failed fetch is `unknown` for that tick and is
   tried again on the next one. Everything the heartbeat does with a balance is an action on a
   low balance, and those must not run on a guess.
-- **What "balance" means without Conway.** Steps 2 and 5 decide it. Until then such an install
-  runs in the `low_compute` tier. K1 only makes that state safe and honest.
+- **What "balance" means without Conway.** Since S2e-2c.2, the local process has no finance
+  source and no credit tier. The signed unknown-balance behavior is unchanged. Runway and
+  quota-based survival are Step 5, not part of K1.
 - **`getSurvivalTier()`** keeps its thresholds, and a negative known balance is still `dead`.
 - **The agent tools `heartbeat_ping` and `distress_signal`** (`src/agent/tools.ts`) fetch the
   balance themselves. When the fetch fails the tool call fails with the error; no zero is
@@ -1677,12 +1727,14 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. S2f in §5: verify S2e-2c.2 logs, committed tree, both entry points and full suite before closing Step 2.
+1. Step 2 closed in S2f. Next is Step 4, Ledger v1 (`docs/PHASE1_AUDIT.md` §6).
+   Refresh `main`, compare §10 and inspect the current schema and financial records first.
+   Write the plan and acceptance checks in §5 and push it before any implementation.
 2. Follow the agreed version of the plan, with the checks and commit rules in §1. Do not
    activate paid or external services on the user's behalf.
 
 **User**
-1. D3 and D4 are settled. No further provider choice is needed for the local bootstrap check.
+1. D3 and D4 are settled. The local bootstrap passed without an account or funds.
 2. D5 before Step 6, D2 before Step 9.
 3. D8, when convenient: agree to proposal P1 (§7), and either give the token GitHub's
    "Workflows" permission or make the edit to `ci.yml` by hand. Until then CI still reports a
@@ -1778,6 +1830,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 19.12.2026 | S2e-2c | `docs(handoff): specify turn isolation on backend changes before cutover [skip ci]` | Docs only. Verified S2e-2b job totals. Measured both history directions with inert SQLite turns, no services. |
 | 19.12.2026 | S2e-2c.1 | `fix(state): scope turn history before selecting recent activity` | Strict source and test typechecks, both builds and 259/259 affected tests, including the mixed-history regressions. |
 | 19.12.2026 | S2e-2c.2 | `feat(runtime): start locally by default and require explicit signed setup` | Strict checks, both builds, 375/375 focused, 2159/2159 unfiltered and 12 compiled command checks. Verified S2e-2c.1 CI. |
+| 19.12.2026 | S2f | `docs(handoff): close Step 2 after verifying account-free startup [skip ci]` | Docs only. Verified `03f7402` against GitHub and §10, protected paths, typechecks, both builds, 2159/2159 on a clean checkout, four complete CI summaries and 97 compiled command checks. |
 
 ### Session 1 delta log (historical)
 
@@ -1809,4 +1862,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 9 | 18.12.2026 | Resumed on a separate Linux workbench at `59e021e`, compared §10 with Git, read the C3b-2 CI logs, verified setup and recorded the remaining C3 work before coding. C3b-3: switched the remaining runtime defaults and protected the Git state paths; 17 new tests, 1906/1906 passed. Verified C3b-3 CI, reproduced a linked-directory overwrite in temporary homes and split C3b-4 before activation. C3b-4a: guarded occupied destinations and stopped on inspection errors (83/83 focused tests). C3b-4b: activated the guarded migration for runtime commands (1915/1915 locally), tested the built CLI offline and verified the C3b-4a CI logs. C3c: creator CLI lookup and usage guidance, 1920/1920 locally, mock relay checks 8/8. Verified C3b-4b CI. C3 complete; P4 and P5 await decisions. P6 records the public RPC test traffic. Read C3c CI (1920/1920 on both versions); recorded C4 compatibility and tests before changing code. C4: added compatible runtime aliases, documented them and ran the full suite with a loopback RPC fixture (1933/1933 passed). Checked C4 CI on both Node versions and wrote the C5/C6 plan. P7 records the mismatch between provider help and startup key loading. C5a: replaced upstream README with a fork-specific build and operating guide. |
 | 10 | 18.12.2026 | Resumed at `2764a7c` against GitHub and §10. C5b: refreshed the two reference guides, checked the commands and database recovery in isolation, and reproduced K7 with the compiled client and mocked replies. C6a: 1933/1933 passed; verified the full tree, both commands and history. Closed Steps 0 and 1. Recorded the remaining Step 3 repair (B4) before coding. B4: rejected unreadable balances, updated both guides and verified the regression on both clients. The clean full rerun passed 1947/1947. C6b: repeated on the clean B4 commit, checked both CI job logs, closed Step 3 and wrote the Step 2 plan pending D3 and D4. S2a: user chose optional and off by default for both. Recorded R17/R18 and the implementation boundaries. |
 | 11 | 18.12.2026 | Resumed at `131d32d`. Checked GitHub and §10, prepared the isolated workbench, ran the 31-test baseline and recorded S2b-1 and S2b-2 before code. S2b-1: added typed profile selection, exclusive local configuration and status projection; 176/176 focused tests passed. S2b-2: verified S2b-1 CI. Added local identity persistence with 13 tests, 1998/1998 full. Read both S2b-2 CI logs. Wrote S2c-1 and S2c-2 plan before implementation. S2c-1: separated backend capabilities, guarded the signed client and checked stored identities; 270/270 focused tests passed. Verified S2c-1 CI. S2c-2: loopback-only model transport and 35 new tests, 2050/2050 full. Verified S2c-2 CI. Planned S2d before code and recorded P9. S2d-1: added the state-only heartbeat, 122/122 focused tests passed. S2d-2: checked S2d-1 CI, added policy-checked notes and verified 535/535 affected tests. S2d-3: verified S2d-2 CI. Added the local cycle; 9/9 focused and 2081/2081 full. Verified S2d-3 job logs and specified the two CLI changes and S2f checks. S2e-1: gated creator writes, separated status and logs, verified 362/362 tests and compiled refusal cases. |
-| 12 | 19.12.2026 | Resumed at `1c1bb8e`, verified GitHub, history, S2e-1 job logs and clean baseline. Sequenced S2e-2 and S2f before changing code. S2e-2a: added the isolated local process driver (172/172 focused). Verified S2e-2a CI. S2e-2b: command grammar and profile selection, 264/264 focused. Verified S2e-2b CI and recorded the mixed-history case before activation. S2e-2c.1: scoped recent turns and signed history (259/259 focused). Verified S2e-2c.1 CI. S2e-2c.2: switched all three flags together, guarded signed setup and updated the guides. 2159/2159 locally, S2f next. |
+| 12 | 19.12.2026 | Resumed at `1c1bb8e`, verified GitHub, history, S2e-1 job logs and clean baseline. Sequenced S2e-2 and S2f before changing code. S2e-2a: added the isolated local process driver (172/172 focused). Verified S2e-2a CI. S2e-2b: command grammar and profile selection, 264/264 focused. Verified S2e-2b CI and recorded the mixed-history case before activation. S2e-2c.1: scoped recent turns and signed history (259/259 focused). Verified S2e-2c.1 CI. S2e-2c.2: switched all three flags together, guarded signed setup and updated the guides. 2159/2159 locally. S2f: verified the committed code, all four CI summaries and 97 compiled command checks across ten disposable homes. Step 2 closed. Step 4 is next, not started. |

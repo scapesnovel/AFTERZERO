@@ -437,6 +437,11 @@ entry uses the fixed Messages endpoint, with no SDK or internal retries. Its nat
 payload, including tools, is metered before dispatch. Streaming, JSON mode and forced
 tool choices are not available on that adapter. No native models are enabled by default.
 
+The [signed profile adapter](src/inference/signed-profile.ts) maps existing targets
+without writing environment keys. For compatibility, the default tier catalog goes to
+direct OpenAI if configured, otherwise Conway. Named lookups consult the current model
+row before name heuristics. An Ollama row with no endpoint cannot go to a hosted model.
+
 Local mode uses only the [pinned chat transport](#conway-client), or waits with no model.
 There are **two signed paths**. Configuring one does not guarantee the other uses the same
 model, account, endpoint or budget.

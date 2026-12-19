@@ -26,6 +26,7 @@ export interface ModelConfig {
   supportsTools: boolean;
   supportsVision: boolean;
   supportsStreaming: boolean;
+  parameterStyle?: "max_tokens" | "max_completion_tokens";
 }
 
 export type ResolvedModel = {

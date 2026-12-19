@@ -8,7 +8,9 @@ work, and use the proceeds to cover costs, build reserves and grow independent v
 wallet, API key or funds. It keeps a heartbeat and a stable ID in SQLite. A configured
 local model can work with notes, not run shell commands, contact customers or spend money.
 The optional signed Conway path can run tools and spend funds automatically. The business
-journal is separate. Runway-based survival and the approval queue are still planned.
+journal stays operator-only. A successful local turn can run at $0 in `bootstrap`; the
+[local operating tiers](DOCUMENTATION.md#local-operating-tiers) pace work using parent
+runway, heartbeat and observed capacity. The approval queue is still planned.
 
 [Vision](docs/VISION.md) · [Current plan and results](HANDOFF.md) · [Runtime guide](DOCUMENTATION.md) · [Architecture](ARCHITECTURE.md)
 

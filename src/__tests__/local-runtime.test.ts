@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { runLocal } from "../agent/local-runtime.js";
 import { LOCAL_WAIT_HINT } from "../agent/local-cycle.js";
 import * as inference from "../backends/local-inference.js";
+import { LocalRateLimitError } from "../backends/local-inference.js";
 import { resolvePath, saveNewLocalConfig } from "../config.js";
 import { StructuredLogger } from "../observability/logger.js";
 import { createDatabase, getLocalActivity } from "../state/database.js";
@@ -106,6 +107,22 @@ it("cancels in-flight work before closing, with no extra wait or retry", async (
   expect(getLocalActivity(db)).toMatchObject({ count: 0, state: "stopped" });
   expect(messages.join(" ")).not.toContain("Retrying");
   expect(delay).not.toHaveBeenCalled();
+});
+
+it("keeps rate-limited ticks cancellable with a single notice and no fake turns", async () => {
+  const chat = vi.fn().mockRejectedValue(new LocalRateLimitError("300"));
+  vi.spyOn(inference, "createLocalInference").mockReturnValue({ model: "fixture", chat });
+  const seen: string[] = [];
+  vi.mocked(delay).mockImplementation(async () => {
+    seen.push(getLocalActivity(db).state);
+    if (seen.length === 3) controller.abort();
+  });
+  await runLocal(config, controller.signal);
+  expect(chat).toHaveBeenCalledOnce();
+  expect(seen).toEqual(["waiting", "waiting", "waiting"]);
+  expect(messages.filter((m) => m.includes("rate limited"))).toHaveLength(1);
+  expect(messages).not.toContain(LOCAL_WAIT_HINT);
+  expect(getLocalActivity(db)).toMatchObject({ count: 0, state: "stopped" });
 });
 
 it("does not initialize an already cancelled run", async () => {

@@ -9,7 +9,8 @@ and `automaton.json` are intentionally retained.
 **Current boundary:** a fresh `--run` starts locally with no accounts or funds. It maintains
 a heartbeat, and can use notes with a saved loopback model. Only a signed Conway profile
 can start the inherited agent loop, including automatic spending. The business journal is
-separate. Runway-based tiers, unified inference, full backend gating, a human approval queue
+operator-only. Local scheduling uses a private parent-book summary. Unified inference,
+full backend gating, a human approval queue
 and full-state snapshots are roadmap items, not guarantees of this build.
 
 ## Table of Contents
@@ -321,7 +322,7 @@ not installed by the upstream launcher. See [CLI reference](DOCUMENTATION.md#cli
 **Files:** [local cycle](src/agent/local-cycle.ts), [signed loop](src/agent/loop.ts)
 
 [Local cycle](src/agent/local-cycle.ts) is a separate, non-signing path. One call checks the
-local heartbeat and, only if configured, makes a single loopback completion. The shared context
+local heartbeat and [retry window](#operating-decision) before a configured loopback attempt. The shared context
 builder uses the inline constitutional principles and only turns marked with the local ID
 (the latest 20 matching records, filtered before the limit). It keeps tool-only replies and omits signed advice to create files
 or services. Only note operations are available. A SQLite savepoint groups note, turn and
@@ -572,7 +573,7 @@ separate shortfall. [Runway](src/ledger/runway.ts) divides this by the last 30 d
 recorded gross expenses per day, rounded down to whole days using the exact ratio. Excludes
 the lower window edge, includes now. A zero denominator gives `no_recorded_burn` and no
 number of days; `beyond_range` also has null days. This estimate assumes no new income,
-can overstate runway on sparse data and has no effect on survival tiers or approval.
+can overstate runway on sparse data and never authorizes spending.
 
 The [creator ledger catalog](src/ledger/tools.ts) is separate from both model catalogs.
 `record_income`, `record_expense`, `financial_report`, `record_capital`, `create_business`,
@@ -591,7 +592,13 @@ seven or more estimated whole days means `normal`. Output is a tier and a fixed 
 book data. The [local adapter](src/survival/local.ts) reads the parent report only for a
 usable service. A failed reconciliation is `book_unavailable`, not proof of zero cash.
 `local_survival:<local ID>` in `kv` holds only a reason, time and optional retry deadline.
-The tier is derived on read. This is not wired into either loop yet. It never permits spending.
+The tier is derived on read. The local cycle checks for a successful, enabled heartbeat
+less than one minute old and no held lease before sending a request. A model name is not
+capacity. A completed turn and its observation share one savepoint. No ledger information
+goes to the model. Missing model, failed service or rate limit means no turn. The driver
+checks again after a minute; a stored two-minute conservation gap or longer HTTP 429
+deadline takes precedence over new requests, not over liveness. Cooldowns apply across
+restarts with the same ID. Signed routing and spending do not consult this observation.
 
 ### Signed credit tiers
 

@@ -1,9 +1,10 @@
 /** A local cycle is independent of the signed loop, its planner, workers and funding state. */
 import { ulid } from "ulid";
-import { getLocalTurns } from "../state/database.js";
+import { getHeartbeatTask, getLocalTurns } from "../state/database.js";
 import type { AgentTurn, AutomatonDatabase, LocalConfig } from "../types.js";
-import { createLocalInference } from "../backends/local-inference.js";
-import { createLocalHeartbeat } from "../heartbeat/local.js";
+import { createLocalInference, LocalRateLimitError } from "../backends/local-inference.js";
+import { createLocalHeartbeat, LOCAL_HEARTBEAT, LOCAL_INTERVAL_MS } from "../heartbeat/local.js";
+import { readLocalSurvival, recordLocalSurvival } from "../survival/local.js";
 import { getOrCreateLocalIdentity } from "../identity/local.js";
 import { buildContextMessages } from "./context.js";
 import { createLocalTools } from "./local-tools.js";
@@ -13,8 +14,17 @@ export const LOCAL_WAIT_HINT = "Waiting for a local model. Set inferenceModel an
 
 export type LocalCycleResult =
   | { status: "waiting" }
+  | { status: "paused"; reason: "rate_limited" | "conserve" | "service_unavailable" }
   | { status: "busy" }
   | { status: "recorded"; turn: AgentTurn };
+
+// A false tick can mean either a failed lease/task or a recent success on a quick restart.
+function recentHeartbeat(db: AutomatonDatabase): boolean {
+  const row = getHeartbeatTask(db.raw, LOCAL_HEARTBEAT);
+  if (row?.enabled !== 1 || row.lastResult !== "success" || !row.lastRunAt || row.leaseOwner) return false;
+  const age = Date.now() - Date.parse(row.lastRunAt);
+  return age >= 0 && age < LOCAL_INTERVAL_MS;
+}
 
 export function createLocalCycle(config: LocalConfig, db: AutomatonDatabase) {
   const inference = createLocalInference(config);
@@ -37,14 +47,40 @@ export function createLocalCycle(config: LocalConfig, db: AutomatonDatabase) {
       signal?.throwIfAborted();
       await heartbeat.tick();
       signal?.throwIfAborted();
-      if (!inference) return { status: "waiting" };
+      // Keep ticking while waiting. A disabled tick or a missing model must not shorten
+      // a server's deadline, even on restart. Never use a prior success to infer capacity.
+      const previous = readLocalSurvival(db, identity.id);
+      if (previous?.retryAtMs && Date.now() < previous.retryAtMs) {
+        return { status: "paused", reason: previous.reason === "rate_limited" ? "rate_limited" : "conserve" };
+      }
+      if (!recentHeartbeat(db)) {
+        recordLocalSurvival(db, identity.id, { servicesReady: false, freeCapacity: "unconfirmed" });
+        return { status: "paused", reason: "service_unavailable" };
+      }
+      if (!inference) {
+        recordLocalSurvival(db, identity.id, { servicesReady: true, freeCapacity: "missing" });
+        return { status: "waiting" };
+      }
 
       const history = getLocalTurns(db, identity.id, 20);
       const input = history.length === 0
         ? [config.genesisPrompt, config.creatorMessage].filter(Boolean).join("\n")
         : "Review the local progress and take one useful step within the available tools.";
       const messages = buildContextMessages(prompt, history, { content: input, source: "local" }, { localMode: true });
-      const response = await inference.chat(messages, tools.definitions, signal);
+      let response;
+      try {
+        response = await inference.chat(messages, tools.definitions, signal);
+      } catch (error) {
+        signal?.throwIfAborted();
+        if (error instanceof LocalRateLimitError) {
+          recordLocalSurvival(db, identity.id, {
+            servicesReady: true, freeCapacity: "rate_limited", retryAtMs: error.retryAtMs,
+          });
+          return { status: "paused", reason: "rate_limited" };
+        }
+        recordLocalSurvival(db, identity.id, { servicesReady: true, freeCapacity: "unconfirmed" });
+        throw error;
+      }
       signal?.throwIfAborted();
 
       // No network operations or user callbacks inside this unit of work. Only the
@@ -52,6 +88,7 @@ export function createLocalCycle(config: LocalConfig, db: AutomatonDatabase) {
       db.raw.exec("SAVEPOINT local_cycle");
       try {
         const toolCalls = await tools.run(response.toolCalls ?? []);
+        signal?.throwIfAborted();
         const turn: AgentTurn = {
           id: prefix + ulid(), timestamp: new Date().toISOString(), state: "running",
           input, inputSource: "heartbeat", thinking: response.message.content,
@@ -59,6 +96,7 @@ export function createLocalCycle(config: LocalConfig, db: AutomatonDatabase) {
         };
         db.insertTurn(turn);
         for (const call of toolCalls) db.insertToolCall(turn.id, call);
+        recordLocalSurvival(db, identity.id, { servicesReady: true, freeCapacity: "available" });
         db.raw.exec("RELEASE local_cycle");
         return { status: "recorded", turn };
       } catch (error) {

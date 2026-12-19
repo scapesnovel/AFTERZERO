@@ -53,7 +53,8 @@ An *automaton* is one agent. AFTERZERO stores state in SQLite and starts in one 
 The sections on credit tiers, automatic payments, the full agent loop, scheduled jobs,
 skills, self-modification, replication and external tools describe **signed mode only**.
 There is a separate [business journal](ARCHITECTURE.md#business-journal).
-Runway-based survival and human approval queues are still
+[Local pacing](#local-operating-tiers) uses the parent book privately. Unified provider
+routing and human approval queues are still
 [planned work](docs/PHASE1_AUDIT.md#6-phase-1-work-plan-in-order). The inherited
 [child installer](#replication) does not install AFTERZERO.
 
@@ -451,8 +452,28 @@ If the agent calls the exact same set of tools 3 times in a row, it receives a s
 
 ## Survival System
 
-The routing **tier** is not the same as the process state. It is based on credit cents,
-not wallet USDC, business runway or a provider's free quota.
+### Local operating tiers
+
+A heartbeat is necessary but not proof of model availability. A configured local model
+gets a single attempt when due. Only a saved, successful turn counts as usable capacity
+for that cycle. This does not certify that the server is free or will stay available.
+
+| Local observation | What happens |
+|---|---|
+| `waiting` | No model, unavailable heartbeat, unconfirmed capacity or rate limit. No invented turn or paid fallback. |
+| `bootstrap` | Successful local work with zero available parent cash and no shortfall, including an empty ledger. No credit timer or distress. |
+| `conserve` | A shortfall, less than seven whole days of runway, positive cash without a usable estimate or a failed book check. Allow at least two minutes after the turn. |
+| `normal` | Seven or more estimated whole days of parent runway. As for `bootstrap`, wait a minute after the cycle. |
+
+The process still checks its heartbeat each minute after a cycle. HTTP 429 delays requests
+for at least a minute and honors a longer `Retry-After` (seconds or a standard GMT HTTP
+date). It checks again on the first eligible tick, not at an exact time. Restarting with
+the same ID does not erase that delay. If the heartbeat is disabled or stale, check the
+schedule and database. If the book is unavailable, inspect `--ledger`. The model receives
+neither the ledger nor the operating tier. These rules do not authorize payments.
+
+The following **signed** routing tier is separate from process state and local operating
+tiers. It is based on credit cents, not wallet USDC, business runway or a free quota.
 
 ### Survival tiers
 
@@ -732,7 +753,8 @@ funds. `reconciliation.cash` is `unchecked` without an independent observation, 
 `match` or `mismatch` with observed minus book cents. A mismatch does not adjust the books.
 Runway uses recorded expenses over the trailing 30 days, excluding the lower boundary,
 assuming no future income. Sparse records can overstate it. Null days mean no recorded
-burn or an estimate beyond safe range, not unlimited funds. Survival tiers are unchanged.
+burn or an estimate beyond safe range, not unlimited funds. Only the parent report contributes
+to [local pacing](#local-operating-tiers); no business balances are pooled.
 
 ### Treasury policy
 

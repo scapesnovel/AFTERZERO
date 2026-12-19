@@ -10,7 +10,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 18.12.2026 18:13 UTC, session 11 |
+| Last updated | 19.12.2026 10:07 UTC, session 12 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1: Steps 0, 1 and 3 closed. Step 2: creator CLI guarded. Local runtime switch pending. |
 | Where to continue | §5 Step 2: S2e-2, runtime switch. P2, P4, P5 and D8 remain open. |
@@ -155,7 +155,7 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 | 9 | Snapshot/restore for temporary environments | Not started |
 | 10 | Docs and tests update | Ongoing |
 
-### Work plan (sessions 2 to 11)
+### Work plan (sessions 2 to 12)
 
 Each row is one small change, or a few commits where noted. Every commit is pushed as soon as it
 is made, and it updates the Status column of its row. Status values: `todo`, `in progress`, `done`.
@@ -986,6 +986,35 @@ Neither migrates nor creates one. `send` requires a matching EVM signer and `fun
 a matching wallet after checking the saved key. These are real actions on a live signed
 installation. No automatic conversion of a legacy file. Runtime switch still pending.
 
+**Session 12, S2e-2 in detail (19.12.2026, before code).** The previous plan stands.
+The 262 tracked files and modes matched GitHub tree `a9e9d8f`. All 62 direct subjects
+match §10 in order and each commit includes this handoff. Linux workbench: Node 22.24.0,
+pnpm 10.28.1, frozen `scripts/colab/setup.sh`, temporary checkouts and fresh test homes.
+Split the work for small, independently tested pushes, without turning on a partial CLI:
+
+1. **S2e-2a, local process (inactive).** Drive `createLocalCycle` sequentially. Keep the
+   local ID and `local_state` separate from signed state. No model: tick and give the setup
+   hint without a turn. Wait one minute after a reply, idle result or error, with cancellation
+   of both the request and wait. Close the database on exit. Test timing, waiting, stop,
+   retry, restart and state isolation without real services.
+2. **S2e-2b, command selection (inactive).** Validate the command and modifiers before
+   migration. Keep help/version precedence. Refuse conflicting options and profile overrides.
+   Default only missing, fresh profiles to local. If files remain without a profile, require
+   an explicit `--backend local` on `--init`, `--setup` or `--run`, or manual recovery.
+   A legacy profile needs an explicit edit, not replacement. Restrict wallet-only initialization
+   to `--init --wallet` without a profile; never regenerate a missing signed identity. Require
+   an empty installation for `--setup --backend conway --wallet`. Exercise the matrix in
+   disposable homes. Neither preparation changes the user-facing commands.
+3. **S2e-2c, one cutover.** Use the prepared paths together in the runtime. Both local setup
+   commands initialize without a model request. Handle SIGINT/SIGTERM. Project status by backend.
+   Use the signed adapter only on saved opt-ins. Pass the verified signer to provisioning,
+   never create one there or print credentials. Save both selectors exclusively in the explicit
+   signed wizard. Gate the editor and picker. Test dispatch and signed doubles, update help,
+   README and both operating guides in this commit. Run the full isolated script before push.
+4. **S2f.** Repeat the clean full run, drive both compiled commands in disposable homes and
+   check the GitHub tree, §10, protected files and actual CI totals as specified above. Record
+   the result before closure. No real account, external model, payment, CI or Step 4 changes.
+
 ### Test status
 
 | Run | Commit | Typecheck | Build | Tests | Notes |
@@ -1039,6 +1068,8 @@ installation. No automatic conversion of a legacy file. Runtime switch still pen
 | Full S2d, 18.12.2026 | `f1200a6` plus local cycle | pass | pass | **2081/2081** in 85 files, 74.37 s | Nine new loopback tests run separately and again unfiltered. Three S2d test files separately checked by tsc. All script stages 0, no skips or todos, discovery and JSON agree. Fresh HOME and loopback RPC (96 reads, 3 unsupported). |
 | GitHub Actions CI, run `50357027299`, 18.12.2026 | `47b94f8` (S2d-3) | pass | not run by CI | **2081/2081** in 85 files on Node 20 and 22 | Verified both summaries on each version with all nine cycle tests. 40/37 s on 20, 37/36 s on 22. No timeout. |
 | S2e-1, 18.12.2026 | `cf0098a` plus creator guards | pass | pass | **362/362** in 18 files | Six new tests. Strict new test check. Compiled local and legacy status/logs and refused send/fund, plus malformed configuration refusal, with outbound fetch denied. No transfers or relay use. |
+| GitHub Actions CI, run `50358101884`, 18.12.2026 | `1c1bb8e` (S2e-1) | pass | not run by CI | **2087/2087** in 86 files on Node 20 and 22 | Verified both test summaries on each version; not a timeout pass. The separate audit job is non-blocking. |
+| Session 12 baseline, 19.12.2026 | `1c1bb8e` | pass | pass | **99/99** in 5 files | Branding, profile, local cycle, creator and startup tests. Not a full run. |
 
 ---
 
@@ -1579,7 +1610,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. Resume at S2e-2 in §5 after checking S2e-1 CI. Verify both entry points in S2f.
+1. S2e-1 CI checked. Resume at S2e-2a in §5. Verify both entry points in S2f.
 2. Follow the agreed version of the plan, with the checks and commit rules in §1. Do not
    activate paid or external services on the user's behalf.
 
@@ -1674,6 +1705,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 18.12.2026 | S2d-3 | `feat(agent): run an isolated local cycle without signed services` | Strict checks, both builds, 9/9 local-cycle tests and 2081/2081 full. Verified S2d-2 CI. |
 | 18.12.2026 | S2e, S2f | `docs(handoff): verify the local cycle and plan the CLI switch [skip ci]` | Docs only. Confirmed four S2d-3 summaries, reviewed setup, signing, creator reads/writes and status expectations. |
 | 18.12.2026 | S2e-1 | `feat(cli): guard creator actions and show local activity separately` | Strict source and test typechecks, both builds, 362/362 affected tests, 11 compiled creator command checks. |
+| 19.12.2026 | S2e-2, S2f | `docs(handoff): verify creator CI and sequence the local runtime switch [skip ci]` | Docs only. Clean `1c1bb8e` matched all 262 GitHub files/modes and 62 handoff subjects. Frozen setup, both builds, typecheck and 99/99 focused tests. Read all four S2e-1 CI summaries. |
 
 ### Session 1 delta log (historical)
 
@@ -1705,3 +1737,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 9 | 18.12.2026 | Resumed on a separate Linux workbench at `59e021e`, compared §10 with Git, read the C3b-2 CI logs, verified setup and recorded the remaining C3 work before coding. C3b-3: switched the remaining runtime defaults and protected the Git state paths; 17 new tests, 1906/1906 passed. Verified C3b-3 CI, reproduced a linked-directory overwrite in temporary homes and split C3b-4 before activation. C3b-4a: guarded occupied destinations and stopped on inspection errors (83/83 focused tests). C3b-4b: activated the guarded migration for runtime commands (1915/1915 locally), tested the built CLI offline and verified the C3b-4a CI logs. C3c: creator CLI lookup and usage guidance, 1920/1920 locally, mock relay checks 8/8. Verified C3b-4b CI. C3 complete; P4 and P5 await decisions. P6 records the public RPC test traffic. Read C3c CI (1920/1920 on both versions); recorded C4 compatibility and tests before changing code. C4: added compatible runtime aliases, documented them and ran the full suite with a loopback RPC fixture (1933/1933 passed). Checked C4 CI on both Node versions and wrote the C5/C6 plan. P7 records the mismatch between provider help and startup key loading. C5a: replaced upstream README with a fork-specific build and operating guide. |
 | 10 | 18.12.2026 | Resumed at `2764a7c` against GitHub and §10. C5b: refreshed the two reference guides, checked the commands and database recovery in isolation, and reproduced K7 with the compiled client and mocked replies. C6a: 1933/1933 passed; verified the full tree, both commands and history. Closed Steps 0 and 1. Recorded the remaining Step 3 repair (B4) before coding. B4: rejected unreadable balances, updated both guides and verified the regression on both clients. The clean full rerun passed 1947/1947. C6b: repeated on the clean B4 commit, checked both CI job logs, closed Step 3 and wrote the Step 2 plan pending D3 and D4. S2a: user chose optional and off by default for both. Recorded R17/R18 and the implementation boundaries. |
 | 11 | 18.12.2026 | Resumed at `131d32d`. Checked GitHub and §10, prepared the isolated workbench, ran the 31-test baseline and recorded S2b-1 and S2b-2 before code. S2b-1: added typed profile selection, exclusive local configuration and status projection; 176/176 focused tests passed. S2b-2: verified S2b-1 CI. Added local identity persistence with 13 tests, 1998/1998 full. Read both S2b-2 CI logs. Wrote S2c-1 and S2c-2 plan before implementation. S2c-1: separated backend capabilities, guarded the signed client and checked stored identities; 270/270 focused tests passed. Verified S2c-1 CI. S2c-2: loopback-only model transport and 35 new tests, 2050/2050 full. Verified S2c-2 CI. Planned S2d before code and recorded P9. S2d-1: added the state-only heartbeat, 122/122 focused tests passed. S2d-2: checked S2d-1 CI, added policy-checked notes and verified 535/535 affected tests. S2d-3: verified S2d-2 CI. Added the local cycle; 9/9 focused and 2081/2081 full. Verified S2d-3 job logs and specified the two CLI changes and S2f checks. S2e-1: gated creator writes, separated status and logs, verified 362/362 tests and compiled refusal cases. |
+| 12 | 19.12.2026 | Resumed at `1c1bb8e`, verified GitHub, history, S2e-1 job logs and clean baseline. Sequenced S2e-2 and S2f before changing code. |

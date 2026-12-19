@@ -146,7 +146,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockState.queue.splice(0, mockState.queue.length);
   mockState.calls.splice(0, mockState.calls.length);
-  process.env = { ...ORIGINAL_ENV };
+  process.env = { ...ORIGINAL_ENV, ALPHA_API_KEY: "fixture", BETA_API_KEY: "fixture", "PRICING-TEST_API_KEY": "fixture" };
   delete process.env.AFTERZERO_CREDITS_BALANCE;
   delete process.env.AFTERZERO_INFERENCE_TASK_TYPE;
   delete process.env.AUTOMATON_CREDITS_BALANCE;

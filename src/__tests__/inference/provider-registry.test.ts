@@ -53,7 +53,7 @@ function providerIdsForTier(registry: ProviderRegistry, tier: ModelTier, surviva
 describe("ProviderRegistry", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env = { ...ORIGINAL_ENV };
+    process.env = { ...ORIGINAL_ENV, OPENAI_API_KEY: "fixture", GROQ_API_KEY: "fixture" };
     delete process.env.AFTERZERO_CREDITS_BALANCE;
     delete process.env.AFTERZERO_INFERENCE_TASK_TYPE;
     delete process.env.AUTOMATON_CREDITS_BALANCE;
@@ -161,6 +161,7 @@ describe("ProviderRegistry", () => {
   };
 
   it("reads an explicit custom endpoint and preserves zero and daily limits", () => {
+    process.env.AFTERZERO_PROVIDER_ALPHA_API_KEY = "fixture";
     const registry = ProviderRegistry.fromConfig(makeTempConfigFile({ providers: [entry] }));
     expect(registry.getProviders()).toMatchObject([entry]);
   });
@@ -443,6 +444,40 @@ describe("ProviderRegistry", () => {
 
     const registry = new ProviderRegistry(providers);
     expect(() => registry.resolveModel("reasoning")).toThrow(/No provider\/model/);
+  });
+
+  it("skips absent and blank keys, including on direct resolution", () => {
+    const registry = createRegistryFromDefaults();
+    delete process.env.OPENAI_API_KEY;
+    process.env.GROQ_API_KEY = " ";
+    expect(registry.resolveCandidates("fast")).toEqual([]);
+    expect(() => registry.getModel("openai", "gpt-4.1")).toThrow(/disabled/);
+    expect(openAiCtor).not.toHaveBeenCalled();
+  });
+
+  it("does not borrow another key or expose its own key in catalog results", () => {
+    const registry = ProviderRegistry.fromConfig(makeTempConfigFile({ providers: [entry] }));
+    expect(registry.resolveCandidates("fast")).toEqual([]);
+    process.env.AFTERZERO_PROVIDER_ALPHA_API_KEY = "only-for-fixture";
+    registry.resolveModel("fast");
+    expect(openAiCtor).toHaveBeenCalledWith(expect.objectContaining({
+      apiKey: "only-for-fixture", baseURL: entry.baseUrl, maxRetries: 0,
+      fetchOptions: { redirect: "error" }, organization: null, project: null,
+    }));
+    expect(JSON.stringify(registry.getProviders())).not.toContain("only-for-fixture");
+  });
+
+  it("does not attach ambient secrets to a loopback candidate", () => {
+    process.env.LOCAL_API_KEY = "unused-fixture";
+    const registry = ProviderRegistry.fromConfig(makeTempConfigFile({ providers: [{ id: "local", enabled: true }] }));
+    registry.resolveModel("cheap");
+    expect(openAiCtor).toHaveBeenCalledWith(expect.objectContaining({ apiKey: "local" }));
+  });
+
+  it("checks the emergency stop for direct calls too", () => {
+    process.env.AFTERZERO_CREDITS_BALANCE = "0";
+    expect(() => createRegistryFromDefaults().getModel("openai", "gpt-4.1")).toThrow(/Emergency stop/);
+    expect(openAiCtor).not.toHaveBeenCalled();
   });
 
   it("creates OpenAI clients when resolving models", () => {

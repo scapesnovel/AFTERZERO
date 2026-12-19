@@ -361,6 +361,7 @@ export class ProviderRegistry {
   }
 
   getModel(providerId: string, modelId: string): ResolvedModel {
+    this.assertEmergencyPolicy();
     const provider = this.providers.find((candidate) => candidate.id === providerId);
     if (!provider) {
       throw new Error(`Unknown provider '${providerId}'`);
@@ -437,9 +438,17 @@ export class ProviderRegistry {
 
   private buildResolvedModel(provider: ProviderConfig, model: ModelConfig): ResolvedModel {
     const apiKey = this.resolveApiKey(provider);
+    if (!apiKey) throw new Error("Inference provider is not configured");
     const client = new OpenAI({
       apiKey,
       baseURL: provider.baseUrl,
+      maxRetries: 0, // Each wire attempt must first reserve quota in our client.
+      timeout: 60_000,
+      fetchOptions: { redirect: "error" },
+      organization: null,
+      project: null,
+      webhookSecret: null,
+      logLevel: "off",
     });
 
     return {
@@ -449,23 +458,14 @@ export class ProviderRegistry {
     };
   }
 
-  private resolveApiKey(provider: ProviderConfig): string {
-    const configured = process.env[provider.apiKeyEnvVar];
-    if (typeof configured === "string" && configured.length > 0) {
-      return configured;
-    }
-
-    if (provider.id === "local") {
-      return "local";
-    }
-
-    return `missing-${provider.apiKeyEnvVar.toLowerCase()}`;
+  private resolveApiKey(provider: ProviderConfig): string | undefined {
+    // The SDK requires a string even on loopback; never forward a remote credential.
+    if (provider.id === "local") return "local";
+    return process.env[provider.apiKeyEnvVar]?.trim() || undefined;
   }
 
   private isProviderActive(provider: ProviderConfig): boolean {
-    if (!provider.enabled) {
-      return false;
-    }
+    if (!provider.enabled || !this.resolveApiKey(provider)) return false;
 
     const disabled = this.disablements.get(provider.id);
     if (!disabled) {

@@ -1099,6 +1099,9 @@ a distinct ID and HTTPS URL for a custom service, not a changed built-in URL. It
 `apiKeyEnvVar` must name `AFTERZERO_PROVIDER_<ID>_API_KEY` (uppercase, hyphens become
 underscores). No key values in this file. Custom providers require explicit minute caps,
 at least one model with a tier, and `enabled: true` to be candidates. Day caps are optional.
+Missing or blank credentials make a remote provider unavailable. The registry does not
+forward environment credentials to its loopback `local` entry. SDK retries and redirects
+are disabled. The emergency credit check also applies to pinned calls.
 
 ### Model selection
 

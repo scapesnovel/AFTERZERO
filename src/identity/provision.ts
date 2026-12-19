@@ -1,15 +1,14 @@
 /**
- * Automaton SIWE Provisioning
+ * Automaton SIWE / SIWS Provisioning
  *
- * Uses the automaton's wallet to authenticate via Sign-In With Ethereum (SIWE)
- * and create an API key for Conway API access.
+ * Uses the selected identity to request an API key for Conway API access.
  * Adapted from conway-mcp/src/cli/provision.ts
  */
 
 import fs from "fs";
 import path from "path";
 import { SiweMessage } from "siwe";
-import { getWallet, getAutomatonDir } from "./wallet.js";
+import { getAutomatonDir } from "./wallet.js";
 import type { ProvisionResult } from "../types.js";
 import { ResilientHttpClient } from "../conway/http-client.js";
 import type { ChainIdentity } from "./chain.js";
@@ -34,9 +33,10 @@ export function loadApiKeyFromConfig(): string | null {
 }
 
 /**
- * Save the API key and wallet address to config.json in the active state directory.
+ * A fresh wizard must not overwrite a concurrent installation. Only explicit
+ * reprovisioning can replace config.json in an existing signed profile.
  */
-function saveConfig(apiKey: string, walletAddress: string): void {
+export function saveProvisioning(apiKey: string, walletAddress: string, flag: "w" | "wx"): void {
   const dir = getAutomatonDir();
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -48,28 +48,23 @@ function saveConfig(apiKey: string, walletAddress: string): void {
     provisionedAt: new Date().toISOString(),
   };
   fs.writeFileSync(configPath, JSON.stringify(config, null, 2), {
-    mode: 0o600,
+    flag, mode: 0o600,
   });
 }
 
 /**
- * Run the full SIWE provisioning flow:
- * 1. Load wallet
+ * Request a key by SIWE or SIWS. The caller handles persistence separately:
+ * 1. Accept the caller’s verified signer; never create or reload one here
  * 2. Get nonce from Conway API
  * 3. Sign SIWE message
  * 4. Verify signature -> get JWT
  * 5. Create API key
- * 6. Save to config.json
  */
 export async function provision(
+  identity: ChainIdentity,
   apiUrl?: string,
-  solanaIdentity?: ChainIdentity,
 ): Promise<ProvisionResult> {
   const url = apiUrl || process.env.CONWAY_API_URL || DEFAULT_API_URL;
-
-  // 1. Load wallet
-  const { account, chainIdentity, chainType } = await getWallet();
-  const identity = solanaIdentity || chainIdentity;
   const address = identity.address;
   const isSolana = identity.chainType === "solana";
 
@@ -79,10 +74,11 @@ export async function provision(
   });
   if (!nonceResp.ok) {
     throw new Error(
-      `Failed to get nonce: ${nonceResp.status} ${await nonceResp.text()}`,
+      `Failed to get nonce: ${nonceResp.status}`,
     );
   }
-  const { nonce } = (await nonceResp.json()) as { nonce: string };
+  const { nonce } = (await nonceResp.json()) as { nonce: unknown };
+  if (typeof nonce !== "string" || !nonce.trim()) throw new Error("Missing provisioning nonce.");
 
   let messageString: string;
   let signature: string;
@@ -114,7 +110,7 @@ export async function provision(
       issuedAt: new Date().toISOString(),
     });
     messageString = siweMessage.prepareMessage();
-    signature = await account.signMessage({ message: messageString });
+    signature = await identity.signMessage(messageString);
   }
 
   // 4. Verify signature -> get JWT
@@ -132,13 +128,14 @@ export async function provision(
   if (!verifyResp.ok) {
     const protocol = isSolana ? "SIWS" : "SIWE";
     throw new Error(
-      `${protocol} verification failed: ${verifyResp.status} ${await verifyResp.text()}`,
+      `${protocol} verification failed: ${verifyResp.status}`,
     );
   }
 
   const { access_token } = (await verifyResp.json()) as {
-    access_token: string;
+    access_token: unknown;
   };
+  if (typeof access_token !== "string" || !access_token.trim()) throw new Error("Missing provisioning token.");
 
   // 5. Create API key
   const keyResp = await httpClient.request(`${url}/v1/auth/api-keys`, {
@@ -152,7 +149,7 @@ export async function provision(
 
   if (!keyResp.ok) {
     throw new Error(
-      `Failed to create API key: ${keyResp.status} ${await keyResp.text()}`,
+      `Failed to create API key: ${keyResp.status}`,
     );
   }
 
@@ -161,8 +158,7 @@ export async function provision(
     key_prefix: string;
   };
 
-  // 6. Save to config
-  saveConfig(key, address);
+  if (typeof key !== "string" || !key.trim()) throw new Error("Missing Conway key in response.");
 
   return { apiKey: key, walletAddress: address, keyPrefix: key_prefix };
 }

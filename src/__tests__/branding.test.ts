@@ -24,6 +24,7 @@ import {
   helpText,
   versionLine,
 } from "../branding.js";
+import { parseRuntimeCommand } from "../runtime-command.js";
 import { BANNER_ART, bannerVersionLine } from "../setup/banner.js";
 import { DEFAULT_CONFIG } from "../types.js";
 import { getForbiddenCommandMatch } from "../agent/policy-rules/command-safety.js";
@@ -120,13 +121,24 @@ describe("branding: --help", () => {
     expect(upstreamNamesIn(help)).toEqual([]);
   });
 
-  it("lists exactly the flags that src/index.ts handles", () => {
-    const source = readText("src/index.ts");
+  it("lists exactly the primary flags handled by the runtime parser", () => {
+    const source = readText("src/runtime-command.ts");
     const handled = new Set<string>();
-    for (const match of source.matchAll(/args\.includes\("(--[a-z-]+)"\)/g)) {
+    for (const match of source.matchAll(/(?:args\.includes\(|action === )"(--[a-z-]+)"/g)) {
       handled.add(match[1]);
     }
     expect([...handled].sort()).toEqual(CLI_FLAGS.map((entry) => entry.name).sort());
+    for (const { name } of CLI_FLAGS) expect(parseRuntimeCommand([name]).action).toBe(name);
+  });
+
+  it("explains local defaults and signed opt-ins without promising a key override", () => {
+    expect(help).toContain("--init --wallet");
+    expect(help).toContain("--setup --backend conway --wallet");
+    expect(help).toContain("--backend local");
+    expect(help).toContain("loopback ollamaBaseUrl");
+    expect(help).toContain("automaton.json conwayApiKey, then config.json apiKey");
+    expect(help).toMatch(/CONWAY_API_KEY +Not a startup override/);
+    expect(help).not.toContain("first run triggers setup wizard");
   });
 });
 
@@ -134,6 +146,8 @@ describe("branding: messages of the runtime", () => {
   const files = [
     "src/branding.ts",
     "src/index.ts",
+    "src/runtime.ts",
+    "src/runtime-command.ts",
     "src/setup/banner.ts",
     "src/setup/configure.ts",
     "src/setup/model-picker.ts",

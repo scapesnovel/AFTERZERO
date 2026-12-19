@@ -1,8 +1,8 @@
 /**
  * Interactive Configuration Editor
  *
- * Menu-driven editor for all config sections. Complements --setup
- * (first-run) and --pick-model (model selection only) by letting
+ * Menu-driven editor for signed Conway profiles. Complements the
+ * signed setup wizard and --pick-model (model selection only) by letting
  * users update individual settings without re-running the full wizard.
  *
  * Usage: afterzero --configure
@@ -10,10 +10,9 @@
 
 import readline from "readline";
 import chalk from "chalk";
-import { commandHint } from "../branding.js";
-import { loadConfig, saveConfig, resolvePath } from "../config.js";
+import { saveConfig, resolvePath } from "../config.js";
 import { DEFAULT_TREASURY_POLICY, DEFAULT_MODEL_STRATEGY_CONFIG } from "../types.js";
-import type { AutomatonConfig, ModelStrategyConfig, TreasuryPolicy, ModelEntry } from "../types.js";
+import type { AutomatonConfig, ConwayConfig, ModelStrategyConfig, TreasuryPolicy, ModelEntry } from "../types.js";
 import { closePrompts } from "./prompts.js";
 import { createDatabase } from "../state/database.js";
 import { ModelRegistry } from "../inference/registry.js";
@@ -311,13 +310,7 @@ async function configureGeneral(config: AutomatonConfig): Promise<void> {
 
 // ─── Entry point ──────────────────────────────────────────────────
 
-export async function runConfigure(): Promise<void> {
-  const config = loadConfig();
-  if (!config) {
-    console.log(chalk.red(`  Automaton is not configured. Run: ${commandHint("--setup")}\n`));
-    return;
-  }
-
+export async function runConfigure(config: ConwayConfig): Promise<void> {
   let running = true;
   while (running) {
     printMainMenu(config);

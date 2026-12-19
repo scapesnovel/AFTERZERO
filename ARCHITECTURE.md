@@ -6,8 +6,9 @@ development build, not the [target design](docs/VISION.md). Start with the
 for the current plan and verified test results. Internal `Automaton*` types, protocol names
 and `automaton.json` are intentionally retained.
 
-**Current boundary:** a wallet and saved Conway credentials are still required by `--run`.
-Local command execution and local inference are distinct from account-free startup. A business
+**Current boundary:** a fresh `--run` starts locally with no accounts or funds. It maintains
+a heartbeat, and can use notes with a saved loopback model. Only a signed Conway profile
+can start the inherited agent loop, including automatic spending. A business
 ledger, runway-based tiers, unified inference, full backend gating, a human approval queue
 and full-state snapshots are roadmap items, not guarantees of this build.
 
@@ -46,45 +47,54 @@ and full-state snapshots are roadmap items, not guarantees of this build.
 ```text
                     afterzero (Node process)
                               |
-             configuration, identity and startup checks
-                              |
-             +----------------+----------------+
-             |                                 |
-        heartbeat                          agent loop
-     schedules and leases             prompt, memory, tools
-             |                           |            |
-             +------ SQLite / KV --------+       inference router
-                     wake events         |            |
-                     history       tool policies    models
-                                         |            |
-                                   host or VM     provider APIs
+               parse command, select profile
+                 /                        \
+      local (fresh default)           conway + wallet
+                |                            |
+       local ID in SQLite         saved key, existing signer
+                |                            |
+       local heartbeat               registration, top-up
+                |                            |
+       wait, or one pinned           signed heartbeat and loop
+       loopback completion           policies, inference router
+                |                            |
+       local notes and turns      sandbox, tools, provider APIs
                                          |
                               Conway and wallet services
 ```
 
-The diagram summarizes the main loop and heartbeat. The process also supports a Solana
-identity, direct model providers, Ollama and in-process workers. The database, wallet and
-configuration are local to the Node process; `sandboxId` only routes selected operations.
+The two paths share state infrastructure, not authority. The signed path supports EVM
+or Solana, direct providers, Ollama and in-process workers. State is local to the Node
+process. A sandbox ID routes selected operations; it never selects the backend.
 
 ---
 
 ## Runtime Lifecycle
 
 ```text
-afterzero (src/index.ts)
-  help, version, usage -> return without directory migration
+afterzero (src/index.ts -> runtime-command.ts -> runtime.ts)
+  version, help, usage -> return without directory migration
+  other invalid combinations -> error without directory migration
   state command -> migrateStateDir(homeDir()) -> stop on unsafe conflict
-    --init / --provision / --status / --setup / --pick-model / --configure -> dispatch, exit
-    --run
-      load signed configuration (stop on read/selector error) or run setup wizard if missing
-      load or create wallet -> require saved Conway key
-      open SQLite, migrate -> persist identity -> attempt Conway registration if needed
-      initialize models, optional relay, policies, heartbeat entries, skills and state Git
-      check for startup top-up -> start heartbeat
-      runAgentLoop -> sleep / wake event / retry
+    --status -> inspect backend and corresponding history
+    --init / --setup -> local profile + persistent ID, exit
+    --init --wallet -> standalone signer only, exit
+    --setup --backend conway --wallet -> fresh signed wizard, exit
+    --provision / --pick-model / --configure -> signed profile only, exit
+    --run -> select saved backend or initialize a fresh local profile
+      local  -> local ID, tick, optional loopback turn, delay, repeat
+      conway -> check opt-ins, saved key and matching existing wallet
+                persist signed identity, attempt registration if needed
+                initialize models, relay, policy, schedules, skills and state Git
+                check for top-up, start heartbeat, runAgentLoop, sleep / wake / retry
 ```
 
-`AgentState` and credit tier are related but separate. A wake cycle moves from `waking`
+[Local process](src/agent/local-runtime.ts): a cycle completes before its one-minute wait
+begins. There is no busy retry or transition to another backend. `local_state` records
+`waiting`, `running`, `retrying` or `stopped`. The last value is not a process probe.
+`SIGINT` or `SIGTERM` cancels the request or delay, and cleanup closes the database.
+
+In signed mode, `AgentState` and credit tier are related but separate. A wake cycle moves from `waking`
 to `running` and can enter `low_compute`, `critical` or `sleeping`. The heartbeat may set
 `dead` after repeated zero readings. A negative credit amount also maps to a `dead` routing
 tier. See [balance semantics](#financial-system). Neither means the process is necessarily gone.
@@ -100,14 +110,23 @@ record `sleeping` and close SQLite. They cannot reverse a remote action.
 
 ```
 src/
-  index.ts                 Entry point, CLI, main run loop
+  index.ts                 Entry point and signed run loop
+  runtime-command.ts       Argument grammar, existing and fresh installation guards
+  runtime.ts               Backend-aware dispatch, status, local signal handlers
   branding.ts              Product and command names, version and usage text
   state-dir.ts             Active directory, legacy migration and wallet checks
   runtime-env.ts           Fork settings and legacy aliases
   types.ts                 Shared interfaces, defaults and transitions
   config.ts                Config load/save/merge
 
+  backends/                Profile-specific capabilities
+    index.ts               Signed wallet verification and guarded client
+    local-inference.ts     Single credential-free loopback transport
+
   agent/                   Core agent intelligence
+    local-runtime.ts       Sequential process driver with cancellable delay
+    local-cycle.ts         Local prompt, heartbeat, optional completion and persistence
+    local-tools.ts         Local note tools and argument policy
     loop.ts                ReAct loop (think -> act -> observe -> persist)
     tools.ts               Built-in tools and executor
     harness-registry.ts    Role -> coding, general or orchestrator harness
@@ -136,13 +155,15 @@ src/
     x402.ts                x402 payment protocol + USDC balance
 
   heartbeat/               Background daemon
-    daemon.ts              Daemon lifecycle (start/stop/forceRun)
+    local.ts               Single leased local heartbeat
+    daemon.ts              Signed daemon lifecycle (start/stop/forceRun)
     scheduler.ts           DurableScheduler (DB-backed, leased, cron)
     tasks.ts               Built-in handlers (not all scheduled by default)
     config.ts              heartbeat.yml load/save/merge
     tick-context.ts        Per-tick shared context builder
 
   identity/                Agent identity
+    local.ts               Persistent non-signing ID
     wallet.ts              EVM or Solana wallet creation and loading
     chain.ts               ChainIdentity and address handling
     provision.ts           Conway key provisioning via SIWE or SIWS
@@ -224,7 +245,7 @@ src/
     state-versioning.ts    Git initialization in the active state directory
     tools.ts               Git tool implementations
 
-  setup/                   First-run wizard
+  setup/                   Explicit signed setup, editor and picker
     wizard.ts              Interactive prompts + config creation
     prompts.ts             Question definitions
     defaults.ts            Default value generators
@@ -258,17 +279,22 @@ The [runtime entry point](src/index.ts) is `node dist/index.js`. [The creator CL
 is `node packages/cli/dist/index.js`. The commands are built from the same pnpm workspace,
 not installed by the upstream launcher. See [CLI reference](DOCUMENTATION.md#cli-reference).
 
-1. **Resolve state first.** Help, version and usage return early. The seven other commands,
-   including `--status`, run `migrateStateDir` before reading state. A migration notice or
-   warning uses stderr. An unsafe conflict stops the command. The creator CLI does not run
-   the move; `status` and `logs` still open SQLite and can apply migrations.
-2. **Load configuration.** `--run` invokes the setup wizard if `loadConfig()` returns `null`,
-   including on unreadable or invalid JSON. The wizard can write configuration and create an
-   identity. It is not a read-only fallback. Explicit `--setup` exits after the wizard.
-3. **Load the wallet and key.** The active `wallet.json` determines the stored identity.
-   The runtime resolves chain type from configuration, then wallet, then EVM. It checks
-   `conwayApiKey` first and `config.json`'s `apiKey` second. No key means exit 1, not
-   local operation. `CONWAY_API_KEY` alone does not pass this check.
+1. **Parse before touching state.** [Command selection](src/runtime-command.ts) accepts
+   only documented combinations. [Dispatch](src/runtime.ts) handles version, help and usage
+   before `migrateStateDir`. Diagnostics go to stderr. An unsafe conflict stops the command.
+   The creator CLI does not run the move. Both status commands and creator `logs` can open
+   SQLite and apply migrations without authorizing a signed operation.
+2. **Resolve one profile.** `selectStartup` reads `loadRuntimeConfig`. Only a missing file
+   can lead to exclusive local creation. Prior files or ambiguous state require inspection
+   and an explicit local choice or recovery. `--backend local` on `--init`, `--setup` or
+   `--run` cannot override saved configuration. A selector-less file allows `legacy` status,
+   not startup. The signed wizard is never a fallback. `--init` and `--setup` initialize
+   the [local identity](#configuration) without a turn. Local `--run` starts its own cycle.
+3. **Signed path only, from here on.** `selectBackend` checks both opt-ins and a saved
+   `conwayApiKey` (fallback `config.json`'s `apiKey`) before the existing wallet. It verifies
+   the address and chain, default EVM. `CONWAY_API_KEY` is not a startup override. A failed
+   check cannot create a replacement signer, open the signed database or fall back to local.
+   The adapter supplies the guarded client and identity to `runSigned`.
 4. **Persist identity.** `createDatabase` opens `dbPath`, checks integrity and applies
    migrations. Creation time and the runtime ID persist across restarts. With no stored ID,
    the ID comes from the sandbox or a UUID. Unless already registered, the runtime attempts
@@ -285,7 +311,7 @@ not installed by the upstream launcher. See [CLI reference](DOCUMENTATION.md#cli
 
 ## Agent Loop
 
-**File:** `src/agent/loop.ts`
+**Files:** [local cycle](src/agent/local-cycle.ts), [signed loop](src/agent/loop.ts)
 
 [Local cycle](src/agent/local-cycle.ts) is a separate, non-signing path. One call checks the
 local heartbeat and, only if configured, makes a single loopback completion. The shared context
@@ -331,7 +357,7 @@ for each turn:
 
 **File:** `src/agent/tools.ts`
 
-`createBuiltinTools` defines the catalog below. `loadInstalledTools` can add more. Availability
+For the signed loop `createBuiltinTools` defines the catalog below. `loadInstalledTools` can add more. Availability
 in a list does not guarantee a usable backend, authorization or a supported wallet.
 
 | Category | Built-in names |
@@ -384,8 +410,9 @@ The `policy_decisions` record includes an argument hash, rule IDs, action and re
 
 ## Inference Pipeline
 
-There are **two paths**. Configuring one does not guarantee the other uses the same model,
-account, endpoint or budget.
+Local mode uses only the [pinned chat transport](#conway-client), or waits with no model.
+There are **two signed paths**. Configuring one does not guarantee the other uses the same
+model, account, endpoint or budget.
 
 - **Agent turns.** `src/agent/loop.ts` initializes `ModelRegistry` and, when configured,
   discovers Ollama models. `InferenceRouter` uses the task, tier and registered models, then
@@ -400,7 +427,7 @@ account, endpoint or budget.
   `HarnessRegistry` maps roles to coding, general or orchestrator harnesses. Initialization
   failure can leave the main loop running without orchestration.
 
-The worker pool runs in-process. That is not a sandbox or the planned local backend. The
+The worker pool runs in-process. That is not a sandbox or the local backend. The
 inherited orchestration path can try a Conway child first. See [Replication](#replication).
 The planner prefers a supplied finite credit amount, then the cached reading, then `unknown`.
 Its tier names differ from the loop's. The child funding tracker is not a source for the
@@ -413,7 +440,7 @@ path is a business ledger or a unified quota tracker.
 
 **Files:** `src/memory/`
 
-The automaton has a 5-tier hierarchical memory system:
+The signed agent has a 5-tier hierarchical memory system. Local notes use only scoped working memory.
 
 ```
 +-------------------+  Short-term, session-scoped
@@ -453,7 +480,7 @@ The [local heartbeat](src/heartbeat/local.ts) shares the leased execution, timeo
 history mechanisms, **not** the signed tick context or task catalog. One `local_heartbeat`
 row runs at most once per minute, updates `local_last_heartbeat`, and never wakes a relay,
 reads balances or acts on previously saved schedules. The local lease is checked by parsed
-time under a write transaction. Local CLI dispatch is still pending.
+time under a write transaction. `runLocal` checks it before each possible model turn.
 
 The signed heartbeat runs continuously in the background via `setTimeout` (no `setInterval` — overlap protection). It uses a `DurableScheduler` backed by the `heartbeat_schedule` DB table.
 
@@ -504,7 +531,7 @@ by that factor. The scheduler checks enabled state, tier minimum, leases and due
 
 ## Financial System
 
-Conway credit amounts are cents. Wallet USDC is a separate on-chain asset. Credit tier uses
+Only the signed path uses this system. Conway credit amounts are cents. Wallet USDC is a separate on-chain asset. Credit tier uses
 [the thresholds](src/conway/credits.ts), not USDC or projected revenue.
 
 | Tier | Known credit cents |
@@ -548,13 +575,19 @@ wallet records. Treasury limits, timeouts and log entries are not human authoriz
 
 **Files:** `src/identity/`
 
+- A local UUID is not a wallet. Local startup never calls `getWallet`. Only `--init --wallet`
+  on an otherwise separate installation (optional genesis chain hint) and fresh
+  `--setup --backend conway --wallet` permit wallet creation. The former creates no profile;
+  the latter requires an empty installation, saves both selectors and does not start a run.
 - `chain.ts` defines `ChainIdentity`. New wallets use EVM (secp256k1 via viem) by default
   or Solana (Ed25519). An existing wallet keeps its chain. A Solana identity does not
   implement EVM account signing. `wallet.ts` creates `wallet.json` in the active state
   directory with mode `0600`, and checks for a stranded legacy wallet before creation.
-- `provision.ts` uses a wallet signature (SIWE or SIWS) to request a key and saves `apiKey`
-  in `config.json`. Setup can also store `conwayApiKey` in `automaton.json`. Protect both
-  files and provisioning output. Directory migration never copies a wallet.
+- `provision.ts` accepts the selected `ChainIdentity` for SIWE or SIWS, never creates or
+  reloads the signer. Signed setup creates `config.json` for a key and `automaton.json`
+  for the profile exclusively. `--provision` can replace `config.json` only with a signed
+  profile and matching wallet. It prints neither key nor response body and does not replace
+  `automaton.json`'s higher-priority key. Directory migration never copies a wallet.
 - Conway registration, social signatures and on-chain registration are separate. The runtime
   relay accepts a chain-aware identity; `afterzero-cli send` uses the active EVM wallet and
   neither creates nor migrates it. Both creator writes check explicit backend and wallet
@@ -581,7 +614,7 @@ compute interface and a balance-only finance source. Neither is available locall
 signed adapter checks both opt-ins, a saved key and a matching existing identity. It does
 not initialize a missing wallet. A missing sandbox removes its compute capability and
 blocks command, file and port methods even on the compatibility client and derived scopes.
-The CLI has not switched to this adapter yet.
+Signed `--run` uses this adapter. A missing sandbox does not disable payments.
 
 The [local model transport](src/backends/local-inference.ts) needs both `inferenceModel`
 and `ollamaBaseUrl` saved locally. It pins a single chat-completions origin (loopback IP
@@ -614,7 +647,7 @@ The automaton can modify its own code:
 - **Tool installation** (`tools-manager.ts`): `install_npm_package` and `install_mcp_server` add new capabilities at runtime.
 - **Audit log** (`audit-log.ts`): Every modification is recorded with timestamp, type, diff, and hash for creator review.
 
-The runtime asks the Conway client to initialize a separate Git repository at the active state path.
+The signed runtime asks the Conway client to initialize a separate Git repository at the active state path.
 Existing ignore files and repositories are preserved. At either state root the Git helpers
 filter private paths from status, diffs and automatic staging and refuse commits with private
 changes already staged. This does not scrub history, cover arbitrary Git commands or back up
@@ -740,7 +773,7 @@ and `children.role`; v10 adds `knowledge_store`; v11 adds `children.chain_type` 
 | Table | Version | Purpose |
 |---|---|---|
 | `schema_version` | v1 | Migration tracking |
-| `identity` | v1 | Agent identity KV (name, address, creator, sandbox) |
+| `identity` | v1 | Agent identity KV (including `localId` / `localCreatedAt`, separate from signed fields) |
 | `turns` | v1 | Agent reasoning log (thinking, tools, tokens, cost) |
 | `tool_calls` | v1 | Denormalized tool call results per turn |
 | `heartbeat_entries` | v1 | Legacy heartbeat config |
@@ -795,7 +828,7 @@ startup. Separate roots prefer the new one with a warning, except that a wallet 
 old root stops the migration. Do not remove the link: saved paths are not rewritten.
 See [the upgrade procedure](DOCUMENTATION.md#file-locations-after-setup).
 
-The new `loadRuntimeConfig()` reads a single snapshot before considering any provisioning
+`loadRuntimeConfig()` reads a single snapshot before considering any provisioning
 file. Only absence returns `null`. A local profile is built from a small allowlist, not a
 copy of the signed defaults. The signed profile needs both `backend: "conway"` and
 `walletEnabled: true`; a sandbox ID is not a selector. `loadProfileStatus()` can inspect
@@ -808,20 +841,23 @@ keys in one query without writing. First use takes an immediate SQLite transacti
 the pair only if neither key exists. A partial or malformed record stops initialization;
 a legacy address, timestamp and `automatonId` are never reused or replaced. There is no signer.
 
-This is a staged API, **not** an account-free command yet. `--run` still uses the original
-signed loader for legacy files. That loader rejects local profiles and invalid reads rather
-than treating them as missing. Do not start a live installation to try out these helpers.
+`RuntimeConfig` is either `LocalConfig` or `ConwayConfig`. The local projection retains
+name, prompts, paths, version, log level, token limit and optional saved model fields, not
+provider keys, signing or finance capabilities. It has no default model. `loadConfig()`
+remains a compatibility helper, not a source of startup authority.
 
-Selected fields:
+Selected fields on the signed path:
 
 ```
-AutomatonConfig
+ConwayConfig extends AutomatonConfig
+  backend                 conway
+  walletEnabled           true
   name                    Agent name
   genesisPrompt           Seed instruction from creator
   creatorMessage          Optional creator message (shown on first run)
   creatorAddress          Creator address for the selected chain
   chainType               evm (default) or solana
-  sandboxId               Empty means host execution, not account-free mode
+  sandboxId               Empty disables adapter command, file and port operations
   conwayApiUrl            Conway API URL (default: https://api.conway.tech)
   conwayApiKey            Saved key; falls back to config.json
   openaiApiKey            Optional BYOK OpenAI key
@@ -844,7 +880,7 @@ AutomatonConfig
   modelStrategy           Model routing config
 ```
 
-`loadConfig()` applies the three path defaults before stored fields. Each of `treasuryPolicy`,
+Signed profile loading applies the three path defaults before stored fields. Each of `treasuryPolicy`,
 `modelStrategy` and `soulConfig` is merged separately over its defaults. In `runtime-env.ts`
 the nonempty `AFTERZERO_` form wins over `AUTOMATON_` for `CREDITS_BALANCE`,
 `INFERENCE_TASK_TYPE` and `RPC_URL`. A string `0` counts as set. The first is a routing
@@ -897,6 +933,8 @@ are examples, not a fixed suite size.
 | Context | `context-hardening.test.ts` | Token budget, truncation, trust boundaries |
 | Inbox | `inbox-processing.test.ts` | Message state machine |
 | Observability | `observability.test.ts` | Logger, metrics, alerts |
+| Startup and signed setup | `runtime-command.test.ts`, `runtime-dispatch.test.ts`, `signed-setup.test.ts`, `cli-backend.test.ts` | Command grammar, guarded profiles, signed test doubles, creator reads and writes |
+| Local runtime | `local-runtime.test.ts`, `local-cycle.test.ts`, `local-heartbeat.test.ts`, `local-tools.test.ts`, `local-inference.test.ts` | Lifecycle, restart, model calls, state-only scheduling and notes |
 | Fork and migration | `branding.test.ts`, `runtime-env.test.ts`, `state-dir-startup.test.ts`, `state-dir-git.test.ts` | Command names, environment aliases, filesystem and Git behavior |
 | Credit handling | `conway-credit-balance.test.ts`, `heartbeat-balance.test.ts`, `survival-unknown-balance.test.ts`, `orchestration/planner-context.test.ts` | HTTP decoding, failed reads, cached and zero balances, planner labels |
 | Planning | `integration/plan-execute-flow.test.ts`, `integration/inference-failover.test.ts` | Goals, execution and provider fallback |
@@ -935,6 +973,11 @@ checking new test types separately. `pnpm build` compiles the root and workspace
 ```
 index.ts
   |
+  +-> runtime-command -> runtime (dispatch)
+  |     +-> agent/local-runtime -> agent/local-cycle
+  |     |     +-> identity/local, heartbeat/local, agent/local-tools
+  |     |     +-> backends/local-inference, agent/context, state/database
+  |     +-> backends/index -> signed run, or explicit signed setup and maintenance
   +-> branding, state-dir
   +-> identity/{wallet, chain, provision, siws}
   +-> config

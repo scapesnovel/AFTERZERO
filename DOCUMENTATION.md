@@ -1,8 +1,8 @@
 # AFTERZERO runtime guide
 
 This guide covers the private [AFTERZERO fork](README.md), not the upstream installer.
-For a build check, stop after [Quick Start](#quick-start). You do **not** need a wallet,
-Conway account or funds to build and inspect the commands. Running the agent is different.
+For a build check, stop after [Quick Start](#quick-start). Neither the build nor a
+[local run](#local-setup) needs a wallet, Conway account, model key or funds.
 
 See [Architecture](ARCHITECTURE.md) for the code paths and [HANDOFF.md](HANDOFF.md)
 for the current plan, test results and open decisions.
@@ -12,7 +12,9 @@ for the current plan, test results and open decisions.
 - [What runs today](#what-runs-today)
 - [Quick Start](#quick-start)
 - [Installation](#installation)
-- [Setup Wizard](#setup-wizard)
+- [Local setup](#local-setup)
+- [Existing profiles](#existing-profiles)
+- [Setup Wizard](#setup-wizard) (optional signed backend)
 - [CLI Reference](#cli-reference)
 - [Credits and automatic payments](#credits-and-automatic-payments)
 - [Configuration Reference](#configuration-reference)
@@ -39,15 +41,20 @@ for the current plan, test results and open decisions.
 
 ## What runs today
 
-An *automaton* is one agent. AFTERZERO runs its reasoning loop, schedules work between
-turns and stores state in SQLite. The fork still uses the Conway startup sequence, even
-with a local model. `--run` requires a wallet and a saved Conway key. It can contact
-services, run commands, change files and spend money without a prompt for each action.
+An *automaton* is one agent. AFTERZERO stores state in SQLite and starts in one of two modes:
 
-Account-free startup, a business ledger, runway-based survival and human approval queues
-are [planned work](docs/PHASE1_AUDIT.md#6-phase-1-work-plan-in-order). Do not rely on them
-in this build. In particular, the inherited [child installer](#replication) does not install
-AFTERZERO.
+- **Local** is the default for a fresh installation. It keeps a local ID and heartbeat. A
+  saved loopback model can save and list notes. No model means it waits without making up work.
+  It has no signing wallet, shell, paid fallback, relay, planner, workers or financial tools.
+- **Conway** is an explicit signed profile with a matching wallet and a saved key. A run can
+  contact services, execute sandbox commands and spend money without a prompt for each action.
+  Choosing Ollama on this profile does not turn off the other services.
+
+The sections on credit tiers, automatic payments, the full agent loop, scheduled jobs,
+skills, self-modification, replication and external tools describe **signed mode only**.
+A business ledger, runway-based survival and human approval queues are still
+[planned work](docs/PHASE1_AUDIT.md#6-phase-1-work-plan-in-order). The inherited
+[child installer](#replication) does not install AFTERZERO.
 
 ---
 
@@ -117,14 +124,15 @@ it. `--help` and `--version` do not migrate anything.
 - With two separate directories, the new one wins unless only the old one has a wallet.
   In that case startup stops. Identify which installation you want and set the other one
   aside intact before retrying. Do not delete, overwrite or merge wallets.
-- `afterzero-cli send` looks up the wallet in the same directory as the configuration. It
-  does not run the move or create a wallet, and refuses the same ambiguous case.
+- The creator CLI does not perform the move. `send` and `fund` check for a matching wallet
+  in the active installation and refuse the same wallet conflict. Neither creates a wallet.
 - State Git history is not a backup. Keep the directory and any backups private: they can
   include signing keys and provider credentials. Older Git histories are not rewritten.
 
-The layout below shows defaults, not a checklist of required files. Saved `dbPath`,
-`heartbeatConfigPath` and `skillsDir` values take precedence. The name `automaton.json`
-is intentional. Check the active installation before changing or restoring anything.
+A fresh local `--init` creates only `automaton.json` and `state.db` (SQLite can also use
+sidecars). The layout below includes optional and signed files. Saved `dbPath`,
+`heartbeatConfigPath` and `skillsDir` values take precedence over defaults. The name
+`automaton.json` is intentional. Check the active installation before changing anything.
 
 ```text
 ~/.afterzero/
@@ -145,20 +153,71 @@ is intentional. Check the active installation before changing or restoring anyth
 
 ---
 
+## Local setup
+
+After building, try this in an empty, isolated home. The first two commands are optional.
+
+```bash
+node dist/index.js --setup
+node dist/index.js --status
+node dist/index.js --run --backend local
+```
+
+`--init` and `--setup` initialize or reuse a local UUID and exit without starting a model.
+`--run` can initialize the same profile itself. The first cycle checks the heartbeat and
+prints a hint if no model is configured. It waits a minute **after** each cycle, including a
+failed one. A quick restart can reuse the previous tick. Stop with Ctrl+C or `SIGTERM`.
+Check `node packages/cli/dist/index.js status` and `node packages/cli/dist/index.js logs`
+for the last recorded state and turns. A heartbeat is not a model turn.
+
+For local inference, stop the process and add these two fields to the existing local
+`automaton.json`. This is a fragment: substitute an installed local model name and the
+origin of a trusted Ollama-compatible service. Do not add credentials.
+
+```json
+{
+  "inferenceModel": "your-installed-local-model",
+  "ollamaBaseUrl": "http://127.0.0.1:11434"
+}
+```
+
+Restart with `--run --backend local`. Both fields are required. The client sends the prompt,
+recent local history and two tool definitions to `/v1/chat/completions`. Only HTTP(S)
+origins on `127.0.0.1`, `[::1]` or `localhost` (pinned to `127.0.0.1`) are accepted.
+No redirects, model discovery, environment override or provider fallback. The server itself
+can forward data or incur costs: verify its model and settings. Do not use cloud tags or
+sensitive prompts. The only tools are `save_local_note` and `list_local_notes`. They retain
+at most 20 notes and list the newest eight. Recorded replies are not evidence of income.
+
+## Existing profiles
+
+Stop all writers and preserve the state directory first. A command cannot override a saved
+backend. An unreadable file, broken config link, invalid JSON, unknown backend or contradictory
+wallet setting stops loading. There is no automatic repair or conversion.
+
+- **Profile but no `backend`:** `--status` and creator `status` report `legacy`. Review the
+  existing file, paths and backups. For local mode, explicitly set `"backend": "local"` and
+  `"walletEnabled": false`. Check the saved model and URL; omit both for a waiting process.
+  Signing material is not used or erased. For an intentionally signed installation, verify
+  the existing `walletAddress`, `chainType` (defaults to `evm`), creator, key, endpoint and
+  sandbox before setting `"backend": "conway"` and `"walletEnabled": true`. That permits
+  **real** signed actions. Never discard a wallet or copy a sample profile over it.
+- **Files but no `automaton.json`:** restore the profile or inspect the installation before
+  explicitly choosing `--init --backend local`, `--setup --backend local` or
+  `--run --backend local`. These can create a new local profile, not recover a signed one.
+  The [directory guards](#file-locations-after-setup) still apply. Use separate homes and
+  databases for independent installations.
+
 ## Setup Wizard
 
-`node dist/index.js --setup` runs the wizard and exits. `--run` calls it only when the main
-configuration is missing, then continues into live operation. An unreadable file, broken
-file link, invalid JSON or unrecognized backend stops loading instead. The new local profile
-reader is not yet a `--run` mode. The old signed loader refuses local profiles. **If an existing
-installation unexpectedly asks for setup, stop.** Check the home, compatibility link, file
-permissions and JSON first. Repeating setup can replace configuration, heartbeat settings,
-`SOUL.md` and the bundled skills. It is not a harmless status check.
+Only `node dist/index.js --setup --backend conway --wallet` invokes the signed wizard.
+It requires a fresh state directory, performs **real external actions**, writes both opt-ins
+and exits. `--run` never calls it. `--init --wallet` is a separate wallet-only operation,
+not a preliminary step. An interrupted setup may leave sensitive files. Verify the outcome
+before any retry; do not delete the wallet or assume a request failed because setup stopped.
 
-1. **Identity.** Select `evm` (default, secp256k1) or `solana` (Ed25519) for a new wallet.
-   An existing `wallet.json` is loaded with its stored chain; the choice does not convert it.
-   Creation is exclusive, with mode `0600`. Unreadable or dangling wallet files stop
-   initialization rather than creating a replacement. Keep the file private.
+1. **Identity.** Select `evm` (default, secp256k1) or `solana` (Ed25519). A new
+   `wallet.json` is created exclusively, mode `0600`. An existing file blocks setup.
 2. **Provisioning.** The wizard attempts a signed Conway sign-in (SIWE for EVM, SIWS for
    Solana). A successful request saves `apiKey` in `config.json`. The wizard also offers
    manual entry on failure. Skipping that prompt does not lift the runtime's key requirement.
@@ -166,8 +225,8 @@ permissions and JSON first. Repeating setup can replace configuration, heartbeat
    chain. OpenAI and Anthropic keys and an Ollama URL are optional. Review the
    [treasury settings](#treasury-policy) in cents. These are not human approval gates.
 4. **Environment.** Detection checks `CONWAY_SANDBOX_ID`, then `/etc/conway/sandbox.json`.
-   Without an ID, even a Docker detection leaves commands and file operations on the
-   [current host](#local-mode-vs-sandbox-mode).
+   Without an ID, the signed adapter cannot execute sandbox commands or use its file and
+   port operations. It does not substitute the [current host](#local-mode-vs-sandbox-mode).
 5. **Files.** Setup saves `automaton.json`, writes the default `heartbeat.yml` and `SOUL.md`,
    and installs the default skills. Run from the checkout root so `constitution.md` is
    available to copy. The wallet and configuration files contain secrets, not encrypted vaults.
@@ -181,21 +240,25 @@ permissions and JSON first. Repeating setup can replace configuration, heartbeat
 
 ### Runtime
 
-`afterzero` is the root package's command. From the checkout, pass one flag to
-`node dist/index.js`. All seven state-using flags below run the directory migration first;
-notices and warnings go to stderr. With no recognized flag, the runtime prints usage hints only.
+`afterzero` is the root package's command. Pass one of the forms below to `node dist/index.js`.
+Version and help take priority. No arguments prints usage. Other unknown or mixed options
+are rejected **before** migration. Valid state commands run directory migration first;
+notices and warnings go to stderr.
 
 | Flag | Effect |
 |---|---|
 | `--version`, `-v` | Print the runtime version without migration. |
 | `--help`, `-h` | Print usage without migration. |
-| `--init` | Load or create a wallet, using a genesis chain hint if present. Does not complete setup. |
-| `--provision` | Load or create the wallet and request a Conway key. Treat the output as secret: it includes the result of provisioning. |
-| `--status` | Show stored status. Can create or migrate a configured database. |
-| `--setup` | Run interactive setup, including provisioning, then exit. |
-| `--configure` | Edit an existing configuration, including providers, model, treasury and general settings. |
-| `--pick-model` | Select and save an enabled model. Can contact configured Ollama for discovery. |
-| `--run` | Set up if needed, register with Conway if not yet registered, check for top-up and start heartbeat and agent loop. |
+| `--init` | Create or reuse a local profile and ID, then exit. |
+| `--setup` | Like `--init`, with local setup guidance. No wizard or model request. |
+| `--run` | Run the saved profile. Fresh installations default to local. A signed run may spend money at startup. |
+| `--init --backend local`, `--setup --backend local`, `--run --backend local` | Require local mode. Can create a missing profile after inspection of earlier state. Never switch a saved profile. |
+| `--init --wallet` | Create or reuse a standalone wallet, not a profile or Conway key. No other files except an optional `genesis.json` (chain hint for creation). |
+| `--setup --backend conway --wallet` | Fresh signed wizard only, then exit. |
+| `--provision` | Signed profile and matching wallet only. Request a key and write `config.json` without printing the key. Can replace provisioning data, not a key in `automaton.json`. |
+| `--status` | Show backend and stored status. Can create or migrate a configured database. |
+| `--configure` | Edit a signed Conway profile. Model discovery can contact Ollama. |
+| `--pick-model` | Select and save an enabled model on a signed Conway profile. Can contact Ollama. |
 
 ### Creator tools
 
@@ -212,8 +275,8 @@ It does not perform the runtime directory migration. These are command forms, no
 The creator CLI does not infer permission from a key, sandbox or wallet. Both write actions
 require `backend: "conway"` and `walletEnabled: true` in `automaton.json` and a matching
 stored wallet. `send` requires an EVM signer and relay; `fund` requires the saved Conway key.
-The old wizard does not yet write these selectors. A selector-less file is still readable as
-`legacy`; check and edit it deliberately before any live use. Local status and logs show only
+The signed wizard saves both selectors. A selector-less file is readable as
+`legacy`; review [existing profiles](#existing-profiles) before use. Local status and logs show only
 activity for the local ID. Signed and legacy histories exclude `local:` turns, even when
 the most recent records are local. Neither read command needs provisioning or a signer.
 The database file itself is shared if you reuse its path. Keep unrelated installations separate.
@@ -225,8 +288,8 @@ means $100. Verify the unit, destination and authorization independently before 
 
 ### Environment Variables
 
-AFTERZERO reads each of these three settings when needed. A non-empty `AFTERZERO_` value
-wins, including `0`. If it is empty or unset, the matching `AUTOMATON_` name is still
+The local cycle ignores provider, RPC and credit variables. In signed mode, for the first three settings,
+a non-empty `AFTERZERO_` value wins, including `0`. If it is empty or unset, the matching `AUTOMATON_` name is still
 accepted. Provider-specific names are unchanged.
 
 | Variable | Description |
@@ -234,29 +297,32 @@ accepted. Provider-specific names are unchanged.
 | `AFTERZERO_CREDITS_BALANCE` | Credit hint for unified inference routing and emergency checks, not a ledger or a live balance. Fallback: `AUTOMATON_CREDITS_BALANCE`. |
 | `AFTERZERO_INFERENCE_TASK_TYPE` | Task label used by the inference emergency policy. Fallback: `AUTOMATON_INFERENCE_TASK_TYPE`. |
 | `AFTERZERO_RPC_URL` | EVM endpoint for Base USDC balance reads and ERC-8004. An explicit registry URL takes priority. Fallback: `AUTOMATON_RPC_URL`, then the chain default. |
-| `CONWAY_API_URL` | Provisioning endpoint override. The running client uses `conwayApiUrl` (default `https://api.conway.tech`). |
-| `CONWAY_API_KEY` | Not a startup override despite the help text. The orchestration path can populate it later. |
-| `OLLAMA_BASE_URL` | Takes precedence over the saved `ollamaBaseUrl` at runtime. Does not bypass Conway startup. |
+| `CONWAY_API_URL` | Signed wizard endpoint, saved as `conwayApiUrl` (default `https://api.conway.tech`). Existing signed profiles use their configured URL, including for `--provision`. |
+| `CONWAY_API_KEY` | Not a startup override. Signed orchestration can populate it later. |
+| `OLLAMA_BASE_URL` | Overrides `ollamaBaseUrl` in signed mode only. Does not change the backend. |
 | `CONWAY_SANDBOX_ID` | Setup detection hint, not a replacement for the saved sandbox ID at runtime. |
 | `SOLANA_RPC_URL` | Separate endpoint for Solana USDC reads. Not an alias of the EVM RPC setting. |
 
-**Startup key order:** `conwayApiKey` in the active `automaton.json`, then `apiKey` in
-`config.json` in that same directory. Without either, `--run` stops before opening the agent
-database. An environment key alone will not start it. See [configuration loading](src/config.ts)
-and [startup](src/index.ts).
+**Signed startup key order:** `conwayApiKey` in the active `automaton.json`, then `apiKey`
+in `config.json` in that same directory. Without either, signed `--run` stops before reading
+the wallet or opening the database. An environment key alone will not start it. A saved key
+is not a substitute for a matching wallet. See [configuration loading](src/config.ts)
+and [dispatch](src/runtime.ts).
 
 ### Status output
 
-`node dist/index.js --status` shows configuration and database fields, including the configured
-model, turn count, installed tools, enabled heartbeat entries and children. The log still uses
-the label `AUTOMATON STATUS`. The version there comes from the configuration; use `--version`
-for the build. Status is neither a balance inquiry nor proof of a running daemon.
+`node dist/index.js --status` shows `AFTERZERO STATUS`, backend, name, model, last state,
+turn count and configured version. Use `--version` for the build. Local status shows a UUID
+and last tick, not a balance or signed tools. `waiting`, `running`, `retrying` and `stopped`
+are stored observations, not proof of a running process. Signed and legacy status show
+identity, tools, skills, heartbeat entries and children without provisioning or signing.
 
 ---
 
 ## Credits and automatic payments
 
-Conway credits are prepaid compute units in cents. On-chain USDC is a separate balance.
+Only the signed path uses these services. Conway credits are prepaid compute units in cents.
+On-chain USDC is a separate balance.
 Neither is an accounting ledger. An EVM wallet can authorize real x402 payments. Solana
 supports balance reads but not this EVM payment path.
 
@@ -277,12 +343,14 @@ its actual outcome before retrying. Do not use a funded installation for testing
 
 ## Configuration Reference
 
-New installations use `~/.afterzero/automaton.json`. The following is an **excerpt**, not
-a complete configuration. Identity and secrets are deliberately omitted. Do not replace an
-existing configuration with this example.
+New installations use `~/.afterzero/automaton.json`. For the default, see [local setup](#local-setup).
+The following is a **signed profile excerpt**, not a complete configuration. Identity and secrets
+are deliberately omitted. Do not replace an existing configuration with this example.
 
 ```json
 {
+  "backend": "conway",
+  "walletEnabled": true,
   "chainType": "evm",
   "conwayApiUrl": "https://api.conway.tech",
   "inferenceModel": "gpt-5.2",
@@ -297,28 +365,29 @@ existing configuration with this example.
 }
 ```
 
-`loadConfig()` merges saved fields over defaults and merges `treasuryPolicy`, `soulConfig`
+For signed profiles, `loadRuntimeConfig()` merges saved fields over defaults and merges `treasuryPolicy`, `soulConfig`
 and `modelStrategy` separately. See [the shared types](src/types.ts) for the full field list.
 A loaded configuration defaults `socialRelayUrl` to `https://social.conway.tech`. Optional
 provider fields include `openaiApiKey`, `anthropicApiKey` and `ollamaBaseUrl`.
 
 ### Local mode vs sandbox mode
 
-The current `sandboxId` selects where **Conway client commands and file operations** run,
-not whether the runtime uses Conway. A missing or blank ID means **the host running Node**.
-The client also normalizes the strings `null` and `undefined` to empty. The local port helper
-returns a localhost URL. Use a dedicated, isolated environment with no unrelated data.
+`backend`, not `sandboxId`, selects the runtime. Local mode exposes neither host execution
+nor a sandbox. On a signed run, the adapter requires a sandbox ID for command, file and port
+methods, including derived clients. A blank ID or the strings `null` and `undefined` disable
+these operations. A 403 is a refusal, not permission to retry locally. Missing compute access
+does **not** disable signed services or automatic payments.
 
-With a sandbox ID, these operations go to the sandbox API. A 403 refuses remote execution,
-reads and writes; it does **not** retry them on the host. Check the intended sandbox and
-account rather than clearing the ID. The runtime's own configuration, wallet and SQLite
-files still reside where the Node process runs.
+The underlying low-level client can still execute locally if constructed outside the adapter.
+The Node process, state files and other application code are not OS-isolated by this setting.
+Use an isolated environment with no unrelated data.
 
 ---
 
 ## How the Agent Works
 
-The automaton runs a continuous **ReAct loop** (Reason + Act):
+For the [local cycle](#local-setup), each pass checks one heartbeat and can make at most
+one model request. The rest of this section describes the **signed** ReAct loop (Reason + Act):
 
 ```
 Wake up
@@ -421,7 +490,9 @@ zero. Verify the provider record before sending funds.
 
 ## Heartbeat System
 
-The heartbeat is a background daemon that runs scheduled tasks even while the agent sleeps. It uses a durable, DB-backed scheduler with cron expressions.
+In local mode, the cycle checks only `local_heartbeat` and records `local_last_heartbeat`
+when due. It does not run old signed schedules. In signed mode, a background daemon runs
+tasks even while the agent sleeps, using a durable, database-backed scheduler.
 
 ### Default schedule
 
@@ -470,7 +541,9 @@ When a heartbeat task detects something actionable (low credits, new messages, u
 
 ## Tool Reference
 
-The tables group selected tools by use. See [the built-in definitions](src/agent/tools.ts) for the full catalog, including orchestration. Risk labels are metadata, not permission or a request for human approval:
+For local mode see the [two note tools](#local-setup). The tables below group selected
+**signed** tools by use. See [the built-in definitions](src/agent/tools.ts) for the full
+catalog, including orchestration. Risk labels are metadata, not permission or a request for human approval:
 
 - `safe` and `caution` do not exempt a call from applicable policy checks.
 - `dangerous` and `forbidden` do not imply a human review queue. The main executor
@@ -483,7 +556,7 @@ The tables group selected tools by use. See [the built-in definitions](src/agent
 | `exec` | caution | Execute a shell command. Returns stdout, stderr, exit code. |
 | `write_file` | caution | Write content to a file. Protected paths are blocked. |
 | `read_file` | safe | Read a file. Sensitive files (wallet, API keys) are blocked. |
-| `expose_port` | caution | Request a sandbox port URL; locally returns a localhost URL. |
+| `expose_port` | caution | Request a sandbox port URL. Requires a sandbox on the signed adapter. |
 | `remove_port` | caution | Remove a previously exposed port. |
 
 ### Conway API (conway)
@@ -646,7 +719,7 @@ The agent calls `topup_credits` with the desired tier amount. The payment is pro
 
 Skills are Markdown files with YAML frontmatter that give the agent domain-specific instructions.
 
-### Default skills (installed on setup)
+### Default skills (installed on signed setup)
 
 - **conway-compute** — Guidance on sandbox management, exec, ports, file operations
 - **conway-payments** — Financial operations, x402, credit management
@@ -917,10 +990,11 @@ Agents can leave on-chain feedback for each other:
 
 ### Supported backends
 
-The main loop can use the Conway proxy, direct OpenAI or Anthropic access, or models
-discovered through Ollama. Selection depends on model metadata, model name and provider
-configuration. `--pick-model` changes the saved choice. A local inference URL does not make
-startup account-free or guarantee that every inference call is local.
+The [local path](#local-setup) uses one saved loopback target, or waits. The signed loop can
+use the Conway proxy, direct OpenAI or Anthropic access, or models discovered through Ollama.
+Selection depends on model metadata, model name and provider configuration. `--pick-model`
+changes the saved signed choice. An Ollama URL in a signed profile does not remove the
+startup requirements or guarantee that every inference call is local.
 
 Planning and worker code also use a provider registry (`inference-providers.json` under the
 active state directory). That path can fall back to Conway for the OpenAI-compatible provider.
@@ -1093,7 +1167,7 @@ upload the state directory as a project backup. Full snapshot/restore is still p
 
 ### State versioning
 
-The runtime attempts to initialize a separate Git repository for state through the Conway client.
+The signed runtime attempts to initialize a separate Git repository for state through the Conway client.
 Its helpers filter private files such as wallet, configuration and the default database.
 They do not scrub earlier history or govern manual Git operations. Neither the source
 checkout nor state Git history replaces a verified backup.
@@ -1104,9 +1178,13 @@ checkout nor state Git history replaces a verified backup.
 
 ### Agent won't start
 
-**No API key:** The diagnostic suggests `afterzero --provision`. First verify the active
-installation and [saved key order](#environment-variables). Provisioning is a signed external
-action, not a connectivity test. Setting `CONWAY_API_KEY` alone does not resolve startup.
+**No local turns:** a waiting process needs both [local model fields](#local-setup) saved and
+a restart. If it reports `retrying`, check the local server, installed model and state database.
+A legacy or invalid profile needs inspection, not another setup command.
+
+**Missing saved Conway key:** verify the active installation and [key order](#environment-variables).
+`--provision` is a signed external action, not a connectivity test. Setting `CONWAY_API_KEY`
+alone does not resolve signed startup.
 
 **Database locked:**
 The database uses WAL mode. If you see lock errors, ensure only one automaton process is running.
@@ -1128,7 +1206,8 @@ Do not send funds as a diagnostic step.
 ### Inference errors
 
 **Model not available:**
-Check available models with `list_models`. The default is `gpt-5.2`. If using BYOK keys, ensure they're valid.
+On the signed path, check available models with `list_models`. The default is `gpt-5.2`.
+For local mode, verify the installed model and saved endpoint, not provider keys.
 
 **Rate limited:**
 The resilient HTTP client retries on 429 with exponential backoff (up to 3 retries).
@@ -1145,7 +1224,7 @@ If `check_social_inbox` fails:
 
 ### Heartbeat not running
 
-Check the stored state and enabled heartbeat count (this may migrate files):
+Check the last local tick or signed heartbeat count (this may migrate files):
 ```bash
 node dist/index.js --status
 ```
@@ -1168,13 +1247,14 @@ are different. Do not repeat a payment just because a local view has not updated
 
 **Can AFTERZERO run locally without a Conway account?**
 
-Not yet. Local shell and file operations are not a local backend. See
-[execution location](#local-mode-vs-sandbox-mode) and [startup credentials](#environment-variables).
+Yes. A fresh `--run` needs neither an account nor money. Without a model it waits. See
+[local setup](#local-setup) for the optional, notes-only model cycle.
 
 **How much does it cost to run?**
 
-Costs depend on the provider, models, sandbox resources and paid actions. Check current rates
-and [automatic purchases](#credits-and-automatic-payments). No fixed budget guarantees a runtime.
+Local mode requires no paid service. Your machine and any separately configured server
+still have operating costs. For signed mode check provider rates and
+[automatic purchases](#credits-and-automatic-payments). No fixed budget guarantees a runtime.
 
 **Can I have multiple installations?**
 
@@ -1194,9 +1274,9 @@ records, not an exhaustive ledger. Compare with independent provider records.
 
 **How do I stop the runtime?**
 
-Use Ctrl+C in the foreground or send `SIGTERM` to the intended process. The running agent's
-shutdown handler stops the heartbeat, records `sleeping` and closes SQLite. Stopping a process
-cannot reverse a remote action.
+Use Ctrl+C in the foreground or send `SIGTERM` to the intended process. Local mode cancels
+a pending request or wait, records `stopped` and closes SQLite. The signed shutdown handler
+stops the heartbeat, records `sleeping` and closes SQLite. It cannot reverse a remote action.
 
 **How do I update the runtime code?**
 
@@ -1226,6 +1306,6 @@ The `update_genesis_prompt` tool requires a justification. The saved prompt belo
 
 **Which chains are supported?**
 
-Setup supports EVM (Base for USDC) and Solana. Support is not identical: x402 payments,
+Signed setup supports EVM (Base for USDC) and Solana. Support is not identical: x402 payments,
 ERC-8004 registration and the creator CLI's signing path expect EVM. Do not assume a chain
 selection redirects every tool to another network.

@@ -240,6 +240,15 @@ function mergeSignedConfig(raw: Partial<AutomatonConfig>): AutomatonConfig {
  * Includes treasuryPolicy in the persisted config.
  */
 export function saveConfig(config: AutomatonConfig): void {
+  writeConfig(config, "w");
+}
+
+/** The setup wizard has no authority to replace a profile created by another process. */
+export function saveNewConwayConfig(config: ConwayConfig): void {
+  writeConfig(config, "wx");
+}
+
+function writeConfig(config: AutomatonConfig, flag: "w" | "wx"): void {
   const dir = getAutomatonDir();
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -253,7 +262,7 @@ export function saveConfig(config: AutomatonConfig): void {
     soulConfig: config.soulConfig ?? DEFAULT_SOUL_CONFIG,
   };
   fs.writeFileSync(configPath, JSON.stringify(toSave, null, 2), {
-    mode: 0o600,
+    flag, mode: 0o600,
   });
 }
 

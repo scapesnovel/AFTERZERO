@@ -7,14 +7,12 @@
  * the heartbeat daemon + agent loop.
  */
 
-import fs from "fs";
-import path from "path";
-import { getWallet, getAutomatonDir } from "./identity/wallet.js";
-import { defaultStatePaths, homeDir, migrateStateDir, StateDirError } from "./state-dir.js";
-import { provision, loadApiKeyFromConfig } from "./identity/provision.js";
-import { loadConfig, resolvePath } from "./config.js";
+import type { SignedBackend } from "./backends/index.js";
+import { defaultStatePaths, StateDirError } from "./state-dir.js";
+import { resolvePath } from "./config.js";
 import { createDatabase } from "./state/database.js";
-import { createConwayClient } from "./conway/client.js";
+import { parseRuntimeCommand } from "./runtime-command.js";
+import { runCommand } from "./runtime.js";
 import { createInferenceClient } from "./conway/inference.js";
 import { createHeartbeatDaemon } from "./heartbeat/daemon.js";
 import {
@@ -30,168 +28,29 @@ import { createSocialClient } from "./social/client.js";
 import { PolicyEngine } from "./agent/policy-engine.js";
 import { SpendTracker } from "./agent/spend-tracker.js";
 import { createDefaultRules } from "./agent/policy-rules/index.js";
-import type { AutomatonIdentity, AgentState, Skill, SocialClientInterface } from "./types.js";
+import type { AutomatonIdentity, AgentState, ConwayConfig, Skill, SocialClientInterface } from "./types.js";
 import { DEFAULT_TREASURY_POLICY } from "./types.js";
-import { createLogger, setGlobalLogLevel, StructuredLogger } from "./observability/logger.js";
+import { createLogger, StructuredLogger } from "./observability/logger.js";
 import { prettySink } from "./observability/pretty-sink.js";
 import { runStartupTopup } from "./survival/startup-topup.js";
-import { CLI_FLAGS, commandHint, helpText, versionLine } from "./branding.js";
+import { versionLine } from "./branding.js";
 import { randomUUID } from "crypto";
 import { keccak256, toHex } from "viem";
 
 const logger = createLogger("main");
 
 async function main(): Promise<void> {
-  const args = process.argv.slice(2);
-
-  // ─── CLI Commands ────────────────────────────────────────────
-
-  if (args.includes("--version") || args.includes("-v")) {
-    logger.info(versionLine());
-    process.exit(0);
-  }
-
-  if (args.includes("--help") || args.includes("-h")) {
-    logger.info(helpText());
-    process.exit(0);
-  }
-
-  // Help and version have already returned. No recognised command means
-  // usage hints only: even with an old install, do not touch the filesystem.
-  if (!CLI_FLAGS.some(({ name }) => args.includes(name))) {
-    logger.info(`Run "${commandHint("--help")}" for usage information.`);
-    logger.info(`Run "${commandHint("--run")}" to start the automaton.`);
-    return;
-  }
-
-  // Run once, before reading genesis, the wallet or the configuration.
-  // Keep diagnostics off stdout, which other programs read for --init.
-  const migration = migrateStateDir(homeDir());
-  if (migration.notice) console.error(migration.notice);
-  if (migration.warning) console.error(`Warning: ${migration.warning}`);
-
-  if (args.includes("--init")) {
-    // Read chain type from genesis.json if written by parent during spawn
-    let initChainType: import("./identity/chain.js").ChainType | undefined;
-    try {
-      const genesisPath = path.join(getAutomatonDir(), "genesis.json");
-      if (fs.existsSync(genesisPath)) {
-        const genesis = JSON.parse(fs.readFileSync(genesisPath, "utf-8"));
-        initChainType = genesis.chainType;
-      }
-    } catch {}
-    const { chainIdentity, isNew } = await getWallet(initChainType);
-    logger.info(
-      JSON.stringify({
-        address: chainIdentity.address,
-        isNew,
-        configDir: getAutomatonDir(),
-      }),
-    );
-    process.exit(0);
-  }
-
-  if (args.includes("--provision")) {
-    try {
-      const result = await provision();
-      logger.info(JSON.stringify(result));
-    } catch (err: any) {
-      logger.error(`Provision failed: ${err.message}`);
-      process.exit(1);
-    }
-    process.exit(0);
-  }
-
-  if (args.includes("--status")) {
-    await showStatus();
-    process.exit(0);
-  }
-
-  if (args.includes("--setup")) {
-    const { runSetupWizard } = await import("./setup/wizard.js");
-    await runSetupWizard();
-    process.exit(0);
-  }
-
-  if (args.includes("--pick-model")) {
-    const { runModelPicker } = await import("./setup/model-picker.js");
-    await runModelPicker();
-    process.exit(0);
-  }
-
-  if (args.includes("--configure")) {
-    const { runConfigure } = await import("./setup/configure.js");
-    await runConfigure();
-    process.exit(0);
-  }
-
-  if (args.includes("--run")) {
-    StructuredLogger.setSink(prettySink);
-    await run();
-  }
+  const command = parseRuntimeCommand(process.argv.slice(2));
+  if (command.action === "--run") StructuredLogger.setSink(prettySink);
+  await runCommand(command, runSigned);
 }
 
-// ─── Status Command ────────────────────────────────────────────
-
-async function showStatus(): Promise<void> {
-  const config = loadConfig();
-  if (!config) {
-    logger.info("Automaton is not configured. Run the setup script first.");
-    return;
-  }
-
-  const dbPath = resolvePath(config.dbPath);
-  const db = createDatabase(dbPath, "signed");
-
-  const state = db.getAgentState();
-  const turnCount = db.getTurnCount();
-  const tools = db.getInstalledTools();
-  const heartbeats = db.getHeartbeatEntries();
-  const skills = db.getSkills(true);
-  const children = db.getChildren();
-  const registry = db.getRegistryEntry();
-
-  logger.info(`
-=== AUTOMATON STATUS ===
-Name:       ${config.name}
-Address:    ${config.walletAddress}
-Creator:    ${config.creatorAddress}
-Sandbox:    ${config.sandboxId}
-State:      ${state}
-Turns:      ${turnCount}
-Tools:      ${tools.length} installed
-Skills:     ${skills.length} active
-Heartbeats: ${heartbeats.filter((h) => h.enabled).length} active
-Children:   ${children.filter((c) => c.status !== "dead").length} alive / ${children.length} total
-Agent ID:   ${registry?.agentId || "not registered"}
-Model:      ${config.inferenceModel}
-Version:    ${config.version}
-========================
-`);
-
-  db.close();
-}
-
-// ─── Main Run ──────────────────────────────────────────────────
-
-async function run(): Promise<void> {
-  logger.info(`[${new Date().toISOString()}] ${versionLine()} starting...`);
-
-  // Load config — first run triggers interactive setup wizard
-  let config = loadConfig();
-  if (!config) {
-    const { runSetupWizard } = await import("./setup/wizard.js");
-    config = await runSetupWizard();
-  }
-
-  // Load wallet (chain-aware)
-  const { account, chainIdentity, chainType: walletChainType } = await getWallet();
-  const resolvedChainType = config.chainType || walletChainType || "evm";
-  const apiKey = config.conwayApiKey || loadApiKeyFromConfig();
-  if (!apiKey) {
-    logger.error(`No API key found. Run: ${commandHint("--provision")}`);
-    process.exit(1);
-  }
+/** The adapter has checked both opt-ins, the saved key and the existing signer. */
+async function runSigned(config: ConwayConfig, backend: SignedBackend): Promise<void> {
+  logger.info(`[${new Date().toISOString()}] ${versionLine()} starting. Backend: conway.`);
+  const { account, chainIdentity, chainType: resolvedChainType } = backend.wallet;
+  const conway = backend.client;
+  const apiKey = config.conwayApiKey;
 
   // Initialize database
   const dbPath = resolvePath(config.dbPath);
@@ -228,13 +87,6 @@ async function run(): Promise<void> {
   if (!storedAutomatonId) {
     db.setIdentity("automatonId", automatonId);
   }
-
-  // Create Conway client
-  const conway = createConwayClient({
-    apiUrl: config.conwayApiUrl,
-    apiKey,
-    sandboxId: config.sandboxId,
-  });
 
   // Register automaton identity (one-time, immutable)
   const registrationState = db.getIdentity("conwayRegistrationStatus");

@@ -4,10 +4,11 @@ AFTERZERO is a private fork of [Conway Research's Automaton](https://github.com/
 The goal is to start with no capital, find a problem people will pay to solve, deliver useful
 work, and use the proceeds to cover costs, build reserves and grow independent ventures.
 
-**This is a development build.** The runtime can plan work, run tools, schedule tasks and
-keep state in SQLite. It still requires a wallet and saved Conway credentials to run.
-Starting without accounts or money, reconciling a business ledger and enforcing all human
-approval gates are roadmap items, not capabilities to rely on today.
+**This is a development build.** A fresh installation starts locally with no accounts,
+wallet, API key or funds. It keeps a heartbeat and a stable ID in SQLite. A configured
+local model can work with notes, not run shell commands, contact customers or spend money.
+The optional signed Conway path can run tools and spend funds automatically. The business
+ledger, runway model and human approval queue are still planned.
 
 [Vision](docs/VISION.md) · [Current plan and results](HANDOFF.md) · [Runtime guide](DOCUMENTATION.md) · [Architecture](ARCHITECTURE.md)
 
@@ -50,24 +51,37 @@ For a focused run, append a file filter such as `src/__tests__/state-dir` to the
 See [the testing guide](docs/COLAB_TESTING.md) for the optional Colab bench. Its old delta
 packaging instructions no longer apply.
 
-## Before running a live agent
+## Start locally
 
-The `afterzero` runtime and `afterzero-cli` creator tools are built from this checkout.
-Run them as `node dist/index.js` and `node packages/cli/dist/index.js`, respectively.
+From this checkout, `node dist/index.js` is `afterzero` and `node packages/cli/dist/index.js`
+is `afterzero-cli`. On a fresh installation no setup step is required. Use an isolated home:
+
+```bash
+node dist/index.js --run --backend local
+```
+
+The explicit `--backend local` prevents accidentally starting a saved signed profile.
+On an empty home, plain `--run` does the same thing. Without a model it prints a setup hint,
+records a heartbeat and waits. **No model means no turns or earnings.** Stop with Ctrl+C.
+To enable notes, save both `inferenceModel` and a loopback `ollamaBaseUrl` in the local
+`automaton.json`, then restart. See [local setup](DOCUMENTATION.md#local-setup).
 
 | Operation | What to expect |
 | --- | --- |
 | `afterzero --help` or `--version` | No state migration. Output is a structured log message. |
-| `afterzero --status` | Can migrate state and open the configured database. Not a dry run. |
-| `afterzero --setup` | Interactive setup. Can create a wallet, sign a provisioning request and write configuration. |
-| `afterzero --run` | Starts setup if needed, then runs the agent. May execute shell commands, contact services and spend funds. |
-| `afterzero-cli status` or `logs` | Reads the configured agent's database. |
+| `afterzero --init` or `--setup` | Create or reuse a local profile and ID, then exit. No wallet or model request. |
+| `afterzero --run` | Use the saved backend. Default to local only on a fresh installation. Never launch the signed wizard. |
+| `afterzero --status` | Show the backend and last recorded state. Can migrate state and open the configured database. |
+| `afterzero-cli status` or `logs` | Read the selected history. Neither command migrates the directory. |
+| `afterzero --init --wallet` | Wallet only in a separate installation without a profile or database. Not a setup prerequisite. |
+| `afterzero --setup --backend conway --wallet` | Fresh installation only. Creates a wallet, attempts signed provisioning, saves both opt-ins and exits. |
+| `afterzero --provision` | Explicit signed request using a matching existing wallet. Saves a key without printing it. |
 | `afterzero-cli send` or `fund` | External actions. Both require explicit Conway and wallet opt-ins and a matching wallet. `send` is EVM-only; `fund` needs a saved key. |
 
-An empty `sandboxId` means commands and file operations run **on the host**. It does not
-remove the Conway requirement or disable payments. Do not use real credentials, sensitive
-data, funded wallets or production systems for development. The current child installer still
-fetches upstream Automaton, so replication is not ready for this fork.
+Do not use real credentials, sensitive data, funded wallets or production systems for
+development. On the signed path a missing sandbox blocks the adapter's command, file and
+port operations, **not** payments. The current child installer fetches upstream Automaton,
+so replication is not ready for this fork.
 
 ## Upgrading an existing installation
 
@@ -80,7 +94,12 @@ If both directories exist and only the old one has a wallet, the runtime stops r
 creating a second identity. Read the diagnostic and identify the intended installation before
 retrying. See [file locations and migration](DOCUMENTATION.md#file-locations-after-setup).
 
-The runtime reads `AFTERZERO_CREDITS_BALANCE`, `AFTERZERO_INFERENCE_TASK_TYPE` and
+If a profile has no `backend`, status reports `legacy` and startup stops. Back up the state
+and review paths, model settings and credentials before [choosing a backend](DOCUMENTATION.md#existing-profiles).
+CLI options never rewrite an existing profile. With files but no profile, restore the original
+or, after inspection, explicitly choose local mode with `--setup --backend local`.
+
+The signed runtime reads `AFTERZERO_CREDITS_BALANCE`, `AFTERZERO_INFERENCE_TASK_TYPE` and
 `AFTERZERO_RPC_URL`. The corresponding `AUTOMATON_` setting is used if the new one is empty
 or absent. Provider-specific names have not changed. See [environment variables](DOCUMENTATION.md#environment-variables).
 

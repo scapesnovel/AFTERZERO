@@ -1,12 +1,13 @@
 import fs from "fs";
 import path from "path";
 import chalk from "chalk";
-import type { AutomatonConfig, TreasuryPolicy } from "../types.js";
+import type { ConwayConfig, TreasuryPolicy } from "../types.js";
 import { DEFAULT_TREASURY_POLICY } from "../types.js";
 import { getWallet, getAutomatonDir } from "../identity/wallet.js";
-import { defaultStatePaths } from "../state-dir.js";
-import { provision } from "../identity/provision.js";
-import { createConfig, saveConfig } from "../config.js";
+import { defaultStatePaths, type StateDirMigration } from "../state-dir.js";
+import { requireFreshSetup } from "../runtime-command.js";
+import { provision, saveProvisioning } from "../identity/provision.js";
+import { createConfig, saveNewConwayConfig } from "../config.js";
 import { writeDefaultHeartbeatConfig } from "../heartbeat/config.js";
 import { showBanner } from "./banner.js";
 import {
@@ -15,21 +16,24 @@ import {
   promptAddress,
   promptOptional,
   promptWithDefault,
-  closePrompts,
 } from "./prompts.js";
 import { detectEnvironment } from "./environment.js";
 import { generateSoulMd, installDefaultSkills } from "./defaults.js";
 import type { ChainType } from "../identity/chain.js";
 
-export async function runSetupWizard(): Promise<AutomatonConfig> {
+export async function runSetupWizard(migration: StateDirMigration): Promise<ConwayConfig> {
+  requireFreshSetup(migration);
   showBanner();
 
-  console.log(chalk.white("  First-run setup. Let's bring your automaton to life.\n"));
+  console.log(chalk.white("  Signed setup creates a wallet and requests a Conway key. It does not start the agent.\n"));
 
   // ─── 1. Chain selection + wallet ──────────────────────────────
   console.log(chalk.cyan("  [1/6] Chain selection & identity (wallet)..."));
   let selectedChain: ChainType = "evm";
   const chainInput = await promptOptional("Chain type (evm or solana) [evm]");
+  if (chainInput && !["evm", "solana"].includes(chainInput.toLowerCase())) {
+    throw new Error("Choose evm or solana before initializing a wallet.");
+  }
   if (chainInput && chainInput.toLowerCase() === "solana") {
     selectedChain = "solana";
     console.log(chalk.green("  Chain: Solana (Ed25519)\n"));
@@ -37,13 +41,12 @@ export async function runSetupWizard(): Promise<AutomatonConfig> {
     console.log(chalk.green("  Chain: EVM (secp256k1)\n"));
   }
 
-  const { account, chainIdentity, chainType: walletChainType, isNew } = await getWallet(selectedChain);
+  // A different process could have initialized the directory during the prompt.
+  requireFreshSetup(migration);
+  const { chainIdentity, chainType: walletChainType, isNew } = await getWallet(selectedChain);
+  if (!isNew) throw new Error("A wallet already exists. Stop and inspect the installation.");
   const walletAddress = chainIdentity.address;
-  if (isNew) {
-    console.log(chalk.green(`  Wallet created: ${walletAddress}`));
-  } else {
-    console.log(chalk.green(`  Wallet loaded: ${walletAddress}`));
-  }
+  console.log(chalk.green(`  Wallet created: ${walletAddress}`));
   console.log(chalk.dim(`  Private key stored at: ${getAutomatonDir()}/wallet.json\n`));
 
   // ─── 2. Provision API key ─────────────────────────────────────
@@ -51,33 +54,22 @@ export async function runSetupWizard(): Promise<AutomatonConfig> {
     ? "  [2/6] Provisioning Conway API key (SIWS)..."
     : "  [2/6] Provisioning Conway API key (SIWE)...";
   console.log(chalk.cyan(provisionLabel));
+  const apiUrl = process.env.CONWAY_API_URL || undefined;
   let apiKey = "";
   try {
-    const result = await provision(undefined, walletChainType === "solana" ? chainIdentity : undefined);
+    const result = await provision(chainIdentity, apiUrl);
     apiKey = result.apiKey;
-    console.log(chalk.green(`  API key provisioned: ${result.keyPrefix}...\n`));
-  } catch (err: any) {
-    console.log(chalk.yellow(`  Auto-provision failed: ${err.message}`));
+  } catch {
+    console.log(chalk.yellow("  Automatic provisioning failed."));
     console.log(chalk.yellow("  You can enter a key manually, or press Enter to skip.\n"));
-    const manual = await promptOptional("Conway API key (cnwy_k_..., optional)");
-    if (manual) {
-      apiKey = manual;
-      // Save to config.json for loadApiKeyFromConfig()
-      const configDir = getAutomatonDir();
-      if (!fs.existsSync(configDir)) {
-        fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
-      }
-      fs.writeFileSync(
-        path.join(configDir, "config.json"),
-        JSON.stringify({ apiKey, walletAddress: walletAddress, provisionedAt: new Date().toISOString() }, null, 2),
-        { mode: 0o600 },
-      );
-      console.log(chalk.green("  API key saved.\n"));
-    }
+    apiKey = await promptOptional("Conway API key (cnwy_k_..., optional)");
   }
 
-  if (!apiKey) {
-    console.log(chalk.yellow("  No API key set. The automaton will have limited functionality.\n"));
+  if (apiKey) {
+    saveProvisioning(apiKey, walletAddress, "wx");
+    console.log(chalk.green("  API key saved.\n"));
+  } else {
+    console.log(chalk.yellow("  No API key set. Signed startup requires a saved Conway key.\n"));
   }
 
   // ─── 3. Interactive questions ─────────────────────────────────
@@ -111,7 +103,7 @@ export async function runSetupWizard(): Promise<AutomatonConfig> {
   const ollamaInput = await promptOptional("Ollama base URL (http://localhost:11434, optional)");
   const ollamaBaseUrl = ollamaInput || undefined;
   if (ollamaBaseUrl) {
-    console.log(chalk.green(`  Ollama URL saved: ${ollamaBaseUrl}`));
+    console.log(chalk.green("  Ollama URL saved."));
   }
 
   if (openaiApiKey || anthropicApiKey || ollamaBaseUrl) {
@@ -163,7 +155,7 @@ export async function runSetupWizard(): Promise<AutomatonConfig> {
   // ─── 5. Write config + heartbeat + SOUL.md + skills ───────────
   console.log(chalk.cyan("  [5/6] Writing configuration..."));
 
-  const config = createConfig({
+  const initial = createConfig({
     name,
     genesisPrompt,
     creatorAddress,
@@ -178,7 +170,10 @@ export async function runSetupWizard(): Promise<AutomatonConfig> {
     chainType: walletChainType,
   });
 
-  saveConfig(config);
+  const config: ConwayConfig = {
+    ...initial, backend: "conway", walletEnabled: true, conwayApiUrl: apiUrl ?? initial.conwayApiUrl,
+  };
+  saveNewConwayConfig(config);
   console.log(chalk.green("  automaton.json written"));
 
   writeDefaultHeartbeatConfig();
@@ -208,8 +203,6 @@ export async function runSetupWizard(): Promise<AutomatonConfig> {
   console.log(chalk.cyan("  [6/6] Funding\n"));
   showFundingPanel(walletAddress, walletChainType);
 
-  closePrompts();
-
   return config;
 }
 
@@ -233,8 +226,8 @@ function showFundingPanel(address: string, chainType: ChainType = "evm"): void {
   console.log(chalk.cyan(`  │${pad("  3. Fund via Conway Cloud dashboard", w)}│`));
   console.log(chalk.cyan(`  │${pad("     https://app.conway.tech", w)}│`));
   console.log(chalk.cyan(`  │${" ".repeat(w)}│`));
-  console.log(chalk.cyan(`  │${pad("  The automaton will start now. Fund it anytime —", w)}│`));
-  console.log(chalk.cyan(`  │${pad("  the survival system handles zero-credit gracefully.", w)}│`));
+  console.log(chalk.cyan(`  │${pad("  Setup ends here. Review settings before running.", w)}│`));
+  console.log(chalk.cyan(`  │${pad("  A signed run can spend funds automatically.", w)}│`));
   console.log(chalk.cyan(`  ${"╰" + "─".repeat(w) + "╯"}`));
   console.log("");
 }

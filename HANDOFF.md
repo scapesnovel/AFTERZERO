@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 19.12.2026 10:17 UTC, session 12 |
+| Last updated | 19.12.2026 10:32 UTC, session 12 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1: Steps 0, 1 and 3 closed. Step 2: creator CLI guarded. Local runtime switch pending. |
-| Where to continue | §5 Step 2: S2e-2c.2, runtime switch. P2, P4, P5 and D8 remain open. |
+| Current phase / step | Phase 1: Steps 0, 1 and 3 closed. Step 2: local startup enabled, final verification pending. |
+| Where to continue | §5 Step 2: S2f, verify the committed checkout and CI. P2, P4, P5 and D8 remain open. |
 
 ---
 
@@ -145,7 +145,7 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 |---|---|---|
 | 0 | Test bench, handoff, delivery layout, baseline test run | Closed in C6a. Baseline A2, repairs A4/A5/A7, completed workbench and CI runs. D8/P1 remains separate: the CI steps can still hide timeouts. |
 | 1 | Fork setup: rename to AFTERZERO, `NOTICE`, README | Closed in C6a. C1 to C5 complete; attribution intact, both builds and compiled commands checked. |
-| 2 | Conway-optional bootstrap (`backend: local \| conway`) | S2a to S2d done. S2e in progress. Wallets/USDC and Conway stay optional and off by default in the new design. No CLI activation yet. |
+| 2 | Conway-optional bootstrap (`backend: local \| conway`) | S2a to S2e done. Local startup is the default for fresh installations. S2f verification pending. |
 | 3 | Fix the dead-state sentinel bug (§7, K1) | Closed in C6b. B1 to B4 cover K1, K5 and K7. Unreadable credit amounts no longer become live zero. Valid readings and the existing cache policy are unchanged. |
 | 4 | Ledger v1 (double-entry, entities, runway) | Not started |
 | 5 | Survival model based on runway and free quota | Not started |
@@ -739,7 +739,7 @@ zero accounts and zero money. Startup without a model must not claim to have don
 | S2b | Separate backend choice from `sandboxId` in `src/types.ts` and `src/config.ts`. Use `backend: "local"` or `"conway"`. Add a stable local identity that is not a signing wallet. Test new, saved, invalid and legacy configurations and restarts. | done: typed profiles, read-only status and persistent local identity; 1998/1998 locally. |
 | S2c | Introduce narrow compute and finance interfaces in `src/backends/`. Isolate Conway access behind the selected adapter and separate wallet-dependent operations. Give local mode only the operations it can actually perform. Test unsupported actions and 403 behavior without a remote service. | done: narrow capabilities and pinned chat. 2050/2050 locally. |
 | S2d | Prepare local loop, heartbeat, planner, worker and inference paths before enabling startup. Keep cloud and wallet side effects off, suppress misleading prompts and test a turn plus a heartbeat with external calls denied. | done: state-only tick, tools, persisted local turn and no-model wait. 2081/2081 locally. |
-| S2e | Wire `src/index.ts`, setup and both command interfaces. A fresh local `--run` must not ask for a wallet, creator chain address or provider key. Explicit live operations must fail closed when unavailable. Update the help and operating guides alongside behavior. | in progress: creator CLI, local driver and command guards done. One runtime switch next. |
+| S2e | Wire `src/index.ts`, setup and both command interfaces. A fresh local `--run` must not ask for a wallet, creator chain address or provider key. Explicit live operations must fail closed when unavailable. Update the help and operating guides alongside behavior. | done: creator CLI, runtime defaults, signed-only paths, help and guides switched. P7 resolved. |
 | S2f | Verify compiled entry points with disposable homes, no accounts, zero funds and a loopback model fixture. Repeat after a restart, check old installations, run the full isolated suite and read CI logs before closure. | todo |
 
 **Implementation detail recorded before code.** Each row is a separate commit or a small
@@ -1049,6 +1049,32 @@ namespace, including in counts and per-turn reads. Direct low-level database acc
 unchanged by default. Tests cover both directions and preservation of all rows. Separate
 installations should still use different homes. The startup flags switch in S2e-2c.2.
 
+**S2e-2c.2 delivered.** The dispatcher now selects both runtime paths. Fresh `--init` and
+`--setup` create or reuse a local ID without a model call. A fresh `--run` starts the
+local process with no accounts or funds. Without both saved model settings, it ticks and
+waits. No automatic wizard, shell, registration or balance lookup in this path. Existing
+selector-less profiles still require an edit; `--backend local` does not rewrite one.
+Status on both commands reports the backend. See the updated README and operating guides.
+
+`--init --wallet` is independent of setup. `--setup --backend conway --wallet` checks for
+a fresh installation before and after chain selection; the wizard creates the profile and
+provisioning file exclusively and exits. `--provision` uses the matching signer, does not
+print a key and can replace provisioning data, not the primary profile. P7 is settled in §7.
+Only an explicit signed profile reaches the picker or editor. The signed loop receives the
+checked adapter and uses signed history. No sandbox means no adapter shell, file or port
+operations, **not** no spending. Existing services, automatic purchases and approval limits
+on that path still apply. No live operation was used to verify them.
+
+Before push the four prior CI summaries were checked. A first focused run exposed a test
+signer that supplied a lowercase address where SIWE requires a checksummed address. Corrected
+the fixture with viem, not the production checks. Tested missing reply fields and competing
+files. The full workbench run used the frozen installation in a clean copy with fresh HOME;
+all stage exits were zero and all JSON results matched discovery. The inherited suite made
+six example.com GETs, so this is not a claim of network isolation for the whole suite. A
+separate compiled-command smoke test denied socket, fetch and subprocess attempts, with
+inert provider settings. It observed a tick, zero turns, clean SIGTERM, ID reuse, status,
+empty logs and refused signed actions. Repeat on the committed tree in S2f before closure.
+
 ### Test status
 
 | Run | Commit | Typecheck | Build | Tests | Notes |
@@ -1109,6 +1135,8 @@ installations should still use different homes. The startup flags switch in S2e-
 | S2e-2b, 19.12.2026 | `67332dd` plus command selection | pass | pass | **264/264** in 14 files | Includes option, wallet-only, migration and failed profile checks. Disposable homes and fixtures; no remote operations. |
 | GitHub Actions CI, run `50474842766`, 19.12.2026 | `260aa91` (S2e-2b) | pass | not run by CI | **2129/2129** in 88 files on Node 20 and 22 | Four complete summaries including all 37 command tests. 31/29 s on 20 and 38/37 s on 22. No timeout. |
 | S2e-2c.1, 19.12.2026 | `6022a14` plus history views | pass | pass | **259/259** in 14 files | First attempt hit the 45 s sandbox limit. Complete rerun with 300 s budget. Two added regressions; RPC fixture handled 92 balance reads and 3 unsupported block queries. |
+| GitHub Actions CI, run `50475354891`, 19.12.2026 | `2b140ad` (S2e-2c.1) | pass | not run by CI | **2131/2131** in 88 files on Node 20 and 22 | Both test steps completed on each version. 40/39 s on 20 and 36/34 s on 22. No timeout. |
+| S2e-2c.2, 19.12.2026 | `2b140ad` plus runtime activation | pass | pass | **375/375** in 20 focused files; **2159/2159** in all 90 files (78.09 s) | Separate strict check of seven changed test files. Full `bash scripts/colab/test.sh` with loopback RPC (96 balance queries and 3 unsupported block requests). Both builds. 12 additional compiled command checks. |
 
 ---
 
@@ -1147,20 +1175,19 @@ installations should still use different homes. The startup flags switch in S2e-
 
 ## 7. Technical knowledge base
 
-### Conway coupling (from the audit)
-- `src/index.ts` exits without a Conway API key. It also registers with Conway, attempts a USDC
-  top-up and connects to `social.conway.tech` at startup.
-- Hardcoded Conway URLs in `config.ts`, `types.ts`, `identity/provision.ts`, `conway/client.ts`,
-  `setup/wizard.ts`.
-- Survival tier = `getSurvivalTier(creditsCents)` (`conway/credits.ts`); thresholds in
-  `types.ts → SURVIVAL_THRESHOLDS`.
-- Non-test files importing `conway/*`: `agent/loop.ts`, `heartbeat/tasks.ts`,
-  `heartbeat/tick-context.ts`, `identity/provision.ts`, `index.ts`, `social/client.ts`,
-  `survival/funding.ts`, `survival/monitor.ts`.
-- Local mode already exists: an empty `sandboxId` makes `ConwayClient` exec and file operations run
-  locally (`conway/client.ts`).
+### Runtime boundaries after Step 2
+- `src/runtime-command.ts` parses intent before `src/runtime.ts` migrates the state directory.
+  `--run` selects a stored backend, defaulting to local only for a fresh installation. No
+  implicit provisioning. Local mode has a non-signing UUID, local tick and optional loopback
+  model with two note tools. Its state and turn history are logically separate, not OS-isolated.
+- `src/backends/index.ts` checks the two signed opt-ins, saved key and matching wallet before
+  the signed path in `src/index.ts`. It can register, attempt a USDC top-up and use a relay.
+  A blank sandbox is not permission to run adapter commands on the host. Direct low-level
+  client callers outside the guarded path can still behave differently.
+- Signed survival tier = `getSurvivalTier(creditsCents)` (`conway/credits.ts`); thresholds in
+  `types.ts → SURVIVAL_THRESHOLDS`. No simulated credit tier for local startup.
 
-### Two inference stacks (to be unified, Step 6)
+### Two signed inference stacks (to be unified, Step 6)
 - Main loop: `src/conway/inference.ts` (Conway / OpenAI / Anthropic / Ollama via model-name
   heuristics plus the registry provider field).
 - Orchestration: `src/inference/inference-client.ts` + `provider-registry.ts`, config at
@@ -1580,12 +1607,10 @@ this adds variability and avoidable external traffic. Mock the balance service i
 about the transport, keeping live checks separate and opt-in. The new runtime path tests use
 a mock. No change to production providers or global test settings as part of C3.
 
-**Proposal P7: reconcile Conway key precedence at Step 2.** `--help` says `CONWAY_API_KEY`
-overrides configuration. `src/index.ts` and `src/config.ts` actually take the saved
-`conwayApiKey` or the provisioning file. `src/agent/loop.ts` can populate the variable later,
-not at bootstrap. Document the actual startup requirement now. At Step 2 decide on one
-consistent rule for the optional backend and align its help and tests. No provider behavior
-changes during the rename.
+**P7 resolved, S2e-2c.2 (19.12.2026).** The runtime help and both guides now match the
+tested rule: signed startup takes `conwayApiKey` in `automaton.json`, then `apiKey` in
+`config.json`. `CONWAY_API_KEY` is not a startup override. The signed orchestration path
+can still populate that variable later. Local startup uses none of these credentials.
 
 **Proposal P8: propagate failed stages from the workbench wrapper.** Not applied. During
 B4, a full run after the focused suite exhausted temporary storage. `test.sh` printed test
@@ -1645,13 +1670,14 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `src/__tests__/cli-backend.test.ts` | Creator command opt-ins and isolated local activity projection; seven tests including signed history isolation | Sessions 11 and 12, S2e-1 and S2e-2c.1 |
 | `src/agent/local-runtime.ts`, `src/__tests__/local-runtime.test.ts` | Sequential local process and lifetime tests (5) | Session 12, S2e-2a |
 | `src/runtime-command.ts`, `src/__tests__/runtime-command.test.ts` | Pre-migration command grammar, explicit profile selection and installation guards | Session 12, S2e-2b |
+| `src/runtime.ts`, `src/__tests__/runtime-dispatch.test.ts`, `src/__tests__/signed-setup.test.ts` | Backend dispatch, status, lifetime and guarded signed setup. 12 dispatch and 13 mocked setup/provisioning tests | Session 12, S2e-2c.2 |
 
 ---
 
 ## 9. Next actions
 
 **Assistant**
-1. S2e-1 CI checked. Resume at S2e-2c.2 in §5. Verify both entry points in S2f.
+1. S2f in §5: verify S2e-2c.2 logs, committed tree, both entry points and full suite before closing Step 2.
 2. Follow the agreed version of the plan, with the checks and commit rules in §1. Do not
    activate paid or external services on the user's behalf.
 
@@ -1751,6 +1777,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 19.12.2026 | S2e-2b | `feat(cli): validate runtime intent before selecting an installation` | Strict source and test typechecks, both builds and 264/264 affected tests. Verified both S2e-2a CI logs. |
 | 19.12.2026 | S2e-2c | `docs(handoff): specify turn isolation on backend changes before cutover [skip ci]` | Docs only. Verified S2e-2b job totals. Measured both history directions with inert SQLite turns, no services. |
 | 19.12.2026 | S2e-2c.1 | `fix(state): scope turn history before selecting recent activity` | Strict source and test typechecks, both builds and 259/259 affected tests, including the mixed-history regressions. |
+| 19.12.2026 | S2e-2c.2 | `feat(runtime): start locally by default and require explicit signed setup` | Strict checks, both builds, 375/375 focused, 2159/2159 unfiltered and 12 compiled command checks. Verified S2e-2c.1 CI. |
 
 ### Session 1 delta log (historical)
 
@@ -1782,4 +1809,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 9 | 18.12.2026 | Resumed on a separate Linux workbench at `59e021e`, compared §10 with Git, read the C3b-2 CI logs, verified setup and recorded the remaining C3 work before coding. C3b-3: switched the remaining runtime defaults and protected the Git state paths; 17 new tests, 1906/1906 passed. Verified C3b-3 CI, reproduced a linked-directory overwrite in temporary homes and split C3b-4 before activation. C3b-4a: guarded occupied destinations and stopped on inspection errors (83/83 focused tests). C3b-4b: activated the guarded migration for runtime commands (1915/1915 locally), tested the built CLI offline and verified the C3b-4a CI logs. C3c: creator CLI lookup and usage guidance, 1920/1920 locally, mock relay checks 8/8. Verified C3b-4b CI. C3 complete; P4 and P5 await decisions. P6 records the public RPC test traffic. Read C3c CI (1920/1920 on both versions); recorded C4 compatibility and tests before changing code. C4: added compatible runtime aliases, documented them and ran the full suite with a loopback RPC fixture (1933/1933 passed). Checked C4 CI on both Node versions and wrote the C5/C6 plan. P7 records the mismatch between provider help and startup key loading. C5a: replaced upstream README with a fork-specific build and operating guide. |
 | 10 | 18.12.2026 | Resumed at `2764a7c` against GitHub and §10. C5b: refreshed the two reference guides, checked the commands and database recovery in isolation, and reproduced K7 with the compiled client and mocked replies. C6a: 1933/1933 passed; verified the full tree, both commands and history. Closed Steps 0 and 1. Recorded the remaining Step 3 repair (B4) before coding. B4: rejected unreadable balances, updated both guides and verified the regression on both clients. The clean full rerun passed 1947/1947. C6b: repeated on the clean B4 commit, checked both CI job logs, closed Step 3 and wrote the Step 2 plan pending D3 and D4. S2a: user chose optional and off by default for both. Recorded R17/R18 and the implementation boundaries. |
 | 11 | 18.12.2026 | Resumed at `131d32d`. Checked GitHub and §10, prepared the isolated workbench, ran the 31-test baseline and recorded S2b-1 and S2b-2 before code. S2b-1: added typed profile selection, exclusive local configuration and status projection; 176/176 focused tests passed. S2b-2: verified S2b-1 CI. Added local identity persistence with 13 tests, 1998/1998 full. Read both S2b-2 CI logs. Wrote S2c-1 and S2c-2 plan before implementation. S2c-1: separated backend capabilities, guarded the signed client and checked stored identities; 270/270 focused tests passed. Verified S2c-1 CI. S2c-2: loopback-only model transport and 35 new tests, 2050/2050 full. Verified S2c-2 CI. Planned S2d before code and recorded P9. S2d-1: added the state-only heartbeat, 122/122 focused tests passed. S2d-2: checked S2d-1 CI, added policy-checked notes and verified 535/535 affected tests. S2d-3: verified S2d-2 CI. Added the local cycle; 9/9 focused and 2081/2081 full. Verified S2d-3 job logs and specified the two CLI changes and S2f checks. S2e-1: gated creator writes, separated status and logs, verified 362/362 tests and compiled refusal cases. |
-| 12 | 19.12.2026 | Resumed at `1c1bb8e`, verified GitHub, history, S2e-1 job logs and clean baseline. Sequenced S2e-2 and S2f before changing code. S2e-2a: added the isolated local process driver (172/172 focused). Verified S2e-2a CI. S2e-2b: command grammar and profile selection, 264/264 focused. Verified S2e-2b CI and recorded the mixed-history case before activation. S2e-2c.1: scoped recent turns and signed history (259/259 focused). |
+| 12 | 19.12.2026 | Resumed at `1c1bb8e`, verified GitHub, history, S2e-1 job logs and clean baseline. Sequenced S2e-2 and S2f before changing code. S2e-2a: added the isolated local process driver (172/172 focused). Verified S2e-2a CI. S2e-2b: command grammar and profile selection, 264/264 focused. Verified S2e-2b CI and recorded the mixed-history case before activation. S2e-2c.1: scoped recent turns and signed history (259/259 focused). Verified S2e-2c.1 CI. S2e-2c.2: switched all three flags together, guarded signed setup and updated the guides. 2159/2159 locally, S2f next. |

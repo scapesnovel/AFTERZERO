@@ -8,12 +8,11 @@
  */
 
 import chalk from "chalk";
-import { commandHint } from "../branding.js";
-import { loadConfig, saveConfig, resolvePath } from "../config.js";
+import { saveConfig, resolvePath } from "../config.js";
 import { createDatabase } from "../state/database.js";
 import { ModelRegistry } from "../inference/registry.js";
 import { discoverOllamaModels } from "../ollama/discover.js";
-import type { ModelEntry } from "../types.js";
+import type { ConwayConfig, ModelEntry } from "../types.js";
 import { promptOptional, closePrompts } from "./prompts.js";
 
 const PROVIDER_LABEL: Record<string, string> = {
@@ -24,13 +23,7 @@ const PROVIDER_LABEL: Record<string, string> = {
   other: "Other",
 };
 
-export async function runModelPicker(): Promise<void> {
-  const config = loadConfig();
-  if (!config) {
-    console.log(chalk.red(`  Automaton is not configured. Run: ${commandHint("--setup")}`));
-    return;
-  }
-
+export async function runModelPicker(config: ConwayConfig): Promise<void> {
   const dbPath = resolvePath(config.dbPath);
   const db = createDatabase(dbPath);
 

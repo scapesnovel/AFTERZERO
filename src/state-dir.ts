@@ -14,9 +14,8 @@
  *
  * Nothing runs when the module is loaded, and nothing is remembered between
  * calls: each answer is read from the disk. The migration is a function that
- * is given the home directory, and only `src/index.ts` calls it with the
- * real one, so running the tests can never move a directory of the person
- * who runs them.
+ * is given the home directory by the runtime dispatcher (`src/runtime.ts`).
+ * Migration tests exercise it with disposable homes.
  */
 
 import fs from "fs";

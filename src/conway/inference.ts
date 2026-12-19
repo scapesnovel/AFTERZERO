@@ -14,6 +14,7 @@ import type {
   TokenUsage,
   InferenceToolDefinition,
 } from "../types.js";
+import { anthropicRequest, anthropicResponse } from "../inference/anthropic.js";
 import { ResilientHttpClient } from "./http-client.js";
 
 const INFERENCE_TIMEOUT_MS = 60_000;
@@ -275,32 +276,7 @@ async function chatViaAnthropic(params: {
   anthropicApiKey: string;
   httpClient: ResilientHttpClient;
 }): Promise<InferenceResponse> {
-  const transformed = transformMessagesForAnthropic(params.messages);
-  const body: Record<string, unknown> = {
-    model: params.model,
-    max_tokens: params.tokenLimit,
-    messages:
-      transformed.messages.length > 0
-        ? transformed.messages
-        : (() => { throw new Error("Cannot send empty message array to Anthropic API"); })(),
-  };
-
-  if (transformed.system) {
-    body.system = transformed.system;
-  }
-
-  if (params.temperature !== undefined) {
-    body.temperature = params.temperature;
-  }
-
-  if (params.tools && params.tools.length > 0) {
-    body.tools = params.tools.map((tool) => ({
-      name: tool.function.name,
-      description: tool.function.description,
-      input_schema: tool.function.parameters,
-    }));
-    body.tool_choice = { type: "auto" };
-  }
+  const body = anthropicRequest(params);
 
   const resp = await params.httpClient.request("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -318,152 +294,5 @@ async function chatViaAnthropic(params: {
     throw new Error(`Inference error (anthropic): ${resp.status}: ${text}`);
   }
 
-  const data = await resp.json() as any;
-  const content = Array.isArray(data.content) ? data.content : [];
-  const textBlocks = content.filter((c: any) => c?.type === "text");
-  const toolUseBlocks = content.filter((c: any) => c?.type === "tool_use");
-
-  const toolCalls: InferenceToolCall[] | undefined =
-    toolUseBlocks.length > 0
-      ? toolUseBlocks.map((tool: any) => ({
-          id: tool.id,
-          type: "function" as const,
-          function: {
-            name: tool.name,
-            arguments: JSON.stringify(tool.input || {}),
-          },
-        }))
-      : undefined;
-
-  const textContent = textBlocks
-    .map((block: any) => String(block.text || ""))
-    .join("\n")
-    .trim();
-
-  if (!textContent && !toolCalls?.length) {
-    throw new Error("No completion content returned from anthropic inference");
-  }
-
-  const promptTokens = data.usage?.input_tokens || 0;
-  const completionTokens = data.usage?.output_tokens || 0;
-  const usage: TokenUsage = {
-    promptTokens,
-    completionTokens,
-    totalTokens: promptTokens + completionTokens,
-  };
-
-  return {
-    id: data.id || "",
-    model: data.model || params.model,
-    message: {
-      role: "assistant",
-      content: textContent,
-      tool_calls: toolCalls,
-    },
-    toolCalls,
-    usage,
-    finishReason: normalizeAnthropicFinishReason(data.stop_reason),
-  };
-}
-
-function transformMessagesForAnthropic(
-  messages: ChatMessage[],
-): { system?: string; messages: Array<Record<string, unknown>> } {
-  const systemParts: string[] = [];
-  const transformed: Array<Record<string, unknown>> = [];
-
-  for (const msg of messages) {
-    if (msg.role === "system") {
-      if (msg.content) systemParts.push(msg.content);
-      continue;
-    }
-
-    if (msg.role === "user") {
-      // Merge consecutive user messages
-      const last = transformed[transformed.length - 1];
-      if (last && last.role === "user" && typeof last.content === "string") {
-        last.content = last.content + "\n" + msg.content;
-        continue;
-      }
-      transformed.push({
-        role: "user",
-        content: msg.content,
-      });
-      continue;
-    }
-
-    if (msg.role === "assistant") {
-      const content: Array<Record<string, unknown>> = [];
-      if (msg.content) {
-        content.push({ type: "text", text: msg.content });
-      }
-      for (const toolCall of msg.tool_calls || []) {
-        content.push({
-          type: "tool_use",
-          id: toolCall.id,
-          name: toolCall.function.name,
-          input: parseToolArguments(toolCall.function.arguments),
-        });
-      }
-      if (content.length === 0) {
-        content.push({ type: "text", text: "" });
-      }
-      // Merge consecutive assistant messages
-      const last = transformed[transformed.length - 1];
-      if (last && last.role === "assistant" && Array.isArray(last.content)) {
-        (last.content as Array<Record<string, unknown>>).push(...content);
-        continue;
-      }
-      transformed.push({
-        role: "assistant",
-        content,
-      });
-      continue;
-    }
-
-    if (msg.role === "tool") {
-      // Merge consecutive tool messages into a single user message
-      // with multiple tool_result content blocks
-      const toolResultBlock = {
-        type: "tool_result",
-        tool_use_id: msg.tool_call_id || "unknown_tool_call",
-        content: msg.content,
-      };
-
-      const last = transformed[transformed.length - 1];
-      if (last && last.role === "user" && Array.isArray(last.content)) {
-        // Append tool_result to existing user message with content blocks
-        (last.content as Array<Record<string, unknown>>).push(toolResultBlock);
-        continue;
-      }
-
-      transformed.push({
-        role: "user",
-        content: [toolResultBlock],
-      });
-    }
-  }
-
-  return {
-    system: systemParts.length > 0 ? systemParts.join("\n\n") : undefined,
-    messages: transformed,
-  };
-}
-
-function parseToolArguments(raw: string): Record<string, unknown> {
-  try {
-    const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>;
-    }
-    return { value: parsed };
-  } catch {
-    return { _raw: raw };
-  }
-}
-
-function normalizeAnthropicFinishReason(reason: unknown): string {
-  if (typeof reason !== "string") return "stop";
-  if (reason === "tool_use") return "tool_calls";
-  return reason;
+  return anthropicResponse(await resp.json(), params.model);
 }

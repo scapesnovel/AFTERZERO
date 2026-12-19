@@ -438,7 +438,8 @@ model, account, endpoint or budget.
 - **Agent turns.** `src/agent/loop.ts` initializes `ModelRegistry` and, when configured,
   discovers Ollama models. `InferenceRouter` uses the task, tier and registered models, then
   checks estimated cost and budgets. `src/conway/inference.ts` uses provider metadata and
-  model-name fallbacks to select Conway, direct OpenAI, direct Anthropic or Ollama. Recorded
+  model-name fallbacks to select Conway, direct OpenAI, direct Anthropic or Ollama.
+  `src/inference/anthropic.ts` handles native system, tool and usage conversion. Recorded
   costs feed `inference_costs`. A tier or budget can leave a request without a usable model.
 - **Planning and workers.** When the `goals` table is available, the loop tries to create
   `PlanModeController`, `Orchestrator` and `LocalWorkerPool`. `ProviderRegistry.fromConfig`

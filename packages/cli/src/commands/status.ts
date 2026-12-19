@@ -17,7 +17,7 @@ if (!config) {
 }
 
 const dbPath = resolvePath(config.dbPath);
-const db = createDatabase(dbPath);
+const db = createDatabase(dbPath, config.backend === "local" ? "all" : "signed");
 
 const local = config.backend === "local" ? getLocalActivity(db) : undefined;
 const state = local?.state ?? db.getAgentState();

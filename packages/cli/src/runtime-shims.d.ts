@@ -70,5 +70,5 @@ declare module "afterzero/state/database.js" {
     count: number;
     turns: CliTurn[];
   };
-  export function createDatabase(path: string): AutomatonCliDatabase;
+  export function createDatabase(path: string, history?: "all" | "signed"): AutomatonCliDatabase;
 }

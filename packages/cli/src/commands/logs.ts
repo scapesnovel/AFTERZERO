@@ -24,7 +24,7 @@ if (!config) {
 }
 
 const dbPath = resolvePath(config.dbPath);
-const db = createDatabase(dbPath);
+const db = createDatabase(dbPath, config.backend === "local" ? "all" : "signed");
 
 const turns = config.backend === "local" ? getLocalActivity(db, limit).turns : db.getRecentTurns(limit);
 

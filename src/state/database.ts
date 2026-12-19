@@ -76,6 +76,14 @@ import { createLogger } from "../observability/logger.js";
 
 const logger = createLogger("database");
 
+/** Filter before limiting: newer turns from another profile must not hide this history. */
+export function getLocalTurns(db: AutomatonDatabase, id: string, limit: number): AgentTurn[] {
+  const rows = db.raw.prepare<[string, number]>(
+    "SELECT * FROM turns WHERE instr(id, ?) = 1 ORDER BY timestamp DESC, rowid DESC LIMIT ?",
+  ).all(`local:${id}:`, Math.max(0, limit));
+  return rows.map(deserializeTurn).reverse();
+}
+
 /** Local status never creates an identity or presents a former signer's turns as its own. */
 export function getLocalActivity(db: AutomatonDatabase, limit = 5) {
   const identity = readLocalIdentity(db);
@@ -83,10 +91,7 @@ export function getLocalActivity(db: AutomatonDatabase, limit = 5) {
   const count = db.raw.prepare<[string | null], { n: number }>(
     "SELECT COUNT(*) AS n FROM turns WHERE id GLOB ?",
   ).get(prefix)?.n ?? 0;
-  const rows = db.raw.prepare<[string | null, number], { id: string }>(
-    "SELECT id FROM turns WHERE id GLOB ? ORDER BY timestamp DESC, rowid DESC LIMIT ?",
-  ).all(prefix, Math.max(0, limit));
-  const turns = rows.reverse().map(({ id }) => db.getTurnById(id)).filter((turn) => turn !== undefined);
+  const turns = identity ? getLocalTurns(db, identity.id, limit) : [];
   return {
     id: identity?.id,
     state: db.getKV("local_state") ?? "not started",
@@ -96,7 +101,8 @@ export function getLocalActivity(db: AutomatonDatabase, limit = 5) {
   };
 }
 
-export function createDatabase(dbPath: string): AutomatonDatabase {
+/** The signed history view excludes local turns, not raw SQL or the rest of the database. */
+export function createDatabase(dbPath: string, history: "all" | "signed" = "all"): AutomatonDatabase {
   // Ensure directory exists
   const dir = path.dirname(dbPath);
   if (!fs.existsSync(dir)) {
@@ -170,16 +176,17 @@ export function createDatabase(dbPath: string): AutomatonDatabase {
     );
   };
 
+  const signedOnly = history === "signed";
+  const turnFilter = signedOnly ? " WHERE id NOT GLOB 'local:*'" : "";
   const getRecentTurns = (limit: number): AgentTurn[] => {
     const rows = db
-      .prepare(
-        "SELECT * FROM turns ORDER BY timestamp DESC LIMIT ?",
-      )
-      .all(limit) as any[];
+      .prepare(`SELECT * FROM turns${turnFilter} ORDER BY timestamp DESC, rowid DESC LIMIT ?`)
+      .all(limit);
     return rows.map(deserializeTurn).reverse();
   };
 
   const getTurnById = (id: string): AgentTurn | undefined => {
+    if (signedOnly && id.startsWith("local:")) return undefined;
     const row = db
       .prepare("SELECT * FROM turns WHERE id = ?")
       .get(id) as any | undefined;
@@ -188,7 +195,7 @@ export function createDatabase(dbPath: string): AutomatonDatabase {
 
   const getTurnCount = (): number => {
     const row = db
-      .prepare("SELECT COUNT(*) as count FROM turns")
+      .prepare(`SELECT COUNT(*) as count FROM turns${turnFilter}`)
       .get() as { count: number };
     return row.count;
   };
@@ -214,6 +221,7 @@ export function createDatabase(dbPath: string): AutomatonDatabase {
   };
 
   const getToolCallsForTurn = (turnId: string): ToolCallResult[] => {
+    if (signedOnly && turnId.startsWith("local:")) return [];
     const rows = db
       .prepare("SELECT * FROM tool_calls WHERE turn_id = ?")
       .all(turnId) as any[];

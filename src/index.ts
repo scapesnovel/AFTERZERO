@@ -141,7 +141,7 @@ async function showStatus(): Promise<void> {
   }
 
   const dbPath = resolvePath(config.dbPath);
-  const db = createDatabase(dbPath);
+  const db = createDatabase(dbPath, "signed");
 
   const state = db.getAgentState();
   const turnCount = db.getTurnCount();
@@ -195,7 +195,7 @@ async function run(): Promise<void> {
 
   // Initialize database
   const dbPath = resolvePath(config.dbPath);
-  const db = createDatabase(dbPath);
+  const db = createDatabase(dbPath, "signed");
 
   // Persist createdAt: only set if not already stored (never overwrite)
   const existingCreatedAt = db.getIdentity("createdAt");

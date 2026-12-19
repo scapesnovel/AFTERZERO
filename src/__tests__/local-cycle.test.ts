@@ -169,3 +169,20 @@ it("rolls back the note and decision if storing the turn fails", async () => {
   expect(db.raw.prepare("SELECT * FROM working_memory").all()).toEqual([]);
   expect(db.raw.inTransaction).toBe(false);
 });
+
+it("finds the last local turn even after twenty unrelated turns", async () => {
+  const cycle = createLocalCycle(config, db);
+  const first = await cycle.runOnce();
+  if (first.status !== "recorded") throw new Error("Expected the fixture reply");
+  for (let i = 0; i < 20; i++) {
+    db.insertTurn({
+      ...first.turn, id: `signed-${i}`, timestamp: new Date(Date.now() + i + 1).toISOString(),
+      thinking: "not local", input: "signed input",
+    });
+  }
+  await cycle.runOnce();
+  const history = JSON.stringify(requests[1].messages);
+  expect(history).toContain(first.turn.thinking);
+  expect(history).not.toContain("not local");
+  expect(history).not.toContain("signed input");
+});

@@ -1,5 +1,6 @@
 /** A local cycle is independent of the signed loop, its planner, workers and funding state. */
 import { ulid } from "ulid";
+import { getLocalTurns } from "../state/database.js";
 import type { AgentTurn, AutomatonDatabase, LocalConfig } from "../types.js";
 import { createLocalInference } from "../backends/local-inference.js";
 import { createLocalHeartbeat } from "../heartbeat/local.js";
@@ -38,7 +39,7 @@ export function createLocalCycle(config: LocalConfig, db: AutomatonDatabase) {
       signal?.throwIfAborted();
       if (!inference) return { status: "waiting" };
 
-      const history = db.getRecentTurns(20).filter((turn) => turn.id.startsWith(prefix));
+      const history = getLocalTurns(db, identity.id, 20);
       const input = history.length === 0
         ? [config.genesisPrompt, config.creatorMessage].filter(Boolean).join("\n")
         : "Review the local progress and take one useful step within the available tools.";

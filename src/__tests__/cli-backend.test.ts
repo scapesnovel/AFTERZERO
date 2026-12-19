@@ -94,3 +94,35 @@ it("keeps status and logs separate from old activity, including before initializ
     db.close();
   }
 });
+
+it("keeps newer local records out of signed history, count and per-turn tools", () => {
+  const file = path.join(home, "profile.db");
+  const db = createDatabase(file);
+  const signed = createDatabase(file, "signed");
+  try {
+    const turn = {
+      state: "running" as const, thinking: "fixture", toolCalls: [],
+      tokenUsage: { totalTokens: 2, promptTokens: 1, completionTokens: 1 }, costCents: 0,
+    };
+    const { id } = getOrCreateLocalIdentity(db);
+    const localId = `local:${id}:1`;
+    const tool = { id: "fixture", name: "save_local_note", arguments: {}, result: "ok", durationMs: 1 };
+    db.insertTurn({ ...turn, id: localId, timestamp: new Date(2).toISOString() });
+    db.insertToolCall(localId, tool);
+    expect(signed.getTurnCount()).toBe(0);
+    expect(signed.getRecentTurns(3)).toEqual([]);
+    db.insertTurn({ ...turn, id: "signed", timestamp: new Date(1).toISOString() });
+    db.insertTurn({ ...turn, id: "local:another:1", timestamp: new Date(3).toISOString() });
+    expect(signed.getTurnCount()).toBe(1);
+    expect(signed.getRecentTurns(1).map((t) => t.id)).toEqual(["signed"]);
+    expect(signed.getTurnById("signed")?.thinking).toBe("fixture");
+    expect(signed.getTurnById(localId)).toBeUndefined();
+    expect(signed.getToolCallsForTurn(localId)).toEqual([]);
+    expect(db.getTurnCount()).toBe(3);
+    expect(db.getToolCallsForTurn(localId)).toEqual([tool]);
+    expect(getLocalActivity(db, 1).turns[0].id).toBe(localId);
+  } finally {
+    signed.close();
+    db.close();
+  }
+});

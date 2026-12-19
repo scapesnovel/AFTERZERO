@@ -214,7 +214,9 @@ require `backend: "conway"` and `walletEnabled: true` in `automaton.json` and a 
 stored wallet. `send` requires an EVM signer and relay; `fund` requires the saved Conway key.
 The old wizard does not yet write these selectors. A selector-less file is still readable as
 `legacy`; check and edit it deliberately before any live use. Local status and logs show only
-activity for the local ID. Neither read command needs provisioning or a signer.
+activity for the local ID. Signed and legacy histories exclude `local:` turns, even when
+the most recent records are local. Neither read command needs provisioning or a signer.
+The database file itself is shared if you reuse its path. Keep unrelated installations separate.
 
 `status` and `logs` open the configured database through `createDatabase`, which can initialize
 or migrate it. For `fund`, an all-digit integer of at least 100 denotes **cents**; smaller

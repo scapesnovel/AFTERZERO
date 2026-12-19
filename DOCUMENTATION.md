@@ -334,7 +334,7 @@ supports balance reads but not this EVM payment path.
 | Path | When it can attempt a purchase |
 |---|---|
 | Startup | Below 500 credit cents and at least 5 USDC, the EVM bootstrap can buy the $5 tier. An unknown reading skips it. The 15-second wait limit does **not** cancel a request already in flight. |
-| Agent loop | `critical` or `low_compute` with at least 5 USDC, subject to a 60-second cooldown. A cached reading can qualify. |
+| Agent loop | `critical` or `low_compute` with at least 5 USDC, subject to a 60-second cooldown. Requires live credit and wallet readings on that turn. |
 | Heartbeat | `check_usdc_balance` can attempt a top-up directly at `critical` or `dead` with a known reading and at least 5 USDC. Its cooldown is five minutes. |
 | Sandbox creation | An insufficient-credit response during child creation can cause a separate tier purchase and retry. Do not use replication to test this fork. |
 
@@ -501,9 +501,10 @@ every six hours. The outer process can keep the heartbeat running in this state.
 
 ### When the balance cannot be read
 
-- On a failed credit request, the loop can use a finite `last_known_balance`. This cache has
-  no expiry and can inform an automatic top-up. Without a usable cache the prompt reports
-  **unknown**, routing uses `low_compute`, and the loop does not trigger an inline top-up.
+- On a failed credit request, the loop can route on nonnegative finite credits cached
+  within five minutes. A fallback is labeled and never refreshes the cache. Missing,
+  future, expired or invalid readings mean **unknown** and `low_compute`, not death.
+  Cached credits and prior wallet amounts cannot trigger an inline top-up.
 - Startup and heartbeat use fresh readings, not the cache. An unknown heartbeat tick does
   not set `dead`, record a new distress signal, buy credits or replace the last credit gauge.
   It leaves an existing zero timestamp untouched; wall time still passes.

@@ -112,9 +112,9 @@ describe("financial balance in the system prompt status block", () => {
     }
   });
 
-  it("shows a cached balance like a live one", () => {
+  it("labels cached balances without changing the tier", () => {
     const block = statusBlock(known(5000, 10, "cached"));
-    expect(lineOf(block, "Credits:")).toBe("Credits: $50.00");
+    expect(lineOf(block, "Credits:")).toBe("Credits: $50.00 (cached)");
     expect(lineOf(block, "Survival tier:")).toBe("Survival tier: high");
   });
 });
@@ -134,6 +134,13 @@ describe("financial balance in the wake-up prompt", () => {
       db,
     });
   }
+
+  it("labels cached readings on first and later wakes, including an unavailable wallet", () => {
+    const financial = known(5000, 10, "cached");
+    expect(wakeup(financial)).toContain("Cached balances: $50.00 in compute credits and 10.0000 USDC");
+    db.insertTurn(makeTurn());
+    expect(wakeup({ ...financial, usdcSource: "unknown" })).toContain("Cached balances: $50.00 | USDC: unknown");
+  });
 
   it("first run: states the known balances", () => {
     expect(db.getTurnCount()).toBe(0);

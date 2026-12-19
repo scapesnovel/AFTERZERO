@@ -259,7 +259,7 @@ export interface HeartbeatPingPayload {
  * - "live":    read from the balance service just now.
  * - "cached":  the service could not be reached; these are the last amounts
  *              it returned.
- * - "unknown": the service could not be reached and nothing is cached. The
+ * - "unknown": the service failed and there is no usable cache. The
  *              amounts are 0 and carry no meaning.
  *
  * Never derive a tier from the amounts directly. Use resolveSurvivalTier()
@@ -269,6 +269,8 @@ export type BalanceSource = "live" | "cached" | "unknown";
 
 export interface FinancialState {
   creditsCents: number;
+  /** The signed loop tracks wallet provenance separately. Unknown means ignore the amount. */
+  usdcSource?: BalanceSource;
   usdcBalance: number;
   lastChecked: string;
   /** Missing means "live". */

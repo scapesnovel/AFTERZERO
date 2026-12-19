@@ -24,6 +24,7 @@ import {
 vi.mock("../conway/x402.js", async (original) => ({
   ...await original<typeof import("../conway/x402.js")>(),
   getUsdcBalance: async () => 0,
+  getUsdcBalanceDetailed: async () => ({ ok: true, balance: 0, network: "eip155:8453" }),
 }));
 
 let home: string;

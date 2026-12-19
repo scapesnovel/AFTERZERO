@@ -361,7 +361,7 @@ for each turn:
 - **Idle detection:** Ten consecutive turns with neither input nor a mutating tool force sleep. The cycle limit defaults to 25 turns; a text-only stop can sleep earlier.
 - **Loop detection:** Tracks tool call patterns. If the same sorted tool set appears 3 times consecutively, injects a system message telling the agent to do something different.
 - **Wake event draining:** On loop entry, consumes all stale wake events so they don't immediately re-wake the agent after its first sleep.
-- **Balance caching:** On a failed credit request, use a finite reading from `last_known_balance` if present; otherwise mark credit unknown. The cache has no expiry.
+- **Balance caching:** On a failed credit request, use the same five-minute `last_known_balance` reader as the planner. Otherwise mark credit unknown.
 
 ---
 
@@ -621,8 +621,9 @@ Only the signed path uses these tiers. Conway credit amounts are cents. Wallet U
 
 **Credit provenance.** [The resolver](src/survival/balance.ts) treats an unknown source or
 non-finite amount as `low_compute`, not `dead`. The prompt reports an unknown balance, not a
-numeric placeholder. A failed loop read can use a finite cached balance without a freshness
-limit. Startup and heartbeat do not use that cache. An unknown heartbeat tick leaves the
+numeric placeholder. A failed loop read can use recent nonnegative credit for routing only.
+Fallback never updates the timestamp. Wallet failures discard the old amount.
+Startup and heartbeat do not use that cache. An unknown heartbeat tick leaves the
 zero timer and balance gauge alone and does not trigger distress, a top-up or death. The
 `check_credits` task can set state to `dead` on a second zero reading at least an hour after
 the first, not at a guaranteed one-hour deadline. A positive reading clears the timer.
@@ -635,7 +636,7 @@ still starts the heartbeat grace period when `check_credits` runs.
 
 **Automatic spend.** With a known credit reading below 500 cents and at least 5 USDC,
 `src/survival/startup-topup.ts` can initiate a $5 EVM purchase via `bootstrapTopup`. The
-loop can also attempt a purchase at `low_compute` or `critical` (including cached readings);
+loop can also attempt a purchase at `low_compute` or `critical` with live credits and a live wallet reading;
 the heartbeat can do so at `critical` or `dead`. Sandbox retries and explicit tool requests
 are additional paths. [Payment conditions](DOCUMENTATION.md#auto-topup-behavior) include
 cooldowns. These x402 top-ups are not available for Solana identities.

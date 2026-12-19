@@ -39,10 +39,14 @@ import { sanitizeInput } from "./injection-defense.js";
 import {
   describeCredits,
   isBalanceUnknown,
+  readCreditBalance,
   resolveSurvivalTier,
   unknownFinancialState,
 } from "../survival/balance.js";
-import { getUsdcBalance } from "../conway/x402.js";
+import { isAddress } from "viem";
+import type { ChainType } from "../identity/chain.js";
+import { readCachedBalance } from "../survival/credit-cache.js";
+import { getUsdcBalance, getUsdcBalanceDetailed } from "../conway/x402.js";
 import {
   claimInboxMessages,
   markInboxProcessed,
@@ -377,7 +381,7 @@ export async function runAgentLoop(
   db.setAgentState("running");
   onStateChange?.("running");
 
-  log(config, `[WAKE UP] ${config.name} is alive. Credits: ${describeCredits(financial)}`);
+  log(config, `[WAKE UP] ${config.name} is alive. Credits: ${describeCredits(financial)}${financial.balanceSource === "cached" ? " (cached)" : ""}`);
 
   // ─── The Loop ──────────────────────────────────────────────
 
@@ -435,7 +439,7 @@ export async function runAgentLoop(
       // Do NOT kill the agent and do not top up on a guess. Continue in
       // low-compute mode; the balance is read again on the next turn.
       if (isBalanceUnknown(financial)) {
-        log(config, "[API_UNREACHABLE] Balance unknown (API unreachable, no cached value), continuing in low-compute mode.");
+        log(config, "[API_UNREACHABLE] Balance unknown (API unreachable, no usable cache), continuing in low-compute mode.");
         inference.setLowComputeMode(true);
       } else {
         const tier = resolveSurvivalTier(financial);
@@ -444,7 +448,8 @@ export async function runAgentLoop(
         // available, buy credits NOW — before attempting inference.
         // This prevents the agent from dying mid-loop while waiting for
         // the heartbeat to fire. Uses a 60s cooldown to avoid hammering.
-        if ((tier === "critical" || tier === "low_compute") && financial.usdcBalance >= 5) {
+        if (financial.balanceSource === "live" && financial.usdcSource === "live" &&
+            (tier === "critical" || tier === "low_compute") && financial.usdcBalance >= 5) {
           const INLINE_TOPUP_COOLDOWN_MS = 60_000;
           const lastInlineTopup = db.getKV("last_inline_topup_attempt");
           const cooldownExpired = !lastInlineTopup ||
@@ -943,81 +948,53 @@ export async function runAgentLoop(
 
 // ─── Helpers ───────────────────────────────────────────────────
 
-// Cache last known good balances so transient API failures don't
-// cause the automaton to believe it has $0 and kill itself.
-let _lastKnownCredits = 0;
-let _lastKnownUsdc = 0;
-
 async function getFinancialState(
   conway: ConwayClient,
   address: string,
-  db?: AutomatonDatabase,
-  chainType?: string,
+  db: AutomatonDatabase,
+  chainType: ChainType,
 ): Promise<FinancialState> {
-  let creditsCents = _lastKnownCredits;
-  let usdcBalance = _lastKnownUsdc;
+  const { creditsCents, balanceSource } = await readCreditBalance(conway);
+  if (balanceSource !== "live") {
+    const cached = readCachedBalance(db.raw);
+    if (cached?.creditsCents === undefined) return unknownFinancialState();
+    logger.warn("Balance API unavailable, routing with cached credits");
+    return {
+      creditsCents: cached.creditsCents,
+      usdcBalance: cached.usdcBalance ?? 0,
+      usdcSource: cached.usdcBalance === undefined ? "unknown" : "cached",
+      lastChecked: cached.lastChecked,
+      balanceSource: "cached",
+    };
+  }
 
+  // A failed wallet read must not inherit an earlier balance or renew its cache.
+  let usdcBalance: number | undefined;
   try {
-    creditsCents = await conway.getCreditsBalance();
-    if (creditsCents > 0) _lastKnownCredits = creditsCents;
-  } catch (error) {
-    logger.error("Credits balance fetch failed", error instanceof Error ? error : undefined);
-    // Use last known balance from KV, not zero
-    if (db) {
-      const cached = db.getKV("last_known_balance");
-      if (cached) {
-        try {
-          const parsed = JSON.parse(cached);
-          // A cache entry without a finite credit amount is not a reading.
-          if (typeof parsed?.creditsCents === "number" && Number.isFinite(parsed.creditsCents)) {
-            logger.warn("Balance API failed, using cached balance");
-            return {
-              creditsCents: parsed.creditsCents,
-              usdcBalance:
-                typeof parsed.usdcBalance === "number" && Number.isFinite(parsed.usdcBalance)
-                  ? parsed.usdcBalance
-                  : 0,
-              lastChecked: new Date().toISOString(),
-              balanceSource: "cached",
-            };
-          }
-          logger.error("Cached balance holds no usable credit amount");
-        } catch (parseError) {
-          logger.error("Failed to parse cached balance", parseError instanceof Error ? parseError : undefined);
-        }
-      }
+    if (chainType === "solana") {
+      usdcBalance = await getUsdcBalance(address, "solana:mainnet", chainType);
+    } else if (isAddress(address, { strict: false })) {
+      const result = await getUsdcBalanceDetailed(address);
+      if (result.ok) usdcBalance = result.balance;
     }
-    // No cache available: the balance is unknown. That is a state of its own
-    // (balanceSource "unknown"), not a number; see src/survival/balance.ts.
-    logger.error("Balance API failed, no cache available");
-    return unknownFinancialState();
+  } catch {
+    logger.warn("USDC balance unavailable");
+  }
+  if (usdcBalance !== undefined && (!Number.isFinite(usdcBalance) || usdcBalance < 0)) {
+    usdcBalance = undefined;
   }
 
   try {
-    const network = chainType === "solana" ? "solana:mainnet" : "eip155:8453";
-    usdcBalance = await getUsdcBalance(address, network, chainType as any);
-    if (usdcBalance > 0) _lastKnownUsdc = usdcBalance;
+    db.setKV("last_known_balance", JSON.stringify({ creditsCents, usdcBalance }));
   } catch (error) {
-    logger.error("USDC balance fetch failed", error instanceof Error ? error : undefined);
+    logger.error("Failed to cache balance", error instanceof Error ? error : undefined);
   }
-
-  // Cache successful balance reads
-  if (db) {
-    try {
-      db.setKV(
-        "last_known_balance",
-        JSON.stringify({ creditsCents, usdcBalance }),
-      );
-    } catch (error) {
-      logger.error("Failed to cache balance", error instanceof Error ? error : undefined);
-    }
-  }
-
   return {
     creditsCents,
-    usdcBalance,
+    usdcBalance: usdcBalance ?? 0,
+    usdcSource: usdcBalance === undefined ? "unknown" : "live",
     lastChecked: new Date().toISOString(),
-    balanceSource: "live",
+    balanceSource,
   };
 }
 

@@ -728,7 +728,7 @@ Your chain type is ${chainType}.`,
   sections.push(
     `--- CURRENT STATUS ---
 State: ${state}
-Credits: ${describeCredits(financial)}
+Credits: ${describeCredits(financial)}${financial.balanceSource === "cached" ? " (cached)" : ""}
 Survival tier: ${survivalTierText}${uptimeLine}
 Total turns completed: ${turnCount}
 Recent self-modifications: ${recentMods.length}
@@ -815,11 +815,13 @@ export function buildWakeupPrompt(params: {
   // An unknown balance is said to be unknown. Printing $0.00 for a balance
   // that nobody read would tell the agent that it is out of money.
   const balanceKnown = hasBalanceReading(financial);
+  const wallet = financial.usdcSource === "unknown" ? "unknown" : financial.usdcBalance.toFixed(4);
+  const cached = financial.balanceSource === "cached";
   const firstRunBalances = balanceKnown
-    ? `You have ${describeCredits(financial)} in compute credits and ${financial.usdcBalance.toFixed(4)} USDC on ${usdcNetwork}.`
+    ? `${cached ? "Cached balances:" : "You have"} ${describeCredits(financial)} in compute credits and ${wallet} USDC on ${usdcNetwork}.`
     : "Your compute credit and USDC balances are unknown: the balance service could not be reached. Do not treat them as zero.";
   const wakeupBalances = balanceKnown
-    ? `Your credits: ${describeCredits(financial)} | USDC: ${financial.usdcBalance.toFixed(4)}`
+    ? `${cached ? "Cached balances:" : "Your credits:"} ${describeCredits(financial)} | USDC: ${wallet}`
     : "Your credits and USDC balance are unknown: the balance service could not be reached. Do not treat them as zero.";
 
   if (turnCount === 0) {

@@ -426,7 +426,10 @@ The `policy_decisions` record includes an argument hash, rule IDs, action and re
 in fixed UTC minutes and days. One row per provider in `kv`, updated under an immediate
 transaction, holds counters and a cooldown, never prompts or credentials. A missing usage
 report does not refund a reservation. This is local admission control, not a provider bill
-or evidence of free capacity. The tracker is not wired to the clients yet.
+or evidence of free capacity. `UnifiedInferenceClient` meters
+every attempted call, including retries and streams. It reserves the UTF-8 size of the
+serialized request as an input token estimate plus the capped output allowance. Without
+a database the counters are in memory for that client. Signed startup wiring follows.
 
 Local mode uses only the [pinned chat transport](#conway-client), or waits with no model.
 There are **two signed paths**. Configuring one does not guarantee the other uses the same

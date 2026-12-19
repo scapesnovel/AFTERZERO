@@ -323,6 +323,67 @@ describe("integration/inference-failover", () => {
   // 3. Circuit breaker ↔ registry coordination
   // -------------------------------------------------------------------------
 
+  describe("provider quota shared by all models and call styles", () => {
+    it("skips a full provider across tiers but cannot switch a pinned request", async () => {
+      const client = makeClient(makeRegistry([
+        makeProvider("alpha", 1, { maxRequestsPerDay: 1 }), makeProvider("beta", 2),
+      ]));
+      queueCompletion(); queueCompletion();
+      await client.chatDirect({ providerId: "alpha", modelId: "alpha-fast", messages: BASE_MESSAGES });
+      const result = await client.chat({ tier: "reasoning", messages: BASE_MESSAGES });
+      expect(result.metadata).toMatchObject({ providerId: "beta", failedProviders: ["alpha"] });
+      await expect(client.chatDirect({ providerId: "alpha", modelId: "alpha-cheap", messages: BASE_MESSAGES }))
+        .rejects.toThrow(/capacity/);
+      expect(mockState.calls).toHaveLength(2);
+    });
+
+    it("admits only one caller before either transport resolves", async () => {
+      const client = makeClient(makeRegistry([makeProvider("alpha", 1, { maxRequestsPerMinute: 1 })]));
+      queueCompletion();
+      const results = await Promise.allSettled([1, 2].map(() => client.chat({ tier: "fast", messages: BASE_MESSAGES })));
+      expect(results.map(r => r.status)).toEqual(["fulfilled", "rejected"]);
+      expect(mockState.calls).toHaveLength(1);
+    });
+
+    it("counts failures and checks quota before a retry", async () => {
+      const client = makeClient(makeRegistry([
+        makeProvider("alpha", 1, { maxRequestsPerDay: 1 }), makeProvider("beta", 2),
+      ]));
+      vi.useFakeTimers();
+      try {
+        queueError(503); queueCompletion();
+        const pending = client.chat({ tier: "fast", messages: BASE_MESSAGES });
+        await vi.runAllTimersAsync();
+        expect((await pending).metadata).toMatchObject({ providerId: "beta", retries: 0 });
+        expect(mockState.calls).toHaveLength(2);
+      } finally { vi.useRealTimers(); }
+    });
+
+    it("settles reported usage, reserves tools and enforces the output ceiling", async () => {
+      const client = makeClient(makeRegistry([makeProvider("alpha", 1, { maxTokensPerDay: 500 })]));
+      const request = { tier: "fast" as const, messages: BASE_MESSAGES, maxTokens: 200 };
+      queueCompletion("ok", 1, 1); queueCompletion("ok", 200, 100);
+      await client.chat(request);
+      await client.chat(request);
+      await expect(client.chat(request)).rejects.toThrow(/All providers failed/);
+      expect(mockState.calls).toHaveLength(2);
+      const capped = makeClient(makeRegistry([makeProvider("alpha", 1)]));
+      queueCompletion();
+      await capped.chat({ ...request, maxTokens: 9999 });
+      expect(mockState.calls.at(-1)).toMatchObject({ max_tokens: 4096 });
+      await expect(client.chat({ ...request, maxTokens: 1, tools: ["x".repeat(600)] })).rejects.toThrow();
+    });
+
+    it("charges a streamed attempt with no usage report and never sends an over-cap call", async () => {
+      const client = makeClient(makeRegistry([makeProvider("alpha", 1, { maxTokensPerDay: 500 })]));
+      const request = { tier: "fast" as const, messages: BASE_MESSAGES, stream: true, maxTokens: 250 };
+      mockState.queue.push(async function* () { yield { choices: [{ delta: { content: "ok" } }] }; });
+      expect((await client.chat(request)).content).toBe("ok");
+      await expect(client.chat(request)).rejects.toThrow(/All providers failed/);
+      expect(mockState.calls).toHaveLength(1);
+    });
+  });
+
   describe("circuit breaker and registry coordination", () => {
     it("circuit breaker opens after 5 non-retryable failures and skips provider in chat()", async () => {
       const alpha = makeProvider("alpha", 1);

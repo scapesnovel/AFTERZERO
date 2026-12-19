@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { ProviderQuota } from "./quota.js";
 import { runtimeEnv } from "../runtime-env.js";
 import type { ChatMessage } from "../types.js";
 import {
@@ -65,6 +66,10 @@ interface AttemptResult {
   retries: number;
 }
 
+class Unavailable extends Error {
+  constructor(readonly retries: number) { super("Provider capacity unavailable"); }
+}
+
 class ProviderAttemptError extends Error {
   readonly providerId: string;
   readonly retries: number;
@@ -94,7 +99,7 @@ export class UnifiedInferenceClient {
   private readonly registry: ProviderRegistry;
   private readonly circuitBreaker = new Map<string, CircuitBreakerState>();
 
-  constructor(registry: ProviderRegistry) {
+  constructor(registry: ProviderRegistry, private readonly quota = new ProviderQuota()) {
     this.registry = registry;
   }
 
@@ -127,6 +132,11 @@ export class UnifiedInferenceClient {
           },
         };
       } catch (error) {
+        if (error instanceof Unavailable) {
+          totalRetries += error.retries;
+          failedProviders.push(resolved.provider.id);
+          continue;
+        }
         if (!(error instanceof ProviderAttemptError)) {
           throw error;
         }
@@ -182,18 +192,30 @@ export class UnifiedInferenceClient {
     params: SharedChatParams,
     requestedTier: ModelTier,
   ): Promise<AttemptResult> {
+    const { provider, model } = resolved;
+    const requested = params.maxTokens ?? model.maxOutputTokens;
+    if (!Number.isSafeInteger(requested) || requested <= 0) throw new Error("Invalid output token limit");
+    const maxTokens = Math.min(requested, model.maxOutputTokens);
+    if ((params.tools?.length && !model.supportsTools) || (params.stream && !model.supportsStreaming)) {
+      throw new Unavailable(0);
+    }
+    const bounded = { ...params, maxTokens };
+    // Estimate from the serialized request (including tools), not just message text.
+    // This is a local guardrail; providers may tokenize and charge differently.
+    const estimate = maxTokens + Buffer.byteLength(JSON.stringify(this.buildChatCompletionRequest(model.id, bounded)));
     let retries = 0;
-
     while (true) {
+      const settle = this.quota.reserve(provider.id, provider, estimate);
+      if (!settle) throw new Unavailable(Math.max(0, retries - 1));
+      let result: UnifiedInferenceResult;
       try {
-        const result = await this.executeSingleRequest(
+        result = await this.executeSingleRequest(
           resolved.client,
           resolved.provider.id,
           resolved.model,
           requestedTier,
-          params,
+          bounded,
         );
-        return { result, retries };
       } catch (error) {
         const retryable = this.isRetryableError(error);
         if (!retryable) {
@@ -217,7 +239,14 @@ export class UnifiedInferenceClient {
         const delayMs = RETRY_BACKOFF_MS[retries];
         retries += 1;
         await sleep(delayMs);
+        continue;
       }
+      // Settlement is outside the retry block: a storage error cannot replay a completion.
+      const { inputTokens, outputTokens, totalTokens } = result.usage;
+      if ([inputTokens, outputTokens, totalTokens].every(n => Number.isSafeInteger(n) && n >= 0)) {
+        settle(Math.max(totalTokens, inputTokens + outputTokens));
+      }
+      return { result, retries };
     }
   }
 

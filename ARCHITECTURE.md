@@ -763,10 +763,12 @@ Step-by-step instructions for the agent...
 
 **Engine:** SQLite via `better-sqlite3` (synchronous, WAL mode, journal_mode=WAL).
 
-**Schema version:** 11. Opening the database enables foreign keys, checks integrity, initializes
+**Schema version:** 12. Opening the database enables foreign keys, checks integrity, initializes
 base tables and applies missing numbered migrations in transactions. v9 adds orchestration
 and `children.role`; v10 adds `knowledge_store`; v11 adds `children.chain_type` (default
-`evm`), not a new table. Add a new numbered migration rather than editing a shipped one.
+`evm`). v12 adds separate USD books. It seeds a parent chart, never imports credit balances,
+spend estimates or transactions, and does not enable payments. Add a new numbered migration
+rather than editing a shipped one.
 
 **Tables on a fresh database** (excluding SQLite internals):
 
@@ -809,6 +811,10 @@ and `children.role`; v10 adds `knowledge_store`; v11 adds `children.chain_type` 
 | `task_graph` | v9 | Tasks and dependencies |
 | `event_stream` | v9 | Per-agent and goal events |
 | `knowledge_store` | v10 | Shared facts, verification and expiry |
+| `ledger_entities` | v12 | One parent and its direct businesses |
+| `ledger_accounts` | v12 | Per-entity chart: cash, capital, income and expense categories |
+| `ledger_entries` | v12 | Append-only equal debit and credit pairs in cents, projected by `ledger_postings` |
+| `ledger_holds` | v12 | Commitments and reserves. `ledger_open_holds` excludes releases and settled commitments |
 
 `AutomatonDatabase` wraps the connection. Other helpers accept the raw `better-sqlite3`
 handle. The SQLite file is only one component of the installation. The backup script needs

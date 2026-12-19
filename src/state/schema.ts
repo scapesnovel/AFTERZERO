@@ -5,7 +5,7 @@
  * The database IS the automaton's memory.
  */
 
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 export const CREATE_TABLES = `
   -- Schema version tracking
@@ -678,4 +678,108 @@ export const MIGRATION_V10 = `
 
   CREATE INDEX idx_knowledge_category ON knowledge_store(category);
   CREATE INDEX idx_knowledge_key ON knowledge_store(key);
+`;
+
+// Ledger v1: an entry is one atomic, equal-amount pair of postings. No legacy imports.
+export const MIGRATION_V12 = `
+  CREATE TABLE ledger_entities (
+    id TEXT PRIMARY KEY CHECK (
+      length(id) BETWEEN 1 AND 40 AND length(CAST(id AS BLOB)) = length(id)
+      AND id GLOB '[a-z]*' AND id NOT GLOB '*[^a-z0-9_-]*'
+    ),
+    parent_id TEXT REFERENCES ledger_entities(id),
+    CHECK ((id = 'parent' AND parent_id IS NULL) OR (id != 'parent' AND parent_id IS 'parent'))
+  ) STRICT;
+
+  CREATE TABLE ledger_accounts (
+    entity_id TEXT NOT NULL REFERENCES ledger_entities(id),
+    code TEXT NOT NULL CHECK (code IN (
+      'cash', 'capital', 'income:sales', 'income:services', 'income:other',
+      'expense:operations', 'expense:infrastructure', 'expense:inference', 'expense:other'
+    )),
+    PRIMARY KEY (entity_id, code)
+  ) STRICT;
+
+  CREATE TRIGGER ledger_chart AFTER INSERT ON ledger_entities BEGIN
+    INSERT INTO ledger_accounts (entity_id, code) VALUES
+      (NEW.id, 'cash'), (NEW.id, 'capital'), (NEW.id, 'income:sales'),
+      (NEW.id, 'income:services'), (NEW.id, 'income:other'), (NEW.id, 'expense:operations'),
+      (NEW.id, 'expense:infrastructure'), (NEW.id, 'expense:inference'), (NEW.id, 'expense:other');
+  END;
+  INSERT INTO ledger_entities (id, parent_id) VALUES ('parent', NULL);
+
+  CREATE TABLE ledger_holds (
+    entity_id TEXT NOT NULL REFERENCES ledger_entities(id),
+    reference TEXT NOT NULL CHECK (
+      length(reference) BETWEEN 1 AND 64 AND length(CAST(reference AS BLOB)) = length(reference)
+      AND reference GLOB '[A-Za-z0-9]*' AND reference NOT GLOB '*[^A-Za-z0-9._:-]*'
+    ),
+    kind TEXT NOT NULL CHECK (kind IN ('commitment', 'reserve')),
+    amount_cents INTEGER NOT NULL CHECK (amount_cents BETWEEN 1 AND 9007199254740991),
+    recorded_at_ms INTEGER NOT NULL CHECK (recorded_at_ms BETWEEN 0 AND 8640000000000000),
+    released_at_ms INTEGER CHECK (released_at_ms BETWEEN recorded_at_ms AND 8640000000000000),
+    PRIMARY KEY (entity_id, reference)
+  ) STRICT;
+
+  CREATE TABLE ledger_entries (
+    entity_id TEXT NOT NULL,
+    reference TEXT NOT NULL CHECK (
+      length(reference) BETWEEN 1 AND 64 AND length(CAST(reference AS BLOB)) = length(reference)
+      AND reference GLOB '[A-Za-z0-9]*' AND reference NOT GLOB '*[^A-Za-z0-9._:-]*'
+    ),
+    debit TEXT NOT NULL,
+    credit TEXT NOT NULL,
+    amount_cents INTEGER NOT NULL CHECK (amount_cents BETWEEN 1 AND 9007199254740991),
+    recorded_at_ms INTEGER NOT NULL CHECK (recorded_at_ms BETWEEN 0 AND 8640000000000000),
+    commitment_ref TEXT,
+    PRIMARY KEY (entity_id, reference),
+    UNIQUE (entity_id, commitment_ref),
+    FOREIGN KEY (entity_id, debit) REFERENCES ledger_accounts(entity_id, code),
+    FOREIGN KEY (entity_id, credit) REFERENCES ledger_accounts(entity_id, code),
+    FOREIGN KEY (entity_id, commitment_ref) REFERENCES ledger_holds(entity_id, reference),
+    CHECK (
+      (debit = 'cash' AND (credit = 'capital' OR credit GLOB 'income:*') AND commitment_ref IS NULL)
+      OR (debit GLOB 'expense:*' AND credit = 'cash')
+    )
+  ) STRICT;
+  CREATE INDEX idx_ledger_entries_time ON ledger_entries(entity_id, recorded_at_ms);
+
+  CREATE VIEW ledger_postings AS
+    SELECT entity_id, reference, debit AS account, 'debit' AS side, amount_cents FROM ledger_entries
+    UNION ALL
+    SELECT entity_id, reference, credit, 'credit', amount_cents FROM ledger_entries;
+
+  -- Settlement is the expense itself, not a second mutable paid flag.
+  CREATE VIEW ledger_open_holds AS
+    SELECT h.* FROM ledger_holds h WHERE h.released_at_ms IS NULL AND NOT EXISTS (
+      SELECT 1 FROM ledger_entries e WHERE e.entity_id = h.entity_id AND e.commitment_ref = h.reference
+    );
+
+  CREATE TRIGGER ledger_settle BEFORE INSERT ON ledger_entries
+  WHEN NEW.commitment_ref IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM ledger_open_holds WHERE entity_id = NEW.entity_id AND reference = NEW.commitment_ref
+      AND kind = 'commitment' AND amount_cents = NEW.amount_cents AND recorded_at_ms <= NEW.recorded_at_ms
+  ) BEGIN SELECT RAISE(ABORT, 'Expected an open commitment for the exact expense'); END;
+
+  CREATE TRIGGER ledger_release BEFORE UPDATE ON ledger_holds WHEN
+    NEW.entity_id != OLD.entity_id OR NEW.reference != OLD.reference OR NEW.kind != OLD.kind
+    OR NEW.amount_cents != OLD.amount_cents OR NEW.recorded_at_ms != OLD.recorded_at_ms
+    OR NEW.released_at_ms IS NULL OR NOT EXISTS (
+      SELECT 1 FROM ledger_open_holds WHERE entity_id = OLD.entity_id AND reference = OLD.reference
+    )
+  BEGIN SELECT RAISE(ABORT, 'Only an open hold can be released'); END;
+
+  -- SQLite REPLACE need not fire DELETE triggers. Reject replacement on the way in.
+  CREATE TRIGGER ledger_no_replace_hold BEFORE INSERT ON ledger_holds WHEN EXISTS (
+    SELECT 1 FROM ledger_holds WHERE entity_id = NEW.entity_id AND reference = NEW.reference
+  ) BEGIN SELECT RAISE(ABORT, 'Hold already recorded'); END;
+  CREATE TRIGGER ledger_no_delete_hold BEFORE DELETE ON ledger_holds
+  BEGIN SELECT RAISE(ABORT, 'Hold history is permanent'); END;
+  CREATE TRIGGER ledger_no_replace_entry BEFORE INSERT ON ledger_entries WHEN EXISTS (
+    SELECT 1 FROM ledger_entries WHERE entity_id = NEW.entity_id AND reference = NEW.reference
+  ) BEGIN SELECT RAISE(ABORT, 'Entry already recorded'); END;
+  CREATE TRIGGER ledger_no_update_entry BEFORE UPDATE ON ledger_entries
+  BEGIN SELECT RAISE(ABORT, 'Journal is append-only'); END;
+  CREATE TRIGGER ledger_no_delete_entry BEFORE DELETE ON ledger_entries
+  BEGIN SELECT RAISE(ABORT, 'Journal is append-only'); END;
 `;

@@ -1523,3 +1523,10 @@ selection redirects every tool to another network.
 ### Approval storage (schema 13)
 
 SQLite retains decision and consumption times, tool name and an exact request fingerprint, not raw arguments. Requests expire after 15 minutes, including approved but unused grants. Treat the database as private: fingerprints are not encryption. A grant is spent before dispatch, even if the action later fails.
+
+Use the runtime CLI offline: `afterzero pending /absolute/path/to/state.db`, then
+`afterzero approve /absolute/path/to/state.db ID` or `afterzero deny /absolute/path/to/state.db ID`.
+Only use a trusted existing database. Pending lists IDs, tool names, fingerprints and expiry
+(Unix ms). Independently verify the exact action before approving; if unsure, deny.
+Only the trusted operator should have shell and DB access. The CLI records a decision,
+never starts the runtime or executes the request.

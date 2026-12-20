@@ -39,6 +39,11 @@ import { keccak256, toHex } from "viem";
 const logger = createLogger("main");
 
 async function main(): Promise<void> {
+  if (["approve", "deny", "pending"].includes(process.argv[2])) {
+    const { approvalCommand } = await import("./approvals/command.js");
+    console.log(approvalCommand(process.argv.slice(2)));
+    return;
+  }
   const command = parseRuntimeCommand(process.argv.slice(2));
   if (command.action === "--run") StructuredLogger.setSink(prettySink);
   await runCommand(command, runSigned);

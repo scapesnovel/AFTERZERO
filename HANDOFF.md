@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 20.12.2026 20:31 UTC, session 16 |
+| Last updated | 20.12.2026 20:32 UTC, session 16 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1: Steps 0 through 6 closed. Step 7 in progress. |
-| Where to continue | Plan recorded. Next S7b queue and migration. See §9. P2, P4, P5 and D8 remain open. |
+| Where to continue | Queue tested. Next S7c creator commands. See §9. P2, P4, P5 and D8 remain open. |
 
 ---
 
@@ -1736,6 +1736,10 @@ User approved Step 7 development only. Plan before code:
 
 Pinned GitHub archive at adec961, last 20 subjects matched §10. No git binary. Node 22.16.0, pnpm 10.28.1: setup.sh frozen install hit spawn EPERM during lifecycle scripts. Frozen install with scripts disabled and matching official better-sqlite3 v11.10.0 ABI 127 prebuild worked, policy baseline 26/26. No dependency changes.
 
+### S7b (20.12.2026)
+
+Migration 13 and queue only, not enforcing yet. Strict typecheck clean, 33/33 queue, database and ledger migration tests including restart and separate connections.
+
 ## 6. Decisions
 
 ### Made
@@ -2432,6 +2436,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 19.12.2026 | S6f.3 | `refactor(inference): share one signed client and SQLite quota across wakes` | Create signed inference once before registration. Reuse it for turns, summaries, planning and workers without exporting keys. Strict checks, both builds and 1080/1080. |
 | 19.12.2026 | S6g | `docs(inference): document simulated failover and close Step 6 [skip ci]` | Closed Step 6 with 2411/2411, hosted logs, compiled restart and provider-list simulation. Step 7 not started. |
 | 20.12.2026 | S7a | `docs(approvals): plan human approval gates [skip ci]` | Plan recorded. Next S7b queue and migration. |
+| 20.12.2026 | S7b | `feat(approvals): persist expiring single-use grants` | Queue tested. Next S7c creator commands. |
 
 ### Session 1 delta log (historical)
 
@@ -2467,4 +2472,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 13 | 19.12.2026 | Refreshed `main` at `34e3524`, read the handoff and checked §10. S4a: recorded the Ledger v1 contract, operator boundary and checks before implementation. S4b: added v12 and checked fresh/upgrade/reopen, rollback and SQL constraints (272/272 focused). Verified S4b CI. S4c.1: added business books and checked cash journal postings and retries (196/196 focused). Verified S4c.1 CI. S4c.2: added release and full commitment settlement (93/93 focused). Verified S4c.2 CI. S4d: added per-entity P&L, cash reconciliation and runway (165/165 focused). Verified S4d CI. S4e: implemented the creator tools and checked policy logging and catalog isolation (299/299 focused). Verified S4e CI. S4f: connected the operator-only command, help and documentation (576/576 focused). S4g: verified S4f CI, clean checkout and 21 compiled commands. Ledger v1 closed; Step 5 not started. |
 | 14 | 19.12.2026 | Refreshed `main` at `4a708ea`, reviewed the handoff and §10, verified the frozen baseline and planned Step 5 before code. S5b: added the operating decision and its 15 tests; 107/107 focused. Verified S5b CI. S5c: added the parent adapter and scoped status storage (237/237 focused). S5d.1: added typed rate limits and checked 178/178 tests. Verified S5c and S5d.1 hosted summaries. S5d.2: activated local heartbeat and capacity checks with ledger-based pacing (416/416). Verified S5d.2 CI. S5e: shared historical tier in both commands (413/413). S5f.1: bounded planner cache, 381/381 focused. Verified S5e CI. Verified S5f.1 CI. S5f.2: live-only inline top-up, 349/349 focused. S5g: verified S5f.2 CI, 2345/2345 locally, seven compiled runs, both status commands, tree and history. Step 5 closed; D5 pending. |
 | 15 | 19.12.2026 | Refreshed main and compared all files and §10. D5 answered: simulations only. S6a: audited routing and pushed the plan before code (264/264 baseline). S6b: Added atomic per-provider counters and cooldowns. 201/201 focused. S6c.1: Validated provider files and preserved empty lists. 206/206 focused. S6c.2: Removed placeholder credentials and nested retries. 242/242 focused. S6d.1: Applied provider limits across models, retries and streams. 557/557 focused. S6d.2: Handled 429 and structured quota failures without echoing bodies. 611/611 focused. S6e.1: Extracted native protocol conversion. 307/307 focused. S6e.2a: Share the retry loop across named and tier calls. Preserve finish metadata and pass cancellation through. 572/572 focused. S6e.2b: Add a fixed native Messages adapter for explicit selection. Meter its wire payload and propagate aborts. 576/576 focused. S6e.2c: Separate endpoint and live model lookup from private credential selection. 203/203 focused. S6e.2d: Load signed defaults or a closed list, pin headers and honor model token parameters. 587/587 focused. S6f.1: Remove the independent signed transport. Keep low-compute selection, tool IDs and usage through a small adapter. 1070/1070 focused. S6f.2a: Check the bounded output budget, keep native result IDs intact and attribute routed cost to the serving provider. 341/341 focused. S6f.2b: Select eligible custom model IDs without persisting them. Check replica rates before dispatch and record only the serving rate. 345/345 focused. S6f.3: Create signed inference once before registration. Reuse it for turns, summaries, planning and workers without exporting keys. 1080/1080 focused. S6g closed Step 6: 2411/2411 unfiltered, compiled restart and local isolation verified. No live providers. Step 7 untouched. |
-| 16 | 20.12.2026 S7a: Plan recorded. Next S7b queue and migration. |
+| 16 | 20.12.2026 | S7a: Plan recorded. Next S7b queue and migration. S7b: Queue tested. Next S7c creator commands. |

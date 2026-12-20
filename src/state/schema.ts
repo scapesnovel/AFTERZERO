@@ -5,7 +5,7 @@
  * The database IS the automaton's memory.
  */
 
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 
 export const CREATE_TABLES = `
   -- Schema version tracking
@@ -782,4 +782,20 @@ export const MIGRATION_V12 = `
   BEGIN SELECT RAISE(ABORT, 'Journal is append-only'); END;
   CREATE TRIGGER ledger_no_delete_entry BEFORE DELETE ON ledger_entries
   BEGIN SELECT RAISE(ABORT, 'Journal is append-only'); END;
+`;
+
+export const MIGRATION_V13 = `
+  CREATE TABLE approvals (
+    id TEXT PRIMARY KEY NOT NULL,
+    tool TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    created INTEGER NOT NULL,
+    expires INTEGER NOT NULL CHECK (expires > created),
+    decision TEXT CHECK (decision IN ('approve', 'deny')),
+    decided INTEGER,
+    consumed INTEGER,
+    CHECK ((decision IS NULL) = (decided IS NULL)),
+    CHECK (consumed IS NULL OR decision IS 'approve')
+  );
+  CREATE INDEX approvals_lookup ON approvals(fingerprint, expires) WHERE consumed IS NULL;
 `;

@@ -1519,3 +1519,7 @@ The `update_genesis_prompt` tool requires a justification. The saved prompt belo
 Signed setup supports EVM (Base for USDC) and Solana. Support is not identical: x402 payments,
 ERC-8004 registration and the creator CLI's signing path expect EVM. Do not assume a chain
 selection redirects every tool to another network.
+
+### Approval storage (schema 13)
+
+SQLite retains decision and consumption times, tool name and an exact request fingerprint, not raw arguments. Requests expire after 15 minutes, including approved but unused grants. Treat the database as private: fingerprints are not encryption. A grant is spent before dispatch, even if the action later fails.

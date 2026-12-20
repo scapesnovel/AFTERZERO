@@ -1,3 +1,4 @@
+import { decide, pending } from "../../approvals/queue.js";
 import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -56,6 +57,7 @@ describe("agent/GeneralHarness", () => {
       wisdom: { conventions: [], successes: [], failures: [], gotchas: [] },
       abortSignal: new AbortController().signal,
       goalId: "goal-1",
+      policyEngine: new PolicyEngine(appDb.raw, []),
       toolCatalog,
       toolContext: {
         identity,
@@ -154,7 +156,12 @@ describe("agent/GeneralHarness", () => {
     const aliasTool = harness.getToolDefs().find((tool) => tool.name === "web_fetch");
     const directTool = harness.getToolDefs().find((tool) => tool.name === "x402_fetch");
 
-    const aliasResult = await aliasTool!.execute({ url: "https://example.com" });
+    const request = { url: "https://example.com" };
+    expect(await aliasTool!.execute(request)).toContain("requires_approval");
+    decide(appDb.raw, pending(appDb.raw)[0].id, "approve");
+    const aliasResult = await aliasTool!.execute(request);
+    expect(await directTool!.execute(request)).toContain("requires_approval");
+    decide(appDb.raw, pending(appDb.raw)[0].id, "approve");
     const directResult = await directTool!.execute({ url: "https://example.com" });
 
     for (const output of [aliasResult, directResult]) {
@@ -241,8 +248,8 @@ describe("agent/GeneralHarness", () => {
     const second = await transferTool!.execute(args);
     const third = await transferTool!.execute(args);
 
-    expect(first).not.toContain("Policy denied");
-    expect(second).not.toContain("Policy denied");
+    expect(first).toContain("requires_approval: pending");
+    expect(second).toBe(first);
     expect(third).toContain("Policy denied");
     expect(third).toContain("TURN_TRANSFER_LIMIT");
 

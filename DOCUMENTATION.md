@@ -1530,3 +1530,10 @@ Only use a trusted existing database. Pending lists IDs, tool names, fingerprint
 (Unix ms). Independently verify the exact action before approving; if unsure, deny.
 Only the trusted operator should have shell and DB access. The CLI records a decision,
 never starts the runtime or executes the request.
+
+Agent tool dispatch requires approval after normal policy checks by default, including new tools,
+account access, payments, legal and regulated actions, hiring, credential and personal-data
+access, security changes and general shell/file operations. Exact retry only. Sleep, local
+low-compute mode, model listing, the separate offline ledger and bounded local notes are not
+external authorizations. Direct worker actions except internal planning/status and task completion require task-bound grants;
+wrapped tools use central dispatch. This is not OS isolation or a gate on background services.

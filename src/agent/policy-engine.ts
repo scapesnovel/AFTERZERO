@@ -5,6 +5,7 @@
  * Every executeTool() call passes through this engine before execution.
  */
 
+import { authorize, requiresApproval } from "../approvals/policy-rule.js";
 import { createHash } from "crypto";
 import { ulid } from "ulid";
 import type Database from "better-sqlite3";
@@ -21,6 +22,10 @@ import { insertPolicyDecision } from "../state/database.js";
 import type { PolicyDecisionRow } from "../state/database.js";
 
 export class PolicyEngine {
+  // Mandatory final rule, even when no optional policy rules are installed.
+  static authorize = authorize;
+  static requiresApproval = requiresApproval;
+
   private db: Database.Database;
   private rules: PolicyRule[];
 

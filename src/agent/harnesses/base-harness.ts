@@ -1,3 +1,4 @@
+import { authorize } from "../../approvals/policy-rule.js";
 import { createLogger } from "../../observability/logger.js";
 import type { ChatMessage, InferenceToolCall } from "../../types.js";
 import type { TaskNode, TaskResult } from "../../orchestration/task-graph.js";
@@ -177,7 +178,19 @@ export abstract class BaseHarness implements AgentHarness {
               const args = typeof toolCall.function.arguments === "string"
                 ? JSON.parse(toolCall.function.arguments)
                 : toolCall.function.arguments;
-              output = await tool.execute(args as Record<string, unknown>);
+              // Planning only creates local task records; actual actions remain gated.
+              const internalPlan = this.id === "orchestrator" &&
+                ["delegate_task", "check_task_status", "refresh_plan"].includes(tool.name);
+              if (tool.usesPolicyDispatch || tool.name === "task_done" || internalPlan) {
+                output = await tool.execute(args as Record<string, unknown>);
+              } else {
+                const grant = authorize(this.context.db, tool.name, [
+                  "worker", this.id, this.task.id, this.context.identity.address,
+                  this.context.inputSource, this.context.workspaceRoot, this.context.allowedEditRoot,
+                ], args);
+                if (!grant.args) throw new Error(grant.error);
+                output = await tool.execute(grant.args);
+              }
               if (output.length > MAX_TOOL_OUTPUT_LENGTH) {
                 output = output.slice(0, MAX_TOOL_OUTPUT_LENGTH) +
                   `\n[TRUNCATED: ${output.length - MAX_TOOL_OUTPUT_LENGTH} chars omitted]`;

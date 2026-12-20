@@ -1,3 +1,8 @@
+import { PolicyEngine } from "../agent/policy-engine.js";
+import { createDefaultRules } from "../agent/policy-rules/index.js";
+import { SpendTracker } from "../agent/spend-tracker.js";
+import { createBuiltinTools, executeTool } from "../agent/tools.js";
+import { decide, pending } from "../approvals/queue.js";
 /**
  * Agent Loop Tests
  *
@@ -54,7 +59,16 @@ describe("Agent Loop", () => {
 
     const turns: AgentTurn[] = [];
 
+    const policyEngine = new PolicyEngine(db.raw, createDefaultRules());
+    const spendTracker = new SpendTracker(db.raw);
+    const request = await executeTool("exec", { command: "echo hello" },
+      createBuiltinTools(identity.sandboxId), { db, identity, config, inference, conway },
+      policyEngine, { inputSource: "wakeup", sessionSpend: spendTracker, turnToolCallCount: 0 });
+    expect(request.error).toContain("requires_approval: pending");
+    expect(conway.execCalls).toHaveLength(0);
+    decide(db.raw, pending(db.raw)[0].id, "approve");
     await runAgentLoop({
+      policyEngine, spendTracker,
       identity,
       config,
       db,
@@ -88,6 +102,8 @@ describe("Agent Loop", () => {
     const turns: AgentTurn[] = [];
 
     await runAgentLoop({
+      policyEngine: new PolicyEngine(db.raw, createDefaultRules()),
+      spendTracker: new SpendTracker(db.raw),
       identity,
       config,
       db,
@@ -96,13 +112,14 @@ describe("Agent Loop", () => {
       onTurnComplete: (turn) => turns.push(turn),
     });
 
-    // The tool result should contain a blocked message, not an error
+    // Existing policy must deny before a request can be queued.
     const execTurn = turns.find((t) =>
       t.toolCalls.some((tc) => tc.name === "exec"),
     );
     expect(execTurn).toBeDefined();
     const execCall = execTurn!.toolCalls.find((tc) => tc.name === "exec");
-    expect(execCall!.result).toContain("Blocked");
+    expect(execCall!.error).toContain("FORBIDDEN_COMMAND");
+    expect(pending(db.raw)).toEqual([]);
 
     // conway.exec should NOT have been called
     expect(conway.execCalls.length).toBe(0);

@@ -28,6 +28,8 @@ export interface AgentHarness {
 }
 
 export interface HarnessTool {
+  /** Delegates to the central policy dispatch, not a direct handler. */
+  usesPolicyDispatch?: true;
   name: string;
   description: string;
   parameters: Record<string, unknown>;

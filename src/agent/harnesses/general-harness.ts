@@ -293,6 +293,7 @@ When calling task_done, provide:
 
   private createWrappedTool(tool: AutomatonTool, toolCatalog: AutomatonTool[]): HarnessTool {
     return {
+      usesPolicyDispatch: true,
       name: tool.name,
       description: tool.description,
       parameters: tool.parameters,
@@ -308,6 +309,7 @@ When calling task_done, provide:
           this.context.toolContext,
           this.context.policyEngine,
           {
+            workerTask: this.task.id,
             inputSource: this.context.inputSource,
             turnToolCallCount: this.transferToolCallCount,
             sessionSpend: this.context.spendTracker ?? NOOP_SPEND_TRACKER,
@@ -341,6 +343,7 @@ When calling task_done, provide:
         }
 
         return [{
+          usesPolicyDispatch: true,
           name: alias,
           description: `${targetTool.description} (SPEC alias for ${targetName})`,
           parameters: targetTool.parameters,
@@ -356,6 +359,7 @@ When calling task_done, provide:
               this.context.toolContext,
               this.context.policyEngine,
               {
+                workerTask: this.task.id,
                 inputSource: this.context.inputSource,
                 turnToolCallCount: this.transferToolCallCount,
                 sessionSpend: this.context.spendTracker ?? NOOP_SPEND_TRACKER,

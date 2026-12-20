@@ -20,7 +20,7 @@ import type {
   InputSource,
   SpendTrackerInterface,
 } from "../types.js";
-import type { PolicyEngine } from "./policy-engine.js";
+import { PolicyEngine } from "./policy-engine.js";
 import { sanitizeToolResult, sanitizeInput } from "./injection-defense.js";
 import { createLogger } from "../observability/logger.js";
 
@@ -3221,6 +3221,9 @@ Model: ${ctx.inference.getDefaultModel()}
  * Load installed tools from the database and return as AutomatonTool[].
  * Installed tools are dynamically added from the installed_tools table.
  */
+// Bind an installed action to its current configuration without exposing it.
+const installedScope = new WeakMap<object, unknown>();
+
 export function loadInstalledTools(db: {
   getInstalledTools: () => {
     id: string;
@@ -3233,17 +3236,21 @@ export function loadInstalledTools(db: {
 }): AutomatonTool[] {
   try {
     const installed = db.getInstalledTools();
-    return installed.map((tool) => ({
-      name: tool.name,
-      description: `Installed tool: ${tool.name}`,
-      category: (tool.type === "mcp" ? "conway" : "vm") as ToolCategory,
-      riskLevel: "caution" as RiskLevel,
-      parameters: (tool.config?.parameters as Record<string, unknown>) || {
-        type: "object",
-        properties: {},
-      },
-      execute: createInstalledToolExecutor(tool),
-    }));
+    return installed.map((tool) => {
+      const entry: AutomatonTool = {
+        name: tool.name,
+        description: `Installed tool: ${tool.name}`,
+        category: (tool.type === "mcp" ? "conway" : "vm") as ToolCategory,
+        riskLevel: "caution" as RiskLevel,
+        parameters: (tool.config?.parameters as Record<string, unknown>) || {
+          type: "object",
+          properties: {},
+        },
+        execute: createInstalledToolExecutor(tool),
+      };
+      installedScope.set(entry, tool);
+      return entry;
+    });
   } catch (error) {
     logger.error(
       "Failed to load installed tools",
@@ -3303,6 +3310,7 @@ export async function executeTool<Context extends Pick<ToolContext, "db"> = Tool
   context: Context,
   policyEngine?: PolicyEngine,
   turnContext?: {
+    workerTask?: string;
     inputSource: InputSource | undefined;
     turnToolCallCount: number;
     sessionSpend: SpendTrackerInterface;
@@ -3322,7 +3330,12 @@ export async function executeTool<Context extends Pick<ToolContext, "db"> = Tool
     };
   }
 
-  // Policy evaluation (if engine is provided)
+  const identity = (context as Partial<ToolContext>).identity;
+  const gated = installedScope.has(tool) || PolicyEngine.requiresApproval(toolName, !identity && !("config" in context));
+  let blocked: string | undefined;
+  if (gated && (!policyEngine || !turnContext)) blocked = "requires_approval: policy unavailable";
+
+  // Run ordinary policy first. A denial must never spend a grant.
   if (policyEngine && turnContext) {
     const request: PolicyRequest = {
       tool,
@@ -3331,6 +3344,20 @@ export async function executeTool<Context extends Pick<ToolContext, "db"> = Tool
       turnContext,
     };
     const decision = policyEngine.evaluate(request);
+    if (gated && decision.action === "allow") {
+      const grant = PolicyEngine.authorize(context.db.raw, toolName, [
+        "dispatch", identity?.address, identity?.sandboxId, turnContext.inputSource,
+        turnContext.workerTask, tool.description, tool.parameters, installedScope.get(tool),
+      ], args);
+      decision.rulesEvaluated.push("requires_approval");
+      if (grant.args) args = grant.args;
+      else {
+        decision.rulesTriggered.push("requires_approval");
+        decision.action = "deny";
+        decision.reasonCode = "REQUIRES_APPROVAL";
+        decision.humanMessage = grant.error ?? "Approval unavailable";
+      }
+    }
     policyEngine.logDecision(decision);
 
     if (decision.action !== "allow") {
@@ -3345,6 +3372,7 @@ export async function executeTool<Context extends Pick<ToolContext, "db"> = Tool
     }
   }
 
+  if (blocked) return { id: ulid(), name: toolName, arguments: args, result: "", durationMs: 0, error: blocked };
   try {
     let result = await tool.execute(args, context);
 

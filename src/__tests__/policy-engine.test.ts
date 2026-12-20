@@ -1,3 +1,4 @@
+import { pending, decide } from "../approvals/queue.js";
 /**
  * Policy Engine Tests
  *
@@ -674,7 +675,7 @@ describe("executeTool with PolicyEngine", () => {
     expect(result.result).toBe("");
   });
 
-  it("allows tool execution when no policy engine is provided", async () => {
+  it("blocks gated execution when no policy engine is provided", async () => {
     const tools = createBuiltinTools("test-sandbox-id");
     const identity = createTestIdentity();
     const config = createTestConfig();
@@ -689,14 +690,13 @@ describe("executeTool with PolicyEngine", () => {
       inference,
     };
 
-    // No policyEngine or turnContext - backward compatible
+    // Missing policy cannot bypass approval.
     const result = await executeTool("check_credits", {}, tools, context);
 
-    expect(result.error).toBeUndefined();
-    expect(result.result).toContain("Credit balance");
+    expect(result.error).toContain("requires_approval");
   });
 
-  it("allows tool execution when policy allows", async () => {
+  it("requires one grant in addition to policy allow", async () => {
     const engine = new PolicyEngine(db, []);
 
     const tools = createBuiltinTools("test-sandbox-id");
@@ -728,7 +728,11 @@ describe("executeTool with PolicyEngine", () => {
       turnContext,
     );
 
-    expect(result.error).toBeUndefined();
-    expect(result.result).toContain("Credit balance");
+    expect(result.error).toContain("requires_approval: pending");
+    const [{ id }] = pending(appDb.raw);
+    expect(decide(appDb.raw, id, "approve")).toBe(true);
+    const retry = () => executeTool("check_credits", {}, tools, context, engine, turnContext);
+    expect((await retry()).result).toContain("Credit balance");
+    expect((await retry()).error).toContain("requires_approval: pending");
   });
 });

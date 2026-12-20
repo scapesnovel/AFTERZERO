@@ -20,6 +20,12 @@ import {
 } from "./mocks.js";
 import type { AutomatonDatabase, AgentTurn, AgentState } from "../types.js";
 
+vi.mock("../conway/x402.js", async original => ({
+  ...await original<typeof import("../conway/x402.js")>(),
+  getUsdcBalanceDetailed: async () => ({ ok: true, balance: 0 }),
+  getUsdcBalance: async () => 0,
+}));
+
 describe("Agent Loop", () => {
   let db: AutomatonDatabase;
   let conway: MockConwayClient;

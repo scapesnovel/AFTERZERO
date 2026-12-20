@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 20.12.2026 20:42 UTC, session 16 |
+| Last updated | 20.12.2026 20:46 UTC, session 16 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1: Steps 0 through 6 closed. Step 7 in progress. |
-| Where to continue | Dispatch tested. S7e full verification pending. See §9. P2, P4, P5 and D8 remain open. |
+| Current phase / step | Phase 1: Steps 0 through 7 closed. Step 8 not started. |
+| Where to continue | Step 7 closed. Step 8 awaits separate approval. See §9. P2, P4, P5 and D8 remain open. |
 
 ---
 
@@ -150,7 +150,7 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 | 4 | Ledger v1 (double-entry, entities, runway) | Closed in S4g. Offline operator books, reconciliation and runway verified. |
 | 5 | Survival model based on runway and free quota | Closed in S5g. Local $0 operation, runway pacing, capacity pauses and signed fallback verified. |
 | 6 | Unify inference on provider-registry; quota tracking and failover | Closed in S6g. Shared signed inference, quota, simulated failover and independent local path verified. |
-| 7 | Human approval gates | Authorized, in progress |
+| 7 | Human approval gates | Closed in S7e. Tool dispatch only; read trust limits below. |
 | 8 | Tool gating by enabled backends | Not started |
 | 9 | Snapshot/restore for temporary environments | Not started |
 | 10 | Docs and tests update | Ongoing |
@@ -1758,6 +1758,12 @@ Mandatory final check after ordinary policy. Direct worker actions use task-boun
 
 Strict typecheck, 150/150 focused, both builds, compiled pending/approve/reopen/consume/replay simulation passed. Adjusted mock fixtures to require grants and preserve policy denials. Next full verification, including manual hosted log review.
 
+### S7e (20.12.2026)
+
+Step 7 closed for development. Final code 4349cc8: local unfiltered Vitest shards 633 + 641 + 609 + 548 = 2431/2431, 113 files. Retried after scratch disk exhaustion and timeouts using more free scratch and two workers on the final shard. No outbound requests logged on those four passing local shards. Hosted logs reviewed: S7c 2415, S7d.1 2416 and S7d.2 2431 passed per Node version (20 and 22); final jobs 156375050380/156375050096 show complete totals in both test stages, not masked timeouts. Strict types, both builds and compiled restart checked in S7d.2.
+
+Use pending / approve / deny per DOCUMENTATION.md. A pending result stops that call, not the whole agent. Retry explicitly within 15 minutes, same input source and arguments. Check the intended action independently; the CLI gives a fingerprint, not a readable payload. Trust limits in S7d.2 remain. Test isolation is not a production network sandbox. Initial RPC contact recorded in S7d.0. No authorization for spending, live deployment, provider activation or Step 8.
+
 ## 6. Decisions
 
 ### Made
@@ -2317,7 +2323,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. Continue authorized Step 7 from the §5 plan.
+1. Step 8 awaits separate authorization. Do not start yet.
    Refresh `main` and compare §10 when resuming. Record any change of plan here first.
 2. Follow the agreed version of the plan, with the checks and commit rules in §1. Do not
    activate paid or external services on the user's behalf.
@@ -2459,6 +2465,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 20.12.2026 | S7d.0 | `docs(approvals): require offline suite isolation before dispatch [skip ci]` | Next S7d.1 isolate test traffic, then resume dispatch. |
 | 20.12.2026 | S7d.1 | `test(approvals): isolate external fetch and socket traffic` | Next S7d.2 enforce dispatch after ordinary rules. |
 | 20.12.2026 | S7d.2 | `feat(approvals): require one-use authorization at agent and worker dispatch` | Dispatch tested. S7e full verification pending. |
+| 20.12.2026 | S7e | `docs(approvals): record verification and close Step 7 [skip ci]` | Step 7 closed. Step 8 awaits separate approval. |
 
 ### Session 1 delta log (historical)
 
@@ -2494,4 +2501,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 13 | 19.12.2026 | Refreshed `main` at `34e3524`, read the handoff and checked §10. S4a: recorded the Ledger v1 contract, operator boundary and checks before implementation. S4b: added v12 and checked fresh/upgrade/reopen, rollback and SQL constraints (272/272 focused). Verified S4b CI. S4c.1: added business books and checked cash journal postings and retries (196/196 focused). Verified S4c.1 CI. S4c.2: added release and full commitment settlement (93/93 focused). Verified S4c.2 CI. S4d: added per-entity P&L, cash reconciliation and runway (165/165 focused). Verified S4d CI. S4e: implemented the creator tools and checked policy logging and catalog isolation (299/299 focused). Verified S4e CI. S4f: connected the operator-only command, help and documentation (576/576 focused). S4g: verified S4f CI, clean checkout and 21 compiled commands. Ledger v1 closed; Step 5 not started. |
 | 14 | 19.12.2026 | Refreshed `main` at `4a708ea`, reviewed the handoff and §10, verified the frozen baseline and planned Step 5 before code. S5b: added the operating decision and its 15 tests; 107/107 focused. Verified S5b CI. S5c: added the parent adapter and scoped status storage (237/237 focused). S5d.1: added typed rate limits and checked 178/178 tests. Verified S5c and S5d.1 hosted summaries. S5d.2: activated local heartbeat and capacity checks with ledger-based pacing (416/416). Verified S5d.2 CI. S5e: shared historical tier in both commands (413/413). S5f.1: bounded planner cache, 381/381 focused. Verified S5e CI. Verified S5f.1 CI. S5f.2: live-only inline top-up, 349/349 focused. S5g: verified S5f.2 CI, 2345/2345 locally, seven compiled runs, both status commands, tree and history. Step 5 closed; D5 pending. |
 | 15 | 19.12.2026 | Refreshed main and compared all files and §10. D5 answered: simulations only. S6a: audited routing and pushed the plan before code (264/264 baseline). S6b: Added atomic per-provider counters and cooldowns. 201/201 focused. S6c.1: Validated provider files and preserved empty lists. 206/206 focused. S6c.2: Removed placeholder credentials and nested retries. 242/242 focused. S6d.1: Applied provider limits across models, retries and streams. 557/557 focused. S6d.2: Handled 429 and structured quota failures without echoing bodies. 611/611 focused. S6e.1: Extracted native protocol conversion. 307/307 focused. S6e.2a: Share the retry loop across named and tier calls. Preserve finish metadata and pass cancellation through. 572/572 focused. S6e.2b: Add a fixed native Messages adapter for explicit selection. Meter its wire payload and propagate aborts. 576/576 focused. S6e.2c: Separate endpoint and live model lookup from private credential selection. 203/203 focused. S6e.2d: Load signed defaults or a closed list, pin headers and honor model token parameters. 587/587 focused. S6f.1: Remove the independent signed transport. Keep low-compute selection, tool IDs and usage through a small adapter. 1070/1070 focused. S6f.2a: Check the bounded output budget, keep native result IDs intact and attribute routed cost to the serving provider. 341/341 focused. S6f.2b: Select eligible custom model IDs without persisting them. Check replica rates before dispatch and record only the serving rate. 345/345 focused. S6f.3: Create signed inference once before registration. Reuse it for turns, summaries, planning and workers without exporting keys. 1080/1080 focused. S6g closed Step 6: 2411/2411 unfiltered, compiled restart and local isolation verified. No live providers. Step 7 untouched. |
-| 16 | 20.12.2026 | S7a: Plan recorded. Next S7b queue and migration. S7b: Queue tested. Next S7c creator commands. S7c: Creator commands tested. Next S7d dispatch. S7d.0: Next S7d.1 isolate test traffic, then resume dispatch. S7d.1: Next S7d.2 enforce dispatch after ordinary rules. S7d.2: Dispatch tested. S7e full verification pending. |
+| 16 | 20.12.2026 | S7a: Plan recorded. Next S7b queue and migration. S7b: Queue tested. Next S7c creator commands. S7c: Creator commands tested. Next S7d dispatch. S7d.0: Next S7d.1 isolate test traffic, then resume dispatch. S7d.1: Next S7d.2 enforce dispatch after ordinary rules. S7d.2: Dispatch tested. S7e full verification pending. S7e: Step 7 closed. Step 8 awaits separate approval. |

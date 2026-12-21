@@ -218,3 +218,19 @@ keys and the exact fixed point. Spreadsheet expression prefixes are forbidden. R
 units and extended value in integer cents against the independent fixture controls, not
 producer-reported counts. Mismatches abort before packaging. Shared specifications and
 a known corpus are not evidence of accuracy for arbitrary third-party files.
+
+### Review package
+
+[Packaging](../src/economy/package.ts) has no public input: it generates the frozen
+sample, runs the cleaner, requires a fresh verification result, then assembles a ZIP
+in memory (stored, fixed names and timestamp, maximum 512 KiB). No live state, review
+terms, identity or path in the files. The delivery boundary is human review only.
+
+- Start with `quality.html`, a script-free, printable summary. `quality.json` records
+  the same checks, exact totals and source digest. `README.txt` explains the decisions.
+- `source.csv` is byte-for-byte original. `cleaned.csv` contains only retained order
+  lines, not necessarily complete orders. `accounting.csv` covers every original row.
+  `exceptions.csv` starts with the held rows and ends with the resolved duplicate links.
+- `SHA256SUMS` covers all seven other files. Check the whole ZIP digest before extracting
+  in a new directory; inside it use `sha256sum -c SHA256SUMS`. These are change checks,
+  not a signature or evidence that a human has approved anything.

@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 09:57 UTC, session 20 |
+| Last updated | 21.12.2026 09:58 UTC, session 20 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1: Steps 0 through 9 closed. Step 10 in progress. |
-| Where to continue | Next S10b.2 memory fixtures. See §9. D8 and the separate proposals in §7 are outside this step. |
+| Where to continue | Next S10b.3 capability and wallet fixtures. See §9. D8 and the separate proposals in §7 are outside this step. |
 
 ---
 
@@ -1871,6 +1871,10 @@ Plan before edits, in order, one logical change per push:
 
 Removed the shadowed first `buildMessagingWithResults` and derived the planner fixture reply from the worker contract, preserving the tool-call type. No product changes. Regular strict check and a second strict check including both changed files passed. Vitest 34/34 in 2 suites.
 
+### S10b.2 (21.12.2026)
+
+Use structured procedure steps and verify their round trip through literal wildcard search. Complete the utilization fixtures, check the exact budget clamps and add the two ratio boundary cases at 50% and 70%. Strict source and affected test types passed, Vitest 26/26 in 2 files.
+
 ## 6. Decisions
 
 ### Made
@@ -2594,6 +2598,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | S9f.2 | `docs(state): close Step 9 with verified portable recovery [skip ci]` | Step 9 closed. Await separate Step 10 approval. |
 | 21.12.2026 | S10a | `docs(phase1): plan the architecture and test review [skip ci]` | Next S10b.1 orchestration fixtures. |
 | 21.12.2026 | S10b.1 | `test(orchestration): align worker replies and remove the duplicate inbox fixture` | Next S10b.2 memory fixtures. |
+| 21.12.2026 | S10b.2 | `test(memory): use complete fixtures and check budget boundaries` | Next S10b.3 capability and wallet fixtures. |
 
 ### Session 1 delta log (historical)
 
@@ -2633,4 +2638,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 17 | 21.12.2026 | S8a: Step 8 plan recorded. Next S8b capability matrix. S8b: Next S8c catalog and dispatch. S8c: Next S8d full checks and hosted logs. S8d: Step 8 closed. Await D2 and Step 9 approval. |
 | 18 | 21.12.2026 | D2: D2 settled. Await Step 9 approval. |
 | 19 | 21.12.2026 | S9a: Plan recorded. Next S9b restore-safe approvals. S9b: Next S9c verified SQLite backup and restore. S9c: Next S9d encrypted transport and state repository. S9d.1: Next S9d.2 state files and Git history. S9d.2: Next S9d.3 isolated state Git history. S9d.3: Next S9e offline snapshot and restore commands. S9e.1: Next S9e.2 CLI and operator guide. S9e.1a: Next S9e.1b stabilize Git test setup, then CLI. S9e.1b: Next S9e.2 CLI and guide. S9e.2: Next S9f kill-and-resume and full verification. S9f.1: Next S9f.2 full verification. S9f.2: Step 9 closed. Await separate Step 10 approval. |
-| 20 | 21.12.2026 | S10a: Next S10b.1 orchestration fixtures. S10b.1: Next S10b.2 memory fixtures. |
+| 20 | 21.12.2026 | S10a: Next S10b.1 orchestration fixtures. S10b.1: Next S10b.2 memory fixtures. S10b.2: Next S10b.3 capability and wallet fixtures. |

@@ -9,6 +9,7 @@ import {
   type ScoredMemoryRetrievalResult,
 } from "../../memory/enhanced-retriever.js";
 import { KnowledgeStore } from "../../memory/knowledge-store.js";
+import type { ContextUtilization } from "../../memory/context-manager.js";
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -356,9 +357,17 @@ describe("integration/memory-retrieval", () => {
   // ── calculateMemoryBudget ────────────────────────────────────────────────────
 
   describe("calculateMemoryBudget", () => {
+    function usage(utilizationPercent: number, totalTokens = 100_000): ContextUtilization {
+      const usedTokens = totalTokens * utilizationPercent / 100;
+      return {
+        utilizationPercent, totalTokens, usedTokens, headroomTokens: totalTokens - usedTokens,
+        turnsInContext: 1, compressedTurns: 0, compressionRatio: 1, recommendation: "ok",
+      };
+    }
+
     it("returns a larger budget when context utilization is low", () => {
-      const lowUtilization = { utilizationPercent: 40, totalTokens: 10000, usedTokens: 4000 };
-      const highUtilization = { utilizationPercent: 80, totalTokens: 10000, usedTokens: 8000 };
+      const lowUtilization = usage(40);
+      const highUtilization = usage(80);
 
       const lowBudget = calculateMemoryBudget(lowUtilization, 50000);
       const highBudget = calculateMemoryBudget(highUtilization, 50000);
@@ -366,18 +375,22 @@ describe("integration/memory-retrieval", () => {
       expect(lowBudget).toBeGreaterThan(highBudget);
     });
 
+    it.each([50, 70])("uses the middle ratio at exactly %i percent", percent => {
+      expect(calculateMemoryBudget(usage(percent), 50_000)).toBe(5_000);
+    });
+
     it("clamps result to the minimum budget of 2000 tokens", () => {
       // Very small available tokens
-      const utilization = { utilizationPercent: 85, totalTokens: 1000, usedTokens: 850 };
+      const utilization = usage(85, 1_000);
       const budget = calculateMemoryBudget(utilization, 100);
-      expect(budget).toBeGreaterThanOrEqual(2000);
+      expect(budget).toBe(2_000);
     });
 
     it("clamps result to the maximum budget of 20000 tokens", () => {
       // Huge available tokens with low utilization
-      const utilization = { utilizationPercent: 10, totalTokens: 1_000_000, usedTokens: 100_000 };
+      const utilization = usage(10, 1_000_000);
       const budget = calculateMemoryBudget(utilization, 1_000_000);
-      expect(budget).toBeLessThanOrEqual(20000);
+      expect(budget).toBe(20_000);
     });
   });
 });

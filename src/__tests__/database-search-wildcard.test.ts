@@ -19,6 +19,7 @@ import {
 } from "../state/database.js";
 import { createDatabase } from "../state/database.js";
 import Database from "better-sqlite3";
+import type { ProceduralStep } from "../types.js";
 
 let dbPath: string;
 let db: ReturnType<typeof Database>;
@@ -182,34 +183,42 @@ describe("semanticSearch wildcard escaping", () => {
 });
 
 describe("proceduralSearch wildcard escaping", () => {
+  function steps(...descriptions: string[]): ProceduralStep[] {
+    return descriptions.map((description, index) => ({
+      order: index + 1, description, tool: null, argsTemplate: null,
+      expectedOutcome: null, onFailure: null,
+    }));
+  }
+
   it("does not treat % in query as LIKE wildcard", () => {
     proceduralUpsert(db, {
       name: "deploy_100pct_coverage",
       description: "Deploy with 100% coverage",
-      steps: ["test", "deploy"],
+      steps: steps("test", "deploy"),
     });
     proceduralUpsert(db, {
       name: "deploy_basic",
       description: "Basic deployment",
-      steps: ["deploy"],
+      steps: steps("deploy"),
     });
 
     // Search for "100%" — should only match the first
     const results = proceduralSearch(db, "100%");
     expect(results.length).toBe(1);
     expect(results[0].description).toContain("100%");
+    expect(results[0].steps).toEqual(steps("test", "deploy"));
   });
 
   it("does not treat _ in query as LIKE single-char wildcard", () => {
     proceduralUpsert(db, {
       name: "run_tests",
       description: "Run test suite with run_tests command",
-      steps: ["run"],
+      steps: steps("run"),
     });
     proceduralUpsert(db, {
       name: "runXtests",
       description: "Run X tests",
-      steps: ["run"],
+      steps: steps("run"),
     });
 
     // Search for "run_tests" — _ should NOT match arbitrary character

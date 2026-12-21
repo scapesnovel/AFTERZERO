@@ -118,7 +118,8 @@ backups private. Expiry removes evidence from consideration, not from storage.
 
 ## Step 2: one isolated synthetic service
 
-**Approved development scope.** Test a single reviewed `retail:cleanup` draft against
+**Development status:** E2 closed after offline verification. [Run the operator example](../DOCUMENTATION.md#offline-cleanup-trial).
+A separate `--trial` command tests a single reviewed `retail:cleanup` draft against
 1,000 fictional order lines. Do not accept an uploaded dataset, a program, a callback,
 a new service or instructions from an observation. The operator must explicitly request
 a trial. An eligible draft on its own still does nothing. The endpoint is a local review
@@ -175,14 +176,13 @@ formats and a leap day. The **record** ordinal starts at 1 after the header, not
 physical file line. `retail-lines-v1` fixes the source digest and independent targets:
 820 usable lines (4,100 units, USD 496,845.36 extended merchandise value), 28 repeats
 with identical fields, 72 further matches after normalization, 50 lines in 25 disputed
-pairs (five with an invalid quantity) and 30 invalid singles. The last 80 lines by
-**classification**, not by position, require review. Outcomes are interleaved; none of
+pairs (five with an invalid quantity) and 30 invalid singles. The 50 disputed lines and 30 invalid singles require review. Outcomes are interleaved; none of
 these amounts enter a ledger. Change the recipe ID before changing these semantics.
 
 ### CSV rules
 
 [The cleaner](../src/economy/cleanup.ts) emits candidates, **not** verified packages.
-The only planned source is the built-in sample. The CSV reader accepts 1-1,000 records
+The only trial source is the built-in sample. The CSV reader accepts 1-1,000 records
 and the exact sample header, up to 163,840 printable ASCII / newline bytes with LF or
 CRLF, 8 cells per record, at most 128 decoded characters per cell. Quotes must surround
 a whole field. Double them inside quoted fields. Embedded line breaks count as data.
@@ -268,3 +268,18 @@ is refused without an attempt. A crash before commit, storage error, or lost ide
 cannot publish partial bytes. Inspect history before retrying. History is scoped to
 the local ID, newest first; it describes past results, not current eligibility. Read and
 export recheck the bytes without running a stale draft. Never edit state during recovery.
+
+### Reproduce the quality checks
+
+Use the frozen install and a disposable HOME as in the [build guide](../README.md).
+`pnpm exec vitest run trial-` targets the nine trial suites. They cover the process
+boundary, fixture, cleaner, independent checks, package, migration, history, command and
+recovery. Run `pnpm typecheck`, `pnpm run typecheck:tests`, `pnpm build` and `pnpm test`
+for broader verification. Inspect the counts, not just the CI badge.
+
+The compiled v1 demonstration at `41ce49a` produced 1,000 source dispositions, 820 clean
+lines, 100 resolved duplicates and 55 decisions for a reviewer (25 disputed pairs and
+30 singles). The queue contains **180 rows**, including the 100 duplicates. The clean
+file changed no further on a second pass. A fresh installation recovered the exact
+package from the checkpoint. [Detailed evidence](../HANDOFF.md#5-status), not a guarantee
+about other inputs or permission to extend the service.

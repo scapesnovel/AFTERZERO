@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 15:05 UTC, session 23 |
+| Last updated | 21.12.2026 15:13 UTC, session 23 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1 development and Phase 2 E1 closed. Phase 2 Step 2 (E2), isolated synthetic execution. |
-| Where to continue | Next E2f complete regression, compiled demo, hosted log review and delivery of trial files. See §9. No live activation. D8 and unrelated proposals in §7 remain separate. |
+| Current phase / step | Phase 1 development and Phase 2 E1 closed. E2 closed. Phase 2 is not complete. |
+| Where to continue | E2 complete. Await separate instructions. See §9. No live activation. D8 and unrelated proposals in §7 remain separate. |
 
 ---
 
@@ -129,11 +129,11 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
   sha256 `224209e3d919e4713a6487a9d82752342fec03e2b2ec1a566154ba31d259b113`. The exact upstream
   commit is unknown (the zip had no `.git`).
 - **Stack:** TypeScript / Node ≥ 20 / pnpm 10.28.1 / SQLite (better-sqlite3) / vitest.
-- **Size at E1f:** root `src/` has 161 production and 131 test/support TypeScript files. 127 Vitest suites, 2,644 cases.
+- **Size at E2f:** root `src/` has 169 production and 140 test/support TypeScript files. 136 Vitest suites, 2,784 cases.
 - **Docs:** `docs/VISION.md` (goals; on 13.12.2026 the user re-sent the original goals document
   and it is byte-identical to this file), `docs/PHASE1_AUDIT.md` (codebase audit and Phase 1 plan),
   `docs/COLAB_TESTING.md` (Colab test bench; its delivery part is historical),
-  `DOCUMENTATION.md` and `ARCHITECTURE.md` (runtime and architecture guides, refreshed through S10d).
+  `DOCUMENTATION.md` and `ARCHITECTURE.md` (runtime and architecture guides, refreshed through E2).
 
 ---
 
@@ -146,7 +146,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | Step | Scope | Status |
 |---|---|---|
 | E1 | Local demand signals, transparent evaluation and advisory work planning | Closed. E1 itself never executes work. |
-| E2 | Isolated synthetic CSV trial, verification, packaging and recovery | E2e.5 done. Next E2f complete regression, compiled demo, hosted log review and delivery of trial files. |
+| E2 | Isolated synthetic CSV trial, verification, packaging and recovery | Closed. E2 complete. Await separate instructions. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -2029,6 +2029,19 @@ The user approved E2 with an emphasis on high-quality work at zero starting cash
 
 Real local command dispatch, encrypted checkpoint, removal of the source HOME and its ZIP, restore into a different home and byte-identical export. Same receipt reused without reprocessing; expired revision refused while historical bytes remained available. No new books, approvals, tasks, turns, model or wallet activity. Both strict checks and 125/125 cases across seven focused files passed. E2e.3-E2e.5 hosted checks still to verify before closure.
 
+### E2f (21.12.2026)
+
+Phase 2 Step 2 closed at tested code `41ce49a`. [Operator example](DOCUMENTATION.md#offline-cleanup-trial), [scope](docs/PHASE2.md#step-2-one-isolated-synthetic-service) and [data flow](ARCHITECTURE.md#synthetic-trial-path). The operator can now request one bounded synthetic trial from a fresh, reviewed `retail:cleanup` revision. It ends at **verified for human review**, not approval, sale or delivery.
+
+- Matched all 353 tracked paths, modes and bytes to GitHub at `41ce49a`, compared the latest 20 subjects with §10 and checked every E2 commit for this file. Clean status, `git fsck` and whitespace checks. No changes to the workflows, dependencies, lockfile, attribution, vision, constitution or audit. Only schema 16 added; no edits to shipped migrations.
+- Node 22.16.0, pnpm 10.28.1, frozen dependencies, disposable Linux copies and homes. Both strict checks (309 root TS files under the second compiler) and both builds passed. Full Vitest JSON inventory in eleven disjoint groups: 1 + 1 + 4 + 6 + 128 + 391 + 491 + 631 + 326 + 432 + 373 = **2784/2784** across **136/136** files, none skipped. Nine trial suites (134 cases), six more checkpoint cases since E1.
+- 21 compiled invocations in temporary homes with fetch and socket guards on the CLI. Refused an empty home, missing review, nonzero cost, a supplied input path and a second export to an occupied destination. Ran on zero available cash, saved one verified receipt, checked ZIP and digest, took a private checkpoint, removed the source HOME, restored to a different HOME, reused the receipt and re-exported identical bytes. SQLite integrity and foreign keys passed. Same identity, observations and assessments; no new turns, approvals, tasks, payments, holds, ledger entries, wallet or inference activity.
+- Original 70,648 bytes. All 1,000 data records accounted for: 820 retained, 28 identical and 72 normalized repeats linked, 50 records withheld across 25 disputed pairs, 30 invalid singles withheld. Of the retained lines 794 changed (4,506 edits), 26 were already canonical. No second-pass drift. Independently recomputed the assignments, changed fields, links, all clean cells, dispute values, 4,100 units and 49,684,536 cents of **fictional merchandise** using Python CSV, dates and Decimal. No earnings. Records 22 and 95 disagree on the date; neither was silently chosen.
+- Exported ZIP: 250,817 bytes, SHA-256 `078ff07ebb3b714990168ce9a7d4199ccb72ed1a340ba08dbfb22f74cc595f3f`. Independently checked the eight entries, CRCs, seven SHA-256 manifest lines and exact loose files. Provided the original ZIP, extracted output and a separate six-tab review workbook in the user's thread. The workbook is a convenience view outside the repo, **not** part of the command or a replacement for the original bytes.
+- Inspected [E2e.3](https://github.com/scapesnovel/AFTERZERO/actions/runs/50828646996) 2757/2757 in 134 files and [E2e.4](https://github.com/scapesnovel/AFTERZERO/actions/runs/50829233458) 2783/2783 in 135 files, each in both stages on Node 20/22. [Final CI](https://github.com/scapesnovel/AFTERZERO/actions/runs/50829524622): Node 20 job 156872835549 (169.09 s, 166.70 s), Node 22 job 156872835954 (152.24 s, 153.87 s); all four summaries 2784/2784 in 136/136 files. No timeout warnings in those jobs; earlier code push results are recorded above. The second stage still repeats the full suite and its 180-second limit is close on Node 20. **D8/P1 remains unresolved**. No CI edits.
+
+No arbitrary code or customer-file support. The isolated processes contain trusted fixed transforms; this is not hostile-code containment, signed backend verification or production readiness. Zero trial cash spend, no outside sourcing, live provider, customer contact, delivery, revenue, deployment, scheduler or autonomous operation. Stop here. E3 through E6 and unrelated proposals need separate approval and a pushed plan.
+
 ## 6. Decisions
 
 ### Made
@@ -2613,7 +2626,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. Follow the E2 plan in §5, in order. Stop after verification. No E3-E6 work without separate approval.
+1. E2 verified. Stop at offline human review. No E3-E6 work without separate approval.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -2800,6 +2813,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | E2e.3 | `feat(economy): bind verified outcomes to current drafts and coalesce trial retries` | Next E2e.4 root trial command and safe export. |
 | 21.12.2026 | E2e.4 | `feat(cli): expose synthetic retail trials and private no-overwrite exports` | Next E2e.5 end-to-end work recovery. |
 | 21.12.2026 | E2e.5 | `test(economy): recover the verified package after loss of the trial installation` | Next E2f complete regression, compiled demo, hosted log review and delivery of trial files. |
+| 21.12.2026 | E2f | `docs(economy): close the verified offline cleanup trial and record reproducible results [skip ci]` | E2 complete. Await separate instructions. |
 
 ### Session 1 delta log (historical)
 
@@ -2842,4 +2856,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 20 | 21.12.2026 | S10a: Next S10b.1 orchestration fixtures. S10b.1: Next S10b.2 memory fixtures. S10b.2: Next S10b.3 capability and wallet fixtures. S10b.3: Next S10b.4 repeatable strict test check. S10b.4: Next S10c approval dispatch regression. S10c: Next S10d update guides and map module tests. S10d.1: Next S10d.2 architecture, then module evidence. S10d.2: Next S10d.3 module-to-test evidence and verification instructions. S10d.3: Next S10e final offline, build and CI verification. S10e: Phase 1 development closed. Await separate instructions. |
 | 21 | 21.12.2026 | E1a: Next E1b demand signals and discovery. |
 | 22 | 21.12.2026 | Resumed at `b7b20d8`. E1b: Next E1c evaluation, ranking and offline drafts. E1c: Next E1d.1 schema 15 and checkpoint compatibility. E1d.1: Next E1d.2 atomic imports and review persistence. E1d.2: Next E1e.1 operator-only opportunity commands. E1e.1: Next E1e.2 CLI restart and portable recovery integration. E1e.2: Next E1f final offline suite, builds, examples and CI review. E1f: E1 complete. Await separate instructions. |
-| 23 | 21.12.2026 | Resumed at `e83e432`. E2a: Next E2b bounded process runner. E2b: Next E2c synthetic orders and deterministic cleaning. E2c.1: Next E2c.2 CSV cleaner and row map. E2c.2: Next E2d independent verification. E2d: Next E2e.1 verified review package. E2e.1: Next E2e.2 durable outcomes and checkpoint compatibility. E2e.2: Next E2e.3 trial history, freshness and retries. E2e.3: Next E2e.4 root trial command and safe export. E2e.4: Next E2e.5 end-to-end work recovery. E2e.5: Next E2f complete regression, compiled demo, hosted log review and delivery of trial files. |
+| 23 | 21.12.2026 | Resumed at `e83e432`. E2a: Next E2b bounded process runner. E2b: Next E2c synthetic orders and deterministic cleaning. E2c.1: Next E2c.2 CSV cleaner and row map. E2c.2: Next E2d independent verification. E2d: Next E2e.1 verified review package. E2e.1: Next E2e.2 durable outcomes and checkpoint compatibility. E2e.2: Next E2e.3 trial history, freshness and retries. E2e.3: Next E2e.4 root trial command and safe export. E2e.4: Next E2e.5 end-to-end work recovery. E2e.5: Next E2f complete regression, compiled demo, hosted log review and delivery of trial files. E2f: E2 complete. Await separate instructions. |

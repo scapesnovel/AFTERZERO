@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 10:10 UTC, session 20 |
+| Last updated | 21.12.2026 10:23 UTC, session 21 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1 development closed (Steps 0 through 10). Phase 2 not started. |
-| Where to continue | Phase 1 development closed. Await separate instructions. See §9. D8 and the separate proposals in §7 are outside this step. |
+| Current phase / step | Phase 1 development closed. Phase 2 Step 1 (E1), opportunity discovery to draft work plan, in progress. |
+| Where to continue | Next E1b demand signals and discovery. See §9. No live activation. D8 and unrelated proposals in §7 remain separate. |
 
 ---
 
@@ -138,6 +138,14 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 ---
 
 ## 5. Status
+
+### Phase 2: autonomous economic activity
+
+See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.5, 4, 5, 11 and 13. The E prefix distinguishes economic work from open proposals P1 to P9. The Phase 1 checklist below is historical.
+
+| Step | Scope | Status |
+|---|---|---|
+| E1 | Local demand signals, transparent evaluation and advisory work planning | Approved to begin. E1a plan below. No execution or external activity. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -1913,6 +1921,22 @@ Step 10 and the Phase 1 **development** checklist are closed. [Module and test m
 
 This is not production sign-off. The local default has no business execution tools, no fallback provider and no automatic income. Signed startup and background activity are not covered by the tool queue. Keep signed mode off without separate review and authorization. No hosting, schedules, real state transfer, external service activation or spending in this step. No Phase 2 work started.
 
+### E1a (21.12.2026)
+
+The user said to proceed after Phase 1 closure and the proposed start of Phase 2 with discovery, evaluation and work planning. [Scope and acceptance](docs/PHASE2.md). This is **one development step**, E1, with small subcommits below. The Phase 1 audit ends at Step 10; the vision governs the next work. No unattended external sources, real customer data, signers, network providers, deployment, paid resources, transactions, outbound messages, CI edits or Phase 2 execution. No new model or worker powers. Additional milestones are proposals only.
+
+Verified all 324 workbench files against GitHub `main` at `77d63ee` and all 20 recent commit subjects in order against §10. Reused the frozen Linux workbench (Node 22.16.0, pnpm 10.28.1, Git 2.47.3). Both strict checks and 150/150 focused startup, ledger, approval, checkpoint and offline baseline tests passed. The existing planner decomposes jobs, not market observations. Do not feed it untrusted evidence or create live goals.
+
+Plan pushed before any code (in order):
+
+- E1b: deterministic discovery from a bounded, strictly coded CSV export on stdin. Validate UTC dates, stable nonpersonal references, needs, evidence classes and whole USD cents. Map complementary signals to offer families by segment. Count distinct origins, honor a 30-day window and distinguish stale, unpriced and repeated demand. Test boundaries, duplicate conflicts and stable ordering.
+- E1c: pure review, ranking and draft logic. Use a fresh operator estimate of fit, scope, competition, cost and effort, not a guessed conversion rate. Bind to the current evidence and prior review; use conservative quoted economics and a parent book snapshot. Paid, blocked, incomplete, stale or uneconomic cases get reasons, not a job. Generate offer-specific milestones and acceptance criteria only for eligible zero-cash prototypes. Test stale decisions, ordering and guardrails.
+- E1d.1: add migration 15 only, for immutable opportunity observations and review history. Preserve v13/v14 checkpoint input including approval retirement on staged upgrade, validate v15. Test clean/repeated opens, real upgrades and missing structure. E1d.2: transactional local repository, atomic idempotent batches, conflicting references and stale concurrent review refusal. Read available parent cash via the ledger without posting entries. Test persistence and rollback.
+- E1e.1: `--opportunities` (list, import, assess and plan) before directory migration or runtime startup on an existing local installation only. Strict grammar, bounded stdin, private diagnostics, help and guides in the same change. No implicit initialization, model, signing, posting, grant or executable task. E1e.2: CLI integration with synthetic demand, restart, recovery and checks against side effects.
+- E1f: strict source and test checks, both builds, compiled examples, full offline suite and manual inspection of both test logs for Node 20/22 on code commits. Record only observed results. Close this step, not Phase 2 as a whole, and stop for separate instructions.
+
+Per §1 and §3: each code change gets both strict checks and affected tests before push; update behavior docs and this file in the same commit. Do not treat evidence, scores, plans or existing cash as authorization.
+
 ## 6. Decisions
 
 ### Made
@@ -2480,9 +2504,9 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. Phase 1 development is complete (S10e). Stop here pending a new user instruction. No Phase 2
-   work or deployment is authorized by the Phase 1 checklist. On resumption refresh `main`,
-   compare §10 and confirm scope. Push the next agreed plan to §5 before implementation.
+1. Phase 2 development has begun on the user's instruction following S10e. Continue E1 only
+   from the plan in §5. Refresh `main`, compare §10 and push plan changes before code.
+   Stop after offline discovery, evaluation and draft plans. Further work needs separate scope.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -2651,6 +2675,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | S10d.2 | `docs(architecture): trace dispatch decisions and portable state recovery [skip ci]` | Next S10d.3 module-to-test evidence and verification instructions. |
 | 21.12.2026 | S10d.3 | `docs(testing): map Phase 1 modules to behavioral tests and verification commands [skip ci]` | Next S10e final offline, build and CI verification. |
 | 21.12.2026 | S10e | `docs(phase1): close the foundation checklist with verified test results [skip ci]` | Phase 1 development closed. Await separate instructions. |
+| 21.12.2026 | E1a | `docs(economy): plan offline discovery, evaluation and work proposals [skip ci]` | Next E1b demand signals and discovery. |
 
 ### Session 1 delta log (historical)
 
@@ -2691,3 +2716,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 18 | 21.12.2026 | D2: D2 settled. Await Step 9 approval. |
 | 19 | 21.12.2026 | S9a: Plan recorded. Next S9b restore-safe approvals. S9b: Next S9c verified SQLite backup and restore. S9c: Next S9d encrypted transport and state repository. S9d.1: Next S9d.2 state files and Git history. S9d.2: Next S9d.3 isolated state Git history. S9d.3: Next S9e offline snapshot and restore commands. S9e.1: Next S9e.2 CLI and operator guide. S9e.1a: Next S9e.1b stabilize Git test setup, then CLI. S9e.1b: Next S9e.2 CLI and guide. S9e.2: Next S9f kill-and-resume and full verification. S9f.1: Next S9f.2 full verification. S9f.2: Step 9 closed. Await separate Step 10 approval. |
 | 20 | 21.12.2026 | S10a: Next S10b.1 orchestration fixtures. S10b.1: Next S10b.2 memory fixtures. S10b.2: Next S10b.3 capability and wallet fixtures. S10b.3: Next S10b.4 repeatable strict test check. S10b.4: Next S10c approval dispatch regression. S10c: Next S10d update guides and map module tests. S10d.1: Next S10d.2 architecture, then module evidence. S10d.2: Next S10d.3 module-to-test evidence and verification instructions. S10d.3: Next S10e final offline, build and CI verification. S10e: Phase 1 development closed. Await separate instructions. |
+| 21 | 21.12.2026 | E1a: Next E1b demand signals and discovery. |

@@ -1,3 +1,4 @@
+import type { InstalledTool } from "../types.js";
 import { signedCatalog, executeTool } from "../agent/tools.js";
 import { pending } from "../approvals/queue.js";
 import { createTestDb, signedTestConfig, MockInferenceClient } from "./mocks.js";
@@ -63,7 +64,7 @@ it("reserves hidden names and refuses stale capabilities before approvals", asyn
     ctx.config.registryToolsEnabled = false;
     expect((await executeTool("discover_agents", {}, catalog, ctx)).error).toContain("unavailable");
     expect(pending(db.raw)).toEqual([]);
-    const installed = ["discover_agents", "web_fetch", "custom", "custom", "off"].map((name, i) => ({
+    const installed = ["discover_agents", "web_fetch", "custom", "custom", "off"].map<InstalledTool>((name, i) => ({
       name, id: String(i), type: "custom", installedAt: "fixture", enabled: name !== "off",
     }));
     db.getInstalledTools = () => installed;

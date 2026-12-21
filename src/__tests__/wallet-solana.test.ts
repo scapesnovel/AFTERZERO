@@ -2,7 +2,12 @@
  * Tests for Solana Wallet Generation
  */
 
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { stateDirLocations } from "../state-dir.js";
+import type { WalletData } from "../types.js";
 import { generateSolanaKeypair, getWalletChainType } from "../identity/wallet.js";
 import { isValidSolanaAddress } from "../identity/chain.js";
 import nacl from "tweetnacl";
@@ -51,24 +56,32 @@ describe("Solana Wallet", () => {
       const kp = nacl.sign.keyPair.fromSecretKey(decoded);
       expect(bs58.encode(kp.publicKey)).toBeTruthy();
     });
-
-    it("EVM wallet data backward compat (missing chainType defaults to evm)", () => {
-      const walletData = {
-        privateKey: "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80" as `0x${string}`,
-        createdAt: "2024-01-01T00:00:00.000Z",
-      };
-
-      // No chainType field = defaults to "evm"
-      expect(walletData.chainType ?? "evm").toBe("evm");
-    });
   });
 
   describe("getWalletChainType", () => {
+    let home: string;
+
+    beforeEach(() => {
+      home = mkdtempSync(join(tmpdir(), "afterzero-chain-"));
+      vi.stubEnv("HOME", home);
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      rmSync(home, { recursive: true, force: true });
+    });
+
     it("returns evm when no wallet exists", () => {
-      // Default when file doesn't exist is evm
-      const chainType = getWalletChainType();
-      // It should return "evm" even if the wallet file doesn't exist at the test path
-      expect(["evm", "solana"]).toContain(chainType);
+      expect(getWalletChainType()).toBe("evm");
+    });
+
+    // Only metadata is needed to read the chain. Never provision a signer here.
+    it.each([undefined, "evm", "solana"] as const)("reads chainType %s from disk", chainType => {
+      const dir = stateDirLocations(home).current;
+      mkdirSync(dir, { mode: 0o700 });
+      const metadata: WalletData = { chainType, createdAt: "2024-01-01T00:00:00.000Z" };
+      writeFileSync(join(dir, "wallet.json"), JSON.stringify(metadata), { mode: 0o600 });
+      expect(getWalletChainType()).toBe(chainType ?? "evm");
     });
   });
 });

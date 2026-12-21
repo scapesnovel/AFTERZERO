@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 09:56 UTC, session 20 |
+| Last updated | 21.12.2026 09:57 UTC, session 20 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1: Steps 0 through 9 closed. Step 10 in progress. |
-| Where to continue | Next S10b.1 orchestration fixtures. See §9. D8 and the separate proposals in §7 are outside this step. |
+| Where to continue | Next S10b.2 memory fixtures. See §9. D8 and the separate proposals in §7 are outside this step. |
 
 ---
 
@@ -1867,6 +1867,10 @@ Plan before edits, in order, one logical change per push:
 - S10d: update `ARCHITECTURE.md`, README and runtime guide against the code. Distinguish startup, offline operator commands, local versus signed tools, queue versus quarantine, background limits and recovery. Map every added module to concrete Vitest evidence; include the offline setup, reproducible verification and remaining limits. Check internal links and examples.
 - S10e: verify the full isolated offline suite, both strict checks, both builds, compiled offline CLI and hosted Node 20/22 logs for both test stages. Inspect totals and timeouts, not just the badge. Close the Phase 1 development checklist only on observed results. Stop for separate instructions.
 
+### S10b.1 (21.12.2026)
+
+Removed the shadowed first `buildMessagingWithResults` and derived the planner fixture reply from the worker contract, preserving the tool-call type. No product changes. Regular strict check and a second strict check including both changed files passed. Vitest 34/34 in 2 suites.
+
 ## 6. Decisions
 
 ### Made
@@ -1963,7 +1967,7 @@ Plan before edits, in order, one logical change per push:
   `buildMessagingWithResults` is declared twice in the `collectResults` block. vitest runs the
   file all the same, the later declaration is the one that is used, and its tests pass. Found in
   B3d (the errors are there before and after that change) and left alone, because it is outside
-  that step. Proposal for the test clean-up in Step 10: remove the first declaration.
+  that step. **Resolved in S10b.1:** removed the first declaration; strict checking now passes.
 - C5b refreshed `ARCHITECTURE.md` including provider registry, orchestration, harnesses and Solana. The historical audit describes the original tree; code still takes precedence.
 - `packages/cli` depends on the root package through the workspace (`"afterzero": "workspace:*"`),
   so a change of the package name has to change both `package.json` files and the lockfile
@@ -2589,6 +2593,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | S9f.1 | `test(state): recover a killed local runner from a portable checkpoint` | Next S9f.2 full verification. |
 | 21.12.2026 | S9f.2 | `docs(state): close Step 9 with verified portable recovery [skip ci]` | Step 9 closed. Await separate Step 10 approval. |
 | 21.12.2026 | S10a | `docs(phase1): plan the architecture and test review [skip ci]` | Next S10b.1 orchestration fixtures. |
+| 21.12.2026 | S10b.1 | `test(orchestration): align worker replies and remove the duplicate inbox fixture` | Next S10b.2 memory fixtures. |
 
 ### Session 1 delta log (historical)
 
@@ -2628,4 +2633,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 17 | 21.12.2026 | S8a: Step 8 plan recorded. Next S8b capability matrix. S8b: Next S8c catalog and dispatch. S8c: Next S8d full checks and hosted logs. S8d: Step 8 closed. Await D2 and Step 9 approval. |
 | 18 | 21.12.2026 | D2: D2 settled. Await Step 9 approval. |
 | 19 | 21.12.2026 | S9a: Plan recorded. Next S9b restore-safe approvals. S9b: Next S9c verified SQLite backup and restore. S9c: Next S9d encrypted transport and state repository. S9d.1: Next S9d.2 state files and Git history. S9d.2: Next S9d.3 isolated state Git history. S9d.3: Next S9e offline snapshot and restore commands. S9e.1: Next S9e.2 CLI and operator guide. S9e.1a: Next S9e.1b stabilize Git test setup, then CLI. S9e.1b: Next S9e.2 CLI and guide. S9e.2: Next S9f kill-and-resume and full verification. S9f.1: Next S9f.2 full verification. S9f.2: Step 9 closed. Await separate Step 10 approval. |
-| 20 | 21.12.2026 | S10a: Next S10b.1 orchestration fixtures. |
+| 20 | 21.12.2026 | S10a: Next S10b.1 orchestration fixtures. S10b.1: Next S10b.2 memory fixtures. |

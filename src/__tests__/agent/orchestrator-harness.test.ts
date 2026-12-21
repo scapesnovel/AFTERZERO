@@ -11,30 +11,25 @@ import { getTaskById, getTasksByGoal } from "../../state/database.js";
 import { createInMemoryDb } from "../orchestration/test-db.js";
 import { createTestConfig, createTestIdentity, MockConwayClient } from "../mocks.js";
 
+type WorkerReply = Awaited<ReturnType<WorkerInferenceClient["chat"]>>;
+
 class PlannerAwareInference implements WorkerInferenceClient {
   private plannerIndex = 0;
   private workerIndex = 0;
 
   constructor(
     private readonly plannerOutputs: PlannerOutput[],
-    private readonly workerResponses: Array<{ content: string; toolCalls?: Array<{ id: string; type?: "function"; function: { name: string; arguments: string } }> }>,
+    private readonly workerResponses: WorkerReply[],
   ) {}
 
-  async chat(params: Parameters<WorkerInferenceClient["chat"]>[0]): Promise<{ content: string; toolCalls?: Array<{ id: string; function: { name: string; arguments: string } }> }> {
+  async chat(params: Parameters<WorkerInferenceClient["chat"]>[0]): Promise<WorkerReply> {
     const systemPrompt = params.messages[0]?.content ?? "";
     if (systemPrompt.includes("# Planner Agent") || params.responseFormat?.type === "json_object") {
       const plan = this.plannerOutputs[this.plannerIndex++] ?? this.plannerOutputs[this.plannerOutputs.length - 1];
       return { content: JSON.stringify(plan) };
     }
 
-    const response = this.workerResponses[this.workerIndex++] ?? { content: "Done." };
-    return {
-      content: response.content,
-      toolCalls: response.toolCalls?.map((toolCall) => ({
-        id: toolCall.id,
-        function: toolCall.function,
-      })),
-    };
+    return this.workerResponses[this.workerIndex++] ?? { content: "Done." };
   }
 }
 

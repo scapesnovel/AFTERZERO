@@ -148,3 +148,20 @@ package, never delivery. E3-E6 remain proposals.
 This is a reproducible quality test on known synthetic data. It is not evidence of a sale,
 a universal CSV dialect, accuracy on unknown data, a safe place to run arbitrary programs,
 or human approval of a job. See [the implementation log](../HANDOFF.md#5-status).
+
+### Isolation boundary
+
+The internal [stage runner](../src/economy/isolate.ts) is for fixed, trusted, synchronous
+algorithms in this repository. It launches the current Node executable without a shell,
+preloads, inherited environment or application descriptors. Only the built-in transform
+source goes into the program. A fresh JS context receives one primitive string over stdin;
+it has no module loader, system objects, timers, network client or dynamic code generation.
+No API accepts a program from a job. Node permission flags also deny filesystem paths,
+workers and subprocesses. The parent rejects failures, signals, stderr and invalid results.
+
+Per stage: 1 MiB each way (UTF-8), 48 KiB trusted source, 48 MiB old space and 4 MiB
+semi-space setting, 2.5 seconds of VM execution, 5 seconds to finish the subprocess.
+V8 settings are **not** a total RSS cap. This is fault isolation, not OS-level confinement:
+Node 20/22 permissions alone do not block network traffic and `vm` is not a hostile-code
+sandbox. Trust the runtime, checkout, host and installed dependencies. Never point this
+runner at downloaded code. No operator command is needed to test the boundary.

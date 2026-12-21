@@ -7,7 +7,9 @@ import { bundleHistory, recoverHistory } from "../state/checkpoint-git.js";
 
 let dir: string, root: string, restored: string, bundle: string;
 function git(where: string, ...args: string[]) {
-  return execFileSync("git", args, { cwd: where, encoding: "utf8" }).trim();
+  // The Git commands must have stopped writing before we snapshot the fixture.
+  return execFileSync("git", ["-c", "maintenance.auto=false", "-c", "gc.auto=0", ...args],
+    { cwd: where, encoding: "utf8" }).trim();
 }
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "state git's test-"));
@@ -81,4 +83,13 @@ it.each(["index", "symlink", "linked", "corrupt"])("fails closed on %s", kind =>
     fs.truncateSync(bundle, 8);
     expect(() => recoverHistory(restored, bundle, branch!)).toThrow();
   } else expect(() => bundleHistory(root, dir)).toThrow();
+});
+
+it("stops for a Git maintenance lock and leaves it alone", () => {
+  init();
+  const lock = path.join(root, ".git/objects/maintenance.lock");
+  fs.writeFileSync(lock, "busy");
+  expect(() => bundleHistory(root, dir)).toThrow(/Unsupported Git layout/);
+  expect(fs.readFileSync(lock, "utf8")).toBe("busy");
+  expect(fs.existsSync(bundle)).toBe(false);
 });

@@ -12,6 +12,7 @@ import {
   initWalletOnly, requireConwayProfile, selectStartup, type RuntimeCommand,
 } from "./runtime-command.js";
 import { homeDir, migrateStateDir } from "./state-dir.js";
+import { runCheckpoint } from "./state/checkpoint.js";
 import { createDatabase, getLocalActivity } from "./state/database.js";
 import type { ConwayConfig, LocalConfig } from "./types.js";
 
@@ -23,6 +24,12 @@ export async function runCommand(command: RuntimeCommand, runSigned: RunSigned):
   switch (command.action) {
     case "--version": return logger.info(versionLine());
     case "--help": return logger.info(helpText());
+    case "--snapshot":
+    case "--restore": {
+      const result = await runCheckpoint(command);
+      process.stdout.write(JSON.stringify(result) + "\n");
+      return;
+    }
     case "--ledger": {
       const result = await runLedgerCommand(command);
       process.stdout.write(result + "\n");

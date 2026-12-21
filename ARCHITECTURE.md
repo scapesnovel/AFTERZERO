@@ -9,8 +9,9 @@ and `automaton.json` are intentionally retained.
 **Current boundary:** a fresh `--run` starts locally with no accounts or funds. It maintains
 a heartbeat, and can use notes with a saved loopback model. Only a signed Conway profile
 can start the inherited agent loop, including automatic spending. The business journal is
-operator-only. Local scheduling uses a private parent-book summary. Full backend gating, a human approval queue
-and full-state snapshots are roadmap items, not guarantees of this build.
+operator-only. Local scheduling uses a private parent-book summary. Tool dispatch checks backend availability
+and approval. [Portable checkpoints](DOCUMENTATION.md#portable-checkpoints) cover the local
+state DB and eligible state repository files, not credentials or background services.
 
 ## Table of Contents
 
@@ -75,6 +76,7 @@ process. A sandbox ID routes selected operations; it never selects the backend.
 afterzero (src/index.ts -> runtime-command.ts -> runtime.ts)
   version, help, usage -> return without directory migration
   other invalid combinations -> error without directory migration
+  --snapshot / --restore -> offline checkpoint, no migration of the live installation
   state command -> migrateStateDir(homeDir()) -> stop on unsafe conflict
     --status -> inspect backend and corresponding history
     --init / --setup -> local profile + persistent ID, exit
@@ -575,7 +577,7 @@ by that factor. The scheduler checks enabled state, tier minimum, leases and due
 
 `--ledger` dispatches [one operator request](src/ledger/command.ts) before directory
 migration. It requires an existing local profile and a database with a valid local identity
-on schema 11 or 12. The existing-local open mode checks the same handle before initializing
+on schemas 11 through 14. The existing-local open mode checks the same handle before initializing
 or migrating the schema. Neither backend starts. See [usage](DOCUMENTATION.md#offline-ledger).
 
 [Ledger v1](src/ledger/ledger.ts) uses the configured SQLite database, not provider balances.
@@ -866,11 +868,12 @@ Step-by-step instructions for the agent...
 
 **Engine:** SQLite via `better-sqlite3` (synchronous, WAL mode, journal_mode=WAL).
 
-**Schema version:** 12. Opening the database enables foreign keys, checks integrity, initializes
+**Schema version:** 14. Opening the database enables foreign keys, checks integrity, initializes
 base tables and applies missing numbered migrations in transactions. v9 adds orchestration
 and `children.role`; v10 adds `knowledge_store`; v11 adds `children.chain_type` (default
 `evm`). v12 adds separate USD books. It seeds a parent chart, never imports credit balances,
-spend estimates or transactions, and does not enable payments. Add a new numbered migration
+spend estimates or transactions, and does not enable payments. v13 adds the approvals queue;
+v14 retires pending and unspent authorizations on a restored copy. Add a new numbered migration
 rather than editing a shipped one.
 
 **Tables on a fresh database** (excluding SQLite internals):
@@ -878,6 +881,7 @@ rather than editing a shipped one.
 | Table | Version | Purpose |
 |---|---|---|
 | `schema_version` | v1 | Migration tracking |
+| `approvals` | v13, v14 | Request and decision history, consumption and restore invalidation |
 | `identity` | v1 | Agent identity KV (including `localId` / `localCreatedAt`, separate from signed fields) |
 | `turns` | v1 | Agent reasoning log (thinking, tools, tokens, cost) |
 | `tool_calls` | v1 | Denormalized tool call results per turn |

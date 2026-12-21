@@ -50,6 +50,8 @@ export const CLI_FLAGS: readonly HelpEntry[] = [
   { name: "--provision", description: "Request a key with the existing, opted-in Conway signer" },
   { name: "--status", description: "Show the backend and last recorded state" },
   { name: "--ledger", description: "Report the local parent book; optional TOOL key=value ..." },
+  { name: "--snapshot", description: "Seal offline state: /archive --key-file /key" },
+  { name: "--restore", description: "Recover to a fresh HOME: /archive --key-file /key" },
   { name: "--version", description: "Show version" },
   { name: "--help", description: "Show this help" },
 ];
@@ -107,6 +109,9 @@ export function helpText(): string {
     `  ${commandHint("--ledger financial_report entity_id=parent")}`,
     "  Tools: financial_report, create_business, record_capital, record_income,",
     "         record_expense, record_hold, release_hold. See DOCUMENTATION.md for fields.",
+    "",
+    "Stop all writers before backup. Use absolute paths and a separate private 32-byte key file.",
+    "Recovery excludes credentials and does not start the runtime. See Backup and Recovery in DOCUMENTATION.md.",
     "",
     "Explicit wallet options (never inferred):",
     `  ${commandHint("--init --wallet")}  Wallet only, no profile or provisioning.`,

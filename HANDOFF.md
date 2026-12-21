@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 06:03 UTC, session 19 |
+| Last updated | 21.12.2026 06:05 UTC, session 19 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1: Steps 0 through 8 closed. Step 9 in progress. |
-| Where to continue | Next S9e.2 CLI and guide. See §9. P2, P4, P5 and D8 remain open. |
+| Where to continue | Next S9f kill-and-resume and full verification. See §9. P2, P4, P5 and D8 remain open. |
 
 ---
 
@@ -1836,6 +1836,10 @@ Correction before continuing: hosted 1260593 failed on Node 22 (2487/2488) durin
 
 Disabled automatic maintenance for test Git commands only. Explicit lock test verifies rejection and preservation. No production or CI changes. Strict typecheck, 66/66 focused plus three 8/8 Git repetitions passed locally.
 
+### S9e.2 (21.12.2026)
+
+Root CLI routes --snapshot and --restore before directory migration. Closed argument grammar, no key contents in arguments. Added help, backup instructions, fresh HOME and private key requirements, exclusions, single-writer and fresh-generation requirements for both deployment targets. Strict typecheck and 176/176 focused passed. S9d.1/S9d.2 logs: 2476 and 2481 passed on both Node versions, both stages. No service or schedule enabled.
+
 ## 6. Decisions
 
 ### Made
@@ -2552,6 +2556,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | S9e.1 | `feat(state): publish verified recovery only into an unused home` | Next S9e.2 CLI and operator guide. |
 | 21.12.2026 | S9e.1a | `docs(state): plan deterministic Git recovery fixtures [skip ci]` | Next S9e.1b stabilize Git test setup, then CLI. |
 | 21.12.2026 | S9e.1b | `test(state): keep Git checkpoint fixtures quiescent` | Next S9e.2 CLI and guide. |
+| 21.12.2026 | S9e.2 | `feat(cli): expose offline snapshot and restore for portable state` | Next S9f kill-and-resume and full verification. |
 
 ### Session 1 delta log (historical)
 
@@ -2590,4 +2595,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 16 | 20.12.2026 | S7a: Plan recorded. Next S7b queue and migration. S7b: Queue tested. Next S7c creator commands. S7c: Creator commands tested. Next S7d dispatch. S7d.0: Next S7d.1 isolate test traffic, then resume dispatch. S7d.1: Next S7d.2 enforce dispatch after ordinary rules. S7d.2: Dispatch tested. S7e full verification pending. S7e: Step 7 closed. Step 8 awaits separate approval. |
 | 17 | 21.12.2026 | S8a: Step 8 plan recorded. Next S8b capability matrix. S8b: Next S8c catalog and dispatch. S8c: Next S8d full checks and hosted logs. S8d: Step 8 closed. Await D2 and Step 9 approval. |
 | 18 | 21.12.2026 | D2: D2 settled. Await Step 9 approval. |
-| 19 | 21.12.2026 | S9a: Plan recorded. Next S9b restore-safe approvals. S9b: Next S9c verified SQLite backup and restore. S9c: Next S9d encrypted transport and state repository. S9d.1: Next S9d.2 state files and Git history. S9d.2: Next S9d.3 isolated state Git history. S9d.3: Next S9e offline snapshot and restore commands. S9e.1: Next S9e.2 CLI and operator guide. S9e.1a: Next S9e.1b stabilize Git test setup, then CLI. S9e.1b: Next S9e.2 CLI and guide. |
+| 19 | 21.12.2026 | S9a: Plan recorded. Next S9b restore-safe approvals. S9b: Next S9c verified SQLite backup and restore. S9c: Next S9d encrypted transport and state repository. S9d.1: Next S9d.2 state files and Git history. S9d.2: Next S9d.3 isolated state Git history. S9d.3: Next S9e offline snapshot and restore commands. S9e.1: Next S9e.2 CLI and operator guide. S9e.1a: Next S9e.1b stabilize Git test setup, then CLI. S9e.1b: Next S9e.2 CLI and guide. S9e.2: Next S9f kill-and-resume and full verification. |

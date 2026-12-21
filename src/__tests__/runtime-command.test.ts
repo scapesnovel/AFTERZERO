@@ -58,6 +58,19 @@ describe("command grammar", () => {
     }
   });
 
+  it.each(["--snapshot", "--restore"])("validates %s without migration or credential reads", flag => {
+    fs.mkdirSync(legacy);
+    const paths = ["/private/checkpoint", "--key-file", "/private/key"];
+    expect(parse([flag, ...paths])).toEqual({ action: flag, archive: paths[0], keyFile: paths[2] });
+    expect(parse([flag, "--help"]).action).toBe("--help");
+    for (const rest of [[], ["archive"], [...paths, "--run"], [...paths, "--wallet"], ["--init", ...paths]]) {
+      expect(() => parse([flag, ...rest])).toThrow();
+    }
+    expect(fs.existsSync(current)).toBe(false);
+    expect(wallet.readStoredWallet).not.toHaveBeenCalled();
+    expect(provision.loadApiKeyFromConfig).not.toHaveBeenCalled();
+  });
+
   it("preserves usage, help and version precedence without state access", () => {
     expect(parse([]).action).toBe("usage");
     for (const flag of ["--help", "-h"]) expect(parse(["--run", flag]).action).toBe("--help");

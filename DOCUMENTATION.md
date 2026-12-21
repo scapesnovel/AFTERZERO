@@ -243,13 +243,15 @@ before any retry; do not delete the wallet or assume a request failed because se
 
 `afterzero` is the root package's command. Pass one of the forms below to `node dist/index.js`.
 Version and help take priority. No arguments prints usage. Other unknown or mixed options
-are rejected **before** migration. Except for `--ledger`, valid state commands run directory migration first;
+are rejected **before** migration. Except for `--ledger`, `--snapshot` and `--restore`, valid state commands run directory migration first;
 notices and warnings go to stderr.
 
 | Flag | Effect |
 |---|---|
 | `--version`, `-v` | Print the runtime version without migration. |
 | `--help`, `-h` | Print usage without migration. |
+| `--snapshot /archive --key-file /key` | [Encrypted checkpoint](#portable-checkpoints). Stop writers first. No startup or migration. |
+| `--restore /archive --key-file /key` | Verify and stage a checkpoint into a fresh HOME. Never start the recovered runtime. |
 | `--ledger [TOOL key=value ...]` | [Offline ledger](#offline-ledger) in existing local state only. No directory move. |
 | `--init` | Create or reuse a local profile and ID, then exit. |
 | `--setup` | Like `--init`, with local setup guidance. No wizard or model request. |
@@ -1321,6 +1323,89 @@ Critical alerts wake the agent from sleep.
 
 ## Backup and Recovery
 
+### Portable checkpoints
+
+Use the root CLI on Linux. These offline commands transfer the **state database and local
+state worktree**, not the application checkout or an entire machine. They never call a model,
+select a signed backend, schedule a job or transfer data off the host. A state Git repository
+is optional. If present, install Git on both hosts. Run a trusted build as the state owner.
+
+1. **Prepare once.** Keep a dedicated random 32-byte binary key in an approved secret store.
+   Materialize it as a private, owner-only regular file for each run. Never put its contents
+   in a command, log, artifact, repository or chat. Keep an independent secure copy; loss of
+   the key means loss of the checkpoint. Do not regenerate the key between hosts.
+2. **Stop all writers** (agent, operator commands, background jobs and Git maintenance).
+   Use one private, operator-controlled HOME, not a checkout. Use canonical absolute paths
+   outside both state and any Git worktree for the archive and key. The archive parent must
+   exist. Pick a new name each time. Keep private space for the archive and temporary copies.
+3. **Test recovery in a fresh HOME** before retiring the previous good copy. Examples below
+   assume a built checkout, Bash, `HOME` owned by this user and no group/other write access.
+
+```bash
+set -eu
+umask 077
+# First installation only: generate the file without printing or replacing a key.
+private=$(mktemp -d "$HOME/recovery.XXXXXXXX")
+key="$private/operator.key"
+node -e 'require("node:fs").writeFileSync(process.argv[1], require("node:crypto").randomBytes(32), {flag:"wx",mode:0o600})' "$key"
+# Protect the key separately before relying on this backup. For later runs use the saved key.
+archive="$HOME/checkpoint-$(date -u +%Y%m%dT%H%M%SZ).azsnap"
+node dist/index.js --snapshot "$archive" --key-file "$key"
+recovered=$(mktemp -d "$HOME/recovered.XXXXXXXX")
+HOME="$recovered" node dist/index.js --restore "$archive" --key-file "$key"
+# For a local-offline restore only, compare the ID, history and expected books:
+HOME="$recovered" node dist/index.js --status
+HOME="$recovered" node dist/index.js --ledger
+```
+
+Snapshot reads the active `state.db` (schemas 13 and 14) with SQLite's backup API, including
+committed WAL records. It checks identity, ledger reconciliation for each business and SQLite
+integrity. It requires an initialized profile; ambiguous installations, external/custom DB
+paths and missing or linked databases fail. A normal compatibility link is accepted, never
+moved. The snapshot includes eligible regular files under the active directory, including
+unstaged and untracked work. Exclusions include the database and sidecars as loose files,
+wallet, raw profiles, provider settings, environment files, keys, logs, other databases and
+Git administration files. See [the filename rules](src/state/checkpoint-files.ts). No empty
+directories, device files, hard links, symbolic links, custom locations outside state or
+remote-only files are backed up. Back up any other required data separately.
+
+A standalone state repository keeps committed local branches and tags, active branch and
+working changes. Finish staging and commit work first: the index must match HEAD. Remote
+refs, stashes, shallow clones, shared worktrees, nested repositories, non-file modes,
+unfinished Git operations and excluded paths in reachable history can block a checkpoint.
+No checkout, hooks, Git identity, remotes, local configuration or reflogs are transferred.
+Reconfigure state Git author details separately. The addressable history and database may
+contain sensitive values even after path exclusions. Protect **every** copy.
+
+The v1 file uses AES-256-GCM with a fresh nonce. Limits: 512 MiB database, 1 GiB payload,
+16,384 files, 4 MiB encrypted inventory, bounded paths, up to 256 local refs. Use a private
+filesystem with space for staging, hard-link publication of the archive and atomic directory
+rename. Plan for several times the state size plus Git expansion. Authentication is checked
+before any member is extracted; use only your own trusted checkpoints. A valid older archive
+is still old: verify the expected latest capture and reconcile any external activity yourself.
+
+Restore refuses existing `.afterzero` or `.automaton` paths, including links. It checks and
+upgrades the staged copy, keeps approval history but invalidates prior pending and unused
+grants, and publishes the complete directory in one rename. The JSON result reports capture
+time, backend, file count and Git presence, plus `retiredApprovals` and `profile` on restore.
+A local restore regenerates only a minimal offline profile. Reapply trusted local preferences
+and a loopback model separately. Signed data returns **without a profile or wallet**. Keep it
+stopped until the operator restores the original matching signing material, config and paths
+from independent protected storage and reconciles pending external work. Do not run setup to
+replace a signer. No automatic replay, freshness, exactly-once external effects or failover
+is promised. Failures return nonzero. Inspect incomplete staging directories privately after
+an interruption, especially `.afterzero-stage-*` in HOME. Never publish them.
+
+**VPS and GitHub Actions:** use one authoritative writer across both, not parallel copies.
+On a VPS, stop the service, seal a new checkpoint and verify recovery under a new account or
+private HOME before moving to a larger host. For a trusted scheduled runner, use a fresh
+private HOME outside the checkout and supply only the verified latest archive and a separate
+private key file. Restore before work, stop the job's state writers, then seal and retain the
+next generation in approved durable storage before runner teardown. A failed restore must stop
+the job, not bootstrap a new identity. Never expose keys to untrusted PR code or cache HOME.
+Only the last durable checkpoint survives runner loss. Scheduling, locking across hosts, key
+custody, transfer, retention, paid capacity and provider setup are external operator choices.
+
 ### Database backup
 
 Stop the runtime and other writers first. You need Bash and the `sqlite3` executable.
@@ -1373,7 +1458,7 @@ writers stopped. The script's pre-restore copy of an existing target covers the 
 The database does not contain the whole installation. Separately protect configuration,
 identity material, skills, notes, working files and custom paths using approved encrypted
 storage. Preserve the compatibility link and its target when applicable. Never commit or
-upload the state directory as a project backup. Full snapshot/restore is still planned.
+upload the state directory as a project backup. The portable commands above exclude keys and host settings.
 
 ### State versioning
 

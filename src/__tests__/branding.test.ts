@@ -128,7 +128,10 @@ describe("branding: --help", () => {
       handled.add(match[1]);
     }
     expect([...handled].sort()).toEqual(CLI_FLAGS.map((entry) => entry.name).sort());
-    for (const { name } of CLI_FLAGS) expect(parseRuntimeCommand([name]).action).toBe(name);
+    for (const { name } of CLI_FLAGS) {
+      const options = name === "--snapshot" || name === "--restore" ? ["/archive", "--key-file", "/key"] : [];
+      expect(parseRuntimeCommand([name, ...options]).action).toBe(name);
+    }
   });
 
   it("explains local defaults and signed opt-ins without promising a key override", () => {

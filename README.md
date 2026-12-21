@@ -74,6 +74,8 @@ To enable notes, save both `inferenceModel` and a loopback `ollamaBaseUrl` in th
 | `afterzero --init` or `--setup` | Create or reuse a local profile and ID, then exit. No wallet or model request. |
 | `afterzero --run` | Use the saved backend. Default to local only on a fresh installation. Never launch the signed wizard. |
 | `afterzero --status` | Show the backend, recorded state and (locally) last operating tier. Can migrate state and open the configured database. |
+| `afterzero --snapshot /archive --key-file /key` | [Offline checkpoint](DOCUMENTATION.md#portable-checkpoints) of SQLite and local state, including supported Git history. |
+| `afterzero --restore /archive --key-file /key` | Recover into a fresh HOME without restoring wallet or provider credentials. |
 | `afterzero --ledger` | Show the parent book on an initialized local installation. [Offline ledger commands](DOCUMENTATION.md#offline-ledger) record entries, not payments. |
 | `afterzero-cli status` or `logs` | Read the selected history. Neither command migrates the directory. |
 | `afterzero --init --wallet` | Wallet only in a separate installation without a profile or database. Not a setup prerequisite. |

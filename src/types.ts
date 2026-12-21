@@ -67,6 +67,9 @@ export interface AutomatonConfig {
   childSandboxMemoryMb?: number;
   parentAddress?: string;
   socialRelayUrl?: string;
+  registryToolsEnabled?: boolean;
+  replicationToolsEnabled?: boolean;
+  socialToolsEnabled?: boolean;
   treasuryPolicy?: TreasuryPolicy;
   // Phase 2 config additions
   soulConfig?: SoulConfig;

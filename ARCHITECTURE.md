@@ -1165,7 +1165,7 @@ find the Phase 1 regressions. The broader suite includes the following examples:
 | Core loop | `loop.test.ts` | State transitions, tool execution, idle detection, inbox |
 | Security | `injection-defense.test.ts`, `command-injection.test.ts`, `tools-security.test.ts` | Input sanitization, shell injection, tool risk levels |
 | Policy | `policy-engine.test.ts`, `authority-rules.test.ts`, `financial.test.ts`, `path-protection.test.ts` | Rule evaluation, authority, treasury, path blocks |
-| Opportunities | `opportunity-*.test.ts` | Discovery, review, migration, store, operator interface and guardrails |
+| Opportunities | `opportunity-*.test.ts` | Discovery, review, migration, store, operator interface and [CLI recovery without execution](src/__tests__/opportunity-cli.test.ts) |
 | Ledger | `ledger-*.test.ts` | Migration, journal, holds, reports, runway, policy and operator commands |
 | Financial | `spend-tracker.test.ts` | Spend recording, limit checks, pruning |
 | Heartbeat | `heartbeat.test.ts`, `heartbeat-scheduler.test.ts` | Tasks, scheduler, tick context, leases |

@@ -41,8 +41,8 @@ The following are proposals, not approved implementation steps or deadlines:
 
 - Additional discovery sources: select an authorized, terms-compliant source; verify
   provenance, freshness, permitted use and removal rules before adding any live connector.
-- Isolated fulfillment trials: test a dry-run executor against synthetic inputs and review
-  artifacts before considering any delivery. Require a separate grant for real actions.
+- Any extension beyond the fixed E2 trial, including real input, execution tools, or
+  fulfillment. Require separate review and authority before any real action.
 - Customer and revenue handling: define review, permissions, privacy, reconciliation and
   evidence of settlement before outreach, commitments, delivery or revenue attribution.
 
@@ -115,3 +115,36 @@ open reserves and commitments, not a bank balance and not child cash. Missing or
 books stop evaluation. Plans are regenerated on request; they are not persisted as jobs.
 Snapshots include the history, so redact before importing and keep the installation and
 backups private. Expiry removes evidence from consideration, not from storage.
+
+## Step 2: one isolated synthetic service
+
+**Approved development scope.** Test a single reviewed `retail:cleanup` draft against
+1,000 fictional order lines. Do not accept an uploaded dataset, a program, a callback,
+a new service or instructions from an observation. The operator must explicitly request
+a trial. An eligible draft on its own still does nothing. The endpoint is a local review
+package, never delivery. E3-E6 remain proposals.
+
+### Acceptance bar
+
+- A separate bounded process for fixed trusted transformations. Data only in, bounded
+  data only out. No accounts, paid model, network, worker tools, host command from input,
+  service credentials, third-party service or live operator data in a transformation.
+- Define the row key and accepted formats before cleaning. Keep original order and a
+  one-based source record number independent of physical line breaks. Canonicalize only
+  specified fields. Collapse only exact agreements after normalization, keeping the first
+  and linking every repeat. Quarantine disagreements, including the first row and any
+  otherwise valid sibling of an invalid row with a readable key. Never guess a winner.
+- Preserve original bytes. Produce the clean CSV, combined duplicate/exception queue,
+  row-by-row accounting, verification evidence and an integrity manifest. Include usable
+  reasons and operator next steps. Report USD values in the fixture as data, not earnings.
+- Verify independently against the source, not the producer's totals. Test omissions,
+  mutations, incorrect merges, unsafe output and disagreements. Every input row must
+  reconcile exactly once. A second pass must leave the clean file byte-identical.
+  A check, process or storage failure must not leave a new reviewable result.
+- Retain an immutable outcome for completed attempts. Recover a verified package from an
+  offline checkpoint after loss of the original home. Check its digest on export. Do not
+  overwrite an existing artifact. History is evidence of a trial, not an approval.
+
+This is a reproducible quality test on known synthetic data. It is not evidence of a sale,
+a universal CSV dialect, accuracy on unknown data, a safe place to run arbitrary programs,
+or human approval of a job. See [the implementation log](../HANDOFF.md#5-status).

@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 11:22 UTC, session 22 |
+| Last updated | 21.12.2026 14:42 UTC, session 23 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1 development and Phase 2 Step 1 (E1) closed. Phase 2 is not complete. |
-| Where to continue | E1 complete. Await separate instructions. See §9. No live activation. D8 and unrelated proposals in §7 remain separate. |
+| Current phase / step | Phase 1 development and Phase 2 E1 closed. Phase 2 Step 2 (E2), isolated synthetic execution. |
+| Where to continue | Next E2b bounded process runner. See §9. No live activation. D8 and unrelated proposals in §7 remain separate. |
 
 ---
 
@@ -145,7 +145,8 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 
 | Step | Scope | Status |
 |---|---|---|
-| E1 | Local demand signals, transparent evaluation and advisory work planning | Closed. E1 complete. Await separate instructions. No execution or external activity. |
+| E1 | Local demand signals, transparent evaluation and advisory work planning | Closed. E1 itself never executes work. |
+| E2 | Isolated synthetic CSV trial, verification, packaging and recovery | E2a done. Next E2b bounded process runner. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -1978,6 +1979,20 @@ Phase 2 Step 1 development closed. See [operator example](DOCUMENTATION.md#offli
 
 No real leads, live provider, signed mode, external fulfillment, customer contact, payment, grant or deployment. No CI configuration changes. Later Phase 2 work is not started.
 
+### E2a (21.12.2026)
+
+The user approved E2 with an emphasis on high-quality work at zero starting cash. One development step, all subchanges below in order. [Contract and non-goals](docs/PHASE2.md#step-2-one-isolated-synthetic-service). Verified a clean fast-forward-only checkout at `e83e432`, all 336 tracked files against GitHub and 20 subjects against §10. Frozen Linux bench, Node 22.16.0, pnpm 10.28.1, temporary homes; both strict checks and 154/154 baseline cases in eight files passed. No runtime change here.
+
+- E2b: internal bounded runner for fixed shipped TypeScript transformations in separate disposable Node processes, stripped environment, no preloads or inherited application handles, permission flags, data-only JS context, small V8 heap, input/output caps, wall deadlines and fail-closed errors. No shell, networking capability in the transform, plugin, path, arbitrary program, model or fallback. Test real subprocesses, denied capabilities, timeout, malformed and oversized results. This is fault containment of trusted code, not a hostile-code sandbox or an OS network namespace.
+- E2c: deterministic generator and real CSV transform. Version the 1,000-row synthetic retail order-line fixture and test oracle. Bound bytes, rows, cells and dialect. Key by order plus line. Normalize known dates, codes and decimal formats with exact money. Emit candidate cleaned CSV, actionable duplicate/exception report and complete ordinal accounting with changed fields. Quarantine all ambiguous groups, preserve provenance. Test quoted fields, mixed validity, collisions, edge dates, corrupt records and fixed-point normalization. No client input.
+- E2d: independent checker in its own process, separate parsing, normalization and group reasoning against original bytes. Check keys, field changes, values, integer totals, fixture expectations, links, counts, safety and actual second pass. Exercise corruption including count-preserving changes. Only the verifier can open the review gate.
+- E2e.1: deterministic, bounded review ZIP with untouched source, all three CSV outputs, human and machine quality reports, review instructions and file hashes. No third-party services or new runtime dependencies. Test archive contents and failure gates. E2e.2: migration 16 only, append-only outcomes and verified package bytes, prior v13-v15 portable recovery with original sources unmodified. Check protections, rollback and upgrades.
+- E2e.3: transactional trial history. Require the existing local identity, an explicit current eligible E1 retail cleanup revision and zero cost. Recheck before saving, handle competing requests and exact retries without duplicate successes. Bound work below the draft time limit. Store terminal failures without deliverables. A crash before commit leaves no partial result: list again and retry. Bind success to source, recipe, review and package digest. Test corruption, stale decisions and reopen.
+- E2e.4: separate root `--trial` run/history/export path on an existing local installation before startup or migration. No user data, custom code or destination path. Explicit export only, digest check, private staging and no overwrite. Update help and guides. E2e.5: end-to-end offline tests including source-home loss, snapshot, restore, byte-identical export and unchanged books, approvals and worker state.
+- E2f: both strict checks, both builds, full offline suite by verified file inventory, compiled successful and negative paths, independent archive/row inspection and actual hosted Node 20 and 22 job logs for both stages of each code push. Provide the real trial files for human review. Close E2 only if verified.
+
+§1-3 apply per push. Documentation-only commits skip CI. No changes to `.github/workflows/` (D8/P1), unrelated proposals, external discovery, customer input or contact, billing, real delivery, wallet, provider, deployment, new worker authority, E3-E6, or autonomous operations. Runtime evidence and fixture economics are not actual earnings.
+
 ## 6. Decisions
 
 ### Made
@@ -2553,9 +2568,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. Phase 2 Step 1 (E1) is closed. Stop at an offline draft. Further work requires separate
-   instructions. [Later proposals](docs/PHASE2.md#boundaries-and-later-proposals) are not a plan
-   or approval. Before new work refresh `main`, compare §10 and push the next plan before code.
+1. Follow the E2 plan in §5, in order. Stop after verification. No E3-E6 work without separate approval.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -2732,6 +2745,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | E1e.1 | `feat(cli): expose offline opportunity import, assessment and draft planning` | Next E1e.2 CLI restart and portable recovery integration. |
 | 21.12.2026 | E1e.2 | `test(economy): recover reviewed demand and draft without starting work` | Next E1f final offline suite, builds, examples and CI review. |
 | 21.12.2026 | E1f | `docs(economy): close offline discovery and draft planning with verified results [skip ci]` | E1 complete. Await separate instructions. |
+| 21.12.2026 | E2a | `docs(economy): plan isolated CSV work and independent acceptance gates [skip ci]` | Next E2b bounded process runner. |
 
 ### Session 1 delta log (historical)
 
@@ -2774,3 +2788,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 20 | 21.12.2026 | S10a: Next S10b.1 orchestration fixtures. S10b.1: Next S10b.2 memory fixtures. S10b.2: Next S10b.3 capability and wallet fixtures. S10b.3: Next S10b.4 repeatable strict test check. S10b.4: Next S10c approval dispatch regression. S10c: Next S10d update guides and map module tests. S10d.1: Next S10d.2 architecture, then module evidence. S10d.2: Next S10d.3 module-to-test evidence and verification instructions. S10d.3: Next S10e final offline, build and CI verification. S10e: Phase 1 development closed. Await separate instructions. |
 | 21 | 21.12.2026 | E1a: Next E1b demand signals and discovery. |
 | 22 | 21.12.2026 | Resumed at `b7b20d8`. E1b: Next E1c evaluation, ranking and offline drafts. E1c: Next E1d.1 schema 15 and checkpoint compatibility. E1d.1: Next E1d.2 atomic imports and review persistence. E1d.2: Next E1e.1 operator-only opportunity commands. E1e.1: Next E1e.2 CLI restart and portable recovery integration. E1e.2: Next E1f final offline suite, builds, examples and CI review. E1f: E1 complete. Await separate instructions. |
+| 23 | 21.12.2026 | Resumed at `e83e432`. E2a: Next E2b bounded process runner. |

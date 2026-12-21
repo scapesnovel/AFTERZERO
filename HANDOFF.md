@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 10:07 UTC, session 20 |
+| Last updated | 21.12.2026 10:10 UTC, session 20 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1: Steps 0 through 9 closed. Step 10 in progress. |
-| Where to continue | Next S10e final offline, build and CI verification. See §9. D8 and the separate proposals in §7 are outside this step. |
+| Current phase / step | Phase 1 development closed (Steps 0 through 10). Phase 2 not started. |
+| Where to continue | Phase 1 development closed. Await separate instructions. See §9. D8 and the separate proposals in §7 are outside this step. |
 
 ---
 
@@ -129,11 +129,11 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
   sha256 `224209e3d919e4713a6487a9d82752342fec03e2b2ec1a566154ba31d259b113`. The exact upstream
   commit is unknown (the zip had no `.git`).
 - **Stack:** TypeScript / Node ≥ 20 / pnpm 10.28.1 / SQLite (better-sqlite3) / vitest.
-- **Size:** ~39k lines of source, ~28k lines of tests (~1,500 test cases).
+- **Size at S10e:** root `src/` has 157 production and 124 test/support TypeScript files. 121 Vitest suites, 2,516 cases.
 - **Docs:** `docs/VISION.md` (goals; on 13.12.2026 the user re-sent the original goals document
   and it is byte-identical to this file), `docs/PHASE1_AUDIT.md` (codebase audit and Phase 1 plan),
   `docs/COLAB_TESTING.md` (Colab test bench; its delivery part is historical),
-  `DOCUMENTATION.md` and `ARCHITECTURE.md` (runtime and architecture guides, refreshed in C5b).
+  `DOCUMENTATION.md` and `ARCHITECTURE.md` (runtime and architecture guides, refreshed through S10d).
 
 ---
 
@@ -153,7 +153,7 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 | 7 | Human approval gates | Closed in S7e. Tool dispatch only; read trust limits below. |
 | 8 | Tool gating by enabled backends | Closed in S8d. See DOCUMENTATION.md for default-off switches. |
 | 9 | Snapshot/restore for temporary environments | Closed in S9f.2. Offline checkpoints and kill-and-resume verified. No deployment. |
-| 10 | Docs and tests update | Authorized. Follow the S10a plan below. |
+| 10 | Docs and tests update | Closed in S10e. [Test map](ARCHITECTURE.md#phase-1-test-map) for all 37 added production modules, both strict checks, both builds, local suite and both CI stages verified. |
 
 ### Work plan (sessions 2 to 15)
 
@@ -1725,6 +1725,8 @@ Step 6 closed. Step 7 requires a separate go-ahead and a plan pushed before code
 | S6g, 19.12.2026 | `25ac1cc` | pass | both pass | **2411/2411** in 109 files | Unfiltered, 108.39 s Vitest. Strict checks on all 12 changed tests. Compiled simulations passed. |
 | S9f.2, 21.12.2026 | `439eff3` | pass | both pass | **2509/2509** in 120 files | Six offline shards, isolated homes. Strict check also passed separately for all ten changed test files. |
 | GitHub Actions CI, run [`50740397423`](https://github.com/scapesnovel/AFTERZERO/actions/runs/50740397423), 21.12.2026 | `439eff3` | pass | not run by CI | **2509/2509** on Node 20 and 22 | Both test stages per job checked in logs; no masked timeout. |
+| S10e workbench, 21.12.2026 | `9b209e8` (last code `069ad6e`) | source and tests pass | both pass | **2516/2516** in 121 files | Six unfiltered shards with isolated homes. Verified file membership and no skips or duplicates. Compiled offline operator commands passed. |
+| GitHub Actions CI, run [`50775713383`](https://github.com/scapesnovel/AFTERZERO/actions/runs/50775713383), 21.12.2026 | `069ad6e` | source pass | not run by CI | **2516/2516** in 121 files on Node 20 and 22 | Both stages in each job verified from logs. The second invocation also ran all 121 files. No masked timeout. |
 
 ---
 
@@ -1898,6 +1900,18 @@ Updated the runtime lifecycle, module map, signed tool filters, ordinary policy 
 ### S10d.3 (21.12.2026)
 
 Added [the Phase 1 test map](ARCHITECTURE.md#phase-1-test-map) and offline verification commands. Compared the two Git trees: all 37 production TypeScript additions from `43ef803` through `069ad6e` have a mapped direct importer with assertions. Named behaviors were checked against those suites. This is a module inventory, not a branch coverage percentage. Documented the extra test setup module with its own test. Checked 283 internal guide links and parsed the architecture Bash examples.
+
+### S10e (21.12.2026)
+
+Step 10 and the Phase 1 **development** checklist are closed. [Module and test map](ARCHITECTURE.md#phase-1-test-map), [approval flow](ARCHITECTURE.md#approval-flow), [operator instructions](DOCUMENTATION.md#operator-approvals) and [portable checkpoints](DOCUMENTATION.md#portable-checkpoints). The Step 10 changes are documentation, test fixtures, additional cases and a no-emit test typecheck. No product code, dependency or CI configuration changes.
+
+- Confirmed all 324 workbench files at `9b209e8` against GitHub and matched the latest 20 subjects in order to §10. Last code `069ad6e`; subsequent changes documentation only.
+- `pnpm typecheck` and `pnpm run typecheck:tests` passed. Compiler file listing includes all 281 root source, test and support TypeScript files in the latter check. `pnpm build` compiled both the runtime and creator CLI.
+- Six offline Vitest shards: 358 + 461 + 524 + 473 + 304 + 396 = 2516/2516. Checked each JSON report against the file inventory: 121 distinct files, each once, no pending, failed or todo cases. Temporary homes and test doubles only.
+- Built root CLI: missing approval DB refused without creation; fresh local initialization, empty queue, two synthetic requests, approval, denial, repeat-decision refusal and a balanced ledger report. Decisions alone left both rows unconsumed and no agent turns. No live signer or provider required.
+- [Hosted run 50775713383](https://github.com/scapesnovel/AFTERZERO/actions/runs/50775713383) succeeded. Inspected both test stages per job: Node 20 (156689197884) 40.44 s / 42.43 s, Node 22 (156689198625) 40.46 s / 39.26 s. All four summaries showed 2516/2516 and 121/121 files. No timeout warning. The second run is a repeat of the suite, not an independent security audit. D8 remains open.
+
+This is not production sign-off. The local default has no business execution tools, no fallback provider and no automatic income. Signed startup and background activity are not covered by the tool queue. Keep signed mode off without separate review and authorization. No hosting, schedules, real state transfer, external service activation or spending in this step. No Phase 2 work started.
 
 ## 6. Decisions
 
@@ -2336,14 +2350,13 @@ outside Step 1 and needs a decision. Found in the C2 survey on 13.12.2026.
   needs the Conway backend today. Until then, replication should be treated as not ready for
   use in this fork.
 
-**Proposal P3: print `--help` and `--version` as plain text.** Not applied; it is outside Step 1.
+**Proposal P3: print `--help` and `--version` as plain text.** Still separate after S10e. No runtime change authorized in the test and documentation review.
 Seen on 13.12.2026 while checking C2a with `npx tsx src/index.ts --help`: the command prints one
 JSON log line, with the help text inside it as a string and every line break as `\n`.
 `--version`, and the two hints shown when no flag is given, come out the same way. The cause is
-in `src/index.ts`: these texts are written with `logger.info`, and the readable log format is
-switched on only for `--run`. It is the upstream behaviour and C2 does not change it. Proposed
-for Step 10, or earlier if the user wants it: write these texts with `console.log`. The texts
-themselves are in `src/branding.ts` and stay as they are.
+now in `src/runtime.ts`: these texts are written with `logger.info`; `src/index.ts` selects
+the readable log format only for `--run`. Proposed: use `console.log` for these messages while
+keeping the text in `src/branding.ts`. The current structured output was checked in S10d.1.
 
 **Proposal P4: do not depend on the link `~/.automaton` for paths stored before the rename.**
 Not applied; C3 uses the link, as designed. A configuration written before C3 holds
@@ -2369,6 +2382,8 @@ Base balance requests from existing tests, with some HTTP 429 responses. They pa
 this adds variability and avoidable external traffic. Mock the balance service in tests not
 about the transport, keeping live checks separate and opt-in. The new runtime path tests use
 a mock. No change to production providers or global test settings as part of C3.
+Later, S7d.1 added test doubles and a Vitest worker guard (`src/__tests__/offline.ts`). This
+is not process-wide network isolation. Use a disposable HOME and isolated test environment.
 
 **P7 resolved, S2e-2c.2 (19.12.2026).** The runtime help and both guides now match the
 tested rule: signed startup takes `conwayApiKey` in `automaton.json`, then `apiKey` in
@@ -2452,18 +2467,24 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `src/__tests__/inference/signed-registry.test.ts` | Signed registry, endpoint and credential isolation (6 tests) | Session 15, S6e.2d |
 | `src/__tests__/inference/agent-client.test.ts` | Compatibility surface, model ceilings and shared capacity (5 tests) | Session 15, S6f.1 |
 | `src/inference/signed-runtime.ts`, `src/__tests__/inference/signed-runtime.test.ts` | Shared client, persistent quota and closed-list simulation (3 tests) | Session 15, S6f.3 |
+| `src/approvals/`, `src/__tests__/approval-*.test.ts` | Operator command, policy and durable one-use decisions | Session 16, S7b to S7d.2 |
+| `src/__tests__/offline.ts`, `offline.test.ts` | Vitest network guard and check | Session 16, S7d.1 |
+| `src/agent/tool-capabilities.ts`, `src/__tests__/tool-capabilities.test.ts` | Backend-aware tool catalog and dispatch checks | Session 17, S8b to S8c |
 | `src/state/checkpoint.ts`, `checkpoint-db.ts`, `checkpoint-archive.ts`, `checkpoint-files.ts`, `checkpoint-git.ts` | Offline checkpoint orchestration, SQLite, authenticated file, worktree and state history | Session 19, S9c to S9e.1 |
 | `src/__tests__/checkpoint*.test.ts` | Five module suites and CLI kill-and-resume | Session 19, S9c to S9f.1 |
+| `tsconfig.tests.json`, `package.json` | `pnpm run typecheck:tests` includes Vitest and support files without emitting | Session 20, S10b.4 |
+| `src/__tests__/integration/approval-dispatch.test.ts` | CLI handler, second connection, policy, capabilities, exact retry and failed dispatch | Session 20, S10c |
 
 ---
 
 ## 9. Next actions
 
 **Assistant**
-1. Step 10 authorized for documentation and tests only. Continue from §5, S10a.
-   Refresh `main` and compare §10 when resuming. Push any plan change here before implementation.
-2. Follow the agreed version of the plan, with the checks and commit rules in §1. Do not
-   activate paid or external services on the user's behalf.
+1. Phase 1 development is complete (S10e). Stop here pending a new user instruction. No Phase 2
+   work or deployment is authorized by the Phase 1 checklist. On resumption refresh `main`,
+   compare §10 and confirm scope. Push the next agreed plan to §5 before implementation.
+2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
+   portability target, not permission for hosting, schedules, live provider calls or spending.
 
 **User**
 1. D3 and D4 are settled. The local bootstrap passed without an account or funds.
@@ -2629,6 +2650,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | S10d.1 | `docs(runtime): distinguish tool approval from availability and automatic actions [skip ci]` | Next S10d.2 architecture, then module evidence. |
 | 21.12.2026 | S10d.2 | `docs(architecture): trace dispatch decisions and portable state recovery [skip ci]` | Next S10d.3 module-to-test evidence and verification instructions. |
 | 21.12.2026 | S10d.3 | `docs(testing): map Phase 1 modules to behavioral tests and verification commands [skip ci]` | Next S10e final offline, build and CI verification. |
+| 21.12.2026 | S10e | `docs(phase1): close the foundation checklist with verified test results [skip ci]` | Phase 1 development closed. Await separate instructions. |
 
 ### Session 1 delta log (historical)
 
@@ -2668,4 +2690,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 17 | 21.12.2026 | S8a: Step 8 plan recorded. Next S8b capability matrix. S8b: Next S8c catalog and dispatch. S8c: Next S8d full checks and hosted logs. S8d: Step 8 closed. Await D2 and Step 9 approval. |
 | 18 | 21.12.2026 | D2: D2 settled. Await Step 9 approval. |
 | 19 | 21.12.2026 | S9a: Plan recorded. Next S9b restore-safe approvals. S9b: Next S9c verified SQLite backup and restore. S9c: Next S9d encrypted transport and state repository. S9d.1: Next S9d.2 state files and Git history. S9d.2: Next S9d.3 isolated state Git history. S9d.3: Next S9e offline snapshot and restore commands. S9e.1: Next S9e.2 CLI and operator guide. S9e.1a: Next S9e.1b stabilize Git test setup, then CLI. S9e.1b: Next S9e.2 CLI and guide. S9e.2: Next S9f kill-and-resume and full verification. S9f.1: Next S9f.2 full verification. S9f.2: Step 9 closed. Await separate Step 10 approval. |
-| 20 | 21.12.2026 | S10a: Next S10b.1 orchestration fixtures. S10b.1: Next S10b.2 memory fixtures. S10b.2: Next S10b.3 capability and wallet fixtures. S10b.3: Next S10b.4 repeatable strict test check. S10b.4: Next S10c approval dispatch regression. S10c: Next S10d update guides and map module tests. S10d.1: Next S10d.2 architecture, then module evidence. S10d.2: Next S10d.3 module-to-test evidence and verification instructions. S10d.3: Next S10e final offline, build and CI verification. |
+| 20 | 21.12.2026 | S10a: Next S10b.1 orchestration fixtures. S10b.1: Next S10b.2 memory fixtures. S10b.2: Next S10b.3 capability and wallet fixtures. S10b.3: Next S10b.4 repeatable strict test check. S10b.4: Next S10c approval dispatch regression. S10c: Next S10d update guides and map module tests. S10d.1: Next S10d.2 architecture, then module evidence. S10d.2: Next S10d.3 module-to-test evidence and verification instructions. S10d.3: Next S10e final offline, build and CI verification. S10e: Phase 1 development closed. Await separate instructions. |

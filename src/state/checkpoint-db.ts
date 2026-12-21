@@ -1,11 +1,12 @@
 /** Private staging only. Never put the runtime's create-or-repair path on a backup source. */
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import Database from "better-sqlite3";
 import { readLocalIdentity } from "../identity/local.js";
 import { isValidAddress, normalizeAddress } from "../identity/chain.js";
 import { financialReport } from "../ledger/reports.js";
 import { retireRestoredApprovals } from "../approvals/queue.js";
-import { applyMigrations, requireOpportunitySchema } from "./database.js";
+import { applyMigrations, requireOpportunitySchema, requireTrialSchema } from "./database.js";
 import { SCHEMA_VERSION } from "./schema.js";
 
 export type CheckpointOwner = { backend: "local" | "conway"; subject: string };
@@ -26,7 +27,7 @@ const required = [
 
 function validate(db: Database.Database, backend: CheckpointOwner["backend"]): CheckpointOwner {
   const version = db.prepare<[], number>("SELECT max(version) FROM schema_version").pluck().get();
-  if (version !== 13 && version !== 14 && version !== SCHEMA_VERSION) throw new Error("Unsupported checkpoint schema");
+  if (version !== 13 && version !== 14 && version !== 15 && version !== SCHEMA_VERSION) throw new Error("Unsupported checkpoint schema");
   if (db.pragma("integrity_check", { simple: true }) !== "ok" || db.prepare("PRAGMA foreign_key_check").get()) {
     throw new Error("State integrity check failed");
   }
@@ -40,6 +41,15 @@ function validate(db: Database.Database, backend: CheckpointOwner["backend"]): C
     }
   }
   if (version >= 15) requireOpportunitySchema(db);
+  if (version >= 16) {
+    requireTrialSchema(db);
+    const packages = db.prepare<[], { archive: Buffer; digest: string }>(
+      "SELECT archive, archive_sha256 AS digest FROM work_trials WHERE outcome = 'verified_for_review'",
+    );
+    for (const { archive, digest } of packages.iterate()) {
+      if (createHash("sha256").update(archive).digest("hex") !== digest) throw new Error("Trial package mismatch");
+    }
+  }
   financialReport(db);
   const children = db.prepare<[], string>("SELECT id FROM ledger_entities WHERE id <> 'parent'").pluck().all();
   for (const id of children) financialReport(db, id);

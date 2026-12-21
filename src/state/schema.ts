@@ -5,7 +5,7 @@
  * The database IS the automaton's memory.
  */
 
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 
 export const CREATE_TABLES = `
   -- Schema version tracking
@@ -861,4 +861,40 @@ export const MIGRATION_V15 = `
   BEGIN SELECT RAISE(ABORT, 'Review is immutable'); END;
   CREATE TRIGGER review_no_delete BEFORE DELETE ON opportunity_reviews
   BEGIN SELECT RAISE(ABORT, 'Review is immutable'); END;
+`;
+
+/** V16: bounded terminal trial records, never executable jobs, authorizations or ledger items. */
+export const MIGRATION_V16 = `
+  CREATE TABLE work_trials (
+    attempt INTEGER PRIMARY KEY CHECK (attempt BETWEEN 1 AND 256),
+    owner TEXT NOT NULL CHECK (length(owner) = 36 AND length(CAST(owner AS BLOB)) = 36),
+    opportunity TEXT NOT NULL CHECK (opportunity = 'retail:cleanup'),
+    review INTEGER NOT NULL CHECK (review BETWEEN 1 AND 9007199254740991),
+    revision TEXT NOT NULL CHECK (length(revision) = 64 AND length(CAST(revision AS BLOB)) = 64 AND
+      revision NOT GLOB '*[^0-9a-f]*'),
+    recipe TEXT NOT NULL CHECK (recipe = 'retail-lines-v1'),
+    source_sha256 TEXT NOT NULL CHECK (length(source_sha256) = 64 AND length(CAST(source_sha256 AS BLOB)) = 64 AND
+      source_sha256 NOT GLOB '*[^0-9a-f]*'),
+    finished_ms INTEGER NOT NULL CHECK (finished_ms BETWEEN 1 AND 8640000000000000),
+    elapsed_ms INTEGER NOT NULL CHECK (elapsed_ms BETWEEN 0 AND 9007199254740991),
+    outcome TEXT NOT NULL CHECK (outcome IN ('verified_for_review','processing_failed','superseded','limit_exceeded')),
+    archive_sha256 TEXT,
+    archive BLOB,
+    FOREIGN KEY (opportunity, review) REFERENCES opportunity_reviews(id, sequence),
+    CHECK ((outcome = 'verified_for_review' AND archive_sha256 IS NOT NULL AND archive IS NOT NULL AND
+      length(archive_sha256) = 64 AND length(CAST(archive_sha256 AS BLOB)) = 64 AND
+      archive_sha256 NOT GLOB '*[^0-9a-f]*' AND length(archive) BETWEEN 22 AND 524288 AND
+      substr(archive, 1, 4) = X'504B0304') OR
+      (outcome <> 'verified_for_review' AND archive_sha256 IS NULL AND archive IS NULL))
+  ) STRICT, WITHOUT ROWID;
+  CREATE UNIQUE INDEX trial_verified ON work_trials(owner, recipe, revision) WHERE outcome = 'verified_for_review';
+  CREATE TRIGGER trial_next BEFORE INSERT ON work_trials WHEN
+    NEW.attempt <> (SELECT coalesce(max(attempt), 0) + 1 FROM work_trials) OR EXISTS (
+      SELECT 1 FROM work_trials WHERE owner = NEW.owner AND recipe = NEW.recipe AND revision = NEW.revision
+        AND outcome = 'verified_for_review'
+    ) BEGIN SELECT RAISE(ABORT, 'Expected a new trial'); END;
+  CREATE TRIGGER trial_no_update BEFORE UPDATE ON work_trials
+    BEGIN SELECT RAISE(ABORT, 'Trial history is immutable'); END;
+  CREATE TRIGGER trial_no_delete BEFORE DELETE ON work_trials
+    BEGIN SELECT RAISE(ABORT, 'Trial history is immutable'); END;
 `;

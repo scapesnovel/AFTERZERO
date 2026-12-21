@@ -277,7 +277,7 @@ skip directory migration; the remaining state commands attempt it first.
 
 ### Offline opportunities
 
-Use the root CLI on a **trusted, initialized local installation** with a current schema (15)
+Use the root CLI on a **trusted, initialized local installation** with a current schema (16)
 and local ID. The command never initializes, repairs or migrates state. For a prior local
 installation, stop writers and check your backup, profile and database before deliberately
 upgrading via the normal local startup procedure. A missing profile is not an instruction
@@ -843,7 +843,7 @@ task-bound check; internal planning, status and completion are not permission to
 
 `afterzero --ledger` prints a JSON report for `parent`. Use `node dist/index.js` in place
 of `afterzero` from a built checkout. Requires an initialized local installation. Opening
-an existing local v11 database upgrades it through v15; even a report logs a policy decision.
+an existing local v11 database upgrades it through v16; even a report logs a policy decision.
 Missing, ambiguous, legacy or signed profiles are not a way to start new books. Do not
 share a database between installations. The operator is the local OS user, not an
 authenticated remote caller; protect the files and terminal and do not expose this command
@@ -1494,9 +1494,10 @@ HOME="$recovered" node dist/index.js --status
 HOME="$recovered" node dist/index.js --ledger
 ```
 
-Snapshot reads the active `state.db` (schemas 13, 14 and 15) with SQLite's backup API, including
-committed WAL records. Schema 15 includes opportunity observations and review history, not
-jobs or grants. Older sources upgrade only on the staged copy during recovery. Snapshot
+Snapshot reads the active `state.db` (schemas 13 through 16) with SQLite's backup API, including
+committed WAL records. Schema 15 adds opportunity observations and review history. Schema 16
+adds trial outcomes and verified review ZIPs, not runnable jobs or grants. Checkpoint validation
+checks package digests. Older sources upgrade only on the staged copy during recovery. Snapshot
 checks identity, ledger reconciliation for each business and SQLite
 integrity. It requires an initialized profile; ambiguous installations, external/custom DB
 paths and missing or linked databases fail. A normal compatibility link is accepted, never

@@ -52,7 +52,7 @@ it("backs up committed WAL data, isolates later writes and requires fresh approv
   } finally { recovered.close(); }
 });
 
-it.each([13, 14] as const)("upgrades only a staged v%i copy and retires its grants", async version => {
+it.each([13, 14, 15] as const)("upgrades only a staged v%i copy and retires its grants", async version => {
   const id = getOrCreateLocalIdentity(db);
   const source = path.join(dir, "previous.db");
   const old = new Database(source);
@@ -67,12 +67,14 @@ it.each([13, 14] as const)("upgrades only a staged v%i copy and retires its gran
     const owner = await checkpointDatabase(source, copy, profile);
     expect(prepareRecoveredDatabase(copy, owner)).toBe(2);
     expect(old.prepare("SELECT max(version) FROM schema_version").pluck().get()).toBe(version);
-    expect(old.prepare("SELECT 1 FROM sqlite_schema WHERE name='opportunity_reviews'").get()).toBeUndefined();
+    if (version < 15) expect(old.prepare("SELECT 1 FROM sqlite_schema WHERE name='opportunity_reviews'").get()).toBeUndefined();
+    expect(old.prepare("SELECT 1 FROM sqlite_schema WHERE name='work_trials'").get()).toBeUndefined();
     expect(pending(old)).toHaveLength(1);
     const staged = new Database(copy, { readonly: true });
     try {
       expect(staged.prepare("SELECT max(version) FROM schema_version").pluck().get()).toBe(SCHEMA_VERSION);
       expect(staged.prepare("SELECT * FROM opportunity_reviews").all()).toEqual([]);
+      expect(staged.prepare("SELECT * FROM work_trials").all()).toEqual([]);
       expect(staged.prepare("SELECT count(*) FROM approvals WHERE invalidated_by_restore_ms IS NOT NULL").pluck().get()).toBe(2);
       expect(pending(staged)).toEqual([]);
     } finally { staged.close(); }
@@ -81,8 +83,8 @@ it.each([13, 14] as const)("upgrades only a staged v%i copy and retires its gran
 
 it("still validates v14 retirement protection before migration", async () => {
   getOrCreateLocalIdentity(db);
-  db.raw.exec(`DROP TABLE opportunity_reviews; DROP TABLE opportunity_observations;
-    DELETE FROM schema_version WHERE version = 15; DROP TRIGGER approvals_retired;`);
+  db.raw.exec(`DROP TABLE work_trials; DROP TABLE opportunity_reviews; DROP TABLE opportunity_observations;
+    DELETE FROM schema_version WHERE version >= 15; DROP TRIGGER approvals_retired;`);
   await expect(checkpointDatabase(live, copy, profile)).rejects.toThrow(/approval protection/);
 });
 
@@ -97,6 +99,8 @@ it("binds signed state to its existing public identity, with no signer or accoun
 });
 
 it.each([
+  "DROP TABLE work_trials", "DROP TRIGGER trial_next", "DROP INDEX trial_verified",
+  "DROP TRIGGER trial_no_update", "ALTER TABLE work_trials RENAME COLUMN archive TO obsolete",
   "DROP TABLE opportunity_observations", "DROP TABLE opportunity_reviews", "DROP TRIGGER review_next",
   "DROP TRIGGER observation_no_delete", "ALTER TABLE opportunity_reviews RENAME COLUMN based_on TO obsolete",
   "INSERT INTO schema_version (version) VALUES (999)", "DROP TABLE working_memory",

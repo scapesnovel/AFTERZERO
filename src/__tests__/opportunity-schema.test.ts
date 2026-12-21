@@ -4,6 +4,7 @@ import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { applyMigrations, createDatabase } from "../state/database.js";
+import { SCHEMA_VERSION } from "../state/schema.js";
 import { pending } from "../approvals/queue.js";
 import { installThrough, priorRequest } from "./schema-fixture.js";
 
@@ -30,7 +31,7 @@ it.each([0, 13, 14] as const)("opens a fresh or prior database (%i) twice withou
   }
   db.close();
   db = createDatabase(file).raw;
-  expect(db.prepare("SELECT max(version) FROM schema_version").pluck().get()).toBe(15);
+  expect(db.prepare("SELECT max(version) FROM schema_version").pluck().get()).toBe(SCHEMA_VERSION);
   expect(db.prepare("SELECT * FROM opportunity_reviews").all()).toEqual([]);
   db.exec(`${observation};${review};`);
   db.close();

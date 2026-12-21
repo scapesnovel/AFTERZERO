@@ -234,3 +234,19 @@ terms, identity or path in the files. The delivery boundary is human review only
 - `SHA256SUMS` covers all seven other files. Check the whole ZIP digest before extracting
   in a new directory; inside it use `sha256sum -c SHA256SUMS`. These are change checks,
   not a signature or evidence that a human has approved anything.
+
+### Trial storage
+
+Schema 16 appends `work_trials` to the existing database. One terminal result per
+attempt, keyed to a local owner, review, revision, recipe and source digest. Only a
+verified result holds a ZIP and its SHA-256. No in-progress package, tool permission,
+financial row, job or retry schedule. One verified outcome per owner/recipe/revision.
+No updates, deletions or replacement. To keep the prototype bounded the installation
+stops at 256 outcomes of at most 512 KiB per ZIP, without evicting any history. Keep
+space for the rest of the database and the existing 512 MiB snapshot database limit.
+
+Startup and checkpoint validation require the table, columns and named guards. Snapshot
+and restore check ZIP digests one at a time. Earlier v13, v14 and v15 sources are still
+read-only on capture; staged restore upgrades the copy and retires unused approvals.
+Neither the checks nor a digest protect against a malicious administrator. Use a trusted
+host and private state directory.

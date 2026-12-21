@@ -2,7 +2,7 @@ import type Database from "better-sqlite3";
 import * as schema from "../state/schema.js";
 
 /** Apply the shipped DDL to an empty database, without running the current startup path. */
-export function installThrough(old: Database.Database, version: 11 | 13 | 14): void {
+export function installThrough(old: Database.Database, version: 11 | 13 | 14 | 15): void {
   old.exec(schema.CREATE_TABLES);
   for (const [i, migration] of [
     schema.MIGRATION_V2, schema.MIGRATION_V3,
@@ -12,7 +12,7 @@ export function installThrough(old: Database.Database, version: 11 | 13 | 14): v
     schema.MIGRATION_V5, schema.MIGRATION_V6, schema.MIGRATION_V7, schema.MIGRATION_V8,
     schema.MIGRATION_V9 + schema.MIGRATION_V9_ALTER_CHILDREN_ROLE,
     schema.MIGRATION_V10, schema.MIGRATION_V11, schema.MIGRATION_V12,
-    schema.MIGRATION_V13, schema.MIGRATION_V14,
+    schema.MIGRATION_V13, schema.MIGRATION_V14, schema.MIGRATION_V15,
   ].slice(0, version - 1).entries()) {
     old.exec(migration);
     old.prepare("INSERT INTO schema_version(version) VALUES (?)").run(i + 2);

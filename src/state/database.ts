@@ -52,6 +52,7 @@ import {
   MIGRATION_V13,
   MIGRATION_V14,
   MIGRATION_V15,
+  MIGRATION_V16,
 } from "./schema.js";
 import type {
   RiskLevel,
@@ -152,6 +153,7 @@ export function createDatabase(
   try {
     applyMigrations(db);
     requireOpportunitySchema(db);
+    requireTrialSchema(db);
   } catch (err) {
     db.close();
     throw err;
@@ -642,6 +644,19 @@ export function requireOpportunitySchema(db: DatabaseType): void {
     cost_cents,minutes,available_cents,shortfall_cents FROM opportunity_reviews LIMIT 0`);
 }
 
+/** A current schema must retain both its history and the named append-only guards. */
+export function requireTrialSchema(db: DatabaseType): void {
+  const objects = new Set(db.prepare<[], string>(
+    "SELECT type || ':' || name FROM sqlite_schema WHERE tbl_name = 'work_trials'",
+  ).pluck().all());
+  for (const required of ["table:work_trials", "index:trial_verified", "trigger:trial_next",
+    "trigger:trial_no_update", "trigger:trial_no_delete"]) {
+    if (!objects.has(required)) throw new Error("Incomplete trial history or missing protections.");
+  }
+  db.prepare(`SELECT attempt,owner,opportunity,review,revision,recipe,source_sha256,finished_ms,elapsed_ms,
+    outcome,archive_sha256,archive FROM work_trials LIMIT 0`);
+}
+
 export function applyMigrations(db: DatabaseType): void {
   const versionRow = db
     .prepare("SELECT MAX(version) as v FROM schema_version")
@@ -716,6 +731,10 @@ export function applyMigrations(db: DatabaseType): void {
     {
       version: 15,
       apply: () => db.exec(MIGRATION_V15),
+    },
+    {
+      version: 16,
+      apply: () => db.exec(MIGRATION_V16),
     },
   ];
 

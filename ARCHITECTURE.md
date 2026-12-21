@@ -683,7 +683,7 @@ origins and prior redaction are the trusted operator's responsibility.
 
 `--ledger` dispatches [one operator request](src/ledger/command.ts) before directory
 migration. It requires an existing local profile and a database with a valid local identity
-on schemas 11 through 15. The existing-local open mode checks the same handle before initializing
+on schemas 11 through 16. The existing-local open mode checks the same handle before initializing
 or migrating the schema. Neither backend starts. See [usage](DOCUMENTATION.md#offline-ledger).
 
 [Ledger v1](src/ledger/ledger.ts) uses the configured SQLite database, not provider balances.
@@ -974,13 +974,14 @@ Step-by-step instructions for the agent...
 
 **Engine:** SQLite via `better-sqlite3` (synchronous, WAL mode, journal_mode=WAL).
 
-**Schema version:** 15. Opening the database enables foreign keys, checks integrity, initializes
+**Schema version:** 16. Opening the database enables foreign keys, checks integrity, initializes
 base tables and applies missing numbered migrations in transactions. v9 adds orchestration
 and `children.role`; v10 adds `knowledge_store`; v11 adds `children.chain_type` (default
 `evm`). v12 adds separate USD books. It seeds a parent chart, never imports credit balances,
 spend estimates or transactions, and does not enable payments. v13 adds the approvals queue;
 v14 adds a retirement marker and protects retired rows. Only portable restore sets the marker,
 not normal migration. v15 adds append-only, coded [opportunity evidence and operator reviews](docs/PHASE2.md).
+v16 adds bounded [offline trial history](docs/PHASE2.md#trial-storage) with packages only on verified results.
 Add a new numbered migration rather than editing a shipped one.
 
 **Tables on a fresh database** (excluding SQLite internals):
@@ -988,6 +989,7 @@ Add a new numbered migration rather than editing a shipped one.
 | Table | Version | Purpose |
 |---|---|---|
 | `schema_version` | v1 | Migration tracking |
+| `work_trials` | v16 | Immutable terminal results, revision binding and review bytes, at most 256 attempts |
 | `opportunity_observations` | v15 | Coded evidence by stable reference; never payments |
 | `opportunity_reviews` | v15 | Operator assumptions and parent cash snapshot by group and sequence |
 | `approvals` | v13, v14 | Request and decision history, consumption and restore invalidation |
@@ -1044,7 +1046,7 @@ checkpoint, not later writes or unrecorded external effects.
 
 | Stage | What happens before publication |
 |---|---|
-| Capture | A read-only [SQLite backup](src/state/checkpoint-db.ts) consolidates committed WAL records from an existing default `state.db`. Check supported schema (13/14/15), tables, opportunity guards on v15, identity, integrity, foreign keys and every book. |
+| Capture | A read-only [SQLite backup](src/state/checkpoint-db.ts) consolidates committed WAL records from an existing default `state.db`. Check supported schema (13/14/15/16), tables, opportunity guards since v15, trial guards and package hashes on v16, identity, integrity, foreign keys and every book. |
 | Package | Combine [eligible files](src/state/checkpoint-files.ts) and optional [local Git history](src/state/checkpoint-git.ts) with the DB. A separate owner-only 32-byte key protects the [AES-256-GCM archive](src/state/checkpoint-archive.ts). Publish without replacing another file. |
 | Recover | Authenticate before extraction, validate the inventory and expected identity, migrate the private copy and retire pending and approved-but-unused requests in one transaction. Rebuild Git when present. Publish the staged tree by rename only into an unused installation. |
 

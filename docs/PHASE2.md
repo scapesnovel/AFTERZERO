@@ -418,3 +418,17 @@ decimals, including zero. Missing means unknown. No FX, budget, price inference,
 amount, profit estimate or automatic handoff. Source changes including value change the
 fingerprint even when the disposition stays the same. Receipts bind the policy and evaluation,
 not real time, an approval, or a claim of eligibility.
+
+### Two-day fictional replay
+
+[`fts-september-demo-v1`](../src/economy/scout/replay.ts) pairs two bounded windows at
+10:00 UTC on 14 and 15 September 2026. The fictional suffix is mandatory. The **second**
+queue replaces the first; it is not their union. Count distinct process IDs, including a
+suppression for a previously present process that disappeared. Compare evidence separately
+from time: an approaching deadline or aging release needs no edit to lose eligibility.
+A revised process has to qualify anew; neither status nor a previous amount carries over.
+
+`benchmark` compares each queue with scenario intent labels **after** screening. No answer
+keys in the source, no overrides by ID. In the first screen, example 20's clear but differently
+worded request is held, not selected: an explicit recall gap. The labels are design checks
+on fictional examples, not independent market observations or real accuracy measures.

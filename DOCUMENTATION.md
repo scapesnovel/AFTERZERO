@@ -253,7 +253,7 @@ before any retry; do not delete the wallet or assume a request failed because se
 `afterzero` is the root package's command. Pass one of the forms below to `node dist/index.js`.
 A leading `pending`, `approve` or `deny` goes straight to the [operator commands](#operator-approvals).
 For all other arguments, version and then help take priority. No arguments prints usage.
-Invalid flag combinations fail before migration. `--ledger`, `--opportunities`, `--snapshot` and `--restore`
+Invalid flag combinations fail before migration. `--ledger`, `--opportunities`, `--trial`, `--snapshot` and `--restore`
 skip directory migration; the remaining state commands attempt it first.
 
 | Flag | Effect |
@@ -262,6 +262,7 @@ skip directory migration; the remaining state commands attempt it first.
 | `--help`, `-h` | Print usage without migration. |
 | `--snapshot /archive --key-file /key` | [Encrypted checkpoint](#portable-checkpoints). Stop writers first. No startup or migration. |
 | `--restore /archive --key-file /key` | Verify and stage a checkpoint into a fresh HOME. Never start the recovered runtime. |
+| `--trial [history]` | [Synthetic cleanup trial](#offline-cleanup-trial). Existing local installation only. |
 | `--opportunities [list]` | [Discover and review](#offline-opportunities) on a current local installation. No automatic upgrade, directory move or runtime. |
 | `--ledger [TOOL key=value ...]` | [Offline ledger](#offline-ledger) in existing local state only. No directory move. |
 | `--init` | Create or reuse a local profile and ID, then exit. |
@@ -335,6 +336,51 @@ income. The 4000-cent conditional surplus is not a sale. No agent turn, external
 signer, offer, payment, approval or job is created. Review the draft separately. Do not put
 customer information in commands, shell history or exports. Imports are immutable and
 travel with [portable checkpoints](#portable-checkpoints). The history is private.
+
+### Offline cleanup trial
+
+This is a **separate operator decision**, not a side effect of `plan` or `--run`. It
+requires the same current local profile, ID and private database as opportunities.
+No user-supplied dataset, program, output path, network connector, money or model.
+Only the [versioned synthetic sample](docs/PHASE2.md#v1-control-sample) is processed.
+Use a trusted Node 20/22 host with the permission flags and local hard links available.
+
+| Form after `--trial` | Output and effect |
+|---|---|
+| `history` (default) | Newest-first terminal receipts for this local ID. Inspect after interruption. No execution. |
+| `run retail:cleanup REVISION` | Fresh eligible cleanup revision only. Produces `{receipt,reused}`. Only `verified_for_review` succeeds. Reuses a prior verified success for that revision. No loose files. |
+| `export ATTEMPT` | Read a verified result by positive decimal attempt number. Check digest and write `~/afterzero-trial-ATTEMPT.zip` once (0600). Returns filename, SHA-256 and byte count. Never re-runs a job. |
+
+For a disposable demonstration, insert the following **inside the example above**, after
+`opportunities plan retail:cleanup "$updated"` and before the closing `)`. Review the
+printed draft first. This example copies the archive out of the temporary HOME only to a
+new, private review folder. Keep the folder path printed at the end.
+
+```bash
+  node dist/index.js --trial run retail:cleanup "$updated"
+  node dist/index.js --trial history
+  node dist/index.js --trial export 1
+  review=$(mktemp -d)
+  cp "$HOME/afterzero-trial-1.zip" "$review/"
+  printf 'Review folder: %s\n' "$review"
+```
+
+Expect 820 retained lines, 100 linked duplicates and 80 withheld records, not a complete
+set of orders. Compare the ZIP SHA-256 with the receipt. Extract into a new folder, open
+`quality.html` and follow `README.txt`. [Package inventory](docs/PHASE2.md#review-package).
+Only a separate human review can resolve disputed pairs and invalid singles. No outbound
+delivery is implemented. Fictional merchandise amounts do not enter the books.
+
+A failed run exits nonzero. Check history for `processing_failed`, `limit_exceeded` or
+`superseded` (no archive). If nothing committed, list again and verify the decision
+before retrying. A lost local HOME can be recovered from an existing [portable
+checkpoint](#portable-checkpoints). Stale reviews cannot start work but do not invalidate
+an already verified historical export. Use an absolute, private, non-symlink HOME and keep
+it stable. An existing destination, including a broken symlink, stops export. Inspect it
+before moving it yourself. An interrupted export can leave a private `.afterzero-review-*`
+staging directory; the destination is linked only after the complete file is checked.
+The [history cap](docs/PHASE2.md#trial-storage) stops new attempts rather than erasing old
+records. This is neither a multi-user service nor permission to run third-party code.
 
 ### Operator approvals
 

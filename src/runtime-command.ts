@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { commandHint } from "./branding.js";
 import { parseCheckpoint, type CheckpointCommand } from "./state/checkpoint.js";
+import { parseTrialCommand, type TrialCommand } from "./economy/trial-command.js";
 import { parseOpportunityCommand, type OpportunityCommand } from "./economy/command.js";
 import { parseLedgerCommand, type LedgerCommand } from "./ledger/command.js";
 import { loadRuntimeConfig, saveNewLocalConfig } from "./config.js";
@@ -12,7 +13,7 @@ import { WALLET_FILENAME, type StateDirMigration } from "./state-dir.js";
 import type { ConwayConfig, RuntimeConfig } from "./types.js";
 
 type Startup = { action: "--init" | "--setup" | "--run"; explicitLocal: boolean };
-export type RuntimeCommand = Startup | LedgerCommand | OpportunityCommand | CheckpointCommand | {
+export type RuntimeCommand = Startup | LedgerCommand | OpportunityCommand | TrialCommand | CheckpointCommand | {
   action: "usage" | "--help" | "--version" | "--status" | "--configure" | "--pick-model"
     | "--provision" | "init-wallet" | "setup-conway";
 };
@@ -24,6 +25,7 @@ export function parseRuntimeCommand(args: readonly string[]): RuntimeCommand {
   if (!args.length) return { action: "usage" };
 
   const [action, ...options] = args;
+  if (action === "--trial") return parseTrialCommand(options);
   if (action === "--opportunities") return parseOpportunityCommand(options);
   if (action === "--ledger") return parseLedgerCommand(options);
   if (action === "--snapshot" || action === "--restore") return parseCheckpoint(action, options);

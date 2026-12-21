@@ -76,7 +76,7 @@ function regular(file: string, optional = false): void {
 }
 
 /** No create-or-repair path, including when a signed or unrelated database happens to exist. */
-function openLocal(readonly: boolean): Database.Database {
+export function openEconomy(readonly: boolean): Database.Database {
   const { current, legacy } = stateDirLocations();
   if (fs.lstatSync(current, { throwIfNoEntry: false }) && fs.lstatSync(legacy, { throwIfNoEntry: false }) &&
       fs.realpathSync(current) !== fs.realpathSync(legacy)) throw new Error();
@@ -103,7 +103,7 @@ function openLocal(readonly: boolean): Database.Database {
 /** Only fixed diagnostics cross this boundary. Never log profile, path, CSV, SQL or stream errors. */
 export async function runOpportunityCommand(command: OpportunityCommand, input?: AsyncIterable<unknown>) {
   let db: Database.Database;
-  try { db = openLocal(command.operation === "list" || command.operation === "plan"); }
+  try { db = openEconomy(command.operation === "list" || command.operation === "plan"); }
   catch { throw new Error("Opportunities require one existing local profile, identity and current database."); }
   try {
     try {

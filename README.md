@@ -14,7 +14,9 @@ runway, heartbeat and observed capacity.
 
 The [offline opportunity commands](DOCUMENTATION.md#offline-opportunities) group coded
 observations, rank reviewed needs and draft zero-cash prototypes. They do not fetch leads,
-accept work, post income or start a worker. See [Phase 2 scope](docs/PHASE2.md).
+accept work, post income or start a worker. A separate [operator trial](DOCUMENTATION.md#offline-cleanup-trial)
+can turn a reviewed retail cleanup draft into a verified, local ZIP on 1,000 **synthetic**
+order lines. No customer file, external service, sale or delivery. See [Phase 2 scope](docs/PHASE2.md).
 
 The [approval queue](DOCUMENTATION.md#operator-approvals) gates signed agent and worker tool
 calls, not startup, background services or direct operator actions. An approval allows one
@@ -92,6 +94,7 @@ To enable notes, save both `inferenceModel` and a loopback `ollamaBaseUrl` in th
 | `afterzero --snapshot /archive --key-file /key` | [Offline checkpoint](DOCUMENTATION.md#portable-checkpoints) of SQLite and local state, including supported Git history. |
 | `afterzero --restore /archive --key-file /key` | Recover into a fresh HOME without restoring wallet or provider credentials. |
 | `afterzero --opportunities` | List local evidence and reasons. [Import, assess and draft](DOCUMENTATION.md#offline-opportunities) without starting either backend. |
+| `afterzero --trial` | Inspect [trial history, run or export](DOCUMENTATION.md#offline-cleanup-trial) without starting either backend. |
 | `afterzero --ledger` | Show the parent book on an initialized local installation. [Offline ledger commands](DOCUMENTATION.md#offline-ledger) record entries, not payments. |
 | `afterzero pending /absolute/path/to/state.db` | List active requests in an existing database. [Review, approve or deny](DOCUMENTATION.md#operator-approvals) with the root CLI. |
 | `afterzero-cli status` or `logs` | Read the selected history. Neither command migrates the directory. |

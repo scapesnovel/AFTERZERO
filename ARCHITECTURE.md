@@ -84,6 +84,7 @@ afterzero (src/index.ts)
   other invalid combinations -> error without directory migration
   --ledger -> operator command on initialized local books, exit
   --opportunities -> offline evidence and advice on existing local state, exit
+  --trial -> local synthetic review packages, no backend or external delivery, exit
   --snapshot / --restore -> offline checkpoint, no migration of the live installation
   other state commands -> migrateStateDir(homeDir()) -> stop on unsafe conflict
     --status -> inspect backend and corresponding history
@@ -327,7 +328,7 @@ not installed by the upstream launcher. See [CLI reference](DOCUMENTATION.md#cli
    `deny` to [the approval handler](src/approvals/command.ts), which opens an explicit
    existing database without setup or migration. For other arguments [command selection](src/runtime-command.ts)
    gives version and then help priority. [Dispatch](src/runtime.ts) handles those, usage,
-   the ledger, opportunities and checkpoints before `migrateStateDir`. An unsafe conflict stops migration.
+   the ledger, opportunities, synthetic trials and checkpoints before `migrateStateDir`. An unsafe conflict stops migration.
    The creator CLI never performs the move. Both status commands and creator `logs` can open
    SQLite and apply migrations without authorizing a signed operation.
 2. **Resolve one profile.** `selectStartup` reads `loadRuntimeConfig`. Only a missing file
@@ -678,6 +679,21 @@ revision yields an advisory draft. No observations are copied into goals, queues
 See [operator examples](DOCUMENTATION.md#offline-opportunities) and the [scope, vocabulary and
 ranking rules](docs/PHASE2.md). Observations and reviews are append-only; retention, independent
 origins and prior redaction are the trusted operator's responsibility.
+
+### Synthetic trial path
+
+The [separate command](src/economy/trial-command.ts) reuses the opportunity command's
+existing-local guard. History and export use read-only DB handles. Only `run` can enter
+[trial admission](src/economy/trial.ts), and only on a current `retail:cleanup` E1
+revision. No model, tool, agent, arbitrary job path or external data. The operator
+controls the host. A fixed [synthetic source](src/economy/orders.ts) goes through
+[isolated](src/economy/isolate.ts) [cleaning](src/economy/cleanup.ts), a second pass and
+[verification](src/economy/verify.ts) before [packaging](src/economy/package.ts) and the
+final writer transaction. The [human report](src/economy/quality.ts) is static HTML.
+Export compares the saved digest then links the complete private file under HOME. It
+cannot replace existing names. A checkpoint carries the DB copy, not the exported ZIP.
+See [limits and trust model](docs/PHASE2.md#isolation-boundary) and the
+[operator example](DOCUMENTATION.md#offline-cleanup-trial).
 
 ### Business journal
 

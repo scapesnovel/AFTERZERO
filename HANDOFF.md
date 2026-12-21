@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 14:47 UTC, session 23 |
+| Last updated | 21.12.2026 14:49 UTC, session 23 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1 development and Phase 2 E1 closed. Phase 2 Step 2 (E2), isolated synthetic execution. |
-| Where to continue | Next E2c.2 CSV cleaner and row map. See §9. No live activation. D8 and unrelated proposals in §7 remain separate. |
+| Where to continue | Next E2d independent verification. See §9. No live activation. D8 and unrelated proposals in §7 remain separate. |
 
 ---
 
@@ -146,7 +146,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | Step | Scope | Status |
 |---|---|---|
 | E1 | Local demand signals, transparent evaluation and advisory work planning | Closed. E1 itself never executes work. |
-| E2 | Isolated synthetic CSV trial, verification, packaging and recovery | E2c.1 done. Next E2c.2 CSV cleaner and row map. |
+| E2 | Isolated synthetic CSV trial, verification, packaging and recovery | E2c.2 done. Next E2d independent verification. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -2001,6 +2001,10 @@ The user approved E2 with an emphasis on high-quality work at zero starting cash
 
 [Versioned fixture](docs/PHASE2.md#v1-control-sample). Independent Python csv and Decimal check before the cleaner: 70,648 bytes, 1,000 eight-field records, 820 keepers, 28 exact plus 72 normalized repeats, 4,100 units, 49,684,536 cents in retained fixture lines. Also planted 25 disputed pairs and 30 invalid singles. No financial activity. Both strict checks and 8/8 tests passed. E2b hosted logs pending.
 
+### E2c.2 (21.12.2026)
+
+[Cleaning contract](docs/PHASE2.md#csv-rules). Structural errors abort. Defined format changes, calendar round trips, string decimal normalization and order-line grouping, no guesses. Includes disputed first rows, field reasons, duplicate links and ordered accounting. Both strict checks and 78/78 focused tests passed in four files. Observed 820 cleaned lines, 180 queue entries, 1,000 mappings and a byte-identical second pass. Still candidates, **not** ready. Hosted E2b Node 22 confirmed both totals; remaining jobs pending.
+
 ## 6. Decisions
 
 ### Made
@@ -2572,6 +2576,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `src/__tests__/opportunity-cli.test.ts` | Offline CLI across processes and portable recovery | Session 22, E1e.2 |
 | `src/economy/isolate.ts`, `src/__tests__/trial-isolate.test.ts` | Bounded trusted stage isolation | Session 23, E2b |
 | `src/economy/orders.ts`, `src/__tests__/trial-orders.test.ts` | Synthetic retail fixtures and control totals | Session 23, E2c.1 |
+| `src/economy/cleanup.ts`, `src/__tests__/trial-cleanup.test.ts` | Quoted CSV, normalization and conflict accounting | Session 23, E2c.2 |
 
 ---
 
@@ -2758,6 +2763,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | E2a | `docs(economy): plan isolated CSV work and independent acceptance gates [skip ci]` | Next E2b bounded process runner. |
 | 21.12.2026 | E2b | `feat(economy): bound trusted offline stages in disposable processes` | Next E2c synthetic orders and deterministic cleaning. |
 | 21.12.2026 | E2c.1 | `feat(economy): freeze a thousand synthetic order lines and acceptance totals` | Next E2c.2 CSV cleaner and row map. |
+| 21.12.2026 | E2c.2 | `feat(economy): clean quoted CSV and quarantine disputed order lines` | Next E2d independent verification. |
 
 ### Session 1 delta log (historical)
 
@@ -2800,4 +2806,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 20 | 21.12.2026 | S10a: Next S10b.1 orchestration fixtures. S10b.1: Next S10b.2 memory fixtures. S10b.2: Next S10b.3 capability and wallet fixtures. S10b.3: Next S10b.4 repeatable strict test check. S10b.4: Next S10c approval dispatch regression. S10c: Next S10d update guides and map module tests. S10d.1: Next S10d.2 architecture, then module evidence. S10d.2: Next S10d.3 module-to-test evidence and verification instructions. S10d.3: Next S10e final offline, build and CI verification. S10e: Phase 1 development closed. Await separate instructions. |
 | 21 | 21.12.2026 | E1a: Next E1b demand signals and discovery. |
 | 22 | 21.12.2026 | Resumed at `b7b20d8`. E1b: Next E1c evaluation, ranking and offline drafts. E1c: Next E1d.1 schema 15 and checkpoint compatibility. E1d.1: Next E1d.2 atomic imports and review persistence. E1d.2: Next E1e.1 operator-only opportunity commands. E1e.1: Next E1e.2 CLI restart and portable recovery integration. E1e.2: Next E1f final offline suite, builds, examples and CI review. E1f: E1 complete. Await separate instructions. |
-| 23 | 21.12.2026 | Resumed at `e83e432`. E2a: Next E2b bounded process runner. E2b: Next E2c synthetic orders and deterministic cleaning. E2c.1: Next E2c.2 CSV cleaner and row map. |
+| 23 | 21.12.2026 | Resumed at `e83e432`. E2a: Next E2b bounded process runner. E2b: Next E2c synthetic orders and deterministic cleaning. E2c.1: Next E2c.2 CSV cleaner and row map. E2c.2: Next E2d independent verification. |

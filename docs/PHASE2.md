@@ -178,3 +178,31 @@ with identical fields, 72 further matches after normalization, 50 lines in 25 di
 pairs (five with an invalid quantity) and 30 invalid singles. The last 80 lines by
 **classification**, not by position, require review. Outcomes are interleaved; none of
 these amounts enter a ledger. Change the recipe ID before changing these semantics.
+
+### CSV rules
+
+[The cleaner](../src/economy/cleanup.ts) emits candidates, **not** verified packages.
+The only planned source is the built-in sample. The CSV reader accepts 1-1,000 records
+and the exact sample header, up to 163,840 printable ASCII / newline bytes with LF or
+CRLF, 8 cells per record, at most 128 decoded characters per cell. Quotes must surround
+a whole field. Double them inside quoted fields. Embedded line breaks count as data.
+An oversized, empty or structurally broken input fails as a unit. In output, use CRLF
+and quote cells containing commas, quotes or line breaks.
+
+Trim boundary whitespace. Uppercase `ORD-` plus six digits (not all zero) and SKU (three
+letters, hyphen, three digits). Line number and units are positive, at most four and three
+digits respectively before stripping leading zeros. Dates are real calendar days, ISO
+`YYYY-MM-DD` or `D Mon YYYY` with English month abbreviation and a four-digit year
+1000-9999. No ambiguous local dates. Collapse internal whitespace only in descriptions;
+retain spelling and case, require an ASCII letter first and at most 80 characters from
+the restricted product alphabet. Regions are North, East, South or West, case-insensitive.
+USD prices from 0 to 999999.99 accept optional `$` or `USD `, correct comma grouping,
+no extra leading zeros and up to two decimals. Write two decimals without rounding.
+
+Once the full file has been examined, preserve first-seen order, compare all canonical
+fields and require *every* group member to be valid. An unreadable key is an invalid
+single. No fuzzy matching or consensus guesses. The accounting file lists changed valid
+fields (proposed only for withheld lines), group and clean row links. The review queue
+puts whole disputed groups together, then invalid singles, then linked repeats; it names
+fields, shows labeled source values for inspection and specifies the next action. Use
+the original CSV for exact whitespace. No raw bad field becomes a standalone formula.

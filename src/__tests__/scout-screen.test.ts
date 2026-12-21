@@ -147,3 +147,27 @@ it("preserves blockers and never surfaces the obsolete value as current", () => 
   expect(d).toMatchObject({ disposition: "suppress", reasons: ["no-lookup", "old-capture"], facts: null, reviewUntil: null });
   expect(JSON.stringify(d)).not.toContain("2450.25");
 });
+
+it.each([
+  "Please remove duplicate rows from 40 retail order lines in one CSV file.",
+  "The buyer seeks a supplier to remove duplicates from a single CSV file of up to 40 retail order lines.",
+  "Invitation to tender to remove duplicate lines from one CSV file containing 40 retail order lines.",
+])("recognizes other complete, explicit removal requests %#", description => {
+  expect(evaluate({ description })).toMatchObject({
+    disposition: "review", facts: { demand: { work: "deduplicate", lines: 40 } },
+  });
+});
+
+it.each([
+  "Do not remove duplicate lines from one CSV file containing 400 retail order lines.",
+  "Please remove duplicate lines from one CSV file containing 8,000 retail order lines.",
+  "Please remove duplicates from one CSV file containing retail order lines.",
+  "Please remove duplicate lines from one CSV file containing 400 retail order lines. Archive the result.",
+  "We previously had to remove duplicate lines from one CSV file containing 400 retail order lines.",
+  "Please remove duplicate lines from one CSV file containing 400 retail customer profiles.",
+  "Please remove duplicate lines from one CSV file containing 400 retail order lines. Registration fee applies.",
+  "Please remove duplicate rows from one CSV file containing up to 000 retail order lines.",
+  "Remove duplicate rows from 600 retail order lines in one CSV file.",
+])("keeps near misses out of the removal construction %#", description => {
+  expect(evaluate({ description }).disposition).not.toBe("review");
+});

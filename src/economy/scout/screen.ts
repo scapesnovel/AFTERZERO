@@ -2,7 +2,7 @@
 import { fingerprint, reconcile, type Issue } from "./reconcile.js";
 import type { Notice, Tender } from "./source.js";
 
-export const POLICY = "retail-lines-screen-v1";
+export const POLICY = "retail-lines-screen-v2";
 const DAY = 86_400_000;
 const codes = ["72310000", "72312100", "72330000"];
 export const HUMAN_CHECKS = [
@@ -24,6 +24,7 @@ const lead = /^(?:we (?:require|request|seek)|the (?:authority|buyer) (?:require
 const supplier = /^(?:(?:we (?:require|seek|are seeking)|the (?:authority|buyer) (?:requires|seeks|is seeking)) a (?:supplier|provider)|we invite bids|invitation to tender) to /;
 const job = /^(deduplication|de-duplication|normali[sz]ation|standardi[sz]ation|deduplication and normali[sz]ation) of /;
 const task = /^(deduplicate(?: and normali[sz]e)?|de-duplicate|normali[sz]e|standardi[sz]e) /;
+const removal = /^(?:please )?(remove duplicate (?:lines|rows)|remove duplicates) from /;
 const rowsFirst = /^(up to )?([1-9]\d{0,5}|[1-9]\d{0,2},\d{3}) retail order lines in (?:one|a single) csv file\.?$/;
 const fileFirst = /^(?:one|a single) csv file (?:of|containing) (up to )?([1-9]\d{0,5}|[1-9]\d{0,2},\d{3}) retail order lines\.?$/;
 const topic = /^(?:one-off )?(?:retail order lines?|retail orders?|retail order[- ]line csv|csv)(?: (?:cleaning|cleanup|deduplication|normali[sz]ation|standardi[sz]ation|preparation))?$/;
@@ -31,16 +32,18 @@ const purpose = /^(?:one-off )?(?:deduplication of|normali[sz]ation of|data prep
 
 function requirement(text: string) {
   const verb = supplier.test(text);
-  const start = verb ? supplier : lead;
-  if (!start.test(text)) return null;
-  const rest = text.replace(start, "");
-  const action = rest.match(verb ? task : job);
+  const request = text.startsWith("please ");
+  if (!verb && !request && !lead.test(text)) return null;
+  const body = verb ? text.replace(supplier, "") : request ? text : text.replace(lead, "");
+  const remove = (verb || request) && body.match(removal);
+  const action = remove || (!request && body.match(verb ? task : job));
   if (!action) return null;
-  const target = rest.slice(action[0].length);
+  const deduplicate = Boolean(remove) || action[1].startsWith("de");
+  const target = body.slice(action[0].length);
   const count = target.match(rowsFirst) ?? target.match(fileFirst);
   if (!count) return null;
   return {
-    work: action[1].includes(" and ") ? "both" : action[1].startsWith("de") ? "deduplicate" : "normalize",
+    work: action[1].includes(" and ") ? "both" : deduplicate ? "deduplicate" : "normalize",
     lines: Number(count[2].replace(",", "")), limit: count[1] ? "at-most" : "exact",
     unit: "retail-order-lines", files: 1, format: "CSV",
   } as const;

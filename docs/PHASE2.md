@@ -386,7 +386,7 @@ No continuation from failed batches, unbounded archive or live cursor state.
 
 ### Meaning of a screening result
 
-[Policy](../src/economy/scout/screen.ts) `retail-lines-screen-v1`. In decreasing priority:
+[Policy](../src/economy/scout/screen.ts) `retail-lines-screen-v2`. In decreasing priority:
 
 1. `suppress`: missing, inconsistent or closed history; or the captured batch is at least
    24 hours old, the latest release at least 30 elapsed days old, or the deadline reached.
@@ -429,6 +429,9 @@ from time: an approaching deadline or aging release needs no edit to lose eligib
 A revised process has to qualify anew; neither status nor a previous amount carries over.
 
 `benchmark` compares each queue with scenario intent labels **after** screening. No answer
-keys in the source, no overrides by ID. In the first screen, example 20's clear but differently
-worded request is held, not selected: an explicit recall gap. The labels are design checks
-on fictional examples, not independent market observations or real accuracy measures.
+keys in the source, no overrides by ID. Version 1 held example 20 in both windows despite
+its clear request to remove duplicate lines. Version 2 recognizes that explicit construction
+with the same full target, bounds and vetoes. The fixture and labels are unchanged: 8 of 8
+intended review examples on the first day and 5 of 5 on the second, no extra selections.
+These are regression checks on hand-built examples used in development. They do **not**
+estimate precision or recall on other wording, other sources or a real market.

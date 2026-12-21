@@ -42,11 +42,11 @@ it("checks every policy disposition, not just totals", () => {
     w.decisions.filter(row => row.disposition === key).map(row => Number(row.receipt.ocid.split("-")[2])),
   ]));
   expect(buckets(initial)).toEqual({
-    review: [1, 2, 3, 4, 6, 7, 8], hold: [5, 18, 19, 20, 23],
+    review: [1, 2, 3, 4, 6, 7, 8, 20], hold: [5, 18, 19, 23],
     exclude: [9, 12, 13, 14, 15, 16, 17, 21, 22, 24], suppress: [10, 11],
   });
   expect(buckets(refresh)).toEqual({
-    review: [1, 5, 24, 30], hold: [18, 19, 20, 23],
+    review: [1, 5, 20, 24, 30], hold: [18, 19, 23],
     exclude: [2, 7, 9, 12, 13, 14, 15, 16, 17, 21, 22, 29], suppress: [3, 4, 6, 8, 10, 11, 25, 26, 27, 28],
   });
   expect(refresh.decisions.slice(24, 28).map(d => d.reasons)).toEqual([
@@ -58,7 +58,7 @@ it("reports all transitions, including elapsed time without an evidence edit", (
   expect(transitions).toHaveLength(30);
   const ids = (action: string) => transitions.filter(t => t.queue === action).map(t => t.ocid);
   expect(ids("added")).toEqual([5, 24, 30].map(id));
-  expect(ids("retained")).toEqual([id(1)]);
+  expect(ids("retained")).toEqual([id(1), id(20)]);
   expect(ids("removed")).toEqual([2, 3, 4, 6, 7, 8].map(id));
   expect(transitions.filter(t => t.evidence === "new")).toHaveLength(6);
   expect(transitions.filter(t => t.evidence === "changed").map(t => t.ocid)).toEqual([2, 3, 4, 5, 6, 24].map(id));
@@ -71,14 +71,16 @@ it("reports all transitions, including elapsed time without an evidence edit", (
   expect(refresh.decisions[23].facts?.demand?.work).toBe("both");
 });
 
-it("measures the paraphrase miss against intent labels without promoting it by ID", () => {
+it("recovers the missed request with unchanged intent labels and no overrides by ID", () => {
   for (const [check, result] of [[benchmark.initial, initial], [benchmark.refresh, refresh]] as const) {
     expect(check.matched).toEqual(result.reviewQueue);
-    expect(check.missed).toEqual([id(20)]);
+    expect(check.missed).toEqual([]);
     expect(check.unexpected).toEqual([]);
   }
   const fictional = fictionalSource().refresh;
   // Change only the prose, including copies, and remove the label's ability to predict the result.
   const altered = JSON.stringify(fictional).replaceAll("deduplication of 800 retail order lines", "a report");
   expect(screenWindow(altered).reviewQueue).not.toContain(id(1));
+  const negative = altered.replaceAll("Please remove duplicate lines", "Please do not remove duplicate lines");
+  expect(screenWindow(negative).reviewQueue).not.toContain(id(20));
 });

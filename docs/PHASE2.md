@@ -95,3 +95,18 @@ List eligible drafts first, then strength of demand (repeated to stale), indepen
 and priced origin counts, then for eligible ties lower competition and higher conditional
 surplus per minute. Break ties by ID. Drafts use fixed, offer-specific synthetic deliverables,
 milestones and acceptance checks. No execution or task interfaces are involved.
+
+## Local history
+
+Schema 15 keeps immutable observations and successive reviews separately from requests,
+work and journal entries. An import is one transaction: a conflicting reference rejects
+the entire batch, and exact retries write nothing. Counts are for distinct references in
+the batch. Each assessment takes the writer lock before checking the revision. A competing
+review, change in active evidence, UTC midnight, or change to available parent cash or
+shortfall invalidates a previously listed revision. List again instead of retrying blindly.
+
+Listing and planning use one read snapshot each. Available cash is the parent book after
+open reserves and commitments, not a bank balance and not child cash. Missing or inconsistent
+books stop evaluation. Plans are regenerated on request; they are not persisted as jobs.
+Snapshots include the history, so redact before importing and keep the installation and
+backups private. Expiry removes evidence from consideration, not from storage.

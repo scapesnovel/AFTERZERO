@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 05:20 UTC, session 18 |
+| Last updated | 21.12.2026 05:44 UTC, session 19 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1: Steps 0 through 8 closed. Step 9 not started. |
-| Where to continue | D2 settled. Await Step 9 approval. See §9. P2, P4, P5 and D8 remain open. |
+| Current phase / step | Phase 1: Steps 0 through 8 closed. Step 9 in progress. |
+| Where to continue | S9a plan recorded. Next S9b restore-safe approvals. See §9. P2, P4, P5 and D8 remain open. |
 
 ---
 
@@ -152,7 +152,7 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 | 6 | Unify inference on provider-registry; quota tracking and failover | Closed in S6g. Shared signed inference, quota, simulated failover and independent local path verified. |
 | 7 | Human approval gates | Closed in S7e. Tool dispatch only; read trust limits below. |
 | 8 | Tool gating by enabled backends | Closed in S8d. See DOCUMENTATION.md for default-off switches. |
-| 9 | Snapshot/restore for temporary environments | Not started |
+| 9 | Snapshot/restore for temporary environments | Authorized; in progress, S9a onward |
 | 10 | Docs and tests update | Ongoing |
 
 ### Work plan (sessions 2 to 15)
@@ -1788,6 +1788,22 @@ Step 8 closed for development. Final code 676efc7, local offline shards 633 + 64
 
 Both runtime targets selected, see R20. No provider or paid tier selected. Step 9 is not started. Documentation only.
 
+### S9a (21.12.2026)
+
+User approved Step 9 development after D2. Target: a portable, operator-run offline checkpoint for both a free-first VPS and an ephemeral Actions runner, transferable to a larger host later. No infrastructure purchase, service activation, uploads, live provider calls, schedules or workflow edits. Step 10 is separate.
+
+Verified all workbench files against main 5047350 and the last 20 subjects against §10. Reused the frozen Step 7 install (Node 22.16.0, pnpm 10.28.1, Git 2.47.3). Strict typecheck and 150/150 focused baseline. Existing database-only shell script is not the new path.
+
+Plan before code, in order (one logical change per push, split where useful):
+
+- S9b: preserve approval history without replaying pending or unused grants. Add restore invalidation only through a new numbered migration, enforce it at every queue entry point. Test migration and decisions.
+- S9c: SQLite backup including committed WAL data. Verify schema, identity, integrity and all books. Check and invalidate only in a private staged restore. Test bad/missing state, prior schema and rollback safety.
+- S9d: portable authenticated, encrypted single file with an operator-held private key file outside state, bounded reads, validated paths and no overwrite. Capture ordinary state working files and local Git history when present. Exclude wallet, provider, environment, profile, provisioning, DB sidecar and raw Git administration files. Reject unsafe histories, links and unsupported layouts rather than silently losing data. Test round trips, collisions, tampering and exclusions.
+- S9e: wire --snapshot and --restore ahead of migration or startup. Require exclusive operator control, validated existing source and an empty destination installation (fresh HOME). Publish after verification only. Local restoration defaults to offline; signed data stays dormant pending separate recovery of original configuration and signer. Document exact boundaries, private storage, one writer across both targets and failure handling.
+- S9f: prove abrupt process loss and restart across isolated homes with real CLI, Git and SQLite fixtures. Verify identity, memory, business and financial data, approval history and fresh authorization. Check type safety, both builds, full offline suite and hosted job logs before closeout.
+
+No backup credentials in this repo. A checkpoint cannot recover work after the last durable copy. Keep approved backups external to the source and state repositories; never use real accounts for tests.
+
 ## 6. Decisions
 
 ### Made
@@ -2347,7 +2363,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. D2 settled (R20). Await Step 9 authorization before planning snapshot/restore for both targets.
+1. Step 9 authorized (R20). Continue the §5 plan from the current handoff.
    Refresh `main` and compare §10 when resuming. Record any change of plan here first.
 2. Follow the agreed version of the plan, with the checks and commit rules in §1. Do not
    activate paid or external services on the user's behalf.
@@ -2495,6 +2511,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | S8c | `feat(tools): filter signed and worker tools before approval` | Next S8d full checks and hosted logs. |
 | 21.12.2026 | S8d | `docs(tools): close Step 8 with offline and hosted checks [skip ci]` | Step 8 closed. Await D2 and Step 9 approval. |
 | 21.12.2026 | D2 | `docs(runtime): record GitHub Actions and free-first VPS targets [skip ci]` | D2 settled. Await Step 9 approval. |
+| 21.12.2026 | S9a | `docs(state): plan portable recovery for VPS and Actions [skip ci]` | S9a plan recorded. Next S9b restore-safe approvals. |
 
 ### Session 1 delta log (historical)
 
@@ -2533,3 +2550,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 16 | 20.12.2026 | S7a: Plan recorded. Next S7b queue and migration. S7b: Queue tested. Next S7c creator commands. S7c: Creator commands tested. Next S7d dispatch. S7d.0: Next S7d.1 isolate test traffic, then resume dispatch. S7d.1: Next S7d.2 enforce dispatch after ordinary rules. S7d.2: Dispatch tested. S7e full verification pending. S7e: Step 7 closed. Step 8 awaits separate approval. |
 | 17 | 21.12.2026 | S8a: Step 8 plan recorded. Next S8b capability matrix. S8b: Next S8c catalog and dispatch. S8c: Next S8d full checks and hosted logs. S8d: Step 8 closed. Await D2 and Step 9 approval. |
 | 18 | 21.12.2026 | D2: D2 settled. Await Step 9 approval. |
+| 19 | 21.12.2026 | S9a: S9a plan recorded. Next S9b restore-safe approvals. |

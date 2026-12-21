@@ -41,6 +41,7 @@
     "dev": "tsx watch src/index.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "typecheck:tests": "tsc -p tsconfig.tests.json",
     "test:coverage": "vitest run --coverage",
     "test:security": "vitest run -t 'security|injection|policy'",
     "test:financial": "vitest run -t 'financial|spend|treasury'",

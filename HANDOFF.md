@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 09:58 UTC, session 20 |
+| Last updated | 21.12.2026 09:59 UTC, session 20 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1: Steps 0 through 9 closed. Step 10 in progress. |
-| Where to continue | Next S10b.4 repeatable strict test check. See §9. D8 and the separate proposals in §7 are outside this step. |
+| Where to continue | Next S10c approval dispatch regression. See §9. D8 and the separate proposals in §7 are outside this step. |
 
 ---
 
@@ -1879,6 +1879,10 @@ Use structured procedure steps and verify their round trip through literal wildc
 
 Use the installed-tool contract for the capability fixture. Exercise actual chain detection in a fresh temporary HOME for missing file, missing field, explicit EVM and explicit Solana. No signing material needed for those metadata checks. Strict source and changed test types passed, Vitest 20/20 in 2 files. This does not apply the separate suite-wide P5 proposal.
 
+### S10b.4 (21.12.2026)
+
+`tsconfig.tests.json` extends the normal root configuration, resets its test exclusion and never emits. Added `pnpm run typecheck:tests` and its README instructions. Both this and `pnpm typecheck` passed with no dist directory created. The 18 initial errors are resolved. Seven related suites passed 125/125. No CI, dependency or build behavior change.
+
 ## 6. Decisions
 
 ### Made
@@ -1968,8 +1972,8 @@ Use the installed-tool contract for the capability fixture. Exercise actual chai
   expires on 12.01.2027; from then on clone and push fail until the user renews it. When GitHub
   answers 403 or 404 for this repository, these are the first two things to check.
 - `pnpm typecheck` does not cover the tests: `tsconfig.json` excludes `src/__tests__`, and vitest
-  runs them without type checking. A new test file is checked by hand with a temporary tsconfig
-  that extends the main one and includes only that file.
+  runs them without type checking. From S10b.4, use `pnpm run typecheck:tests` for the
+  entire root `src` tree, including test files. The creator CLI is checked by its own build.
 - Checked that way, the upstream file `src/__tests__/orchestration/orchestrator.test.ts` reports
   two type errors of its own (TS2393, "Duplicate function implementation"): the helper
   `buildMessagingWithResults` is declared twice in the `collectResults` block. vitest runs the
@@ -2604,6 +2608,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | S10b.1 | `test(orchestration): align worker replies and remove the duplicate inbox fixture` | Next S10b.2 memory fixtures. |
 | 21.12.2026 | S10b.2 | `test(memory): use complete fixtures and check budget boundaries` | Next S10b.3 capability and wallet fixtures. |
 | 21.12.2026 | S10b.3 | `test(runtime): verify chain metadata in isolation and type installed tools` | Next S10b.4 repeatable strict test check. |
+| 21.12.2026 | S10b.4 | `test(types): add a strict no-emit check covering Vitest fixtures` | Next S10c approval dispatch regression. |
 
 ### Session 1 delta log (historical)
 
@@ -2643,4 +2648,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 17 | 21.12.2026 | S8a: Step 8 plan recorded. Next S8b capability matrix. S8b: Next S8c catalog and dispatch. S8c: Next S8d full checks and hosted logs. S8d: Step 8 closed. Await D2 and Step 9 approval. |
 | 18 | 21.12.2026 | D2: D2 settled. Await Step 9 approval. |
 | 19 | 21.12.2026 | S9a: Plan recorded. Next S9b restore-safe approvals. S9b: Next S9c verified SQLite backup and restore. S9c: Next S9d encrypted transport and state repository. S9d.1: Next S9d.2 state files and Git history. S9d.2: Next S9d.3 isolated state Git history. S9d.3: Next S9e offline snapshot and restore commands. S9e.1: Next S9e.2 CLI and operator guide. S9e.1a: Next S9e.1b stabilize Git test setup, then CLI. S9e.1b: Next S9e.2 CLI and guide. S9e.2: Next S9f kill-and-resume and full verification. S9f.1: Next S9f.2 full verification. S9f.2: Step 9 closed. Await separate Step 10 approval. |
-| 20 | 21.12.2026 | S10a: Next S10b.1 orchestration fixtures. S10b.1: Next S10b.2 memory fixtures. S10b.2: Next S10b.3 capability and wallet fixtures. S10b.3: Next S10b.4 repeatable strict test check. |
+| 20 | 21.12.2026 | S10a: Next S10b.1 orchestration fixtures. S10b.1: Next S10b.2 memory fixtures. S10b.2: Next S10b.3 capability and wallet fixtures. S10b.3: Next S10b.4 repeatable strict test check. S10b.4: Next S10c approval dispatch regression. |

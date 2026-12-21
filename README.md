@@ -35,6 +35,10 @@ provision an account or fund a wallet. The upstream installer installs a differe
 
 ## Run the tests
 
+`pnpm typecheck` checks the runtime, not the test files. Run `pnpm run typecheck:tests`
+to check the entire `src/` tree, including Vitest fixtures, without emitting files. This is
+an additional check, not a substitute for running the tests. CI does not run it.
+
 Use a disposable home. Some tests create workspaces under `HOME` and some make public network
 requests. Never run them against a real installation. The test script also needs Python 3.
 

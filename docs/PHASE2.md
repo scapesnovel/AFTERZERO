@@ -363,3 +363,23 @@ and two fractional digits; no other formats. Short invented English text (512 AS
 per field), no party, document, address or contact fields. Character checks are **not**
 personal-data detection. The actual privacy boundary is the absence of a real input path.
 This is deliberately not a general OCDS implementation.
+
+### One process, one decision
+
+[Reconciliation](../src/economy/scout/reconcile.ts) groups by fictional process and checks
+immutable notice IDs **within** each process. For index and history separately, occurrences
+= distinct IDs + exact repeat occurrences + additional conflicting variants. Compare objects
+by value regardless of key order. An index/history contradiction also blocks the process;
+these cross-source disagreements are not extra page occurrences. Release fingerprints ignore
+exact repeats, page boundaries and ordering. The reconciliation revision also includes the
+previous evidence when present, capture and evaluation times and suppression reasons.
+These hashes bind a review to a replay, not to an authenticated publisher or human approval.
+
+Sort history by absolute release time. All indexed notices must agree with history, allowing
+a later record-only update. Require a single tender identity, a coherent planning/initial/update
+sequence, unique times and compiled state agreeing with the latest full snapshot (including
+its written timestamp). No inferred merges or inheritance of missing fields. Any terminal
+stage or status wins over a later apparent reopening. Missing records and conflicts are not
+screenable. The second complete snapshot also checks the first for dropped or rewritten history
+and records any missing process explicitly. Absence means suppress, **not** confirmed withdrawal.
+No continuation from failed batches, unbounded archive or live cursor state.

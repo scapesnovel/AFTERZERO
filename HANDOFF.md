@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 15:13 UTC, session 23 |
+| Last updated | 21.12.2026 16:34 UTC, session 24 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1 development and Phase 2 E1 closed. E2 closed. Phase 2 is not complete. |
-| Where to continue | E2 complete. Await separate instructions. See §9. No live activation. D8 and unrelated proposals in §7 remain separate. |
+| Current phase / step | Phase 1 and Phase 2 E1-E2 closed. Phase 2 Step 3 (E3), offline discovery rehearsal. |
+| Where to continue | Next E3b bounded synthetic source contract. See §9. No live activation. D8 and unrelated proposals in §7 remain separate. |
 
 ---
 
@@ -146,7 +146,8 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | Step | Scope | Status |
 |---|---|---|
 | E1 | Local demand signals, transparent evaluation and advisory work planning | Closed. E1 itself never executes work. |
-| E2 | Isolated synthetic CSV trial, verification, packaging and recovery | Closed. E2 complete. Await separate instructions. |
+| E2 | Isolated synthetic CSV trial, verification, packaging and recovery | Closed. |
+| E3 | Synthetic Find a Tender discovery and human triage | E3a done. Next E3b bounded synthetic source contract. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -2042,6 +2043,21 @@ Phase 2 Step 2 closed at tested code `41ce49a`. [Operator example](DOCUMENTATION
 
 No arbitrary code or customer-file support. The isolated processes contain trusted fixed transforms; this is not hostile-code containment, signed backend verification or production readiness. Zero trial cash spend, no outside sourcing, live provider, customer contact, delivery, revenue, deployment, scheduler or autonomous operation. Stop here. E3 through E6 and unrelated proposals need separate approval and a pushed plan.
 
+### E3a (21.12.2026)
+
+After E2 the user said to proceed. One development step: build and verify the **offline** part of E3 only. Start at `409c281`: clean fast-forward refresh, all 353 tracked paths/bytes against GitHub and the last 20 subjects against §10. Frozen Linux bench with Node 22.16.0, pnpm 10.28.1, disposable checkouts and homes. Both strict checks and 173/173 baseline tests in seven files passed. No runtime changes yet.
+
+[Source decision, primary references, licence, limits and live gate](docs/PHASE2.md#step-3-offline-source-screening). Find a Tender is a useful structured test of lifecycle and fit, **not** a validated source of viable first sales. Use invented OCDS-shaped examples only. No live connector or arbitrary input. In order:
+
+- E3b: pure, bounded decoder for a versioned, explicitly synthetic subset of Find a Tender release pages and per-process record responses. Check provenance, licence, dates/offsets, IDs, limits, pagination completeness, status and allowed fields; no contacts, URLs from notices, raw text in decisions or errors, or executable input. Document the subset. Test invalid, oversized, incomplete and unavailable sources.
+- E3c: reconcile release index to record history and compiled state, one decision per process. Deduplicate exact replays by process + notice, handle conflicting revisions, amendments, supersession, terminal history, removal and missing/inconsistent data conservatively. Bind evidence and evaluation time to stable fingerprints; show accounting. Test reordering, conflicts, replay, cross-process IDs and stale resurrection.
+- E3d: transparent, conservative screening for **human investigation only**. Separate stage/status, source freshness, deadline, procurement restrictions, weak text matches, actual requested work and fit with the single synthetic retail CSV capability. Expose reason codes, missing facts and human checks. Preserve original notice value/currency or unknown, never E1 USD budget, quote or revenue. Test boundary instants, misleading language, unsafe or costly scope and value independence.
+- E3e.1: versioned fictional two-window replay with expected outcomes, duplicate and correction accounting, refresh differences and suppressions. Prove that changed, missing or withdrawn requests cannot silently stay shortlisted. Cover false matches and false omissions with a labelled test oracle; no real-world accuracy claim.
+- E3e.2: printable, self-contained offline review from the same results, full dispositions and provenance without raw listing prose; test escaping, completeness and totals. E3e.3: root `--scout` JSON, `--scout source` (built-in synthetic input) and `--scout report` (HTML), stdout only before startup/migration. No state, supplied input, general file writer or action path. Test closed grammar, no side effects, update help, README and operator/architecture guides.
+- E3f: both strict checks, both builds, full Vitest suite with file/count reconciliation, compiled commands and refusals, independent inspection of synthetic inputs vs outputs and rendering, actual hosted Node 20/22 job logs for both stages of each code push. Provide the inspectable demonstration and record limitations. Close the offline scope only on evidence.
+
+Apply §§1-3 per push, including documentation. Stop at review. No live collection, real/customer data, contact, bids, operational actions, hosting, spending, model or wallet, automatic E1/E2 handoff, schema changes, E4-E6, workflow edits (D8/P1) or unrelated proposals. The live portion of discovery needs separate authorization and a new plan.
+
 ## 6. Decisions
 
 ### Made
@@ -2626,7 +2642,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. E2 verified. Stop at offline human review. No E3-E6 work without separate approval.
+1. Follow the E3 offline plan in §5, in order. Stop at verification. A live pilot and E4-E6 require separate approval and planning.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -2814,6 +2830,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | E2e.4 | `feat(cli): expose synthetic retail trials and private no-overwrite exports` | Next E2e.5 end-to-end work recovery. |
 | 21.12.2026 | E2e.5 | `test(economy): recover the verified package after loss of the trial installation` | Next E2f complete regression, compiled demo, hosted log review and delivery of trial files. |
 | 21.12.2026 | E2f | `docs(economy): close the verified offline cleanup trial and record reproducible results [skip ci]` | E2 complete. Await separate instructions. |
+| 21.12.2026 | E3a | `docs: plan offline tender discovery and human screening [skip ci]` | Next E3b bounded synthetic source contract. |
 
 ### Session 1 delta log (historical)
 
@@ -2857,3 +2874,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 21 | 21.12.2026 | E1a: Next E1b demand signals and discovery. |
 | 22 | 21.12.2026 | Resumed at `b7b20d8`. E1b: Next E1c evaluation, ranking and offline drafts. E1c: Next E1d.1 schema 15 and checkpoint compatibility. E1d.1: Next E1d.2 atomic imports and review persistence. E1d.2: Next E1e.1 operator-only opportunity commands. E1e.1: Next E1e.2 CLI restart and portable recovery integration. E1e.2: Next E1f final offline suite, builds, examples and CI review. E1f: E1 complete. Await separate instructions. |
 | 23 | 21.12.2026 | Resumed at `e83e432`. E2a: Next E2b bounded process runner. E2b: Next E2c synthetic orders and deterministic cleaning. E2c.1: Next E2c.2 CSV cleaner and row map. E2c.2: Next E2d independent verification. E2d: Next E2e.1 verified review package. E2e.1: Next E2e.2 durable outcomes and checkpoint compatibility. E2e.2: Next E2e.3 trial history, freshness and retries. E2e.3: Next E2e.4 root trial command and safe export. E2e.4: Next E2e.5 end-to-end work recovery. E2e.5: Next E2f complete regression, compiled demo, hosted log review and delivery of trial files. E2f: E2 complete. Await separate instructions. |
+| 24 | 21.12.2026 | Resumed at `409c281`. E3a: Next E3b bounded synthetic source contract. |

@@ -123,7 +123,7 @@ A separate `--trial` command tests a single reviewed `retail:cleanup` draft agai
 1,000 fictional order lines. Do not accept an uploaded dataset, a program, a callback,
 a new service or instructions from an observation. The operator must explicitly request
 a trial. An eligible draft on its own still does nothing. The endpoint is a local review
-package, never delivery. E3-E6 remain proposals.
+package, never delivery. E3 is a separate offline exercise below. E4-E6 remain proposals.
 
 ### Acceptance bar
 
@@ -283,3 +283,57 @@ lines, 100 resolved duplicates and 55 decisions for a reviewer (25 disputed pair
 file changed no further on a second pass. A fresh installation recovered the exact
 package from the checkpoint. [Detailed evidence](../HANDOFF.md#5-status), not a guarantee
 about other inputs or permission to extend the service.
+
+## Step 3: offline source screening
+
+**Development status:** plan recorded. This is the pre-live portion of E3 only. The test:
+can a zero-cash operator tell an explicit, bounded requirement from a keyword coincidence,
+a duplicate, an old opportunity or one already withdrawn? Use a **fictional**, pinned replay.
+Do not confuse an invitation to tender with an order, a qualified lead or proof of demand.
+
+### Source decision and conditions
+
+Review on 21 December 2026, for design only. UK Cabinet Office **Find a Tender** has
+[documented OCDS 1.1.5 JSON with extensions](https://www.find-tender.service.gov.uk/Developer/Documentation),
+release history, deadlines and an explicit reuse framework. That makes it useful for testing
+corrections and misclassification. Public procurement can also require qualifications,
+registration, insurance, turnover, personnel or geography that rule out a zero-capital
+operator. It is **not** an assertion that this market offers accessible first income.
+
+- [Release packages](https://www.find-tender.service.gov.uk/apidocumentation/1.0/GET-ocdsReleasePackages)
+  are a discovery index. Results use update windows, a cursor and up to 100 entries per page.
+  An update is not necessarily a new opportunity. Releases are keyed by **process and notice**.
+  A party ID is local to a release. Do not count notices or processes as independent buyers.
+- [Record packages](https://www.find-tender.service.gov.uk/apidocumentation/1.0/GET-ocdsRecordPackages)
+  supply history and compiled state. Check the process, not just a filtered tender page.
+  A missing record is not evidence of a cancellation or permission to use a cached offer.
+  On 429 or 503, stop; no further requests before `Retry-After`. If unclear, stay stopped.
+- [Service terms](https://www.find-tender.service.gov.uk/Home/TermsAndConditions): lawful,
+  non-disruptive use only. Content may change or be removed. No crawling the site, bypassing
+  restrictions, following notice links, collecting supplier profiles or assuming rights on
+  linked services. Respect warnings and withdrawal. No endorsement or implied affiliation.
+- [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)
+  permits reuse including commercial use **for covered material**, with attribution. Respect
+  any specified attribution, otherwise use “Contains public sector information licensed under
+  the Open Government Licence v3.0.” and link the licence. This does not license personal data,
+  unauthorized third-party rights or all logos. Exclude uncertain material. This exercise uses
+  the published format, **no actual notices**. The publisher label models source metadata;
+  the fictional records are not from the Cabinet Office.
+- The [CPV vocabulary](https://docs.ted.europa.eu/eforms/1.14/reference/code-lists/cpv.html)
+  distinguishes data processing, data preparation and data standardization. A service code is
+  supporting context only. Require an explicit job and compare it to the narrow E2 example.
+
+### Stop line
+
+Test only a bounded synthetic projection of the source, not general OCDS ingestion. No
+network client, external input path, accounts, models, database, E1 imports, E2 execution,
+contact, bids, delivery, payments, schedules, or new authority. Do not infer price, budget,
+competition, expected return, zero operating cost, ability to deliver or authorization.
+A human may investigate the reasoning, **not** act on these examples.
+
+A live read-only pilot would need separate approval and a pushed plan. First recheck terms,
+licence and attribution, data protection and field minimization (including in prose), rights,
+allowed endpoints, budget and rate limits, bounded pagination and backoff, completeness,
+expiry/deletion and suppression after corrections or removal. Test precision and missed matches
+on permitted, independently labelled material. Validate buyer independence, supplier eligibility,
+actual scope and unit economics before considering any link to E1. None of that is enabled here.

@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 06:07 UTC, session 19 |
+| Last updated | 21.12.2026 06:10 UTC, session 19 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1: Steps 0 through 8 closed. Step 9 in progress. |
-| Where to continue | Next S9f.2 full verification. See §9. P2, P4, P5 and D8 remain open. |
+| Current phase / step | Phase 1: Steps 0 through 9 closed. Step 10 not started. |
+| Where to continue | Step 9 closed. Await separate Step 10 approval. See §9. P2, P4, P5 and D8 remain open. |
 
 ---
 
@@ -152,8 +152,8 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 | 6 | Unify inference on provider-registry; quota tracking and failover | Closed in S6g. Shared signed inference, quota, simulated failover and independent local path verified. |
 | 7 | Human approval gates | Closed in S7e. Tool dispatch only; read trust limits below. |
 | 8 | Tool gating by enabled backends | Closed in S8d. See DOCUMENTATION.md for default-off switches. |
-| 9 | Snapshot/restore for temporary environments | Authorized; in progress, S9a onward |
-| 10 | Docs and tests update | Ongoing |
+| 9 | Snapshot/restore for temporary environments | Closed in S9f.2. Offline checkpoints and kill-and-resume verified. No deployment. |
+| 10 | Docs and tests update | Not started as a separate step. Await approval. Per-change docs and tests still apply. |
 
 ### Work plan (sessions 2 to 15)
 
@@ -1723,6 +1723,8 @@ Step 6 closed. Step 7 requires a separate go-ahead and a plan pushed before code
 | S6f.3, 19.12.2026 | `93ef69e` plus S6f.3 | pass | both pass | **1080/1080** | 61 files. Loopback RPC, offline guard blocked 8 connections. |
 | GitHub Actions CI, run [`50513372315`](https://github.com/scapesnovel/AFTERZERO/actions/runs/50513372315), 19.12.2026 | `25ac1cc` (S6f.3) | pass | not run by CI | **2411/2411** in 109 files on Node 20 and 22 | Both summaries per job verified; 39/37 s and 47/45 s, no timeout. |
 | S6g, 19.12.2026 | `25ac1cc` | pass | both pass | **2411/2411** in 109 files | Unfiltered, 108.39 s Vitest. Strict checks on all 12 changed tests. Compiled simulations passed. |
+| S9f.2, 21.12.2026 | `439eff3` | pass | both pass | **2509/2509** in 120 files | Six offline shards, isolated homes. Strict check also passed separately for all ten changed test files. |
+| GitHub Actions CI, run [`50740397423`](https://github.com/scapesnovel/AFTERZERO/actions/runs/50740397423), 21.12.2026 | `439eff3` | pass | not run by CI | **2509/2509** on Node 20 and 22 | Both test stages per job checked in logs; no masked timeout. |
 
 ---
 
@@ -1843,6 +1845,14 @@ Root CLI routes --snapshot and --restore before directory migration. Closed argu
 ### S9f.1 (21.12.2026)
 
 Real CLI test under two disposable homes. Killed the local process after its first heartbeat, captured the surviving database with WAL, removed the source fixture and restored solely from the archive and separate key. Verified identity, note, task, business books and reserve, Git HEAD and dirty working copy, retired grant with new approval required, resumed tick and clean SIGTERM. Strict typecheck and 1/1 new integration test passed. Hosted S9e.1 and S9e.1b logs: 2505 and 2506 passed on both Node versions, both stages.
+
+### S9f.2 (21.12.2026)
+
+Step 9 closed on `439eff3`. Compared all 322 files with the main Git tree and the latest 20 subjects with §10. Strict TypeScript, a separate strict check including all ten changed test files, runtime build and CLI build passed. Full offline suite in six isolated shards: 335 + 464 + 478 + 459 + 291 + 482 = 2509/2509 in 120 files. Compiled `--init --backend local`, `--snapshot`, fresh-home `--restore`, `--status` and `--ledger` passed with the same local ID and balanced empty books. The S9f.1 test covers nonempty data and abrupt process loss.
+
+Read the GitHub Actions logs for `f3f4681` (run 50740152205, 2508 passed) and `439eff3` (run 50740397423, 2509 passed). Both totals appeared in both test stages on Node 20 and Node 22, no masked timeouts. The earlier S9d.3 fixture failure remains documented above.
+
+See [Portable checkpoints](DOCUMENTATION.md#portable-checkpoints). One active writer across both targets; stop all writers before snapshot. Only the last durably retained checkpoint can survive loss of the host. Keep the operator key separately. Restore into a fresh HOME. Local state returns offline, signed state without a profile or wallet. No real state uploaded, provider activated, infrastructure provisioned, schedule added, CI configuration changed or spending authorized. Step 10 not started.
 
 ## 6. Decisions
 
@@ -2397,14 +2407,16 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `src/__tests__/inference/signed-registry.test.ts` | Signed registry, endpoint and credential isolation (6 tests) | Session 15, S6e.2d |
 | `src/__tests__/inference/agent-client.test.ts` | Compatibility surface, model ceilings and shared capacity (5 tests) | Session 15, S6f.1 |
 | `src/inference/signed-runtime.ts`, `src/__tests__/inference/signed-runtime.test.ts` | Shared client, persistent quota and closed-list simulation (3 tests) | Session 15, S6f.3 |
+| `src/state/checkpoint.ts`, `checkpoint-db.ts`, `checkpoint-archive.ts`, `checkpoint-files.ts`, `checkpoint-git.ts` | Offline checkpoint orchestration, SQLite, authenticated file, worktree and state history | Session 19, S9c to S9e.1 |
+| `src/__tests__/checkpoint*.test.ts` | Five module suites and CLI kill-and-resume | Session 19, S9c to S9f.1 |
 
 ---
 
 ## 9. Next actions
 
 **Assistant**
-1. Step 9 authorized (R20). Continue the §5 plan from the current handoff.
-   Refresh `main` and compare §10 when resuming. Record any change of plan here first.
+1. Step 9 closed. Await separate approval for Step 10 (documentation and test review).
+   Refresh `main` and compare §10 when resuming. If approved, record and push a plan in §5 before code.
 2. Follow the agreed version of the plan, with the checks and commit rules in §1. Do not
    activate paid or external services on the user's behalf.
 
@@ -2562,6 +2574,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | S9e.1b | `test(state): keep Git checkpoint fixtures quiescent` | Next S9e.2 CLI and guide. |
 | 21.12.2026 | S9e.2 | `feat(cli): expose offline snapshot and restore for portable state` | Next S9f kill-and-resume and full verification. |
 | 21.12.2026 | S9f.1 | `test(state): recover a killed local runner from a portable checkpoint` | Next S9f.2 full verification. |
+| 21.12.2026 | S9f.2 | `docs(state): close Step 9 with verified portable recovery [skip ci]` | Step 9 closed. Await separate Step 10 approval. |
 
 ### Session 1 delta log (historical)
 
@@ -2600,4 +2613,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 16 | 20.12.2026 | S7a: Plan recorded. Next S7b queue and migration. S7b: Queue tested. Next S7c creator commands. S7c: Creator commands tested. Next S7d dispatch. S7d.0: Next S7d.1 isolate test traffic, then resume dispatch. S7d.1: Next S7d.2 enforce dispatch after ordinary rules. S7d.2: Dispatch tested. S7e full verification pending. S7e: Step 7 closed. Step 8 awaits separate approval. |
 | 17 | 21.12.2026 | S8a: Step 8 plan recorded. Next S8b capability matrix. S8b: Next S8c catalog and dispatch. S8c: Next S8d full checks and hosted logs. S8d: Step 8 closed. Await D2 and Step 9 approval. |
 | 18 | 21.12.2026 | D2: D2 settled. Await Step 9 approval. |
-| 19 | 21.12.2026 | S9a: Plan recorded. Next S9b restore-safe approvals. S9b: Next S9c verified SQLite backup and restore. S9c: Next S9d encrypted transport and state repository. S9d.1: Next S9d.2 state files and Git history. S9d.2: Next S9d.3 isolated state Git history. S9d.3: Next S9e offline snapshot and restore commands. S9e.1: Next S9e.2 CLI and operator guide. S9e.1a: Next S9e.1b stabilize Git test setup, then CLI. S9e.1b: Next S9e.2 CLI and guide. S9e.2: Next S9f kill-and-resume and full verification. S9f.1: Next S9f.2 full verification. |
+| 19 | 21.12.2026 | S9a: Plan recorded. Next S9b restore-safe approvals. S9b: Next S9c verified SQLite backup and restore. S9c: Next S9d encrypted transport and state repository. S9d.1: Next S9d.2 state files and Git history. S9d.2: Next S9d.3 isolated state Git history. S9d.3: Next S9e offline snapshot and restore commands. S9e.1: Next S9e.2 CLI and operator guide. S9e.1a: Next S9e.1b stabilize Git test setup, then CLI. S9e.1b: Next S9e.2 CLI and guide. S9e.2: Next S9f kill-and-resume and full verification. S9f.1: Next S9f.2 full verification. S9f.2: Step 9 closed. Await separate Step 10 approval. |

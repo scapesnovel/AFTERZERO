@@ -41,6 +41,7 @@ not a ready-to-run signed installation. Treat every checkpoint as sensitive.
 - [Configuration](#configuration)
 - [Security Model](#security-model)
 - [Testing](#testing)
+  - [Phase 1 test map](#phase-1-test-map)
 - [Build and CI](#build-and-ci)
 - [Module Dependency Graph](#module-dependency-graph)
 
@@ -1129,9 +1130,9 @@ checked separately after policy allows the call.
 
 ## Testing
 
-**Location:** `src/__tests__/`. Vitest discovers `**/*.test.ts` below that directory. The
-[handoff](HANDOFF.md#test-status) records the revision and observed totals. The following
-are examples, not a fixed suite size.
+[Vitest](vitest.config.ts) discovers `src/__tests__/**/*.test.ts`. The [handoff](HANDOFF.md#test-status)
+records the revision and observed totals. Use the [module index](#phase-1-test-map) to
+find the Phase 1 regressions. The broader suite includes the following examples:
 
 | Area | Files | Tests |
 |---|---|---|
@@ -1158,10 +1159,84 @@ are examples, not a fixed suite size.
 | Credit handling | `conway-credit-balance.test.ts`, `heartbeat-balance.test.ts`, `survival-unknown-balance.test.ts`, `orchestration/planner-context.test.ts` | HTTP decoding, failed reads, cached and zero balances, planner labels |
 | Planning | `integration/plan-execute-flow.test.ts`, `integration/inference-failover.test.ts` | Goals, execution and provider fallback |
 
-Mocks live in `src/__tests__/mocks.ts`. Other tests use real disposable files, Git, subprocesses
-and SQLite. Some write under `HOME` or attempt RPC reads. Follow the
-[isolated test instructions](DOCUMENTATION.md#verify-the-build); do not use an installed agent's
-home. A local RPC fixture can replace balance reads, not all network access.
+### Phase 1 test map
+
+These 37 production TypeScript modules were added between the initial tree `43ef803` and
+`069ad6e`. Each row links one directly importing Vitest suite and names a behavior it
+checks. Links are relative to this checkout. This is a regression index, not a claim of
+complete branch coverage. The original modules also have tests, including those above.
+
+To reproduce the file inventory in a checkout with history:
+
+```bash
+git diff --no-renames --diff-filter=A --name-only 43ef803 069ad6e -- src packages \
+  | grep -E '\.ts$' | grep -v '/__tests__/'
+```
+
+#### Startup and local runtime
+
+| Module under `src/` | Test under `src/__tests__/` | Behavior checked |
+|---|---|---|
+| [`branding.ts`](src/branding.ts) | [`branding.test.ts`](src/__tests__/branding.test.ts) | Help, version and package commands agree. |
+| [`runtime-env.ts`](src/runtime-env.ts) | [`runtime-env.test.ts`](src/__tests__/runtime-env.test.ts) | Current settings take priority over legacy names. |
+| [`state-dir.ts`](src/state-dir.ts) | [`state-dir.test.ts`](src/__tests__/state-dir.test.ts) | Select the active root and detect a wallet left behind. |
+| [`runtime-command.ts`](src/runtime-command.ts) | [`runtime-command.test.ts`](src/__tests__/runtime-command.test.ts) | Reject invalid combinations and preserve saved profiles. |
+| [`runtime.ts`](src/runtime.ts) | [`runtime-dispatch.test.ts`](src/__tests__/runtime-dispatch.test.ts) | A fresh run selects local; failed startup removes signal handlers. |
+| [`backends/index.ts`](src/backends/index.ts) | [`backend-capabilities.test.ts`](src/__tests__/backend-capabilities.test.ts) | Check a saved signer without creating a missing one. |
+| [`backends/local-inference.ts`](src/backends/local-inference.ts) | [`local-inference.test.ts`](src/__tests__/local-inference.test.ts) | Pin the loopback model and refuse redirects and retries. |
+| [`identity/local.ts`](src/identity/local.ts) | [`local-identity.test.ts`](src/__tests__/local-identity.test.ts) | Persist one non-signing ID and roll back incomplete creation. |
+| [`heartbeat/local.ts`](src/heartbeat/local.ts) | [`local-heartbeat.test.ts`](src/__tests__/local-heartbeat.test.ts) | Honor active leases and allow only one concurrent tick. |
+| [`agent/local-runtime.ts`](src/agent/local-runtime.ts) | [`local-runtime.test.ts`](src/__tests__/local-runtime.test.ts) | Interrupt a wait and reuse identity on restart. |
+| [`agent/local-cycle.ts`](src/agent/local-cycle.ts) | [`local-cycle.test.ts`](src/__tests__/local-cycle.test.ts) | Roll back note and decision writes if the turn fails to persist. |
+| [`agent/local-tools.ts`](src/agent/local-tools.ts) | [`local-tools.test.ts`](src/__tests__/local-tools.test.ts) | Only two note tools, limited to the current local identity. |
+| [`memory/bounded-token-count.ts`](src/memory/bounded-token-count.ts) | [`memory/bounded-token-count.test.ts`](src/__tests__/memory/bounded-token-count.test.ts) | Bound long encoder inputs without splitting surrogate pairs. |
+
+#### Books and operating decisions
+
+| Module under `src/` | Test under `src/__tests__/` | Behavior checked |
+|---|---|---|
+| [`ledger/command.ts`](src/ledger/command.ts) | [`ledger-command.test.ts`](src/__tests__/ledger-command.test.ts) | Reject malformed input; never initialize missing books. |
+| [`ledger/ledger.ts`](src/ledger/ledger.ts) | [`ledger-journal.test.ts`](src/__tests__/ledger-journal.test.ts) | Isolate entity references and reject a changed journal retry. |
+| [`ledger/reports.ts`](src/ledger/reports.ts) | [`ledger-reports.test.ts`](src/__tests__/ledger-reports.test.ts) | Separate profit, capital and spendable cash without double counting. |
+| [`ledger/runway.ts`](src/ledger/runway.ts) | [`ledger-runway.test.ts`](src/__tests__/ledger-runway.test.ts) | Count whole days without inventing runway at zero burn. |
+| [`ledger/tools.ts`](src/ledger/tools.ts) | [`ledger-tools.test.ts`](src/__tests__/ledger-tools.test.ts) | Reject non-operator sources before touching the books. |
+| [`survival/balance.ts`](src/survival/balance.ts) | [`survival-balance.test.ts`](src/__tests__/survival-balance.test.ts) | Unknown credit is not zero or a known debt. |
+| [`survival/credit-cache.ts`](src/survival/credit-cache.ts) | [`credit-cache.test.ts`](src/__tests__/credit-cache.test.ts) | Honor the five-minute limit without renewing the timestamp. |
+| [`survival/startup-topup.ts`](src/survival/startup-topup.ts) | [`survival-unknown-balance.test.ts`](src/__tests__/survival-unknown-balance.test.ts) | A failed credit reading cannot trigger a startup purchase. |
+| [`survival/operating.ts`](src/survival/operating.ts) | [`survival-operating.test.ts`](src/__tests__/survival-operating.test.ts) | Allow zero-cash bootstrap only with usable capacity and services. |
+| [`survival/local.ts`](src/survival/local.ts) | [`survival-local.test.ts`](src/__tests__/survival-local.test.ts) | Read parent cash only; retain the local cooldown across restart. |
+
+#### Signed inference and tool access
+
+| Module under `src/` | Test under `src/__tests__/` | Behavior checked |
+|---|---|---|
+| [`inference/anthropic.ts`](src/inference/anthropic.ts) | [`inference/anthropic.test.ts`](src/__tests__/inference/anthropic.test.ts) | Translate native tool calls and preserve result IDs. |
+| [`inference/provider-error.ts`](src/inference/provider-error.ts) | [`inference/provider-error.test.ts`](src/__tests__/inference/provider-error.test.ts) | Distinguish quota failures from billing and authentication errors. |
+| [`inference/quota.ts`](src/inference/quota.ts) | [`inference/quota.test.ts`](src/__tests__/inference/quota.test.ts) | Share reservations across clients without crossing providers. |
+| [`inference/signed-profile.ts`](src/inference/signed-profile.ts) | [`inference/signed-profile.test.ts`](src/__tests__/inference/signed-profile.test.ts) | Do not replace a missing local endpoint with a hosted target. |
+| [`inference/signed-runtime.ts`](src/inference/signed-runtime.ts) | [`inference/signed-runtime.test.ts`](src/__tests__/inference/signed-runtime.test.ts) | Share one provider snapshot across agent, planner and worker. |
+| [`agent/tool-capabilities.ts`](src/agent/tool-capabilities.ts) | [`tool-capabilities.test.ts`](src/__tests__/tool-capabilities.test.ts) | Reject stale eligibility before queuing an approval. |
+| [`approvals/command.ts`](src/approvals/command.ts) | [`approval-command.test.ts`](src/__tests__/approval-command.test.ts) | Only decide pending rows; never create the database. |
+| [`approvals/policy-rule.ts`](src/approvals/policy-rule.ts) | [`approval-policy.test.ts`](src/__tests__/approval-policy.test.ts) | Bind worker grants to a task and stop on missing storage. |
+| [`approvals/queue.ts`](src/approvals/queue.ts) | [`approval-queue.test.ts`](src/__tests__/approval-queue.test.ts) | Consume once across connections; preserve denials on restore. |
+
+#### Portable state
+
+| Module under `src/` | Test under `src/__tests__/` | Behavior checked |
+|---|---|---|
+| [`state/checkpoint.ts`](src/state/checkpoint.ts) | [`checkpoint.test.ts`](src/__tests__/checkpoint.test.ts) | Restore local data offline, keep signed data dormant and refuse collisions. |
+| [`state/checkpoint-db.ts`](src/state/checkpoint-db.ts) | [`checkpoint-db.test.ts`](src/__tests__/checkpoint-db.test.ts) | Include committed WAL data and upgrade only the staged copy. |
+| [`state/checkpoint-archive.ts`](src/state/checkpoint-archive.ts) | [`checkpoint-archive.test.ts`](src/__tests__/checkpoint-archive.test.ts) | Reject a wrong key or modified archive before extraction. |
+| [`state/checkpoint-files.ts`](src/state/checkpoint-files.ts) | [`checkpoint-files.test.ts`](src/__tests__/checkpoint-files.test.ts) | Omit private names and reject links and nested repositories. |
+| [`state/checkpoint-git.ts`](src/state/checkpoint-git.ts) | [`checkpoint-git.test.ts`](src/__tests__/checkpoint-git.test.ts) | Keep branches, tags and dirty files without moving Git configuration. |
+
+**Cross-module checks.** The [dispatch integration](src/__tests__/integration/approval-dispatch.test.ts)
+uses two connections to a temporary SQLite database. It sends the request through real
+capability and policy checks and the operator command handler, but the only tool is a spy.
+The [restart test](src/__tests__/checkpoint-resume.test.ts) kills a disposable local process,
+uses the surviving files to take a checkpoint, deletes the source home and resumes from
+that checkpoint. It cannot recover work lost before a durable snapshot. The [offline setup
+check](src/__tests__/offline.test.ts) covers fetch and socket refusal, not OS-level isolation.
 
 ---
 
@@ -1169,15 +1244,36 @@ home. A local RPC fixture can replace balance reads, not all network access.
 
 Use the fork's [source build](DOCUMENTATION.md#quick-start) from the repository root. The
 workspace pins pnpm 10.28.1; use Node 22. Strict TypeScript targets ES2022 with NodeNext
-resolution and ESM. `pnpm typecheck` excludes `src/__tests__`; Vitest is not a replacement for
-checking new test types separately. `pnpm build` compiles the root and workspace CLI.
+resolution and ESM. [Install frozen dependencies](DOCUMENTATION.md#quick-start) before the
+checks below. Use a disposable Linux environment, Git and no real credentials. The
+[Vitest setup](src/__tests__/offline.ts) blocks external fetch URLs and explicit external
+socket hosts in workers. Some tests start subprocesses or use loopback fixtures. Block
+outside traffic separately and do not run in a real installation.
+
+```bash
+(
+  set -eu
+  work_home=$(mktemp -d)
+  trap 'rm -rf -- "$work_home"' EXIT
+  export HOME="$work_home"
+  pnpm typecheck            # root sources, not tests
+  pnpm run typecheck:tests  # strict root sources and tests, no emit
+  pnpm build                # runtime and workspace CLI
+  pnpm test                 # unfiltered Vitest suite
+)
+```
+
+For a focused check use `pnpm exec vitest run src/__tests__/integration/approval-dispatch.test.ts`
+inside the same isolation. For a time-limited bench use `pnpm exec vitest run --shard=1/6`
+through `--shard=6/6`, each against the same tree with a fresh home. Check every exit and
+sum the per-file totals. A subset, a typecheck or a report alone cannot establish a full pass.
 
 - `bash scripts/colab/setup.sh` prepares the toolchain and frozen install on Linux.
-  `bash scripts/colab/test.sh` runs typecheck, build and Vitest. Inspect the stage results and
+  `bash scripts/colab/test.sh` runs the ordinary typecheck, build and Vitest. Inspect the stage results and
   totals, not just the wrapper's exit code. `pnpm run test:security` and `pnpm run test:financial`
   select tests by name with `-t`.
 - [CI](.github/workflows/ci.yml) runs on pushes and pull requests for Node 20 and 22. It
-  installs with a frozen lockfile and typechecks but does not build. Both test steps can turn
+  installs with a frozen lockfile and runs the ordinary typecheck, not `typecheck:tests` or the build. Both test steps can turn
   timeout exit 124 into success. The second invocation can run the full suite again rather
   than a filtered subset. Verify the summaries and durations in **both** steps for each
   version. The audit job is non-blocking. The proposed CI correction is still open.

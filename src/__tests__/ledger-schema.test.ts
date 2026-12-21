@@ -48,7 +48,7 @@ function previousVersion() {
 }
 
 function assertChart() {
-  expect(db.prepare("SELECT max(version) AS v FROM schema_version").get()).toEqual({ v: 13 });
+  expect(db.prepare("SELECT max(version) AS v FROM schema_version").get()).toEqual({ v: schema.SCHEMA_VERSION });
   expect(db.prepare("SELECT * FROM ledger_entities").all()).toEqual([{ id: "parent", parent_id: null }]);
   expect(db.prepare("SELECT code FROM ledger_accounts ORDER BY code").pluck().all()).toEqual([
     "capital", "cash", "expense:inference", "expense:infrastructure", "expense:operations",

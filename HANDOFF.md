@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 05:44 UTC, session 19 |
+| Last updated | 21.12.2026 05:47 UTC, session 19 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1: Steps 0 through 8 closed. Step 9 in progress. |
-| Where to continue | S9a plan recorded. Next S9b restore-safe approvals. See §9. P2, P4, P5 and D8 remain open. |
+| Where to continue | Next S9c verified SQLite backup and restore. See §9. P2, P4, P5 and D8 remain open. |
 
 ---
 
@@ -1804,6 +1804,10 @@ Plan before code, in order (one logical change per push, split where useful):
 
 No backup credentials in this repo. A checkpoint cannot recover work after the last durable copy. Keep approved backups external to the source and state repositories; never use real accounts for tests.
 
+### S9b (21.12.2026)
+
+Migration 14 adds a restore marker and protects retired rows. The queue excludes them from pending, decision, lookup and consumption. Retain denial and consumption records. Normal startup does not retire anything; the offline CLI can still decide original v13 pending rows. The new marker is for the staged copy only, wired next. Strict typecheck and 174/174 focused passed.
+
 ## 6. Decisions
 
 ### Made
@@ -2512,6 +2516,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | S8d | `docs(tools): close Step 8 with offline and hosted checks [skip ci]` | Step 8 closed. Await D2 and Step 9 approval. |
 | 21.12.2026 | D2 | `docs(runtime): record GitHub Actions and free-first VPS targets [skip ci]` | D2 settled. Await Step 9 approval. |
 | 21.12.2026 | S9a | `docs(state): plan portable recovery for VPS and Actions [skip ci]` | S9a plan recorded. Next S9b restore-safe approvals. |
+| 21.12.2026 | S9b | `feat(approvals): retire unspent grants on recovery without rewriting decisions` | Next S9c verified SQLite backup and restore. |
 
 ### Session 1 delta log (historical)
 
@@ -2550,4 +2555,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 16 | 20.12.2026 | S7a: Plan recorded. Next S7b queue and migration. S7b: Queue tested. Next S7c creator commands. S7c: Creator commands tested. Next S7d dispatch. S7d.0: Next S7d.1 isolate test traffic, then resume dispatch. S7d.1: Next S7d.2 enforce dispatch after ordinary rules. S7d.2: Dispatch tested. S7e full verification pending. S7e: Step 7 closed. Step 8 awaits separate approval. |
 | 17 | 21.12.2026 | S8a: Step 8 plan recorded. Next S8b capability matrix. S8b: Next S8c catalog and dispatch. S8c: Next S8d full checks and hosted logs. S8d: Step 8 closed. Await D2 and Step 9 approval. |
 | 18 | 21.12.2026 | D2: D2 settled. Await Step 9 approval. |
-| 19 | 21.12.2026 | S9a: S9a plan recorded. Next S9b restore-safe approvals. |
+| 19 | 21.12.2026 | S9a: Plan recorded. Next S9b restore-safe approvals. S9b: Next S9c verified SQLite backup and restore. |

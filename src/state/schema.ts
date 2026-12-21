@@ -5,7 +5,7 @@
  * The database IS the automaton's memory.
  */
 
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 
 export const CREATE_TABLES = `
   -- Schema version tracking
@@ -798,4 +798,13 @@ export const MIGRATION_V13 = `
     CHECK (consumed IS NULL OR decision IS 'approve')
   );
   CREATE INDEX approvals_lookup ON approvals(fingerprint, expires) WHERE consumed IS NULL;
+`;
+
+// Keep the original request and decision for audit. Recovery is not a denial
+// or a dispatch, and must never restore a usable grant (even to an old writer).
+export const MIGRATION_V14 = `
+  ALTER TABLE approvals ADD COLUMN invalidated_by_restore_ms INTEGER;
+  CREATE TRIGGER approvals_retired BEFORE UPDATE ON approvals
+    WHEN OLD.invalidated_by_restore_ms IS NOT NULL
+  BEGIN SELECT RAISE(ABORT, 'Approval retired on restore'); END;
 `;

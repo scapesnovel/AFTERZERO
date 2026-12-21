@@ -1520,7 +1520,12 @@ Signed setup supports EVM (Base for USDC) and Solana. Support is not identical: 
 ERC-8004 registration and the creator CLI's signing path expect EVM. Do not assume a chain
 selection redirects every tool to another network.
 
-### Approval storage (schema 13)
+### Approval storage (schema 14)
+
+Recovery marks old pending requests and unspent approvals with `invalidated_by_restore_ms`.
+They stay in the history but cannot be decided or consumed. Request fresh approval after
+restoring. A normal startup or upgrade does not invalidate anything. Denials and previously
+consumed grants retain their original timestamps.
 
 SQLite retains decision and consumption times, tool name and an exact request fingerprint, not raw arguments. Requests expire after 15 minutes, including approved but unused grants. Treat the database as private: fingerprints are not encryption. A grant is spent before dispatch, even if the action later fails.
 

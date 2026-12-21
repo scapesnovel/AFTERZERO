@@ -44,3 +44,32 @@ The following are proposals, not approved implementation steps or deadlines:
 A positive score or a cash balance never authorizes spending. The host and database must be
 trusted. Keep the existing [operator approval limits](../DOCUMENTATION.md#operator-approvals)
 in mind: the Phase 1 gate applies at tool dispatch, not to every background action.
+
+## Discovery contract
+
+Use only a permitted, already redacted export. Translate needs to codes **before** import.
+Never include a name, URL, message, contact, account identifier or instruction. Assign one
+unrelated `o` + four digits per independent origin, reused across posts and exports. Assign
+`r` + six digits per observation, globally unique and stable across imports. Exact replays
+count once; changing any field under a reference is a conflict, even after expiry. These
+codes are operator assertions, not proof of independence. Do not encode real identifiers.
+
+```csv
+origin,ref,day,segment,need,evidence,budget_cents
+o0001,r000001,2026-12-20,retail,duplicates,request,6000
+o0002,r000002,2026-12-21,retail,formats,problem,
+```
+
+Exact ASCII header, 1 to 250 data rows, at most 16,384 bytes, LF or CRLF, optional final
+newline. No empty records, quotes, whitespace or extra columns. Use an actual UTC day
+(`YYYY-MM-DD`, years 1000 to 9999, never future). Segments: `retail`, `services`, `nonprofit`.
+An opportunity is one segment and one offer: `duplicates` or `formats` suggest `cleanup`,
+`totals` or `trends` suggest `report`, `intake` or `validation` suggest `form`.
+
+Classify as `idea`, `problem` or explicit purchase `request`. Only a request can include a
+budget: blank means unknown, otherwise decimal USD cents (0 to 999999999, no leading zeros).
+Consider today and the preceding 29 UTC days. Two or more distinct request origins indicate
+repeated demand, not two posts. One is a single lead. Otherwise show the strongest remaining
+signal, or `stale` when all have aged out. The ceiling is the lowest stated active request
+budget, never a sum. Evidence revisions cover all active rows in reference order, not just
+the counts. Reordering or replaying rows does not change the revision.

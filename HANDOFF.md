@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 10:23 UTC, session 21 |
+| Last updated | 21.12.2026 10:56 UTC, session 22 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1 development closed. Phase 2 Step 1 (E1), opportunity discovery to draft work plan, in progress. |
-| Where to continue | Next E1b demand signals and discovery. See §9. No live activation. D8 and unrelated proposals in §7 remain separate. |
+| Where to continue | Next E1c evaluation, ranking and offline drafts. See §9. No live activation. D8 and unrelated proposals in §7 remain separate. |
 
 ---
 
@@ -145,7 +145,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 
 | Step | Scope | Status |
 |---|---|---|
-| E1 | Local demand signals, transparent evaluation and advisory work planning | Approved to begin. E1a plan below. No execution or external activity. |
+| E1 | Local demand signals, transparent evaluation and advisory work planning | E1b done. Next E1c evaluation, ranking and offline drafts. No execution or external activity. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -1937,6 +1937,12 @@ Plan pushed before any code (in order):
 
 Per §1 and §3: each code change gets both strict checks and affected tests before push; update behavior docs and this file in the same commit. Do not treat evidence, scores, plans or existing cash as authorization.
 
+### E1b (21.12.2026)
+
+Resumed E1 on instruction. Verified the 325 files on `main` at `b7b20d8`, clean checkout and latest 20 subjects in order against §10. Linux temporary test bench, disposable HOME, Node 22.16.0 (verified distribution), Git 2.47.3 and pnpm 10.28.1. Initial native install hit `spawn EPERM` on uid switching; reran the unmodified setup with lifecycle scripts as the sandbox user, frozen lock and existing build allowlist. SQLite smoke check, both strict checks and 177/177 baseline tests passed.
+
+[Discovery contract](docs/PHASE2.md#discovery-contract). Coded batches only, stable global references and operator-assigned independent sources. One group per segment/offer. Thirty UTC days of active evidence, conservative request ceiling and order-independent evidence revision. Retain expired observations for conflict detection. Both strict checks and 45/45 focused discovery and offline tests passed. No database or command wiring yet.
+
 ## 6. Decisions
 
 ### Made
@@ -2498,6 +2504,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `src/__tests__/checkpoint*.test.ts` | Five module suites and CLI kill-and-resume | Session 19, S9c to S9f.1 |
 | `tsconfig.tests.json`, `package.json` | `pnpm run typecheck:tests` includes Vitest and support files without emitting | Session 20, S10b.4 |
 | `src/__tests__/integration/approval-dispatch.test.ts` | CLI handler, second connection, policy, capabilities, exact retry and failed dispatch | Session 20, S10c |
+| `docs/PHASE2.md`, `src/economy/discovery.ts`, `src/__tests__/opportunity-discovery.test.ts` | Offline scope, coded observations and discovery | Sessions 21 and 22, E1a/b |
 
 ---
 
@@ -2676,6 +2683,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | S10d.3 | `docs(testing): map Phase 1 modules to behavioral tests and verification commands [skip ci]` | Next S10e final offline, build and CI verification. |
 | 21.12.2026 | S10e | `docs(phase1): close the foundation checklist with verified test results [skip ci]` | Phase 1 development closed. Await separate instructions. |
 | 21.12.2026 | E1a | `docs(economy): plan offline discovery, evaluation and work proposals [skip ci]` | Next E1b demand signals and discovery. |
+| 21.12.2026 | E1b | `feat(economy): discover demand from bounded coded observations` | Next E1c evaluation, ranking and offline drafts. |
 
 ### Session 1 delta log (historical)
 
@@ -2717,3 +2725,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 19 | 21.12.2026 | S9a: Plan recorded. Next S9b restore-safe approvals. S9b: Next S9c verified SQLite backup and restore. S9c: Next S9d encrypted transport and state repository. S9d.1: Next S9d.2 state files and Git history. S9d.2: Next S9d.3 isolated state Git history. S9d.3: Next S9e offline snapshot and restore commands. S9e.1: Next S9e.2 CLI and operator guide. S9e.1a: Next S9e.1b stabilize Git test setup, then CLI. S9e.1b: Next S9e.2 CLI and guide. S9e.2: Next S9f kill-and-resume and full verification. S9f.1: Next S9f.2 full verification. S9f.2: Step 9 closed. Await separate Step 10 approval. |
 | 20 | 21.12.2026 | S10a: Next S10b.1 orchestration fixtures. S10b.1: Next S10b.2 memory fixtures. S10b.2: Next S10b.3 capability and wallet fixtures. S10b.3: Next S10b.4 repeatable strict test check. S10b.4: Next S10c approval dispatch regression. S10c: Next S10d update guides and map module tests. S10d.1: Next S10d.2 architecture, then module evidence. S10d.2: Next S10d.3 module-to-test evidence and verification instructions. S10d.3: Next S10e final offline, build and CI verification. S10e: Phase 1 development closed. Await separate instructions. |
 | 21 | 21.12.2026 | E1a: Next E1b demand signals and discovery. |
+| 22 | 21.12.2026 | Resumed at `b7b20d8`. E1b: Next E1c evaluation, ranking and offline drafts. |

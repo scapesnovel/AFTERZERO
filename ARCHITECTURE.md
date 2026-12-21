@@ -9,9 +9,10 @@ and `automaton.json` are intentionally retained.
 **Current boundary:** a fresh `--run` starts locally with no accounts or funds. It maintains
 a heartbeat, and can use notes with a saved loopback model. Only a signed Conway profile
 can start the inherited agent loop, including automatic spending. The business journal is
-operator-only. Local scheduling uses a private parent-book summary. Tool dispatch checks backend availability
-and approval. [Portable checkpoints](DOCUMENTATION.md#portable-checkpoints) cover the local
-state DB and eligible state repository files, not credentials or background services.
+operator-only. Local scheduling uses a private parent-book summary. [Approval](#approval-flow)
+is a check on dispatch, not a limit on background services or automatic payments.
+[Portable recovery](#portable-recovery) preserves the database and eligible state files,
+not a ready-to-run signed installation. Treat every checkpoint as sensitive.
 
 ## Table of Contents
 
@@ -22,6 +23,7 @@ state DB and eligible state repository files, not credentials or background serv
 - [Agent Loop](#agent-loop)
 - [Tool System](#tool-system)
 - [Policy Engine](#policy-engine)
+  - [Approval flow](#approval-flow)
 - [Inference Pipeline](#inference-pipeline)
 - [Memory System](#memory-system)
 - [Heartbeat Daemon](#heartbeat-daemon)
@@ -35,6 +37,7 @@ state DB and eligible state repository files, not credentials or background serv
 - [Skills](#skills)
 - [Observability](#observability)
 - [Database and Schema](#database-and-schema)
+  - [Portable recovery](#portable-recovery)
 - [Configuration](#configuration)
 - [Security Model](#security-model)
 - [Testing](#testing)
@@ -48,7 +51,7 @@ state DB and eligible state repository files, not credentials or background serv
 ```text
                     afterzero (Node process)
                               |
-               parse command, select profile
+       operator command exits, or select a run profile
                  /                        \
       local (fresh default)           conway + wallet
                 |                            |
@@ -73,11 +76,14 @@ process. A sandbox ID routes selected operations; it never selects the backend.
 ## Runtime Lifecycle
 
 ```text
-afterzero (src/index.ts -> runtime-command.ts -> runtime.ts)
+afterzero (src/index.ts)
+  pending / approve / deny -> approvals/command, existing DB only, exit
+  otherwise -> runtime-command.ts -> runtime.ts
   version, help, usage -> return without directory migration
   other invalid combinations -> error without directory migration
+  --ledger -> operator command on initialized local books, exit
   --snapshot / --restore -> offline checkpoint, no migration of the live installation
-  state command -> migrateStateDir(homeDir()) -> stop on unsafe conflict
+  other state commands -> migrateStateDir(homeDir()) -> stop on unsafe conflict
     --status -> inspect backend and corresponding history
     --init / --setup -> local profile + persistent ID, exit
     --init --wallet -> standalone signer only, exit
@@ -86,8 +92,8 @@ afterzero (src/index.ts -> runtime-command.ts -> runtime.ts)
     --run -> select saved backend or initialize a fresh local profile
       local  -> local ID, tick, optional loopback turn, delay, repeat
       conway -> check opt-ins, saved key and matching existing wallet
-                persist signed identity, attempt registration if needed
-                initialize models, relay, policy, schedules, skills and state Git
+                open DB, prepare providers, persist identity, attempt registration if needed
+                initialize relay, policy, schedules, skills and state Git
                 check for top-up, start heartbeat, runAgentLoop, sleep / wake / retry
 ```
 
@@ -110,6 +116,8 @@ record `sleeping` and close SQLite. They cannot reverse a remote action.
 
 ## Directory Structure
 
+Selected paths in the root package, plus the separate creator CLI:
+
 ```
 src/
   index.ts                 Entry point and signed run loop
@@ -130,7 +138,8 @@ src/
     local-cycle.ts         Local prompt, heartbeat, optional completion and persistence
     local-tools.ts         Local note tools and argument policy
     loop.ts                ReAct loop (think -> act -> observe -> persist)
-    tools.ts               Built-in tools and executor
+    tools.ts               Built-in definitions, signed catalog and executor
+    tool-capabilities.ts   Backend, chain, sandbox and optional group checks
     harness-registry.ts    Role -> coding, general or orchestrator harness
     harnesses/             Worker role implementations
     worker-inference-bridge.ts  Adapter to the orchestration inference client
@@ -147,6 +156,11 @@ src/
       path-protection.ts     Protected file read/write rules
       rate-limits.ts         Per-turn/session rate limits
       validation.ts          Input format validation rules
+
+  approvals/               Human decisions for tool dispatch
+    command.ts             Explicit offline operator commands
+    policy-rule.ts         Scope and argument binding for the final check
+    queue.ts               SQLite claim, expiry, decision, consumption and retirement
 
   conway/                  Conway API integration
     client.ts              ConwayClient (sandbox ops, credits, domains)
@@ -179,8 +193,14 @@ src/
     inference-client.ts    UnifiedInferenceClient for all signed callers
     provider-registry.ts   Signed providers and fallback settings
     signed-runtime.ts      One signed registry, quota store, router and client
+    signed-profile.ts      Signed target selection and credential boundaries
+    quota.ts               Per-provider reservations and cooldowns
+    provider-error.ts      Classify responses without reporting private bodies
+    anthropic.ts           Native Messages adapter for explicit providers
 
   ledger/                  Offline, per-entity USD books
+    command.ts             Validate key=value arguments and select existing local books
+    tools.ts               Operator-only catalog and policy
     ledger.ts              Entities, cash-basis journal, commitments and reserves
     reports.ts             Trial balance, cash reconciliation and category totals
     runway.ts              Recent expense rate and available-cash runway
@@ -215,6 +235,11 @@ src/
   state/                   Persistence
     schema.ts              SQLite schema and numbered migrations
     database.ts            Database helpers and AutomatonDatabase
+    checkpoint.ts          Private staging, validation, publication and cleanup
+    checkpoint-db.ts       SQLite backup, identity and book checks, recovery transaction
+    checkpoint-archive.ts  Authenticated encrypted container and path checks
+    checkpoint-files.ts    Portable state file selection and inventory validation
+    checkpoint-git.ts      Optional local history bundle and reconstruction
 
   soul/                    Agent identity evolution
     model.ts               SOUL.md parser/writer (soul/v1 format)
@@ -274,6 +299,7 @@ src/
     monitor.ts             Resource status + tier transitions
     low-compute.ts         Low-compute mode configuration
     balance.ts             Unknown-balance state; financial state -> tier
+    credit-cache.ts        Read-only, time-bounded fallback for signed routing
     startup-topup.ts       Fresh credit read before bootstrap purchase
 
   __tests__/               Vitest unit, integration and CLI regression suites
@@ -289,10 +315,12 @@ The [runtime entry point](src/index.ts) is `node dist/index.js`. [The creator CL
 is `node packages/cli/dist/index.js`. The commands are built from the same pnpm workspace,
 not installed by the upstream launcher. See [CLI reference](DOCUMENTATION.md#cli-reference).
 
-1. **Parse before touching state.** [Command selection](src/runtime-command.ts) accepts
-   only documented combinations. [Dispatch](src/runtime.ts) handles version, help and usage
-   before `migrateStateDir`. The ledger also bypasses the directory move. Diagnostics go to stderr. An unsafe conflict stops the command.
-   The creator CLI does not run the move. Both status commands and creator `logs` can open
+1. **Route before migrating.** The entry point sends a leading `pending`, `approve` or
+   `deny` to [the approval handler](src/approvals/command.ts), which opens an explicit
+   existing database without setup or migration. For other arguments [command selection](src/runtime-command.ts)
+   gives version and then help priority. [Dispatch](src/runtime.ts) handles those, usage,
+   the ledger and checkpoints before `migrateStateDir`. An unsafe conflict stops migration.
+   The creator CLI never performs the move. Both status commands and creator `logs` can open
    SQLite and apply migrations without authorizing a signed operation.
 2. **Resolve one profile.** `selectStartup` reads `loadRuntimeConfig`. Only a missing file
    can lead to exclusive local creation. Prior files or ambiguous state require inspection
@@ -350,7 +378,7 @@ for each turn:
   3. Assemble context messages (system + recent turns + pending input)
   4. Call inference (via InferenceRouter -> model selection -> API call)
   5. Parse response (thinking + tool calls)
-  6. Execute each tool call (through policy engine)
+  6. Check tool availability, policy and any required approval before execution
   7. Persist turn to database (atomic with inbox message ack)
   8. Post-turn memory ingestion
   9. Loop detection (same tool pattern 3x -> inject system warning)
@@ -372,8 +400,19 @@ for each turn:
 
 **File:** `src/agent/tools.ts`
 
-For the signed loop `createBuiltinTools` defines the catalog below. `loadInstalledTools` can add more. Availability
-in a list does not guarantee a usable backend, authorization or a supported wallet.
+`createBuiltinTools` defines the signed tools below. This is the source list, **not** the
+list sent to the model. `signedCatalog` filters it using [backend capabilities](src/agent/tool-capabilities.ts).
+The executor rechecks eligibility before it can claim an approval, including the current
+installed record for extensions. A stale catalog is not authority.
+
+- Require a selected signed context with wallet opt-in, nonblank saved key, compatible chain
+  and client. VM, Git, extensions and selected other calls require matching sandbox IDs.
+- Registry, replication and social tools have separate, default-off switches. Some operations
+  need several capabilities. `delete_sandbox` is never exposed; the EVM-only set is hidden
+  for Solana. See [the operator matrix](DOCUMENTATION.md#tool-availability).
+- Add only enabled extensions with unreserved names. Built-in names remain reserved even
+  when hidden, as do `web_fetch`, `check_social_inbox` and `task_done`. Keep the first
+  eligible extension of a given name. An extension cannot inherit a built-in exemption.
 
 | Category | Built-in names |
 |---|---|
@@ -396,11 +435,10 @@ to the local ID; the note tools do not browse other working memory or any instal
 Each turn is limited to ten calls, each saved note to 1,000 characters. The list returns
 at most eight notes, out of 20 retained. Unknown names return an error without execution.
 
-The main loop supplies `executeTool` with the policy engine and turn context. When both are
-present, it evaluates the request, tries to log the decision and returns an error for either
-`deny` or `quarantine`. Allowed calls execute, selected external results are sanitized, and
-selected financial calls produce spend records. An autonomous action outside this tool path
-is not covered merely because an equivalent tool has a policy rule.
+The main loop supplies `executeTool` with the policy engine and turn context. Passing the
+[approval check](#approval-flow) permits one dispatch attempt. Selected external results
+are sanitized and selected financial calls produce spend records. Neither the presence of a
+record nor a successful tool return proves settlement.
 
 ---
 
@@ -419,7 +457,51 @@ Applicable rules run in ascending priority order. A `quarantine` can be supersed
 5. **Rate limit rules** — per-turn and per-session caps on expensive operations
 6. **Validation rules** — input format validation (package names, URLs, domains, git hashes)
 
-The `policy_decisions` record includes an argument hash, rule IDs, action and reason. Logging is best effort. Quarantine stops that call; there is no pending human review queue in this build.
+The `policy_decisions` record includes an argument hash, rule IDs, action and reason. Logging
+is best effort. This record is separate from the durable `approvals` queue. **Quarantine
+stops the request**; it neither creates a pending approval nor consumes an existing grant.
+
+### Approval flow
+
+Central dispatch in [tools.ts](src/agent/tools.ts) has three separate decisions:
+
+```text
+known and available?       no -> stop before policy or approval
+        yes
+ordinary policy allows?    no -> deny or quarantine, no grant consumed
+        yes
+requires approval?         no -> invoke
+        yes
+claim exact request in SQLite
+  new or pending -> return pending ID, do not execute
+  denied         -> refuse within the same request window
+  unavailable    -> stop, never treat a storage error as permission
+  approved       -> mark consumed, then invoke the authorized argument snapshot once
+```
+
+The [final rule](src/approvals/policy-rule.ts) requires a grant for installed tools and all
+signed built-ins except `sleep`, `enter_low_compute` and `list_models`. A gated call without
+policy or turn context cannot run. The local note and operator ledger paths have their own
+restricted catalogs; neither grants access to signed tools.
+
+The [queue](src/approvals/queue.ts) binds the tool name, serialized scope and exact JSON payload
+in a fingerprint. Central scope includes identity address, sandbox, input source, worker
+task if present, tool description and schema, and installed record when applicable. JSON
+key order matters. The CLI reads or decides an active request; **it never runs it**. A matching
+retry must still pass availability and policy. An immediate SQLite transaction serializes
+claims. Pending, denied and approved-but-unused requests expire 15 minutes after creation.
+A failed execution still spends its grant. A later request needs a fresh decision.
+
+[Workers](src/agent/harnesses/base-harness.ts) recheck current tool definitions. Wrappers
+use central dispatch with the task ID. Direct actions check a separate scope containing
+harness, task, identity, input source, workspace and allowed edit root. `task_done` and the
+orchestrator's `delegate_task`, `check_task_status` and `refresh_plan` do not need a grant.
+Planning a task does not authorize its subsequent actions.
+
+[Operator procedure](DOCUMENTATION.md#operator-approvals): the host, DB, operator and tool
+implementations must be trusted. A fingerprint cannot replace independent review of the
+actual request. This check is not a sandbox. It does not intercept startup registration,
+[automatic top-ups](#signed-credit-tiers), background tasks or direct creator commands.
 
 ---
 
@@ -873,8 +955,8 @@ base tables and applies missing numbered migrations in transactions. v9 adds orc
 and `children.role`; v10 adds `knowledge_store`; v11 adds `children.chain_type` (default
 `evm`). v12 adds separate USD books. It seeds a parent chart, never imports credit balances,
 spend estimates or transactions, and does not enable payments. v13 adds the approvals queue;
-v14 retires pending and unspent authorizations on a restored copy. Add a new numbered migration
-rather than editing a shipped one.
+v14 adds a retirement marker and protects retired rows. Only portable restore sets the marker,
+not normal migration. Add a new numbered migration rather than editing a shipped one.
 
 **Tables on a fresh database** (excluding SQLite internals):
 
@@ -924,8 +1006,26 @@ rather than editing a shipped one.
 | `ledger_holds` | v12 | Commitments and reserves. `ledger_open_holds` excludes releases and settled commitments |
 
 `AutomatonDatabase` wraps the connection. Other helpers accept the raw `better-sqlite3`
-handle. The SQLite file is only one component of the installation. The backup script needs
-explicit paths and the `sqlite3` CLI. See [the recovery procedure](DOCUMENTATION.md#backup-and-recovery).
+handle. The SQLite file is only one component of the installation.
+
+### Portable recovery
+
+The [checkpoint commands](src/state/checkpoint.ts) are offline. They do not run an agent,
+lease a host or transfer files. Use **one writer across hosts**, stop it and Git maintenance,
+and keep an independent key and durable copy. A new runner can recover only the retained
+checkpoint, not later writes or unrecorded external effects.
+
+| Stage | What happens before publication |
+|---|---|
+| Capture | A read-only [SQLite backup](src/state/checkpoint-db.ts) consolidates committed WAL records from an existing default `state.db`. Check supported schema (13/14), tables, identity, integrity, foreign keys and every book. |
+| Package | Combine [eligible files](src/state/checkpoint-files.ts) and optional [local Git history](src/state/checkpoint-git.ts) with the DB. A separate owner-only 32-byte key protects the [AES-256-GCM archive](src/state/checkpoint-archive.ts). Publish without replacing another file. |
+| Recover | Authenticate before extraction, validate the inventory and expected identity, migrate the private copy and retire pending and approved-but-unused requests in one transaction. Rebuild Git when present. Publish the staged tree by rename only into an unused installation. |
+
+Local recovery writes a minimal offline profile; signed recovery leaves the profile and
+wallet absent. Neither starts anything. Keep signed data stopped until independent recovery
+and reconciliation. Path exclusions do not remove sensitive content embedded in history or
+records. The older database-only shell script lacks these guarantees. See [operator limits,
+key custody and restart order](DOCUMENTATION.md#portable-checkpoints).
 
 ---
 
@@ -934,8 +1034,8 @@ explicit paths and the `sqlite3` CLI. See [the recovery procedure](DOCUMENTATION
 **Files:** [config.ts](src/config.ts), [state-dir.ts](src/state-dir.ts), [runtime-env.ts](src/runtime-env.ts)
 
 The fresh default is `~/.afterzero/automaton.json`. The active path is evaluated at call
-time. If only `~/.automaton/` exists, the first state-using runtime command attempts one
-rename and leaves a relative link at the old name. A blocked rename leaves the old root in
+time. If only `~/.automaton/` exists, normal startup or `--status` attempts one rename
+and leaves a relative link at the old name. The offline operator commands skip that move. A blocked rename leaves the old root in
 use. A failed link triggers rollback if safe; an unsafe rollback or inspection error stops
 startup. Separate roots prefer the new one with a warning, except that a wallet only in the
 old root stops the migration. Do not remove the link: saved paths are not rewritten.
@@ -988,6 +1088,9 @@ ConwayConfig extends AutomatonConfig
   maxTurnsPerCycle        Turn limit per wake cycle (default: 25)
   parentAddress           Parent's address (if this is a child)
   socialRelayUrl          Social relay URL
+  registryToolsEnabled    Opt in to registry tools (literal true)
+  replicationToolsEnabled Opt in to replication tools (literal true, maxChildren > 0)
+  socialToolsEnabled      Opt in to messaging tools (literal true, relay and client)
   treasuryPolicy          Financial limits (TreasuryPolicy)
   soulConfig              Soul system config
   modelStrategy           Model routing config
@@ -1008,7 +1111,9 @@ These controls reduce risk; they do not provide OS isolation or comprehensive hu
 
 **Layer 1 — Constitution** (immutable): Three laws hierarchy. Cannot be modified by the agent. Protected by path protection rules.
 
-**Layer 2 — Policy engine** (pre-execution): The main loop evaluates applicable rules from six groups. First denial wins; decision logging is best effort.
+**Layer 2: Policy and approval.** The main executor evaluates applicable rules from six groups.
+First denial wins. Decision logging is best effort. [Required grants](#approval-flow) are
+checked separately after policy allows the call.
 
 **Layer 3 — Injection defense** (input sanitization): Checks for patterns such as instruction patterns, authority claims, boundary manipulation, ChatML markers, encoding evasion, multi-language injection, financial manipulation, self-harm instructions.
 
@@ -1087,16 +1192,23 @@ checking new test types separately. `pnpm build` compiles the root and workspace
 ```
 index.ts
   |
+  +-> approvals/command -> approvals/queue
   +-> runtime-command -> runtime (dispatch)
+  |     +-> ledger/command -> ledger/{tools, ledger, reports, runway}
+  |     +-> state/checkpoint -> checkpoint-{archive, db, files, git}
+  |     |     +-> approvals/queue, ledger/reports, state/database
   |     +-> agent/local-runtime -> agent/local-cycle
   |     |     +-> identity/local, heartbeat/local, agent/local-tools
   |     |     +-> backends/local-inference, agent/context, state/database
+  |     |     +-> survival/{local, operating}, ledger/reports
   |     +-> backends/index -> signed run, or explicit signed setup and maintenance
   +-> branding, state-dir
   +-> identity/{wallet, chain, provision, siws}
   +-> config
   +-> state/{database, schema}
   +-> conway/{client, inference}
+  +-> inference/signed-runtime -> inference/{signed-profile, provider-registry, inference-client}
+  |     +-> inference/{quota, provider-error, anthropic}
   +-> survival/startup-topup -> survival/balance, conway/topup
   +-> heartbeat/{daemon, config}
   |     +-> heartbeat/{scheduler, tasks, tick-context}
@@ -1107,9 +1219,10 @@ index.ts
   |           +-> observability/{metrics, alerts}
   +-> agent/loop
   |     +-> agent/{tools, system-prompt, context, injection-defense}
-  |     +-> agent/{policy-engine, spend-tracker}
+  |     +-> agent/{tool-capabilities, policy-engine, spend-tracker}
+  |     |     +-> approvals/policy-rule -> approvals/queue
   |     |     +-> agent/policy-rules/{authority, command-safety, financial, path-protection, rate-limits, validation}
-  |     +-> survival/balance
+  |     +-> survival/{balance, credit-cache}
   |     +-> inference/{router, registry, budget}, ollama/discover
   |     +-> orchestration/{orchestrator, local-worker, planner-context}
   |     |     +-> inference/{inference-client, provider-registry}

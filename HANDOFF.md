@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 10:04 UTC, session 20 |
+| Last updated | 21.12.2026 10:06 UTC, session 20 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1: Steps 0 through 9 closed. Step 10 in progress. |
-| Where to continue | Next S10d.2 architecture, then module evidence. See §9. D8 and the separate proposals in §7 are outside this step. |
+| Where to continue | Next S10d.3 module-to-test evidence and verification instructions. See §9. D8 and the separate proposals in §7 are outside this step. |
 
 ---
 
@@ -1891,6 +1891,10 @@ Integrated the actual approval command handler on a second SQLite connection wit
 
 Updated the README and runtime guide, moving approval instructions into the CLI reference and capability switches into the tool reference. Clarified exact retries, quarantine, automatic paths, migration exceptions, the older database-only script and test isolation. Verified 105 internal links, Bash syntax in 12 blocks and JSON syntax in 4 examples. Both builds passed. Checked compiled help and version, missing database refusal, local initialization, empty pending list, rejection of an unknown ID and a local ledger report. Hosted logs on Node 20/22, both stages: `17fddc1` 2511, `4240047` 2513, `4fb8fba` 2513 and `069ad6e` 2516 passed, no timeout warning.
 
+### S10d.2 (21.12.2026)
+
+Updated the runtime lifecycle, module map, signed tool filters, ordinary policy versus approval, worker scope, migration and checkpoint publication. Verified 163 mapped source paths and 202 internal links across the three guides. Compared the documented table list and built-in tool groups to a disposable SQLite DB and in-memory catalog: 42 tables, 2 ledger views and 77 built-in definitions (not all available).
+
 ## 6. Decisions
 
 ### Made
@@ -2619,6 +2623,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | S10b.4 | `test(types): add a strict no-emit check covering Vitest fixtures` | Next S10c approval dispatch regression. |
 | 21.12.2026 | S10c | `test(approvals): verify operator decisions across policy and dispatch` | Next S10d update guides and map module tests. |
 | 21.12.2026 | S10d.1 | `docs(runtime): distinguish tool approval from availability and automatic actions [skip ci]` | Next S10d.2 architecture, then module evidence. |
+| 21.12.2026 | S10d.2 | `docs(architecture): trace dispatch decisions and portable state recovery [skip ci]` | Next S10d.3 module-to-test evidence and verification instructions. |
 
 ### Session 1 delta log (historical)
 
@@ -2658,4 +2663,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 17 | 21.12.2026 | S8a: Step 8 plan recorded. Next S8b capability matrix. S8b: Next S8c catalog and dispatch. S8c: Next S8d full checks and hosted logs. S8d: Step 8 closed. Await D2 and Step 9 approval. |
 | 18 | 21.12.2026 | D2: D2 settled. Await Step 9 approval. |
 | 19 | 21.12.2026 | S9a: Plan recorded. Next S9b restore-safe approvals. S9b: Next S9c verified SQLite backup and restore. S9c: Next S9d encrypted transport and state repository. S9d.1: Next S9d.2 state files and Git history. S9d.2: Next S9d.3 isolated state Git history. S9d.3: Next S9e offline snapshot and restore commands. S9e.1: Next S9e.2 CLI and operator guide. S9e.1a: Next S9e.1b stabilize Git test setup, then CLI. S9e.1b: Next S9e.2 CLI and guide. S9e.2: Next S9f kill-and-resume and full verification. S9f.1: Next S9f.2 full verification. S9f.2: Step 9 closed. Await separate Step 10 approval. |
-| 20 | 21.12.2026 | S10a: Next S10b.1 orchestration fixtures. S10b.1: Next S10b.2 memory fixtures. S10b.2: Next S10b.3 capability and wallet fixtures. S10b.3: Next S10b.4 repeatable strict test check. S10b.4: Next S10c approval dispatch regression. S10c: Next S10d update guides and map module tests. S10d.1: Next S10d.2 architecture, then module evidence. |
+| 20 | 21.12.2026 | S10a: Next S10b.1 orchestration fixtures. S10b.1: Next S10b.2 memory fixtures. S10b.2: Next S10b.3 capability and wallet fixtures. S10b.3: Next S10b.4 repeatable strict test check. S10b.4: Next S10c approval dispatch regression. S10c: Next S10d update guides and map module tests. S10d.1: Next S10d.2 architecture, then module evidence. S10d.2: Next S10d.3 module-to-test evidence and verification instructions. |

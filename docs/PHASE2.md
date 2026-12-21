@@ -165,3 +165,16 @@ V8 settings are **not** a total RSS cap. This is fault isolation, not OS-level c
 Node 20/22 permissions alone do not block network traffic and `vm` is not a hostile-code
 sandbox. Trust the runtime, checkout, host and installed dependencies. Never point this
 runner at downloaded code. No operator command is needed to test the boundary.
+
+### V1 control sample
+
+[The fixture](../src/economy/orders.ts) has no customer details: it simulates retail
+order lines for office supplies. Use `(order_id, line_no)`, never order or SKU alone.
+The original CSV has quoted commas, doubled quotes, embedded line breaks, alternate
+formats and a leap day. The **record** ordinal starts at 1 after the header, not the
+physical file line. `retail-lines-v1` fixes the source digest and independent targets:
+820 usable lines (4,100 units, USD 496,845.36 extended merchandise value), 28 repeats
+with identical fields, 72 further matches after normalization, 50 lines in 25 disputed
+pairs (five with an invalid quantity) and 30 invalid singles. The last 80 lines by
+**classification**, not by position, require review. Outcomes are interleaved; none of
+these amounts enter a ledger. Change the recipe ID before changing these semantics.

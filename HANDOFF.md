@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 10:56 UTC, session 22 |
+| Last updated | 21.12.2026 11:01 UTC, session 22 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1 development closed. Phase 2 Step 1 (E1), opportunity discovery to draft work plan, in progress. |
-| Where to continue | Next E1c evaluation, ranking and offline drafts. See §9. No live activation. D8 and unrelated proposals in §7 remain separate. |
+| Where to continue | Next E1d.1 schema 15 and checkpoint compatibility. See §9. No live activation. D8 and unrelated proposals in §7 remain separate. |
 
 ---
 
@@ -145,7 +145,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 
 | Step | Scope | Status |
 |---|---|---|
-| E1 | Local demand signals, transparent evaluation and advisory work planning | E1b done. Next E1c evaluation, ranking and offline drafts. No execution or external activity. |
+| E1 | Local demand signals, transparent evaluation and advisory work planning | E1c done. Next E1d.1 schema 15 and checkpoint compatibility. No execution or external activity. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -1943,6 +1943,12 @@ Resumed E1 on instruction. Verified the 325 files on `main` at `b7b20d8`, clean 
 
 [Discovery contract](docs/PHASE2.md#discovery-contract). Coded batches only, stable global references and operator-assigned independent sources. One group per segment/offer. Thirty UTC days of active evidence, conservative request ceiling and order-independent evidence revision. Retain expired observations for conflict detection. Both strict checks and 45/45 focused discovery and offline tests passed. No database or command wiring yet.
 
+### E1c (21.12.2026)
+
+[Review rules](docs/PHASE2.md#review-and-draft-rules). Snapshot revision binds UTC day, group, evidence, previous review and current available cash/shortfall. Seven-day reviews, explicit unknowns, cash cost and conditional single-sale scenario, no model estimates. Guarded offer-specific drafts only, never queue items. Both strict checks and 121/121 focused tests passed.
+
+Inspected [E1b CI](https://github.com/scapesnovel/AFTERZERO/actions/runs/50785130881). Attempt 1 passed both first stages, then an unrelated random temporary directory tripped a state-dir assertion on Node 20 (2559/2560); Node 22 was cancelled. See P10. Unchanged retry: 2560/2560 in 122 files in each stage on both versions, no timeout warnings. No CI change.
+
 ## 6. Decisions
 
 ### Made
@@ -2063,6 +2069,8 @@ Resumed E1 on instruction. Verified the 325 files on `main` at `b7b20d8`, clean 
   `chore: import upstream Conway-Research/automaton v0.2.1`.
 
 ### Known issues
+
+**Proposal P10 (not part of E1): stabilize the state-directory conflict fixture.** In run 50785130881 the random temporary HOME ended in `CL0xgE`. The diagnostic must include that path but the test forbids `0x` anywhere in it. Consider checking for fixture material outside the known paths, with a deterministic path containing `0x`. No production change or CI file edit proposed.
 | ID | Issue | Location | Planned fix |
 |---|---|---|---|
 | K1 | An unknown balance is treated as a real number. In the agent loop a failed balance fetch with no cached value returns `creditsCents: -1`; the inference routing maps that to the `dead` tier, for which there is no model, so **the agent runs without ever calling the model** (measured: 0 inference calls, 11 empty turns). In the heartbeat the same failure counts as zero credits, which starts the one-hour timer that marks the agent `dead` and can start an automatic top-up. An install without Conway is always in this situation. Details and design below | `src/agent/loop.ts → getFinancialState()` and the routing call; `src/heartbeat/tick-context.ts`, `src/heartbeat/tasks.ts`; `src/agent/system-prompt.ts`; others in the table below | **Agent loop fixed in B2**: on an unknown balance the agent reaches the model. **Prompts fixed in B3a**: the agent is told that its balance is unknown. **Heartbeat fixed in B3b**: it decides nothing on an unknown balance. **Funding notices, resource monitor and start-up top-up fixed in B3c**: nothing is bought and no amount is reported. **Planner context fixed in B3d**: the planner is told the balance that was read, or that it is unknown. K1 covered failures reported by the client. A response the client used to turn into a false zero was fixed separately in B4 (K7). See also "Deliberately not changed by K1" below |
@@ -2505,6 +2513,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `tsconfig.tests.json`, `package.json` | `pnpm run typecheck:tests` includes Vitest and support files without emitting | Session 20, S10b.4 |
 | `src/__tests__/integration/approval-dispatch.test.ts` | CLI handler, second connection, policy, capabilities, exact retry and failed dispatch | Session 20, S10c |
 | `docs/PHASE2.md`, `src/economy/discovery.ts`, `src/__tests__/opportunity-discovery.test.ts` | Offline scope, coded observations and discovery | Sessions 21 and 22, E1a/b |
+| `src/economy/review.ts`, `src/__tests__/opportunity-review.test.ts` | Review freshness, economics, ordering and offline drafts | Session 22, E1c |
 
 ---
 
@@ -2684,6 +2693,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | S10e | `docs(phase1): close the foundation checklist with verified test results [skip ci]` | Phase 1 development closed. Await separate instructions. |
 | 21.12.2026 | E1a | `docs(economy): plan offline discovery, evaluation and work proposals [skip ci]` | Next E1b demand signals and discovery. |
 | 21.12.2026 | E1b | `feat(economy): discover demand from bounded coded observations` | Next E1c evaluation, ranking and offline drafts. |
+| 21.12.2026 | E1c | `feat(economy): rank reviewed leads and draft zero-cash prototypes` | Next E1d.1 schema 15 and checkpoint compatibility. |
 
 ### Session 1 delta log (historical)
 
@@ -2725,4 +2735,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 19 | 21.12.2026 | S9a: Plan recorded. Next S9b restore-safe approvals. S9b: Next S9c verified SQLite backup and restore. S9c: Next S9d encrypted transport and state repository. S9d.1: Next S9d.2 state files and Git history. S9d.2: Next S9d.3 isolated state Git history. S9d.3: Next S9e offline snapshot and restore commands. S9e.1: Next S9e.2 CLI and operator guide. S9e.1a: Next S9e.1b stabilize Git test setup, then CLI. S9e.1b: Next S9e.2 CLI and guide. S9e.2: Next S9f kill-and-resume and full verification. S9f.1: Next S9f.2 full verification. S9f.2: Step 9 closed. Await separate Step 10 approval. |
 | 20 | 21.12.2026 | S10a: Next S10b.1 orchestration fixtures. S10b.1: Next S10b.2 memory fixtures. S10b.2: Next S10b.3 capability and wallet fixtures. S10b.3: Next S10b.4 repeatable strict test check. S10b.4: Next S10c approval dispatch regression. S10c: Next S10d update guides and map module tests. S10d.1: Next S10d.2 architecture, then module evidence. S10d.2: Next S10d.3 module-to-test evidence and verification instructions. S10d.3: Next S10e final offline, build and CI verification. S10e: Phase 1 development closed. Await separate instructions. |
 | 21 | 21.12.2026 | E1a: Next E1b demand signals and discovery. |
-| 22 | 21.12.2026 | Resumed at `b7b20d8`. E1b: Next E1c evaluation, ranking and offline drafts. |
+| 22 | 21.12.2026 | Resumed at `b7b20d8`. E1b: Next E1c evaluation, ranking and offline drafts. E1c: Next E1d.1 schema 15 and checkpoint compatibility. |

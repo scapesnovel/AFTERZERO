@@ -73,3 +73,25 @@ repeated demand, not two posts. One is a single lead. Otherwise show the stronge
 signal, or `stale` when all have aged out. The ceiling is the lowest stated active request
 budget, never a sum. Evidence revisions cover all active rows in reference order, not just
 the counts. Reordering or replaying rows does not change the revision.
+
+## Review and draft rules
+
+A list revision describes the group, active evidence, latest operator decision, UTC day and
+current parent available cash and shortfall. It is a freshness check, not authorization.
+Refresh before assessing or requesting a plan. Each assessment records the previous revision
+and the then-current cash snapshot. Re-evaluate against today's book and observations on
+read. New active evidence, expiry of a contributing observation or seven UTC days since the
+assessment require a new review. The review day counts as day one.
+
+One priced request can justify investigating a small prototype. It cannot justify claiming a
+sale or repeated demand. Require known local feasibility, bounded scope, an estimate of
+competition, 1 to 240 minutes, zero cash cost, no parent shortfall, and a positive quote no
+higher than the conservative ceiling. Missing data and known blockers get reasons, not a
+job. Even if sufficient cash exists, paid work is out. The conditional surplus uses the lesser
+of quote and ceiling, minus cash cost. Unknowns stay null. This is one hypothetical sale
+before valuing time, not expected revenue, a forecast, or an entry in the books.
+
+List eligible drafts first, then strength of demand (repeated to stale), independent request
+and priced origin counts, then for eligible ties lower competition and higher conditional
+surplus per minute. Break ties by ID. Drafts use fixed, offer-specific synthetic deliverables,
+milestones and acceptance checks. No execution or task interfaces are involved.

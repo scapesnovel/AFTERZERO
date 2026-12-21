@@ -1,12 +1,15 @@
 # Phase 2: autonomous economic activity
 
-[Vision](VISION.md), sections 3.4, 3.5, 4, 5, 11 and 13, defines the goal. The active
-implementation plan and observed results are in [HANDOFF.md](../HANDOFF.md). The Phase 1
+[Vision](VISION.md), sections 3.4, 3.5, 4, 5, 11 and 13, defines the goal. The implementation
+plan and observed results are in [HANDOFF.md](../HANDOFF.md). The Phase 1
 [audit](PHASE1_AUDIT.md) remains a historical record, not a Phase 2 specification.
 
 [Run the offline operator example](../DOCUMENTATION.md#offline-opportunities) with synthetic data.
 
 ## Step 1: from observations to a proposed job
+
+**Development status:** Step 1 closed after offline verification. No external activity or
+fulfillment is enabled. This is not completion of Phase 2.
 
 **Question:** which small, legitimate need is worth investigating with the resources already
 available? Start from evidence, not an agent's prediction. The operator supplies a permitted,

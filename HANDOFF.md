@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 11:16 UTC, session 22 |
+| Last updated | 21.12.2026 11:22 UTC, session 22 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1 development closed. Phase 2 Step 1 (E1), opportunity discovery to draft work plan, in progress. |
-| Where to continue | Next E1f final offline suite, builds, examples and CI review. See §9. No live activation. D8 and unrelated proposals in §7 remain separate. |
+| Current phase / step | Phase 1 development and Phase 2 Step 1 (E1) closed. Phase 2 is not complete. |
+| Where to continue | E1 complete. Await separate instructions. See §9. No live activation. D8 and unrelated proposals in §7 remain separate. |
 
 ---
 
@@ -129,7 +129,7 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
   sha256 `224209e3d919e4713a6487a9d82752342fec03e2b2ec1a566154ba31d259b113`. The exact upstream
   commit is unknown (the zip had no `.git`).
 - **Stack:** TypeScript / Node ≥ 20 / pnpm 10.28.1 / SQLite (better-sqlite3) / vitest.
-- **Size at S10e:** root `src/` has 157 production and 124 test/support TypeScript files. 121 Vitest suites, 2,516 cases.
+- **Size at E1f:** root `src/` has 161 production and 131 test/support TypeScript files. 127 Vitest suites, 2,644 cases.
 - **Docs:** `docs/VISION.md` (goals; on 13.12.2026 the user re-sent the original goals document
   and it is byte-identical to this file), `docs/PHASE1_AUDIT.md` (codebase audit and Phase 1 plan),
   `docs/COLAB_TESTING.md` (Colab test bench; its delivery part is historical),
@@ -141,11 +141,11 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 
 ### Phase 2: autonomous economic activity
 
-See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.5, 4, 5, 11 and 13. The E prefix distinguishes economic work from open proposals P1 to P9. The Phase 1 checklist below is historical.
+See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.5, 4, 5, 11 and 13. The E prefix distinguishes economic work from proposals P1 to P10. The Phase 1 checklist below is historical.
 
 | Step | Scope | Status |
 |---|---|---|
-| E1 | Local demand signals, transparent evaluation and advisory work planning | E1e.2 done. Next E1f final offline suite, builds, examples and CI review. No execution or external activity. |
+| E1 | Local demand signals, transparent evaluation and advisory work planning | Closed. E1 complete. Await separate instructions. No execution or external activity. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -1735,6 +1735,8 @@ Step 6 closed. Step 7 requires a separate go-ahead and a plan pushed before code
 | GitHub Actions CI, run [`50740397423`](https://github.com/scapesnovel/AFTERZERO/actions/runs/50740397423), 21.12.2026 | `439eff3` | pass | not run by CI | **2509/2509** on Node 20 and 22 | Both test stages per job checked in logs; no masked timeout. |
 | S10e workbench, 21.12.2026 | `9b209e8` (last code `069ad6e`) | source and tests pass | both pass | **2516/2516** in 121 files | Six unfiltered shards with isolated homes. Verified file membership and no skips or duplicates. Compiled offline operator commands passed. |
 | GitHub Actions CI, run [`50775713383`](https://github.com/scapesnovel/AFTERZERO/actions/runs/50775713383), 21.12.2026 | `069ad6e` | source pass | not run by CI | **2516/2516** in 121 files on Node 20 and 22 | Both stages in each job verified from logs. The second invocation also ran all 121 files. No masked timeout. |
+| E1f workbench, 21.12.2026 | `bc458bb` | source and tests pass | both pass | **2644/2644** in 127 files | Nine disjoint offline shards, each JSON inventory checked. Compiled CLI example and refusal cases passed. |
+| GitHub Actions CI, run [`50788643851`](https://github.com/scapesnovel/AFTERZERO/actions/runs/50788643851), 21.12.2026 | `bc458bb` | source pass | not run by CI | **2644/2644** in 127 files on Node 20 and 22 | Both stages read per job. Full counts in each. No masked timeout. |
 
 ---
 
@@ -1964,6 +1966,17 @@ Migration 15 only. Separate strict, append-only tables; no task, financial or ap
 ### E1e.2 (21.12.2026)
 
 The real entry point in separate Node processes, fixed UTC clock and offline test guard. Refused a malformed batch with no partial writes and a stale revision with no draft. Imported three synthetic observations, assessed the leading offer, backed it up, removed the disposable source installation and recovered into a different home. Exact retry unchanged; same identity, evidence, review and a regenerated draft. No new journal entry, hold, grant, task, tool, turn, worker, wallet or model. Both strict checks, 154/154 focused tests and the separate CLI recovery case passed. Inspected [E1e.1 CI](https://github.com/scapesnovel/AFTERZERO/actions/runs/50788009683): both stages each passed 2643/2643 in 126 files on both Node versions, no timeout warnings.
+
+### E1f (21.12.2026)
+
+Phase 2 Step 1 development closed. See [operator example](DOCUMENTATION.md#offline-opportunities), [design](ARCHITECTURE.md#offline-opportunity-path) and [scope](docs/PHASE2.md). The tested code is `bc458bb`. Compared all 336 working files with the GitHub tree and the latest 20 commit subjects in order with §10.
+
+- Both strict checks passed. The second compiler inventory included 292 root TypeScript files. `pnpm build` compiled the runtime and creator CLI.
+- Full offline Vitest run in disposable homes: 1 + 1 + 4 + 391 + 491 + 631 + 326 + 432 + 367 = **2644/2644**. Verified the JSON reports against all 127 files, each once, every case passed. The six opportunity suites account for 121 cases; seven additional checkpoint cases bring the increase since S10e to 128.
+- Executed the compiled guide example: two synthetic independent requests for data cleanup, 4500-cent minimum ceiling, 4000-cent conditional surplus, zero cash required and a 90-minute draft. Separate compiled checks rejected an uninitialized home, malformed import and cash-costing plan. The parent report remained balanced with no entries or revenue. Portable restart and recovery are exercised in the CLI suite.
+- Inspected [final CI](https://github.com/scapesnovel/AFTERZERO/actions/runs/50788643851): Node 20 job 156732980274 (61.08 s, 60.50 s) and Node 22 job 156732980448 (46.45 s, 42.18 s). Each test stage reported 2644/2644 in 127/127 files and no timeout warning. The second invocation repeats the suite. D8 is unresolved and the E1b retry and P10 remain documented above.
+
+No real leads, live provider, signed mode, external fulfillment, customer contact, payment, grant or deployment. No CI configuration changes. Later Phase 2 work is not started.
 
 ## 6. Decisions
 
@@ -2540,9 +2553,9 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. Phase 2 development has begun on the user's instruction following S10e. Continue E1 only
-   from the plan in §5. Refresh `main`, compare §10 and push plan changes before code.
-   Stop after offline discovery, evaluation and draft plans. Further work needs separate scope.
+1. Phase 2 Step 1 (E1) is closed. Stop at an offline draft. Further work requires separate
+   instructions. [Later proposals](docs/PHASE2.md#boundaries-and-later-proposals) are not a plan
+   or approval. Before new work refresh `main`, compare §10 and push the next plan before code.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -2718,6 +2731,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | E1d.2 | `feat(economy): persist atomic evidence batches and revision-bound reviews` | Next E1e.1 operator-only opportunity commands. |
 | 21.12.2026 | E1e.1 | `feat(cli): expose offline opportunity import, assessment and draft planning` | Next E1e.2 CLI restart and portable recovery integration. |
 | 21.12.2026 | E1e.2 | `test(economy): recover reviewed demand and draft without starting work` | Next E1f final offline suite, builds, examples and CI review. |
+| 21.12.2026 | E1f | `docs(economy): close offline discovery and draft planning with verified results [skip ci]` | E1 complete. Await separate instructions. |
 
 ### Session 1 delta log (historical)
 
@@ -2759,4 +2773,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 19 | 21.12.2026 | S9a: Plan recorded. Next S9b restore-safe approvals. S9b: Next S9c verified SQLite backup and restore. S9c: Next S9d encrypted transport and state repository. S9d.1: Next S9d.2 state files and Git history. S9d.2: Next S9d.3 isolated state Git history. S9d.3: Next S9e offline snapshot and restore commands. S9e.1: Next S9e.2 CLI and operator guide. S9e.1a: Next S9e.1b stabilize Git test setup, then CLI. S9e.1b: Next S9e.2 CLI and guide. S9e.2: Next S9f kill-and-resume and full verification. S9f.1: Next S9f.2 full verification. S9f.2: Step 9 closed. Await separate Step 10 approval. |
 | 20 | 21.12.2026 | S10a: Next S10b.1 orchestration fixtures. S10b.1: Next S10b.2 memory fixtures. S10b.2: Next S10b.3 capability and wallet fixtures. S10b.3: Next S10b.4 repeatable strict test check. S10b.4: Next S10c approval dispatch regression. S10c: Next S10d update guides and map module tests. S10d.1: Next S10d.2 architecture, then module evidence. S10d.2: Next S10d.3 module-to-test evidence and verification instructions. S10d.3: Next S10e final offline, build and CI verification. S10e: Phase 1 development closed. Await separate instructions. |
 | 21 | 21.12.2026 | E1a: Next E1b demand signals and discovery. |
-| 22 | 21.12.2026 | Resumed at `b7b20d8`. E1b: Next E1c evaluation, ranking and offline drafts. E1c: Next E1d.1 schema 15 and checkpoint compatibility. E1d.1: Next E1d.2 atomic imports and review persistence. E1d.2: Next E1e.1 operator-only opportunity commands. E1e.1: Next E1e.2 CLI restart and portable recovery integration. E1e.2: Next E1f final offline suite, builds, examples and CI review. |
+| 22 | 21.12.2026 | Resumed at `b7b20d8`. E1b: Next E1c evaluation, ranking and offline drafts. E1c: Next E1d.1 schema 15 and checkpoint compatibility. E1d.1: Next E1d.2 atomic imports and review persistence. E1d.2: Next E1e.1 operator-only opportunity commands. E1e.1: Next E1e.2 CLI restart and portable recovery integration. E1e.2: Next E1f final offline suite, builds, examples and CI review. E1f: E1 complete. Await separate instructions. |

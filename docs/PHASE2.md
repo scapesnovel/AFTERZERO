@@ -337,3 +337,29 @@ allowed endpoints, budget and rate limits, bounded pagination and backoff, compl
 expiry/deletion and suppression after corrections or removal. Test precision and missed matches
 on permitted, independently labelled material. Validate buyer independence, supplier eligibility,
 actual scope and unit economics before considering any link to E1. None of that is enabled here.
+
+### Synthetic source contract
+
+[Decoder](../src/economy/scout/source.ts), `fts-synthetic-v1`: only compact `JSON.stringify`
+of the built-in fixture. `asOf` is the simulated evaluation time, `capturedAt` the simulated
+retrieval; package `publishedDate` is **not** the retrieval time. Publication cannot postdate
+capture, releases cannot postdate publication. Real dates, whole seconds, 2000-2099, explicit
+known offset or `Z`. Source ID suffix `-demo` deliberately excludes real process IDs.
+Publication year on notice IDs is checked against local release date. Synthetic tender IDs
+use `AZ-` and four digits. Never follow a URL. Publisher/version/licence must match the pinned
+example; that consistency check is not source authentication.
+
+Up to 256 KiB per window, 1-8 chained pages with synthetic `P` cursors and a final null,
+25 releases per page, 50 processes, one record per successful process lookup, 1-20 history
+entries. Missing lookups and explicit 404s are distinct. Other response errors (including
+429/503), invalid data, cursor gaps or cycles invalidate **all** results for this window.
+Do not substitute the last successful batch. This models neither actual networking nor a
+production cursor implementation.
+
+Strict field allowlist. One stage per release; the final state must be a `compiled` release.
+Use full tender projections, not arbitrary patches. CPV, lots, method, framework, reservation,
+period and original value may be present. Only GBP/EUR/USD amounts with up to nine integral
+and two fractional digits; no other formats. Short invented English text (512 ASCII characters
+per field), no party, document, address or contact fields. Character checks are **not**
+personal-data detection. The actual privacy boundary is the absence of a real input path.
+This is deliberately not a general OCDS implementation.

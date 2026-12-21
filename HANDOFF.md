@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 16:42 UTC, session 24 |
+| Last updated | 21.12.2026 16:47 UTC, session 24 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1 and Phase 2 E1-E2 closed. Phase 2 Step 3 (E3), offline discovery rehearsal. |
-| Where to continue | Next E3d evidence and capability checks for human review. See §9. No live activation. D8 and unrelated proposals in §7 remain separate. |
+| Where to continue | Next E3e.1 labelled two-window synthetic replay. See §9. No live activation. D8 and unrelated proposals in §7 remain separate. |
 
 ---
 
@@ -147,7 +147,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 |---|---|---|
 | E1 | Local demand signals, transparent evaluation and advisory work planning | Closed. E1 itself never executes work. |
 | E2 | Isolated synthetic CSV trial, verification, packaging and recovery | Closed. |
-| E3 | Synthetic Find a Tender discovery and human triage | E3c done. Next E3d evidence and capability checks for human review. |
+| E3 | Synthetic Find a Tender discovery and human triage | E3d done. Next E3e.1 labelled two-window synthetic replay. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -2066,6 +2066,10 @@ Added the [synthetic projection and limits](docs/PHASE2.md#synthetic-source-cont
 
 [Reconciliation](docs/PHASE2.md#one-process-one-decision) accounts for all page entries, including duplicate occurrences and conflicting variants. One stable, time-bound receipt per process, no party or buyer inference and no listing prose in receipts. Only consistent full projections reach the internal matcher. Treat missing, ambiguous and terminal history as suppressions; no fallback after refresh, including an absent process, prior conflict or history regression. Both strict checks and 84/84 tests in two suites passed, including reordering, cross-process IDs, amendment, cancellation, missing data and stale resurrection. No live inputs or writes. Hosted logs to review at E3f.
 
+### E3d (21.12.2026)
+
+[Screening policy](docs/PHASE2.md#meaning-of-a-screening-result). Require an active open service request with explicit terms, matching CPV and title, complete supported wording, at most 1,000 retail order lines and one CSV. Apply simulated capture/release cutoffs and a strict 48-hour buffer. Unknown, unsuitable and suppressed records stay out; the strongest outcome is human review with checks, no authority. Preserve notice denomination and unknown vs zero, no ranking by money, no E1/E2 import or earnings. The first local run caught an early verb match dropping a combined deduplication and normalization request; corrected and retained the regression. Both strict checks and 185/185 tests across five files passed on the final patch. [E3b hosted logs](https://github.com/scapesnovel/AFTERZERO/actions/runs/50848396206) on Node 20/22, both stages: 2851/2851 in 137 files, no timeout; later runs pending review.
+
 ## 6. Decisions
 
 ### Made
@@ -2646,6 +2650,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `src/__tests__/trial-recovery.test.ts` | End-to-end synthetic work recovery with source home removed | Session 23, E2e.5 |
 | `src/economy/scout/source.ts`, `src/__tests__/scout-source.test.ts`, `scout-sample.ts` | Synthetic source contract and test data | Session 24, E3b |
 | `src/economy/scout/reconcile.ts`, `src/__tests__/scout-reconcile.test.ts` | Process receipts, history consistency and refresh suppression | Session 24, E3c |
+| `src/economy/scout/screen.ts`, `src/__tests__/scout-screen.test.ts` | Conservative request parser, time and scope checks | Session 24, E3d |
 
 ---
 
@@ -2843,6 +2848,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | E3a | `docs: plan offline tender discovery and human screening [skip ci]` | Next E3b bounded synthetic source contract. |
 | 21.12.2026 | E3b | `feat(economy): validate bounded synthetic tender windows before discovery` | Next E3c reconcile releases, history and current state. |
 | 21.12.2026 | E3c | `feat(economy): reconcile tender history and suppress stale or disputed records` | Next E3d evidence and capability checks for human review. |
+| 21.12.2026 | E3d | `feat(economy): screen explicit bounded CSV requests for human review only` | Next E3e.1 labelled two-window synthetic replay. |
 
 ### Session 1 delta log (historical)
 
@@ -2886,4 +2892,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 21 | 21.12.2026 | E1a: Next E1b demand signals and discovery. |
 | 22 | 21.12.2026 | Resumed at `b7b20d8`. E1b: Next E1c evaluation, ranking and offline drafts. E1c: Next E1d.1 schema 15 and checkpoint compatibility. E1d.1: Next E1d.2 atomic imports and review persistence. E1d.2: Next E1e.1 operator-only opportunity commands. E1e.1: Next E1e.2 CLI restart and portable recovery integration. E1e.2: Next E1f final offline suite, builds, examples and CI review. E1f: E1 complete. Await separate instructions. |
 | 23 | 21.12.2026 | Resumed at `e83e432`. E2a: Next E2b bounded process runner. E2b: Next E2c synthetic orders and deterministic cleaning. E2c.1: Next E2c.2 CSV cleaner and row map. E2c.2: Next E2d independent verification. E2d: Next E2e.1 verified review package. E2e.1: Next E2e.2 durable outcomes and checkpoint compatibility. E2e.2: Next E2e.3 trial history, freshness and retries. E2e.3: Next E2e.4 root trial command and safe export. E2e.4: Next E2e.5 end-to-end work recovery. E2e.5: Next E2f complete regression, compiled demo, hosted log review and delivery of trial files. E2f: E2 complete. Await separate instructions. |
-| 24 | 21.12.2026 | Resumed at `409c281`. E3a: Next E3b bounded synthetic source contract. E3b: Next E3c reconcile releases, history and current state. E3c: Next E3d evidence and capability checks for human review. |
+| 24 | 21.12.2026 | Resumed at `409c281`. E3a: Next E3b bounded synthetic source contract. E3b: Next E3c reconcile releases, history and current state. E3c: Next E3d evidence and capability checks for human review. E3d: Next E3e.1 labelled two-window synthetic replay. |

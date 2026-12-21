@@ -383,3 +383,38 @@ stage or status wins over a later apparent reopening. Missing records and confli
 screenable. The second complete snapshot also checks the first for dropped or rewritten history
 and records any missing process explicitly. Absence means suppress, **not** confirmed withdrawal.
 No continuation from failed batches, unbounded archive or live cursor state.
+
+### Meaning of a screening result
+
+[Policy](../src/economy/scout/screen.ts) `retail-lines-screen-v1`. In decreasing priority:
+
+1. `suppress`: missing, inconsistent or closed history; or the captured batch is at least
+   24 hours old, the latest release at least 30 elapsed days old, or the deadline reached.
+   Invalid history produces no current facts. Stop using earlier results on refresh.
+2. `exclude`: planning, less than or equal to 48 hours remaining, non-open procurement,
+   non-services, lots, reservation, framework, unsupported main CPV, more than 1,000 lines,
+   or a textual veto. Flag cost, personal data, instructions, negation and broader obligations
+   conservatively, even if that can discard good matches.
+3. `hold`: cannot tell. Require the start and end, a period already open, explicit method,
+   category, CPV, framework and reservation flags and an explicit empty lot list. Missing is
+   not false. Ambiguous titles, different stated tasks or unparsed requests also stay out.
+4. `review`: **technical resemblance only**. Synthetic, not qualified, eligible, profitable,
+   approved or actionable. Expires at the earliest capture, release or deadline-buffer cutoff,
+   exclusive, or on a superseding check. Review in ID order, not price order. Process counts
+   do not mean buyer counts. Follow the returned human checklist before considering later work.
+
+Times are compared as absolute instants against the fixture clock. These are screening choices,
+not source rules. Require 72310000, 72312100 or 72330000 and **both** a compatible title
+and a whole English request: for example, “The buyer seeks deduplication of up to 800 retail
+order lines in one CSV file.” Support specific supplier, request and invitation constructions,
+British or US spelling, normalization, deduplication or both, and file-first or count-first
+phrasing. Do not accept incidental terms or an unmatched extra clause. Designed for precision
+on this restricted vocabulary, not open-ended language understanding. An estimate of the actual
+record size, eight-column schema, key rules, safety, effort, resources and acceptance tests
+still needs separate validation. E2 remains synthetic-only.
+
+Use the latest consistent notice's value as **context** with original currency and two displayed
+decimals, including zero. Missing means unknown. No FX, budget, price inference, ranking by
+amount, profit estimate or automatic handoff. Source changes including value change the
+fingerprint even when the disposition stays the same. Receipts bind the policy and evaluation,
+not real time, an approval, or a claim of eligibility.

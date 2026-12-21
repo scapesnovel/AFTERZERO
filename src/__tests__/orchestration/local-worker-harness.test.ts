@@ -9,7 +9,7 @@ import type { PlannerOutput } from "../../orchestration/planner.js";
 import type { TaskNode, TaskResult } from "../../orchestration/task-graph.js";
 import { getTaskById } from "../../state/database.js";
 import { createInMemoryDb } from "./test-db.js";
-import { createTestConfig, createTestIdentity, MockConwayClient } from "../mocks.js";
+import { signedTestConfig, createTestIdentity, MockConwayClient } from "../mocks.js";
 
 class SuccessHarness implements AgentHarness {
   readonly id = "success";
@@ -17,6 +17,7 @@ class SuccessHarness implements AgentHarness {
   static capturedContext: HarnessContext | null = null;
 
   async initialize(_task: TaskNode, context: HarnessContext): Promise<void> {
+    expect(context.identity.sandboxId).toBe(context.config.sandboxId);
     SuccessHarness.capturedContext = context;
   }
 
@@ -153,7 +154,7 @@ describe("orchestration/LocalWorkerPool harness integration", () => {
       maxTurns,
       harnessRegistry: registry,
       identity: createTestIdentity(),
-      config: createTestConfig(),
+      config: signedTestConfig(),
       allowedEditRoot: process.cwd(),
     });
   }
@@ -301,7 +302,7 @@ describe("orchestration/LocalWorkerPool harness integration", () => {
         inference: workerInference as any,
         harnessRegistry: registry,
         identity: createTestIdentity(),
-        config: createTestConfig(),
+        config: signedTestConfig(),
         allowedEditRoot: process.cwd(),
       });
 

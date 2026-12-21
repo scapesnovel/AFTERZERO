@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 05:05 UTC, session 17 |
+| Last updated | 21.12.2026 05:07 UTC, session 17 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1: Steps 0 through 7 closed. Step 8 in progress. |
-| Where to continue | Next S8c catalog and dispatch. See §9. P2, P4, P5 and D8 remain open. |
+| Where to continue | Next S8d full checks and hosted logs. See §9. P2, P4, P5 and D8 remain open. |
 
 ---
 
@@ -1776,6 +1776,10 @@ User authorized Step 8 development only. Refreshed main cc0a496 and matched the 
 
 Pure availability checks and optional signed flags. Strict types and 67/67 matrix and backend tests passed. Catalog wiring follows separately.
 
+### S8c (21.12.2026)
+
+Signed catalog now reserves disabled names, filters installed entries and rechecks their enablement and configuration before approval. Worker identity retains the parent compute sandbox, not the local worker ID; worker addresses stay distinct. Worker wrappers and inbox checked before exposure. Local note and ledger paths unchanged. Documented switches. Strict typecheck, 252/252 focused tests passed.
+
 ## 6. Decisions
 
 ### Made
@@ -2480,6 +2484,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 20.12.2026 | S7e | `docs(approvals): record verification and close Step 7 [skip ci]` | Step 7 closed. Step 8 awaits separate approval. |
 | 21.12.2026 | S8a | `docs(tools): plan backend capability gating [skip ci]` | Step 8 plan recorded. Next S8b capability matrix. |
 | 21.12.2026 | S8b | `feat(tools): define signed backend capability checks` | Next S8c catalog and dispatch. |
+| 21.12.2026 | S8c | `feat(tools): filter signed and worker tools before approval` | Next S8d full checks and hosted logs. |
 
 ### Session 1 delta log (historical)
 
@@ -2516,4 +2521,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 14 | 19.12.2026 | Refreshed `main` at `4a708ea`, reviewed the handoff and §10, verified the frozen baseline and planned Step 5 before code. S5b: added the operating decision and its 15 tests; 107/107 focused. Verified S5b CI. S5c: added the parent adapter and scoped status storage (237/237 focused). S5d.1: added typed rate limits and checked 178/178 tests. Verified S5c and S5d.1 hosted summaries. S5d.2: activated local heartbeat and capacity checks with ledger-based pacing (416/416). Verified S5d.2 CI. S5e: shared historical tier in both commands (413/413). S5f.1: bounded planner cache, 381/381 focused. Verified S5e CI. Verified S5f.1 CI. S5f.2: live-only inline top-up, 349/349 focused. S5g: verified S5f.2 CI, 2345/2345 locally, seven compiled runs, both status commands, tree and history. Step 5 closed; D5 pending. |
 | 15 | 19.12.2026 | Refreshed main and compared all files and §10. D5 answered: simulations only. S6a: audited routing and pushed the plan before code (264/264 baseline). S6b: Added atomic per-provider counters and cooldowns. 201/201 focused. S6c.1: Validated provider files and preserved empty lists. 206/206 focused. S6c.2: Removed placeholder credentials and nested retries. 242/242 focused. S6d.1: Applied provider limits across models, retries and streams. 557/557 focused. S6d.2: Handled 429 and structured quota failures without echoing bodies. 611/611 focused. S6e.1: Extracted native protocol conversion. 307/307 focused. S6e.2a: Share the retry loop across named and tier calls. Preserve finish metadata and pass cancellation through. 572/572 focused. S6e.2b: Add a fixed native Messages adapter for explicit selection. Meter its wire payload and propagate aborts. 576/576 focused. S6e.2c: Separate endpoint and live model lookup from private credential selection. 203/203 focused. S6e.2d: Load signed defaults or a closed list, pin headers and honor model token parameters. 587/587 focused. S6f.1: Remove the independent signed transport. Keep low-compute selection, tool IDs and usage through a small adapter. 1070/1070 focused. S6f.2a: Check the bounded output budget, keep native result IDs intact and attribute routed cost to the serving provider. 341/341 focused. S6f.2b: Select eligible custom model IDs without persisting them. Check replica rates before dispatch and record only the serving rate. 345/345 focused. S6f.3: Create signed inference once before registration. Reuse it for turns, summaries, planning and workers without exporting keys. 1080/1080 focused. S6g closed Step 6: 2411/2411 unfiltered, compiled restart and local isolation verified. No live providers. Step 7 untouched. |
 | 16 | 20.12.2026 | S7a: Plan recorded. Next S7b queue and migration. S7b: Queue tested. Next S7c creator commands. S7c: Creator commands tested. Next S7d dispatch. S7d.0: Next S7d.1 isolate test traffic, then resume dispatch. S7d.1: Next S7d.2 enforce dispatch after ordinary rules. S7d.2: Dispatch tested. S7e full verification pending. S7e: Step 7 closed. Step 8 awaits separate approval. |
-| 17 | 21.12.2026 | S8a: Step 8 plan recorded. Next S8b capability matrix. | S8b: Next S8c catalog and dispatch. |
+| 17 | 21.12.2026 | S8a: Step 8 plan recorded. Next S8b capability matrix. | S8b: Next S8c catalog and dispatch. | S8c: Next S8d full checks and hosted logs. |

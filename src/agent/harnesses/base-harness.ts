@@ -167,7 +167,9 @@ export abstract class BaseHarness implements AgentHarness {
             continue;
           }
 
-          const tool = tools.find((entry) => entry.name === toolCall.function.name);
+          // Re-evaluate worker capabilities before queuing or consuming approval.
+          const tool = tools.find(entry => entry.name === toolCall.function.name &&
+            this.getToolDefs().some(current => current.name === entry.name));
           let output: string;
 
           if (!tool) {

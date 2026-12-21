@@ -12,7 +12,7 @@ import { createBuiltinTools, loadInstalledTools } from "../../agent/tools.js";
 import { AgentWorkspace } from "../../orchestration/workspace.js";
 import { createDatabase } from "../../state/database.js";
 import { DEFAULT_TREASURY_POLICY } from "../../types.js";
-import { createTestConfig, createTestIdentity, MockConwayClient, MockSocialClient } from "../mocks.js";
+import { signedTestConfig, createTestIdentity, MockConwayClient, MockSocialClient } from "../mocks.js";
 
 describe("agent/GeneralHarness", () => {
   let tempDir: string | undefined;
@@ -42,7 +42,7 @@ describe("agent/GeneralHarness", () => {
       allowedEditRoot: tempDir,
       workspace,
       identity,
-      config: createTestConfig({ dbPath }),
+      config: signedTestConfig({ dbPath, registryToolsEnabled: true, socialToolsEnabled: true }),
       db: appDb.raw,
       conway: new MockConwayClient(),
       inference: { chat: async () => ({ content: "done" }) },
@@ -61,7 +61,7 @@ describe("agent/GeneralHarness", () => {
       toolCatalog,
       toolContext: {
         identity,
-        config: createTestConfig({ dbPath }),
+        config: signedTestConfig({ dbPath, registryToolsEnabled: true, socialToolsEnabled: true }),
         db: appDb,
         conway: new MockConwayClient(),
         social,
@@ -102,11 +102,28 @@ describe("agent/GeneralHarness", () => {
       context,
     );
 
-    return { harness, appDb };
+    return { harness, appDb, context };
   }
 
-  it("includes the brownfield generalist capability surface beyond file tools", async () => {
+  it("removes stale worker wrappers, aliases and compute without their backend", async () => {
+    const { harness, appDb, context } = await createHarness({ social: new MockSocialClient() });
+    try {
+      Object.assign(context.config, { backend: "local", walletEnabled: false });
+      Object.assign(context.toolContext!.config, { backend: "local", walletEnabled: false });
+      expect(harness.getToolDefs().map(tool => tool.name)).toEqual(["task_done"]);
+    } finally { appDb.close(); }
+  });
+
+  it("excludes social tools without a live client", async () => {
     const { harness, appDb } = await createHarness();
+    const names = harness.getToolDefs().map(t => t.name);
+    expect(names).not.toContain("send_message");
+    expect(names).not.toContain("check_social_inbox");
+    appDb.close();
+  });
+
+  it("includes the brownfield generalist capability surface beyond file tools", async () => {
+    const { harness, appDb } = await createHarness({ social: new MockSocialClient() });
     const toolNames = new Set(harness.getToolDefs().map((tool) => tool.name));
     expect(toolNames.has("exec")).toBe(true);
     expect(toolNames.has("write_file")).toBe(true);

@@ -21,7 +21,7 @@ import { createBuiltinTools, executeTool } from "../agent/tools.js";
 import {
   createTestDb,
   createTestIdentity,
-  createTestConfig,
+  signedTestConfig,
   MockConwayClient,
   MockInferenceClient,
 } from "./mocks.js";
@@ -587,7 +587,7 @@ describe("Tool call IDs", () => {
   it("executeTool returns ULID IDs (not Date.now patterns)", async () => {
     const tools = createBuiltinTools("test-sandbox-id");
     const identity = createTestIdentity();
-    const config = createTestConfig();
+    const config = signedTestConfig();
     const conway = new MockConwayClient();
     const appDb = createTestDb();
     const inference = new MockInferenceClient([]);
@@ -643,7 +643,7 @@ describe("executeTool with PolicyEngine", () => {
 
     const tools = createBuiltinTools("test-sandbox-id");
     const identity = createTestIdentity();
-    const config = createTestConfig();
+    const config = signedTestConfig();
     const conway = new MockConwayClient();
     const inference = new MockInferenceClient([]);
 
@@ -678,7 +678,7 @@ describe("executeTool with PolicyEngine", () => {
   it("blocks gated execution when no policy engine is provided", async () => {
     const tools = createBuiltinTools("test-sandbox-id");
     const identity = createTestIdentity();
-    const config = createTestConfig();
+    const config = signedTestConfig();
     const conway = new MockConwayClient();
     const inference = new MockInferenceClient([]);
 
@@ -701,7 +701,7 @@ describe("executeTool with PolicyEngine", () => {
 
     const tools = createBuiltinTools("test-sandbox-id");
     const identity = createTestIdentity();
-    const config = createTestConfig();
+    const config = signedTestConfig();
     const conway = new MockConwayClient();
     const inference = new MockInferenceClient([]);
 

@@ -8,7 +8,7 @@ import type { TaskResult } from "../../orchestration/task-graph.js";
 import type { ConwayClient } from "../../types.js";
 import { AgentWorkspace } from "../../orchestration/workspace.js";
 import { createInMemoryDb } from "../orchestration/test-db.js";
-import { createTestConfig, createTestIdentity } from "../mocks.js";
+import { signedTestConfig, createTestIdentity } from "../mocks.js";
 
 function createConwayStub(overrides?: Partial<ConwayClient>): ConwayClient {
   return {
@@ -57,7 +57,7 @@ describe("agent/CodingHarness confinement", () => {
       allowedEditRoot: testRoot,
       workspace,
       identity: createTestIdentity(),
-      config: createTestConfig(),
+      config: signedTestConfig(),
       db,
       conway,
       inference: { chat: async () => ({ content: "done" }) },

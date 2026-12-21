@@ -19,7 +19,7 @@ import {
   MockSocialClient,
   createTestDb,
   createTestIdentity,
-  createTestConfig,
+  signedTestConfig,
   toolCallResponse,
   noToolResponse,
 } from "./mocks.js";
@@ -35,13 +35,13 @@ describe("Agent Loop", () => {
   let db: AutomatonDatabase;
   let conway: MockConwayClient;
   let identity: ReturnType<typeof createTestIdentity>;
-  let config: ReturnType<typeof createTestConfig>;
+  let config: ReturnType<typeof signedTestConfig>;
 
   beforeEach(() => {
     db = createTestDb();
     conway = new MockConwayClient();
     identity = createTestIdentity();
-    config = createTestConfig();
+    config = signedTestConfig();
   });
 
   afterEach(() => {
@@ -471,7 +471,7 @@ describe("Agent Loop", () => {
 
   it("cycle turn limit forces sleep after maxTurnsPerCycle", async () => {
     // Set a low cycle limit
-    const lowLimitConfig = createTestConfig({ maxTurnsPerCycle: 3 });
+    const lowLimitConfig = signedTestConfig({ maxTurnsPerCycle: 3 });
 
     // Create responses that would keep running indefinitely (all mutating tools)
     const responses = Array.from({ length: 10 }, () =>
@@ -497,7 +497,7 @@ describe("Agent Loop", () => {
   });
 
   it("cycle limit sets 2-minute sleep duration", async () => {
-    const lowLimitConfig = createTestConfig({ maxTurnsPerCycle: 1 });
+    const lowLimitConfig = signedTestConfig({ maxTurnsPerCycle: 1 });
 
     const inference = new MockInferenceClient([
       toolCallResponse([{ name: "exec", arguments: { command: "echo test" } }]),
@@ -521,7 +521,7 @@ describe("Agent Loop", () => {
 
   it("respects custom maxTurnsPerCycle from config", async () => {
     // A limit of 5 should allow exactly 5 turns before forcing sleep
-    const limit5Config = createTestConfig({ maxTurnsPerCycle: 5 });
+    const limit5Config = signedTestConfig({ maxTurnsPerCycle: 5 });
 
     // Use varied tool names to avoid loop detection (fires after 3 identical patterns)
     const toolNames = ["exec", "write_file", "git_status", "exec", "write_file", "exec", "write_file"];

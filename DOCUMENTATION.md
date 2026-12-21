@@ -1537,3 +1537,14 @@ access, security changes and general shell/file operations. Exact retry only. Sl
 low-compute mode, model listing, the separate offline ledger and bounded local notes are not
 external authorizations. Direct worker actions except internal planning/status and task completion require task-bound grants;
 wrapped tools use central dispatch. This is not OS isolation or a gate on background services.
+
+### Tool availability
+
+Local mode keeps its own bounded notes and offline ledger surfaces. Signed tools require
+the selected Conway backend, wallet opt-in and saved key. In signed configuration only,
+`registryToolsEnabled`, `replicationToolsEnabled` and `socialToolsEnabled` independently
+opt in with literal `true`. Missing flags are off. Replication requires positive `maxChildren`;
+child messaging also requires social, a relay and client. Compute tools and installed extensions
+require a matching sandbox. Unsupported EVM-only tools and disabled deletion stay hidden.
+Disabled tools cannot be unlocked by approval. These settings limit tool calls, not background
+processes, registration, heartbeat or worker OS permissions. They do not enable services.

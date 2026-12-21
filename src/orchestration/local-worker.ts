@@ -181,6 +181,7 @@ function createWorkerIdentity(
     ...parentIdentity,
     name: `worker-${role ?? "generalist"}-${workerId.slice(-6)}`,
     address: `local://${workerId}`,
-    sandboxId: workerId,
+    // Work is dispatched through the parent client, not a new sandbox.
+    sandboxId: parentIdentity.sandboxId,
   };
 }

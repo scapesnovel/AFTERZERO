@@ -1,3 +1,4 @@
+import { hasCompute } from "../tool-capabilities.js";
 import { exec as execCb } from "node:child_process";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -58,7 +59,7 @@ When calling task_done, provide:
   }
 
   getToolDefs(): HarnessTool[] {
-    return [
+    const tools: HarnessTool[] = [
       {
         name: "exec",
         description: "Execute a shell command. Use for building, testing, installing dependencies, running linters, etc. Timeout: 60s max.",
@@ -250,6 +251,7 @@ When calling task_done, provide:
         },
       },
     ];
+    return hasCompute(this.context) ? tools : tools.filter(tool => tool.name === "task_done");
   }
 
   async execute(): Promise<TaskResult> {

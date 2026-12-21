@@ -1,3 +1,4 @@
+import { available, hasCompute, hasSocial } from "../tool-capabilities.js";
 import { exec as execCb } from "node:child_process";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -106,7 +107,7 @@ When calling task_done, provide:
   }
 
   getToolDefs(): HarnessTool[] {
-    const customTools: HarnessTool[] = [
+    const candidates: HarnessTool[] = [
       {
         name: "exec",
         description: "Execute a shell command. Use for installing packages, running scripts, making HTTP requests with curl, etc.",
@@ -272,7 +273,13 @@ When calling task_done, provide:
     ];
 
     const toolContext = this.context.toolContext;
-    const toolCatalog = this.context.toolCatalog ?? [];
+    const customTools = candidates.filter(tool => {
+      if (tool.name === "task_done") return true;
+      if (tool.name === "check_social_inbox") return !!toolContext && hasSocial(toolContext);
+      return hasCompute(this.context);
+    });
+    const toolCatalog = toolContext
+      ? (this.context.toolCatalog ?? []).filter(tool => available(tool, toolContext)) : [];
     if (!toolContext || toolCatalog.length === 0) {
       return customTools;
     }

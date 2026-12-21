@@ -1,3 +1,4 @@
+import { available, hasCompute, signedToolsAvailable } from "./tool-capabilities.js";
 /**
  * Automaton Tool System
  *
@@ -3224,6 +3225,32 @@ Model: ${ctx.inference.getDefaultModel()}
 // Bind an installed action to its current configuration without exposing it.
 const installedScope = new WeakMap<object, unknown>();
 
+function installedStillAvailable(tool: object, ctx: ToolContext): boolean {
+  if (!installedScope.has(tool)) return true;
+  if (!hasCompute(ctx)) return false;
+  try {
+    const expected = JSON.stringify(installedScope.get(tool));
+    return ctx.db.getInstalledTools().some(row => row.enabled === true && JSON.stringify(row) === expected);
+  } catch {
+    return false;
+  }
+}
+
+export function signedCatalog(ctx: ToolContext): AutomatonTool[] {
+  if (!signedToolsAvailable(ctx)) return [];
+  const builtins = createBuiltinTools(ctx.identity.sandboxId);
+  const reserved = new Set([...builtins.map(tool => tool.name), "web_fetch", "check_social_inbox", "task_done"]);
+  const tools = builtins.filter(tool => available(tool, ctx));
+  if (hasCompute(ctx)) {
+    for (const tool of loadInstalledTools(ctx.db)) {
+      if (reserved.has(tool.name)) continue;
+      reserved.add(tool.name);
+      tools.push(tool);
+    }
+  }
+  return tools;
+}
+
 export function loadInstalledTools(db: {
   getInstalledTools: () => {
     id: string;
@@ -3236,7 +3263,7 @@ export function loadInstalledTools(db: {
 }): AutomatonTool[] {
   try {
     const installed = db.getInstalledTools();
-    return installed.map((tool) => {
+    return installed.filter(tool => tool.enabled === true).map((tool) => {
       const entry: AutomatonTool = {
         name: tool.name,
         description: `Installed tool: ${tool.name}`,
@@ -3248,7 +3275,7 @@ export function loadInstalledTools(db: {
         },
         execute: createInstalledToolExecutor(tool),
       };
-      installedScope.set(entry, tool);
+      installedScope.set(entry, structuredClone(tool));
       return entry;
     });
   } catch (error) {
@@ -3330,7 +3357,15 @@ export async function executeTool<Context extends Pick<ToolContext, "db"> = Tool
     };
   }
 
-  const identity = (context as Partial<ToolContext>).identity;
+  const signed = context as Partial<ToolContext>;
+  if ("config" in context || "identity" in context || installedScope.has(tool)) {
+    if (!signed.config || !signed.identity || !available(tool, signed as ToolContext) ||
+        !installedStillAvailable(tool, signed as ToolContext)) {
+      return { id: ulid(), name: toolName, arguments: args, result: "", durationMs: 0,
+        error: `Tool unavailable: ${toolName}` };
+    }
+  }
+  const identity = signed.identity;
   const gated = installedScope.has(tool) || PolicyEngine.requiresApproval(toolName, !identity && !("config" in context));
   let blocked: string | undefined;
   if (gated && (!policyEngine || !turnContext)) blocked = "requires_approval: policy unavailable";

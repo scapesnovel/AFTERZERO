@@ -30,8 +30,7 @@ import type { PolicyEngine } from "./policy-engine.js";
 import { buildSystemPrompt, buildWakeupPrompt } from "./system-prompt.js";
 import { buildContextMessages, trimContext } from "./context.js";
 import {
-  createBuiltinTools,
-  loadInstalledTools,
+  signedCatalog,
   toolsToInferenceFormat,
   executeTool,
 } from "./tools.js";
@@ -116,9 +115,6 @@ export async function runAgentLoop(
   const { identity, config, db, conway, inference, social, skills, policyEngine, spendTracker, onStateChange, onTurnComplete, signedInference } =
     options;
 
-  const builtinTools = createBuiltinTools(identity.sandboxId);
-  const installedTools = loadInstalledTools(db);
-  const tools = [...builtinTools, ...installedTools];
   const toolContext: ToolContext = {
     identity,
     config,
@@ -127,6 +123,8 @@ export async function runAgentLoop(
     inference,
     social,
   };
+
+  const tools = signedCatalog(toolContext);
 
   // Only the signed factory can authorize discovery. A supplied list disables it.
   if (signedInference?.discoveryUrl) {

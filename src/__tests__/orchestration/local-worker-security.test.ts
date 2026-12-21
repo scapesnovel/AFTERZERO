@@ -6,7 +6,7 @@ import type { HarnessContext } from "../../agent/harness-types.js";
 import type { ConwayClient } from "../../types.js";
 import { AgentWorkspace } from "../../orchestration/workspace.js";
 import { createInMemoryDb } from "./test-db.js";
-import { createTestConfig, createTestIdentity } from "../mocks.js";
+import { signedTestConfig, createTestIdentity } from "../mocks.js";
 
 function createConwayStub(overrides?: Partial<ConwayClient>): ConwayClient {
   return {
@@ -55,7 +55,7 @@ describe("agent/general-harness security", () => {
       allowedEditRoot: testRoot,
       workspace,
       identity: createTestIdentity(),
-      config: createTestConfig(),
+      config: signedTestConfig(),
       db,
       conway,
       inference: { chat: async () => ({ content: "done" }) },

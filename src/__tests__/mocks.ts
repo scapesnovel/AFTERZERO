@@ -360,3 +360,8 @@ export function createTestConfig(
     ...overrides,
   };
 }
+
+/** Explicit opt-ins for signed dispatch tests only. */
+export function signedTestConfig(overrides?: Partial<AutomatonConfig>) {
+  return { ...createTestConfig(overrides), backend: "conway" as const, walletEnabled: true as const };
+}

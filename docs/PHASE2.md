@@ -435,3 +435,13 @@ with the same full target, bounds and vetoes. The fixture and labels are unchang
 intended review examples on the first day and 5 of 5 on the second, no extra selections.
 These are regression checks on hand-built examples used in development. They do **not**
 estimate precision or recall on other wording, other sources or a real market.
+
+### Human review sheet
+
+The [HTML report](../src/economy/scout/report.ts) uses the same replay as the JSON digest.
+Read the refreshed shortlist and removal reasons first. The next sheet compares all 30
+processes, including the one absent from the refreshed index. The last shows input accounting,
+limitations, two illustrative changes and the operator checklist. Times on this fictional
+report use UTC. Case numbers are the last two digits of the process number, unique only in
+this fixture. The source fingerprint covers canonicalized JSON (sorted object keys, array order
+preserved), not the transport newline. No scripts, external resources or raw listing prose.

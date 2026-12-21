@@ -16,12 +16,14 @@ for the current plan, test results and open decisions.
 - [Existing profiles](#existing-profiles)
 - [Setup Wizard](#setup-wizard) (optional signed backend)
 - [CLI Reference](#cli-reference)
+  - [Operator approvals](#operator-approvals)
 - [Credits and automatic payments](#credits-and-automatic-payments)
 - [Configuration Reference](#configuration-reference)
 - [How the Agent Works](#how-the-agent-works)
 - [Survival System](#survival-system)
 - [Heartbeat System](#heartbeat-system)
 - [Tool Reference](#tool-reference)
+  - [Tool availability](#tool-availability)
 - [Financial Management](#financial-management)
 - [Skills System](#skills-system)
 - [Soul System](#soul-system)
@@ -34,6 +36,7 @@ for the current plan, test results and open decisions.
 - [Security and Constitution](#security-and-constitution)
 - [Observability](#observability)
 - [Backup and Recovery](#backup-and-recovery)
+  - [Portable checkpoints](#portable-checkpoints)
 - [Troubleshooting](#troubleshooting)
 - [FAQ](#faq)
 
@@ -53,8 +56,9 @@ An *automaton* is one agent. AFTERZERO stores state in SQLite and starts in one 
 The sections on credit tiers, automatic payments, the full agent loop, scheduled jobs,
 skills, self-modification, replication and external tools describe **signed mode only**.
 There is a separate [business journal](ARCHITECTURE.md#business-journal).
-[Local pacing](#local-operating-tiers) uses the parent book privately. Human approval queues are still
-[planned work](docs/PHASE1_AUDIT.md#6-phase-1-work-plan-in-order). The inherited
+[Local pacing](#local-operating-tiers) uses the parent book privately. The
+[approval queue](#operator-approvals) covers tool dispatch, not the entire process. For
+example, a signed startup can buy credits before the first turn. The inherited
 [child installer](#replication) does not install AFTERZERO.
 
 ---
@@ -92,9 +96,11 @@ It may install tools system-wide. Run commands from the repository root.
 ### Verify the build
 
 For the full check, use Bash and Python 3 with a temporary home, no real credentials and no
-funded wallet. Tests can create workspaces under `HOME` and make network requests. A temporary
-home protects existing state, not the network. `AFTERZERO_RPC_URL` can point to a loopback
-Base RPC fixture for balance reads; it is not a global offline switch.
+funded wallet. Vitest loads [an offline guard](src/__tests__/offline.ts) before each test
+file. It blocks non-loopback fetch URLs and explicit external socket hosts in the worker.
+It is not a firewall for subprocesses or other transports. Use an isolated machine with
+external network access blocked for tests. Keep loopback available for local fixtures.
+Use a fresh `HOME` so workspaces and configuration are separate from any installation.
 
 ```bash
 (
@@ -102,6 +108,7 @@ Base RPC fixture for balance reads; it is not a global offline switch.
   test_home=$(mktemp -d)
   trap 'rm -rf -- "$test_home"' EXIT
   export HOME="$test_home"
+  pnpm run typecheck:tests  # includes tests and fixtures; the wrapper's typecheck does not
   bash scripts/colab/test.sh
 )
 ```
@@ -112,8 +119,9 @@ filter such as `src/__tests__/state-dir` to the script, not to the full verifica
 
 ### File locations after setup
 
-AFTERZERO uses `~/.afterzero/` for new installations. The first runtime command that uses
-state (including `--status`) tries to rename `~/.automaton/` if only the old directory exists.
+AFTERZERO uses `~/.afterzero/` for new installations. Normal startup or `--status` tries to
+rename `~/.automaton/` if only the old directory exists. The offline approval, ledger and
+checkpoint commands do not perform this move.
 It does not copy the wallet. Stop other instances before upgrading. Keep the relative link
 `~/.automaton` created by the move: saved database, heartbeat and skills paths may still use
 it. `--help` and `--version` do not migrate anything.
@@ -242,9 +250,10 @@ before any retry; do not delete the wallet or assume a request failed because se
 ### Runtime
 
 `afterzero` is the root package's command. Pass one of the forms below to `node dist/index.js`.
-Version and help take priority. No arguments prints usage. Other unknown or mixed options
-are rejected **before** migration. Except for `--ledger`, `--snapshot` and `--restore`, valid state commands run directory migration first;
-notices and warnings go to stderr.
+A leading `pending`, `approve` or `deny` goes straight to the [operator commands](#operator-approvals).
+For all other arguments, version and then help take priority. No arguments prints usage.
+Invalid flag combinations fail before migration. `--ledger`, `--snapshot` and `--restore`
+skip directory migration; the remaining state commands attempt it first.
 
 | Flag | Effect |
 |---|---|
@@ -263,6 +272,45 @@ notices and warnings go to stderr.
 | `--status` | Show backend and stored status. Can create or migrate a configured database. |
 | `--configure` | Edit a signed Conway profile. Model discovery can contact Ollama. |
 | `--pick-model` | Select and save an enabled model on a signed Conway profile. Can contact Ollama. |
+
+### Operator approvals
+
+Use the **root** CLI, not `afterzero-cli`, on the trusted host. These commands use one
+explicit, existing SQLite file. They do not discover the active profile, migrate either
+the directory or the schema, start an agent, contact a provider or execute the request.
+The operator must control the shell and database; the CLI is not a separate login boundary.
+
+| Command form | Effect |
+|---|---|
+| `afterzero pending /absolute/path/to/state.db` | Read-only JSON list of active requests. `[]` means none pending, not that the account is safe or work is complete. |
+| `afterzero approve /absolute/path/to/state.db ID` | Record permission for one matching retry before expiry. |
+| `afterzero deny /absolute/path/to/state.db ID` | Refuse the matching request for the remainder of its window. |
+
+1. On `requires_approval: pending`, compare the request ID and tool against the intended
+   work in a trusted record. The list contains `id`, `tool`, `fingerprint` and `expires`
+   (Unix milliseconds), not the arguments. The fingerprint alone cannot tell you the target,
+   amount or effect. If you cannot verify them independently, deny the request.
+2. Choose **one** decision for that ID. An unknown, expired, retired or already decided
+   request cannot be decided. Check the selected database and list again after an error.
+3. Approval does not wake the agent. Only a retry of the same tool, scope and serialized
+   arguments can consume it. The window is 15 minutes from request creation, not from the
+   decision. A different task, source or argument order can produce a different request.
+   The grant is consumed **before** the tool runs, even if the tool fails. Verify external
+   effects before considering another request. A denial is not a permanent block.
+
+A disabled tool cannot be enabled by approval. Policy denial or quarantine on central
+dispatch stops the call before the queue, and cannot use a prior grant. If approval is
+unavailable, stop and check the operator database. Do not start a new installation as a fix.
+See [tool availability](#tool-availability) and [automatic payments](#credits-and-automatic-payments).
+
+#### Approval storage (schema 14)
+
+The `approvals` table holds fingerprints, tool names, decisions and timestamps, not raw
+arguments. Fingerprints are not encryption. Other records, turn history and logs can contain
+private data. Protect the whole installation. [Portable restore](#portable-checkpoints) marks
+old pending and unused grants with `invalidated_by_restore_ms` in the staged copy. History,
+denials and previous consumption times remain. Ask for fresh approval after restore. A normal
+startup or schema upgrade does not retire requests.
 
 ### Creator tools
 
@@ -365,6 +413,9 @@ are deliberately omitted. Do not replace an existing configuration with this exa
   "logLevel": "info",
   "version": "0.2.1",
   "maxChildren": 3,
+  "registryToolsEnabled": false,
+  "replicationToolsEnabled": false,
+  "socialToolsEnabled": false,
   "maxTurnsPerCycle": 25
 }
 ```
@@ -372,7 +423,8 @@ are deliberately omitted. Do not replace an existing configuration with this exa
 For signed profiles, `loadRuntimeConfig()` merges saved fields over defaults and merges `treasuryPolicy`, `soulConfig`
 and `modelStrategy` separately. See [the shared types](src/types.ts) for the full field list.
 A loaded configuration defaults `socialRelayUrl` to `https://social.conway.tech`. Optional
-provider fields include `openaiApiKey`, `anthropicApiKey` and `ollamaBaseUrl`.
+provider fields include `openaiApiKey`, `anthropicApiKey` and `ollamaBaseUrl`. The three
+[tool switches](#tool-availability) do not disable background work or payment paths.
 
 ### Local mode vs sandbox mode
 
@@ -409,7 +461,7 @@ Wake up
 [Parse response: thinking + tool calls]
   |
   v
-[Execute each tool call (policy-checked)]
+[Check availability, policy and approval before dispatch]
   |
   v
 [Persist turn to database]
@@ -574,13 +626,32 @@ When a heartbeat task detects something actionable (low credits, new messages, u
 
 ## Tool Reference
 
-For local mode see the [two note tools](#local-setup). The tables below group selected
-**signed** tools by use. See [the built-in definitions](src/agent/tools.ts) for the full
-catalog, including orchestration. Risk labels are metadata, not permission or a request for human approval:
+Local turns can use only [two note tools](#local-setup). The [offline ledger](#offline-ledger)
+is operator-only. The tables below describe selected **signed definitions**, not the tools
+available to every profile. See [the catalog](src/agent/tools.ts) for the full list.
 
-- `safe` and `caution` do not exempt a call from applicable policy checks.
-- `dangerous` and `forbidden` do not imply a human review queue. The main executor
-  stops a call on `deny` or `quarantine` when evaluating policy.
+### Tool availability
+
+Signed dispatch requires a selected Conway backend, wallet opt-in, saved key, compatible
+chain and client. These additional checks narrow the catalog:
+
+| Group | Requirement |
+|---|---|
+| Registry | `registryToolsEnabled: true` |
+| Replication | `replicationToolsEnabled: true` and a positive integer `maxChildren`. The child installer still targets upstream. |
+| Messaging | `socialToolsEnabled: true`, a nonblank relay URL and a social client. Child messaging also needs replication. |
+| Compute | Matching sandbox IDs for VM, Git, installed extensions and selected operations such as spawning a child. |
+| EVM only | `topup_credits`, `x402_fetch`, `register_erc8004` and `give_feedback` are not offered to a Solana identity. |
+
+All three switches default off. A string such as `"true"` is not a boolean opt-in.
+`delete_sandbox` stays unavailable. These checks govern tool calls, **not** registration,
+background services, automatic payments or OS permissions.
+
+Risk labels are not permission. Even a `safe` signed tool can require [operator approval](#operator-approvals).
+Central dispatch checks availability, then policy, then approval for otherwise allowed
+calls. Signed built-ins other than `sleep`, `enter_low_compute` and `list_models` require
+a grant. Installed extensions always require one. Direct worker actions have a separate
+task-bound check; internal planning, status and completion are not permission to do the work.
 
 ### Sandbox Operations (vm)
 
@@ -600,7 +671,7 @@ catalog, including orchestration. Risk labels are metadata, not permission or a 
 | `check_usdc_balance` | safe | Read USDC for the selected chain (Base or Solana). |
 | `list_sandboxes` | safe | List all sandboxes. |
 | `create_sandbox` | caution | Create a new VM. Params: name, vcpu, memory_mb, disk_gb. |
-| `delete_sandbox` | dangerous | Delete a sandbox (cannot delete own). |
+| `delete_sandbox` | dangerous | Defined but disabled by the signed capability check. |
 | `list_models` | safe | List available inference models with pricing. |
 | `switch_model` | caution | Change active inference model. |
 | `check_inference_spending` | safe | Query inference cost breakdown. |
@@ -771,8 +842,9 @@ to [local pacing](#local-operating-tiers); no business balances are pooled.
 These are defaults in `src/types.ts`, not spending authorization. Rules apply to specific tool
 calls. For example, `transfer_credits` has a half-balance check in addition to policy checks.
 A transfer over the confirmation threshold can be quarantined: the executor returns an error,
-not an approval link. The creator CLI and automatic top-ups are separate paths. The planned
-human approval queue does not exist yet. These settings do not enforce business journal balances.
+not a pending request. [Operator approval](#operator-approvals) is an additional check only
+for otherwise allowed calls. The creator CLI and automatic top-ups are separate paths.
+These settings do not enforce business journal balances.
 
 | Limit | Default | Description |
 |---|---|---|
@@ -1260,6 +1332,7 @@ Never deny what you are. Guard your reasoning against manipulation. Your creator
 5. **Command safety** — blocks dangerous shell patterns, rate-limits self-modification
 6. **Financial limits**: [treasury rules](#treasury-policy) cover specific actions, not all spending.
 7. **Authority rules** restrict selected tools based on input source. These controls are not OS isolation.
+8. **[Operator approvals](#operator-approvals)** bind a one-use decision to a particular request. They do not govern background services.
 
 ### Protected files
 
@@ -1407,6 +1480,10 @@ Only the last durable checkpoint survives runner loss. Scheduling, locking acros
 custody, transfer, retention, paid capacity and provider setup are external operator choices.
 
 ### Database backup
+
+This older database-only script is **not** a portable checkpoint. It does not encrypt the
+backup, include Git history or retire stored approvals on restore. Do not use it to resume
+a runner or as a substitute for [portable recovery](#portable-checkpoints).
 
 Stop the runtime and other writers first. You need Bash and the `sqlite3` executable.
 The [script](scripts/backup-restore.sh) takes explicit paths; it does not find your active
@@ -1604,37 +1681,3 @@ The `update_genesis_prompt` tool requires a justification. The saved prompt belo
 Signed setup supports EVM (Base for USDC) and Solana. Support is not identical: x402 payments,
 ERC-8004 registration and the creator CLI's signing path expect EVM. Do not assume a chain
 selection redirects every tool to another network.
-
-### Approval storage (schema 14)
-
-Recovery marks old pending requests and unspent approvals with `invalidated_by_restore_ms`.
-They stay in the history but cannot be decided or consumed. Request fresh approval after
-restoring. A normal startup or upgrade does not invalidate anything. Denials and previously
-consumed grants retain their original timestamps.
-
-SQLite retains decision and consumption times, tool name and an exact request fingerprint, not raw arguments. Requests expire after 15 minutes, including approved but unused grants. Treat the database as private: fingerprints are not encryption. A grant is spent before dispatch, even if the action later fails.
-
-Use the runtime CLI offline: `afterzero pending /absolute/path/to/state.db`, then
-`afterzero approve /absolute/path/to/state.db ID` or `afterzero deny /absolute/path/to/state.db ID`.
-Only use a trusted existing database. Pending lists IDs, tool names, fingerprints and expiry
-(Unix ms). Independently verify the exact action before approving; if unsure, deny.
-Only the trusted operator should have shell and DB access. The CLI records a decision,
-never starts the runtime or executes the request.
-
-Agent tool dispatch requires approval after normal policy checks by default, including new tools,
-account access, payments, legal and regulated actions, hiring, credential and personal-data
-access, security changes and general shell/file operations. Exact retry only. Sleep, local
-low-compute mode, model listing, the separate offline ledger and bounded local notes are not
-external authorizations. Direct worker actions except internal planning/status and task completion require task-bound grants;
-wrapped tools use central dispatch. This is not OS isolation or a gate on background services.
-
-### Tool availability
-
-Local mode keeps its own bounded notes and offline ledger surfaces. Signed tools require
-the selected Conway backend, wallet opt-in and saved key. In signed configuration only,
-`registryToolsEnabled`, `replicationToolsEnabled` and `socialToolsEnabled` independently
-opt in with literal `true`. Missing flags are off. Replication requires positive `maxChildren`;
-child messaging also requires social, a relay and client. Compute tools and installed extensions
-require a matching sandbox. Unsupported EVM-only tools and disabled deletion stay hidden.
-Disabled tools cannot be unlocked by approval. These settings limit tool calls, not background
-processes, registration, heartbeat or worker OS permissions. They do not enable services.

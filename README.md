@@ -10,7 +10,12 @@ local model can work with notes, not run shell commands, contact customers or sp
 The optional signed Conway path can run tools and spend funds automatically. The business
 journal stays operator-only. A successful local turn can run at $0 in `bootstrap`; the
 [local operating tiers](DOCUMENTATION.md#local-operating-tiers) pace work using parent
-runway, heartbeat and observed capacity. The approval queue is still planned.
+runway, heartbeat and observed capacity.
+
+The [approval queue](DOCUMENTATION.md#operator-approvals) gates signed agent and worker tool
+calls, not startup, background services or direct operator actions. An approval allows one
+matching retry. It never overrides a disabled tool or a policy refusal. Keep signed mode off
+unless its separate effects are authorized.
 
 [Vision](docs/VISION.md) · [Current plan and results](HANDOFF.md) · [Runtime guide](DOCUMENTATION.md) · [Architecture](ARCHITECTURE.md)
 
@@ -39,8 +44,9 @@ provision an account or fund a wallet. The upstream installer installs a differe
 to check the entire `src/` tree, including Vitest fixtures, without emitting files. This is
 an additional check, not a substitute for running the tests. CI does not run it.
 
-Use a disposable home. Some tests create workspaces under `HOME` and some make public network
-requests. Never run them against a real installation. The test script also needs Python 3.
+Use a disposable home and an isolated test environment with no real credentials. Vitest
+blocks external fetch and socket hosts in test workers, not every process or transport.
+Some tests create workspaces under `HOME`. The test script also needs Python 3.
 
 ```bash
 (
@@ -48,6 +54,7 @@ requests. Never run them against a real installation. The test script also needs
   test_home=$(mktemp -d)
   trap 'rm -rf -- "$test_home"' EXIT
   export HOME="$test_home"
+  pnpm run typecheck:tests
   bash scripts/colab/test.sh
 )
 ```
@@ -81,6 +88,7 @@ To enable notes, save both `inferenceModel` and a loopback `ollamaBaseUrl` in th
 | `afterzero --snapshot /archive --key-file /key` | [Offline checkpoint](DOCUMENTATION.md#portable-checkpoints) of SQLite and local state, including supported Git history. |
 | `afterzero --restore /archive --key-file /key` | Recover into a fresh HOME without restoring wallet or provider credentials. |
 | `afterzero --ledger` | Show the parent book on an initialized local installation. [Offline ledger commands](DOCUMENTATION.md#offline-ledger) record entries, not payments. |
+| `afterzero pending /absolute/path/to/state.db` | List active requests in an existing database. [Review, approve or deny](DOCUMENTATION.md#operator-approvals) with the root CLI. |
 | `afterzero-cli status` or `logs` | Read the selected history. Neither command migrates the directory. |
 | `afterzero --init --wallet` | Wallet only in a separate installation without a profile or database. Not a setup prerequisite. |
 | `afterzero --setup --backend conway --wallet` | Fresh installation only. Creates a wallet, attempts signed provisioning, saves both opt-ins and exits. |
@@ -95,8 +103,8 @@ so replication is not ready for this fork.
 ## Upgrading an existing installation
 
 Stop other instances first. New installations use `~/.afterzero/`. If only `~/.automaton/`
-exists, the first runtime command that uses state attempts to rename it and leave a relative
-link at the old name. **Keep the link.** Existing database, skills and heartbeat paths may
+exists, normal startup or `--status` tries to rename it and leave a relative link at the old
+name. Approval, ledger and checkpoint commands do not perform this move. **Keep the link.** Existing database, skills and heartbeat paths may
 still use it. No wallet copy is needed.
 
 If both directories exist and only the old one has a wallet, the runtime stops rather than

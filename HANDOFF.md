@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 10:00 UTC, session 20 |
+| Last updated | 21.12.2026 10:04 UTC, session 20 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1: Steps 0 through 9 closed. Step 10 in progress. |
-| Where to continue | Next S10d update guides and map module tests. See §9. D8 and the separate proposals in §7 are outside this step. |
+| Where to continue | Next S10d.2 architecture, then module evidence. See §9. D8 and the separate proposals in §7 are outside this step. |
 
 ---
 
@@ -1887,6 +1887,10 @@ Use the installed-tool contract for the capability fixture. Exercise actual chai
 
 Integrated the actual approval command handler on a second SQLite connection with policy evaluation, backend availability and dispatch. An inert registry spy verifies that approval alone never runs a tool, earlier blocks do not consume the grant, denial survives revisions, a task change requires separate approval, and a failed tool cannot reuse its grant. Both strict checks and 63/63 across 6 suites passed. S10b.1 hosted logs: 2509 passed on Node 20 and 22 in both stages.
 
+### S10d.1 (21.12.2026)
+
+Updated the README and runtime guide, moving approval instructions into the CLI reference and capability switches into the tool reference. Clarified exact retries, quarantine, automatic paths, migration exceptions, the older database-only script and test isolation. Verified 105 internal links, Bash syntax in 12 blocks and JSON syntax in 4 examples. Both builds passed. Checked compiled help and version, missing database refusal, local initialization, empty pending list, rejection of an unknown ID and a local ledger report. Hosted logs on Node 20/22, both stages: `17fddc1` 2511, `4240047` 2513, `4fb8fba` 2513 and `069ad6e` 2516 passed, no timeout warning.
+
 ## 6. Decisions
 
 ### Made
@@ -2614,6 +2618,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | S10b.3 | `test(runtime): verify chain metadata in isolation and type installed tools` | Next S10b.4 repeatable strict test check. |
 | 21.12.2026 | S10b.4 | `test(types): add a strict no-emit check covering Vitest fixtures` | Next S10c approval dispatch regression. |
 | 21.12.2026 | S10c | `test(approvals): verify operator decisions across policy and dispatch` | Next S10d update guides and map module tests. |
+| 21.12.2026 | S10d.1 | `docs(runtime): distinguish tool approval from availability and automatic actions [skip ci]` | Next S10d.2 architecture, then module evidence. |
 
 ### Session 1 delta log (historical)
 
@@ -2653,4 +2658,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 17 | 21.12.2026 | S8a: Step 8 plan recorded. Next S8b capability matrix. S8b: Next S8c catalog and dispatch. S8c: Next S8d full checks and hosted logs. S8d: Step 8 closed. Await D2 and Step 9 approval. |
 | 18 | 21.12.2026 | D2: D2 settled. Await Step 9 approval. |
 | 19 | 21.12.2026 | S9a: Plan recorded. Next S9b restore-safe approvals. S9b: Next S9c verified SQLite backup and restore. S9c: Next S9d encrypted transport and state repository. S9d.1: Next S9d.2 state files and Git history. S9d.2: Next S9d.3 isolated state Git history. S9d.3: Next S9e offline snapshot and restore commands. S9e.1: Next S9e.2 CLI and operator guide. S9e.1a: Next S9e.1b stabilize Git test setup, then CLI. S9e.1b: Next S9e.2 CLI and guide. S9e.2: Next S9f kill-and-resume and full verification. S9f.1: Next S9f.2 full verification. S9f.2: Step 9 closed. Await separate Step 10 approval. |
-| 20 | 21.12.2026 | S10a: Next S10b.1 orchestration fixtures. S10b.1: Next S10b.2 memory fixtures. S10b.2: Next S10b.3 capability and wallet fixtures. S10b.3: Next S10b.4 repeatable strict test check. S10b.4: Next S10c approval dispatch regression. S10c: Next S10d update guides and map module tests. |
+| 20 | 21.12.2026 | S10a: Next S10b.1 orchestration fixtures. S10b.1: Next S10b.2 memory fixtures. S10b.2: Next S10b.3 capability and wallet fixtures. S10b.3: Next S10b.4 repeatable strict test check. S10b.4: Next S10c approval dispatch regression. S10c: Next S10d update guides and map module tests. S10d.1: Next S10d.2 architecture, then module evidence. |

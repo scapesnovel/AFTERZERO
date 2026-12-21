@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 06:10 UTC, session 19 |
+| Last updated | 21.12.2026 09:56 UTC, session 20 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1: Steps 0 through 9 closed. Step 10 not started. |
-| Where to continue | Step 9 closed. Await separate Step 10 approval. See §9. P2, P4, P5 and D8 remain open. |
+| Current phase / step | Phase 1: Steps 0 through 9 closed. Step 10 in progress. |
+| Where to continue | Next S10b.1 orchestration fixtures. See §9. D8 and the separate proposals in §7 are outside this step. |
 
 ---
 
@@ -153,7 +153,7 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 | 7 | Human approval gates | Closed in S7e. Tool dispatch only; read trust limits below. |
 | 8 | Tool gating by enabled backends | Closed in S8d. See DOCUMENTATION.md for default-off switches. |
 | 9 | Snapshot/restore for temporary environments | Closed in S9f.2. Offline checkpoints and kill-and-resume verified. No deployment. |
-| 10 | Docs and tests update | Not started as a separate step. Await approval. Per-change docs and tests still apply. |
+| 10 | Docs and tests update | Authorized. Follow the S10a plan below. |
 
 ### Work plan (sessions 2 to 15)
 
@@ -1854,6 +1854,19 @@ Read the GitHub Actions logs for `f3f4681` (run 50740152205, 2508 passed) and `4
 
 See [Portable checkpoints](DOCUMENTATION.md#portable-checkpoints). One active writer across both targets; stop all writers before snapshot. Only the last durably retained checkpoint can survive loss of the host. Keep the operator key separately. Restore into a fresh HOME. Local state returns offline, signed state without a profile or wallet. No real state uploaded, provider activated, infrastructure provisioned, schedule added, CI configuration changed or spending authorized. Step 10 not started.
 
+### S10a (21.12.2026)
+
+User approved Step 10 after Step 9 closed. Scope: §6 of [the audit](docs/PHASE1_AUDIT.md#6-phase-1-work-plan-in-order), documentation and tests only. No Phase 2 work, product behavior changes (including P3), changes under `.github/workflows/`, deployments, schedules, live provider calls, real state transfer, accounts or spending. Keep D8 and unrelated proposals separate.
+
+Verified all 322 workbench files against `main` at `eecc0b8` and the last 20 commit subjects against §10 in order. Reused the frozen workbench from session 16 (Node 22.16.0, pnpm 10.28.1, Git 2.47.3). The regular strict typecheck passes but excludes tests. Checking `src` with tests included produced 18 errors in six fixtures, including the two duplicate helper errors in the otherwise green 30-test orchestrator suite. The original `43ef803` tree comparison found 37 added production TypeScript modules with direct test imports. Imports alone are not evidence of behavior. The guides still describe the approval queue as future work.
+
+Plan before edits, in order, one logical change per push:
+
+- S10b: fix strict fixture types without suppressions, weaker assertions or runtime edits. Split orchestration (including the duplicate helper), memory, and capability/wallet fixtures. Then add a repeatable no-emit check including test files, separate from the normal build and CI. Run strict source, relevant test typechecks and affected Vitest files for each change.
+- S10c: exercise approval CLI decisions across the real dispatch, policy, backend availability and SQLite queue boundaries with inert tools. Verify no execution on a decision, earlier refusals do not spend a grant, exact one-use retry, denial and changed requests. No real service or signer.
+- S10d: update `ARCHITECTURE.md`, README and runtime guide against the code. Distinguish startup, offline operator commands, local versus signed tools, queue versus quarantine, background limits and recovery. Map every added module to concrete Vitest evidence; include the offline setup, reproducible verification and remaining limits. Check internal links and examples.
+- S10e: verify the full isolated offline suite, both strict checks, both builds, compiled offline CLI and hosted Node 20/22 logs for both test stages. Inspect totals and timeouts, not just the badge. Close the Phase 1 development checklist only on observed results. Stop for separate instructions.
+
 ## 6. Decisions
 
 ### Made
@@ -2415,8 +2428,8 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. Step 9 closed. Await separate approval for Step 10 (documentation and test review).
-   Refresh `main` and compare §10 when resuming. If approved, record and push a plan in §5 before code.
+1. Step 10 authorized for documentation and tests only. Continue from §5, S10a.
+   Refresh `main` and compare §10 when resuming. Push any plan change here before implementation.
 2. Follow the agreed version of the plan, with the checks and commit rules in §1. Do not
    activate paid or external services on the user's behalf.
 
@@ -2575,6 +2588,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | S9e.2 | `feat(cli): expose offline snapshot and restore for portable state` | Next S9f kill-and-resume and full verification. |
 | 21.12.2026 | S9f.1 | `test(state): recover a killed local runner from a portable checkpoint` | Next S9f.2 full verification. |
 | 21.12.2026 | S9f.2 | `docs(state): close Step 9 with verified portable recovery [skip ci]` | Step 9 closed. Await separate Step 10 approval. |
+| 21.12.2026 | S10a | `docs(phase1): plan the architecture and test review [skip ci]` | Next S10b.1 orchestration fixtures. |
 
 ### Session 1 delta log (historical)
 
@@ -2614,3 +2628,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 17 | 21.12.2026 | S8a: Step 8 plan recorded. Next S8b capability matrix. S8b: Next S8c catalog and dispatch. S8c: Next S8d full checks and hosted logs. S8d: Step 8 closed. Await D2 and Step 9 approval. |
 | 18 | 21.12.2026 | D2: D2 settled. Await Step 9 approval. |
 | 19 | 21.12.2026 | S9a: Plan recorded. Next S9b restore-safe approvals. S9b: Next S9c verified SQLite backup and restore. S9c: Next S9d encrypted transport and state repository. S9d.1: Next S9d.2 state files and Git history. S9d.2: Next S9d.3 isolated state Git history. S9d.3: Next S9e offline snapshot and restore commands. S9e.1: Next S9e.2 CLI and operator guide. S9e.1a: Next S9e.1b stabilize Git test setup, then CLI. S9e.1b: Next S9e.2 CLI and guide. S9e.2: Next S9f kill-and-resume and full verification. S9f.1: Next S9f.2 full verification. S9f.2: Step 9 closed. Await separate Step 10 approval. |
+| 20 | 21.12.2026 | S10a: Next S10b.1 orchestration fixtures. |

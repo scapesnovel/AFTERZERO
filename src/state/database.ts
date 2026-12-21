@@ -614,7 +614,7 @@ export function createDatabase(
 
 // ─── Migration Runner ───────────────────────────────────────────
 
-function applyMigrations(db: DatabaseType): void {
+export function applyMigrations(db: DatabaseType): void {
   const versionRow = db
     .prepare("SELECT MAX(version) as v FROM schema_version")
     .get() as { v: number | null } | undefined;

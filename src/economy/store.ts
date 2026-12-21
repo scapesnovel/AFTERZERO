@@ -84,3 +84,12 @@ export function planOpportunity(db: Db, id: OpportunityId, revision: string) {
   independent(db);
   return db.transaction(() => draft(current(db, id), revision))();
 }
+
+/** Trial admission and completion must each check the draft in the caller's own snapshot. */
+export function trialPlan(db: Db, revision: string) {
+  if (!db.inTransaction) throw new Error("Trial review requires a transaction.");
+  const context = current(db, "retail:cleanup");
+  const advice = evaluate(context);
+  if (advice.revision !== revision || !advice.canDraft) return undefined;
+  return draft(context, revision);
+}

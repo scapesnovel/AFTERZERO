@@ -250,3 +250,21 @@ and restore check ZIP digests one at a time. Earlier v13, v14 and v15 sources ar
 read-only on capture; staged restore upgrades the copy and retires unused approvals.
 Neither the checks nor a digest protect against a malicious administrator. Use a trusted
 host and private state directory.
+
+### Trial lifecycle
+
+[The trial repository](../src/economy/trial.ts) checks the current owner, draft,
+zero cash limit and exact revision in a short admission transaction. The source and
+recipe are fixed; no model or paid fallback. Processing holds no database lock. Three
+separate stages have five-second process limits each. A monotonic 20-second budget
+for processing through final validation is shorter than the minimum E1 time allowance.
+Disk and database calls depend on a healthy trusted host, not a real-time guarantee.
+
+An immediate transaction rechecks the owner, revision, parent cash, scope and UTC
+freshness before saving. A competing successful result wins once. Exact eligible retries
+reuse that result after checking its digest. Otherwise a superseded plan, overrun or
+processing failure records a fixed outcome **without files**. A stale initial request
+is refused without an attempt. A crash before commit, storage error, or lost identity
+cannot publish partial bytes. Inspect history before retrying. History is scoped to
+the local ID, newest first; it describes past results, not current eligibility. Read and
+export recheck the bytes without running a stale draft. Never edit state during recovery.

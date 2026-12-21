@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 14:57 UTC, session 23 |
+| Last updated | 21.12.2026 15:00 UTC, session 23 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1 development and Phase 2 E1 closed. Phase 2 Step 2 (E2), isolated synthetic execution. |
-| Where to continue | Next E2e.3 trial history, freshness and retries. See §9. No live activation. D8 and unrelated proposals in §7 remain separate. |
+| Where to continue | Next E2e.4 root trial command and safe export. See §9. No live activation. D8 and unrelated proposals in §7 remain separate. |
 
 ---
 
@@ -146,7 +146,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | Step | Scope | Status |
 |---|---|---|
 | E1 | Local demand signals, transparent evaluation and advisory work planning | Closed. E1 itself never executes work. |
-| E2 | Isolated synthetic CSV trial, verification, packaging and recovery | E2e.2 done. Next E2e.3 trial history, freshness and retries. |
+| E2 | Isolated synthetic CSV trial, verification, packaging and recovery | E2e.3 done. Next E2e.4 root trial command and safe export. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -2017,6 +2017,10 @@ The user approved E2 with an emphasis on high-quality work at zero starting cash
 
 [Trial storage](docs/PHASE2.md#trial-storage). Only migration 16 appended; prior DDL compared to `5d78644`. Foreign key to the E1 review, sequential append-only history, one verified package per revision, 256 terminal outcomes maximum. Validate current protections and checkpoint archive digests. Verified v13-v15 capture, staged upgrade, unmodified source, retirement and damaged ZIP refusals. Both strict checks passed; 210/210 focused cases in ten files, 50/50 in five additional checkpoint files, plus 1/1 opportunity CLI lifecycle. [E2c.2 logs](https://github.com/scapesnovel/AFTERZERO/actions/runs/50826483117): 2700/2700 in 130 files in both stages on Node 20/22 without timeout warnings. Later hosted checks pending.
 
+### E2e.3 (21.12.2026)
+
+[Lifecycle and limits](docs/PHASE2.md#trial-lifecycle). E1 admission before work and revalidation in an immediate completion transaction. Processes run without holding a DB lock. One scoped receipt per committed outcome, no files on failure, recheck package on retry and retrieval. Both strict checks and 136/136 focused cases across nine files passed, including a racing writer, UTC rollover, parent hold, modified evidence and assessment, timeout, corruption, ignored insertion, reboot and expiry. [E2d logs](https://github.com/scapesnovel/AFTERZERO/actions/runs/50826952613): 2726/2726 in 131 files in both stages on Node 20/22, no timeout warnings. E2e CI still running.
+
 ## 6. Decisions
 
 ### Made
@@ -2592,6 +2596,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `src/economy/verify.ts`, `src/__tests__/trial-verify.test.ts` | Independent CSV, row and acceptance checks | Session 23, E2d |
 | `src/economy/package.ts`, `quality.ts`, `src/__tests__/trial-package.test.ts` | Offline deterministic package, human and machine reports | Session 23, E2e.1 |
 | Migration 16, `src/__tests__/trial-schema.test.ts`, expanded checkpoint and historical schema fixtures | Append-only outcomes, package checks and portable recovery | Session 23, E2e.2 |
+| `src/economy/trial.ts`, `src/__tests__/trial-store.test.ts` | Admission, freshness, coalescing, durable receipt and retrieval | Session 23, E2e.3 |
 
 ---
 
@@ -2782,6 +2787,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | E2d | `feat(economy): reconcile each cleanup claim in an independent verifier` | Next E2e.1 verified review package. |
 | 21.12.2026 | E2e.1 | `feat(economy): package verified CSVs with a printable review and integrity manifest` | Next E2e.2 durable outcomes and checkpoint compatibility. |
 | 21.12.2026 | E2e.2 | `feat(state): checkpoint immutable trial outcomes and bounded verified packages in schema 16` | Next E2e.3 trial history, freshness and retries. |
+| 21.12.2026 | E2e.3 | `feat(economy): bind verified outcomes to current drafts and coalesce trial retries` | Next E2e.4 root trial command and safe export. |
 
 ### Session 1 delta log (historical)
 
@@ -2824,4 +2830,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 20 | 21.12.2026 | S10a: Next S10b.1 orchestration fixtures. S10b.1: Next S10b.2 memory fixtures. S10b.2: Next S10b.3 capability and wallet fixtures. S10b.3: Next S10b.4 repeatable strict test check. S10b.4: Next S10c approval dispatch regression. S10c: Next S10d update guides and map module tests. S10d.1: Next S10d.2 architecture, then module evidence. S10d.2: Next S10d.3 module-to-test evidence and verification instructions. S10d.3: Next S10e final offline, build and CI verification. S10e: Phase 1 development closed. Await separate instructions. |
 | 21 | 21.12.2026 | E1a: Next E1b demand signals and discovery. |
 | 22 | 21.12.2026 | Resumed at `b7b20d8`. E1b: Next E1c evaluation, ranking and offline drafts. E1c: Next E1d.1 schema 15 and checkpoint compatibility. E1d.1: Next E1d.2 atomic imports and review persistence. E1d.2: Next E1e.1 operator-only opportunity commands. E1e.1: Next E1e.2 CLI restart and portable recovery integration. E1e.2: Next E1f final offline suite, builds, examples and CI review. E1f: E1 complete. Await separate instructions. |
-| 23 | 21.12.2026 | Resumed at `e83e432`. E2a: Next E2b bounded process runner. E2b: Next E2c synthetic orders and deterministic cleaning. E2c.1: Next E2c.2 CSV cleaner and row map. E2c.2: Next E2d independent verification. E2d: Next E2e.1 verified review package. E2e.1: Next E2e.2 durable outcomes and checkpoint compatibility. E2e.2: Next E2e.3 trial history, freshness and retries. |
+| 23 | 21.12.2026 | Resumed at `e83e432`. E2a: Next E2b bounded process runner. E2b: Next E2c synthetic orders and deterministic cleaning. E2c.1: Next E2c.2 CSV cleaner and row map. E2c.2: Next E2d independent verification. E2d: Next E2e.1 verified review package. E2e.1: Next E2e.2 durable outcomes and checkpoint compatibility. E2e.2: Next E2e.3 trial history, freshness and retries. E2e.3: Next E2e.4 root trial command and safe export. |

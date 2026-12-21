@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 05:58 UTC, session 19 |
+| Last updated | 21.12.2026 05:59 UTC, session 19 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1: Steps 0 through 8 closed. Step 9 in progress. |
-| Where to continue | Next S9d.3 isolated state Git history. See §9. P2, P4, P5 and D8 remain open. |
+| Where to continue | Next S9e offline snapshot and restore commands. See §9. P2, P4, P5 and D8 remain open. |
 
 ---
 
@@ -1820,6 +1820,10 @@ Bounded v1 container (1 GiB payload, 16,384 files, 4 MiB index). Standard Node A
 
 Collect regular working files and reject unsafe paths, nested repos and links. Check the inventory on recovery. Never read the wallet, signed profile or provider files as worktree content. Explicit filename exclusions cannot identify arbitrary private content in notes or database records; all backups remain sensitive. Strict typecheck and 41/41 focused passed.
 
+### S9d.3 (21.12.2026)
+
+Optional standalone state Git: build a local bundle with an isolated view of HEAD, refs and index, not source configuration. Validate reachable names and modes, rebuild local branches, tags and index without a checkout. No Git required for an ordinary state directory. Reject unsupported refs, dirty index, private historical names or unsafe modes. Strict typecheck and 48/48 focused passed.
+
 ## 6. Decisions
 
 ### Made
@@ -2532,6 +2536,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | S9c | `feat(state): back up committed WAL data and verify staged recovery` | Next S9d encrypted transport and state repository. |
 | 21.12.2026 | S9d.1 | `feat(state): seal portable checkpoints with authenticated encryption` | Next S9d.2 state files and Git history. |
 | 21.12.2026 | S9d.2 | `feat(state): separate portable working files from private installation data` | Next S9d.3 isolated state Git history. |
+| 21.12.2026 | S9d.3 | `feat(state): preserve local Git history without copying repository configuration` | Next S9e offline snapshot and restore commands. |
 
 ### Session 1 delta log (historical)
 
@@ -2570,4 +2575,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 16 | 20.12.2026 | S7a: Plan recorded. Next S7b queue and migration. S7b: Queue tested. Next S7c creator commands. S7c: Creator commands tested. Next S7d dispatch. S7d.0: Next S7d.1 isolate test traffic, then resume dispatch. S7d.1: Next S7d.2 enforce dispatch after ordinary rules. S7d.2: Dispatch tested. S7e full verification pending. S7e: Step 7 closed. Step 8 awaits separate approval. |
 | 17 | 21.12.2026 | S8a: Step 8 plan recorded. Next S8b capability matrix. S8b: Next S8c catalog and dispatch. S8c: Next S8d full checks and hosted logs. S8d: Step 8 closed. Await D2 and Step 9 approval. |
 | 18 | 21.12.2026 | D2: D2 settled. Await Step 9 approval. |
-| 19 | 21.12.2026 | S9a: Plan recorded. Next S9b restore-safe approvals. S9b: Next S9c verified SQLite backup and restore. S9c: Next S9d encrypted transport and state repository. S9d.1: Next S9d.2 state files and Git history. S9d.2: Next S9d.3 isolated state Git history. |
+| 19 | 21.12.2026 | S9a: Plan recorded. Next S9b restore-safe approvals. S9b: Next S9c verified SQLite backup and restore. S9c: Next S9d encrypted transport and state repository. S9d.1: Next S9d.2 state files and Git history. S9d.2: Next S9d.3 isolated state Git history. S9d.3: Next S9e offline snapshot and restore commands. |

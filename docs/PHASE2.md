@@ -206,3 +206,15 @@ fields (proposed only for withheld lines), group and clean row links. The review
 puts whole disputed groups together, then invalid singles, then linked repeats; it names
 fields, shows labeled source values for inspection and specifies the next action. Use
 the original CSV for exact whitespace. No raw bad field becomes a standalone formula.
+
+### Verification gate
+
+[Verification](../src/economy/verify.ts) pins the source by SHA-256, reruns cleanup in a
+fresh process and gives another process the original, the three proposed outputs and the
+second clean file. That checker has its own CSV tokenizer, calendar arithmetic, decimal
+conversion, group reconstruction and output checks. It compares **all** fields and
+references, reason codes, queue actions, ordering, CSV framing, changed fields, unique
+keys and the exact fixed point. Spreadsheet expression prefixes are forbidden. Reconcile
+units and extended value in integer cents against the independent fixture controls, not
+producer-reported counts. Mismatches abort before packaging. Shared specifications and
+a known corpus are not evidence of accuracy for arbitrary third-party files.

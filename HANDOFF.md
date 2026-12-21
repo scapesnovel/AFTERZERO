@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 05:50 UTC, session 19 |
+| Last updated | 21.12.2026 05:55 UTC, session 19 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1: Steps 0 through 8 closed. Step 9 in progress. |
-| Where to continue | Next S9d encrypted transport and state repository. See §9. P2, P4, P5 and D8 remain open. |
+| Where to continue | Next S9d.2 state files and Git history. See §9. P2, P4, P5 and D8 remain open. |
 
 ---
 
@@ -1812,6 +1812,10 @@ Migration 14 adds a restore marker and protects retired rows. The queue excludes
 
 SQLite backup API from an existing read-only handle, copied into a private staging file. Check supported schema (13/14), tables, identity, SQLite and foreign key integrity, parent and every business book. Migration and retirement are transactional on the staged restore, never run against the backup source. Tested WAL, later writes, corrupt/missing records, mismatches and v13 upgrade. Strict typecheck and 72/72 focused passed. No user command yet.
 
+### S9d.1 (21.12.2026)
+
+Bounded v1 container (1 GiB payload, 16,384 files, 4 MiB index). Standard Node AES-256-GCM with random nonce, separate owner-only 32-byte key file, streaming I/O, unlinked scratch and verification before extraction. No overwrite on publication. Fixed key read typing and rechecked strict types, 49/49 focused. Hosted S9b and S9c logs: 2448 and 2457 passed respectively on both Node versions in both stages.
+
 ## 6. Decisions
 
 ### Made
@@ -2522,6 +2526,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | S9a | `docs(state): plan portable recovery for VPS and Actions [skip ci]` | S9a plan recorded. Next S9b restore-safe approvals. |
 | 21.12.2026 | S9b | `feat(approvals): retire unspent grants on recovery without rewriting decisions` | Next S9c verified SQLite backup and restore. |
 | 21.12.2026 | S9c | `feat(state): back up committed WAL data and verify staged recovery` | Next S9d encrypted transport and state repository. |
+| 21.12.2026 | S9d.1 | `feat(state): seal portable checkpoints with authenticated encryption` | Next S9d.2 state files and Git history. |
 
 ### Session 1 delta log (historical)
 
@@ -2560,4 +2565,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 16 | 20.12.2026 | S7a: Plan recorded. Next S7b queue and migration. S7b: Queue tested. Next S7c creator commands. S7c: Creator commands tested. Next S7d dispatch. S7d.0: Next S7d.1 isolate test traffic, then resume dispatch. S7d.1: Next S7d.2 enforce dispatch after ordinary rules. S7d.2: Dispatch tested. S7e full verification pending. S7e: Step 7 closed. Step 8 awaits separate approval. |
 | 17 | 21.12.2026 | S8a: Step 8 plan recorded. Next S8b capability matrix. S8b: Next S8c catalog and dispatch. S8c: Next S8d full checks and hosted logs. S8d: Step 8 closed. Await D2 and Step 9 approval. |
 | 18 | 21.12.2026 | D2: D2 settled. Await Step 9 approval. |
-| 19 | 21.12.2026 | S9a: Plan recorded. Next S9b restore-safe approvals. S9b: Next S9c verified SQLite backup and restore. S9c: Next S9d encrypted transport and state repository. |
+| 19 | 21.12.2026 | S9a: Plan recorded. Next S9b restore-safe approvals. S9b: Next S9c verified SQLite backup and restore. S9c: Next S9d encrypted transport and state repository. S9d.1: Next S9d.2 state files and Git history. |

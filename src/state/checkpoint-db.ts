@@ -5,7 +5,7 @@ import { readLocalIdentity } from "../identity/local.js";
 import { isValidAddress, normalizeAddress } from "../identity/chain.js";
 import { financialReport } from "../ledger/reports.js";
 import { retireRestoredApprovals } from "../approvals/queue.js";
-import { applyMigrations } from "./database.js";
+import { applyMigrations, requireOpportunitySchema } from "./database.js";
 import { SCHEMA_VERSION } from "./schema.js";
 
 export type CheckpointOwner = { backend: "local" | "conway"; subject: string };
@@ -26,19 +26,20 @@ const required = [
 
 function validate(db: Database.Database, backend: CheckpointOwner["backend"]): CheckpointOwner {
   const version = db.prepare<[], number>("SELECT max(version) FROM schema_version").pluck().get();
-  if (version !== 13 && version !== SCHEMA_VERSION) throw new Error("Unsupported checkpoint schema");
+  if (version !== 13 && version !== 14 && version !== SCHEMA_VERSION) throw new Error("Unsupported checkpoint schema");
   if (db.pragma("integrity_check", { simple: true }) !== "ok" || db.prepare("PRAGMA foreign_key_check").get()) {
     throw new Error("State integrity check failed");
   }
   const tables = new Set(db.prepare<[], string>("SELECT name FROM sqlite_schema WHERE type='table'").pluck().all());
   if (required.some(name => !tables.has(name))) throw new Error("Incomplete state database");
   db.prepare("SELECT id,tool,fingerprint,created,expires,decision,decided,consumed FROM approvals LIMIT 0");
-  if (version === SCHEMA_VERSION) {
+  if (version >= 14) {
     db.prepare("SELECT invalidated_by_restore_ms FROM approvals LIMIT 0");
     if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='trigger' AND name='approvals_retired'").get()) {
       throw new Error("Missing approval protection");
     }
   }
+  if (version >= 15) requireOpportunitySchema(db);
   financialReport(db);
   const children = db.prepare<[], string>("SELECT id FROM ledger_entities WHERE id <> 'parent'").pluck().all();
   for (const id of children) financialReport(db, id);

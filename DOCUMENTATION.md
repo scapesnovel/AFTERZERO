@@ -303,7 +303,7 @@ dispatch stops the call before the queue, and cannot use a prior grant. If appro
 unavailable, stop and check the operator database. Do not start a new installation as a fix.
 See [tool availability](#tool-availability) and [automatic payments](#credits-and-automatic-payments).
 
-#### Approval storage (schema 14)
+#### Approval storage (since schema 14)
 
 The `approvals` table holds fingerprints, tool names, decisions and timestamps, not raw
 arguments. Fingerprints are not encryption. Other records, turn history and logs can contain
@@ -1431,8 +1431,10 @@ HOME="$recovered" node dist/index.js --status
 HOME="$recovered" node dist/index.js --ledger
 ```
 
-Snapshot reads the active `state.db` (schemas 13 and 14) with SQLite's backup API, including
-committed WAL records. It checks identity, ledger reconciliation for each business and SQLite
+Snapshot reads the active `state.db` (schemas 13, 14 and 15) with SQLite's backup API, including
+committed WAL records. Schema 15 includes opportunity observations and review history, not
+jobs or grants. Older sources upgrade only on the staged copy during recovery. Snapshot
+checks identity, ledger reconciliation for each business and SQLite
 integrity. It requires an initialized profile; ambiguous installations, external/custom DB
 paths and missing or linked databases fail. A normal compatibility link is accepted, never
 moved. The snapshot includes eligible regular files under the active directory, including

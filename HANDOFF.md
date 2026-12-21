@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 11:01 UTC, session 22 |
+| Last updated | 21.12.2026 11:05 UTC, session 22 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1 development closed. Phase 2 Step 1 (E1), opportunity discovery to draft work plan, in progress. |
-| Where to continue | Next E1d.1 schema 15 and checkpoint compatibility. See §9. No live activation. D8 and unrelated proposals in §7 remain separate. |
+| Where to continue | Next E1d.2 atomic imports and review persistence. See §9. No live activation. D8 and unrelated proposals in §7 remain separate. |
 
 ---
 
@@ -145,7 +145,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 
 | Step | Scope | Status |
 |---|---|---|
-| E1 | Local demand signals, transparent evaluation and advisory work planning | E1c done. Next E1d.1 schema 15 and checkpoint compatibility. No execution or external activity. |
+| E1 | Local demand signals, transparent evaluation and advisory work planning | E1d.1 done. Next E1d.2 atomic imports and review persistence. No execution or external activity. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -1949,6 +1949,10 @@ Resumed E1 on instruction. Verified the 325 files on `main` at `b7b20d8`, clean 
 
 Inspected [E1b CI](https://github.com/scapesnovel/AFTERZERO/actions/runs/50785130881). Attempt 1 passed both first stages, then an unrelated random temporary directory tripped a state-dir assertion on Node 20 (2559/2560); Node 22 was cancelled. See P10. Unchanged retry: 2560/2560 in 122 files in each stage on both versions, no timeout warnings. No CI change.
 
+### E1d.1 (21.12.2026)
+
+Migration 15 only. Separate strict, append-only tables; no task, financial or approval records derived. Validate tables, columns and named protection triggers on startup and checkpoint. Keep 13 and 14 capture read-only, check v14 retirement protection, upgrade and retire outstanding requests only on staged recovery. The first v13 fixture tried to use a current dispatcher before migration; corrected the fixture to seed original v13 columns directly. Tested actual previous DDL, repeated opens, rollback, replacement and missing structures. Both strict checks, 281/281 focused tests plus 33/33 remaining checkpoint tests passed. Inspected [E1c CI](https://github.com/scapesnovel/AFTERZERO/actions/runs/50786030396): both test stages on Node 20/22 each passed 2582/2582 in 123 files, no timeout warning.
+
 ## 6. Decisions
 
 ### Made
@@ -2514,6 +2518,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `src/__tests__/integration/approval-dispatch.test.ts` | CLI handler, second connection, policy, capabilities, exact retry and failed dispatch | Session 20, S10c |
 | `docs/PHASE2.md`, `src/economy/discovery.ts`, `src/__tests__/opportunity-discovery.test.ts` | Offline scope, coded observations and discovery | Sessions 21 and 22, E1a/b |
 | `src/economy/review.ts`, `src/__tests__/opportunity-review.test.ts` | Review freshness, economics, ordering and offline drafts | Session 22, E1c |
+| `src/__tests__/schema-fixture.ts`, `src/__tests__/opportunity-schema.test.ts` | Prior DDL, migration 15 and history invariants | Session 22, E1d.1 |
 
 ---
 
@@ -2694,6 +2699,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | E1a | `docs(economy): plan offline discovery, evaluation and work proposals [skip ci]` | Next E1b demand signals and discovery. |
 | 21.12.2026 | E1b | `feat(economy): discover demand from bounded coded observations` | Next E1c evaluation, ranking and offline drafts. |
 | 21.12.2026 | E1c | `feat(economy): rank reviewed leads and draft zero-cash prototypes` | Next E1d.1 schema 15 and checkpoint compatibility. |
+| 21.12.2026 | E1d.1 | `feat(state): preserve opportunity evidence and review history in schema 15` | Next E1d.2 atomic imports and review persistence. |
 
 ### Session 1 delta log (historical)
 
@@ -2735,4 +2741,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 19 | 21.12.2026 | S9a: Plan recorded. Next S9b restore-safe approvals. S9b: Next S9c verified SQLite backup and restore. S9c: Next S9d encrypted transport and state repository. S9d.1: Next S9d.2 state files and Git history. S9d.2: Next S9d.3 isolated state Git history. S9d.3: Next S9e offline snapshot and restore commands. S9e.1: Next S9e.2 CLI and operator guide. S9e.1a: Next S9e.1b stabilize Git test setup, then CLI. S9e.1b: Next S9e.2 CLI and guide. S9e.2: Next S9f kill-and-resume and full verification. S9f.1: Next S9f.2 full verification. S9f.2: Step 9 closed. Await separate Step 10 approval. |
 | 20 | 21.12.2026 | S10a: Next S10b.1 orchestration fixtures. S10b.1: Next S10b.2 memory fixtures. S10b.2: Next S10b.3 capability and wallet fixtures. S10b.3: Next S10b.4 repeatable strict test check. S10b.4: Next S10c approval dispatch regression. S10c: Next S10d update guides and map module tests. S10d.1: Next S10d.2 architecture, then module evidence. S10d.2: Next S10d.3 module-to-test evidence and verification instructions. S10d.3: Next S10e final offline, build and CI verification. S10e: Phase 1 development closed. Await separate instructions. |
 | 21 | 21.12.2026 | E1a: Next E1b demand signals and discovery. |
-| 22 | 21.12.2026 | Resumed at `b7b20d8`. E1b: Next E1c evaluation, ranking and offline drafts. E1c: Next E1d.1 schema 15 and checkpoint compatibility. |
+| 22 | 21.12.2026 | Resumed at `b7b20d8`. E1b: Next E1c evaluation, ranking and offline drafts. E1c: Next E1d.1 schema 15 and checkpoint compatibility. E1d.1: Next E1d.2 atomic imports and review persistence. |

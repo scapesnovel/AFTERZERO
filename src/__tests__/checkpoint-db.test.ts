@@ -9,6 +9,8 @@ import { getOrCreateLocalIdentity, readLocalIdentity } from "../identity/local.j
 import { claim, decide, pending } from "../approvals/queue.js";
 import { createBusiness, postEntry } from "../ledger/ledger.js";
 import { financialReport } from "../ledger/reports.js";
+import { SCHEMA_VERSION } from "../state/schema.js";
+import { installThrough, priorRequest } from "./schema-fixture.js";
 
 const profile = { backend: "local" } as const;
 let dir: string, live: string, copy: string;
@@ -50,19 +52,38 @@ it("backs up committed WAL data, isolates later writes and requires fresh approv
   } finally { recovered.close(); }
 });
 
-it("upgrades only a staged previous schema and retires its grants", async () => {
-  getOrCreateLocalIdentity(db);
-  claim(db.raw, "sign", "operator", "{}");
-  db.raw.exec(`DROP TRIGGER approvals_retired; ALTER TABLE approvals DROP COLUMN invalidated_by_restore_ms;
-    DELETE FROM schema_version WHERE version = 14;`);
-  const owner = await checkpointDatabase(live, copy, profile);
-  expect(prepareRecoveredDatabase(copy, owner)).toBe(1);
-  expect(db.raw.prepare("SELECT max(version) FROM schema_version").pluck().get()).toBe(13);
-  const staged = new Database(copy, { readonly: true });
+it.each([13, 14] as const)("upgrades only a staged v%i copy and retires its grants", async version => {
+  const id = getOrCreateLocalIdentity(db);
+  const source = path.join(dir, "previous.db");
+  const old = new Database(source);
   try {
-    expect(staged.prepare("SELECT max(version) FROM schema_version").pluck().get()).toBe(14);
-    expect(pending(staged)).toEqual([]);
-  } finally { staged.close(); }
+    installThrough(old, version);
+    const insert = old.prepare("INSERT INTO identity(key,value) VALUES (?,?)");
+    insert.run("localId", id.id);
+    insert.run("localCreatedAt", id.createdAt);
+    priorRequest(old, "one");
+    priorRequest(old, "two");
+    expect(decide(old, "two", "approve")).toBe(true);
+    const owner = await checkpointDatabase(source, copy, profile);
+    expect(prepareRecoveredDatabase(copy, owner)).toBe(2);
+    expect(old.prepare("SELECT max(version) FROM schema_version").pluck().get()).toBe(version);
+    expect(old.prepare("SELECT 1 FROM sqlite_schema WHERE name='opportunity_reviews'").get()).toBeUndefined();
+    expect(pending(old)).toHaveLength(1);
+    const staged = new Database(copy, { readonly: true });
+    try {
+      expect(staged.prepare("SELECT max(version) FROM schema_version").pluck().get()).toBe(SCHEMA_VERSION);
+      expect(staged.prepare("SELECT * FROM opportunity_reviews").all()).toEqual([]);
+      expect(staged.prepare("SELECT count(*) FROM approvals WHERE invalidated_by_restore_ms IS NOT NULL").pluck().get()).toBe(2);
+      expect(pending(staged)).toEqual([]);
+    } finally { staged.close(); }
+  } finally { old.close(); }
+});
+
+it("still validates v14 retirement protection before migration", async () => {
+  getOrCreateLocalIdentity(db);
+  db.raw.exec(`DROP TABLE opportunity_reviews; DROP TABLE opportunity_observations;
+    DELETE FROM schema_version WHERE version = 15; DROP TRIGGER approvals_retired;`);
+  await expect(checkpointDatabase(live, copy, profile)).rejects.toThrow(/approval protection/);
 });
 
 it("binds signed state to its existing public identity, with no signer or account lookup", async () => {
@@ -76,6 +97,8 @@ it("binds signed state to its existing public identity, with no signer or accoun
 });
 
 it.each([
+  "DROP TABLE opportunity_observations", "DROP TABLE opportunity_reviews", "DROP TRIGGER review_next",
+  "DROP TRIGGER observation_no_delete", "ALTER TABLE opportunity_reviews RENAME COLUMN based_on TO obsolete",
   "INSERT INTO schema_version (version) VALUES (999)", "DROP TABLE working_memory",
   "DELETE FROM identity WHERE key='localId'", "DROP TRIGGER approvals_retired",
   "DELETE FROM ledger_accounts WHERE entity_id='books' AND code='cash'",

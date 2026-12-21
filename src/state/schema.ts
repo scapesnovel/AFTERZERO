@@ -5,7 +5,7 @@
  * The database IS the automaton's memory.
  */
 
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 
 export const CREATE_TABLES = `
   -- Schema version tracking
@@ -807,4 +807,58 @@ export const MIGRATION_V14 = `
   CREATE TRIGGER approvals_retired BEFORE UPDATE ON approvals
     WHEN OLD.invalidated_by_restore_ms IS NOT NULL
   BEGIN SELECT RAISE(ABORT, 'Approval retired on restore'); END;
+`;
+
+// Observations and operator estimates only. No link to executable work or to postings.
+export const MIGRATION_V15 = `
+  CREATE TABLE opportunity_observations (
+    ref TEXT PRIMARY KEY CHECK (length(CAST(ref AS BLOB)) = 7 AND ref GLOB 'r[0-9][0-9][0-9][0-9][0-9][0-9]'),
+    origin TEXT NOT NULL CHECK (length(CAST(origin AS BLOB)) = 5 AND origin GLOB 'o[0-9][0-9][0-9][0-9]'),
+    day TEXT NOT NULL CHECK (length(CAST(day AS BLOB)) = 10 AND day GLOB '[1-9]*' AND date(day, '+0 days') IS day),
+    segment TEXT NOT NULL CHECK (segment IN ('retail','services','nonprofit')),
+    need TEXT NOT NULL CHECK (need IN ('duplicates','formats','totals','trends','intake','validation')),
+    evidence TEXT NOT NULL CHECK (evidence IN ('idea','problem','request')),
+    budget_cents INTEGER CHECK (budget_cents BETWEEN 0 AND 999999999),
+    CHECK (budget_cents IS NULL OR evidence = 'request')
+  ) STRICT, WITHOUT ROWID;
+
+  CREATE TABLE opportunity_reviews (
+    id TEXT NOT NULL CHECK (id IN (
+      'retail:cleanup','retail:report','retail:form',
+      'services:cleanup','services:report','services:form',
+      'nonprofit:cleanup','nonprofit:report','nonprofit:form'
+    )),
+    sequence INTEGER NOT NULL CHECK (sequence BETWEEN 1 AND 9007199254740991),
+    day TEXT NOT NULL CHECK (length(CAST(day AS BLOB)) = 10 AND day GLOB '[1-9]*' AND date(day, '+0 days') IS day),
+    evidence_version TEXT NOT NULL CHECK (length(evidence_version) = 64 AND
+      length(CAST(evidence_version AS BLOB)) = 64 AND evidence_version NOT GLOB '*[^0-9a-f]*'),
+    based_on TEXT NOT NULL CHECK (length(based_on) = 64 AND
+      length(CAST(based_on AS BLOB)) = 64 AND based_on NOT GLOB '*[^0-9a-f]*'),
+    fit TEXT NOT NULL CHECK (fit IN ('local','blocked','unknown')),
+    scope TEXT NOT NULL CHECK (scope IN ('bounded','unclear','unknown')),
+    competition TEXT NOT NULL CHECK (competition IN ('low','medium','high','unknown')),
+    quote_cents INTEGER CHECK (quote_cents BETWEEN 0 AND 999999999),
+    cost_cents INTEGER CHECK (cost_cents BETWEEN 0 AND 999999999),
+    minutes INTEGER CHECK (minutes BETWEEN 1 AND 10080),
+    available_cents INTEGER NOT NULL CHECK (available_cents BETWEEN 0 AND 9007199254740991),
+    shortfall_cents INTEGER NOT NULL CHECK (shortfall_cents BETWEEN 0 AND 9007199254740991),
+    CHECK (available_cents = 0 OR shortfall_cents = 0),
+    PRIMARY KEY (id, sequence)
+  ) STRICT, WITHOUT ROWID;
+
+  CREATE TRIGGER observation_new BEFORE INSERT ON opportunity_observations WHEN EXISTS (
+    SELECT 1 FROM opportunity_observations WHERE ref = NEW.ref
+  ) BEGIN SELECT RAISE(ABORT, 'Observation already recorded'); END;
+  CREATE TRIGGER observation_no_update BEFORE UPDATE ON opportunity_observations
+  BEGIN SELECT RAISE(ABORT, 'Observation is immutable'); END;
+  CREATE TRIGGER observation_no_delete BEFORE DELETE ON opportunity_observations
+  BEGIN SELECT RAISE(ABORT, 'Observation is immutable'); END;
+
+  CREATE TRIGGER review_next BEFORE INSERT ON opportunity_reviews WHEN
+    NEW.sequence != (SELECT coalesce(max(sequence), 0) + 1 FROM opportunity_reviews WHERE id = NEW.id)
+  BEGIN SELECT RAISE(ABORT, 'Expected the next review'); END;
+  CREATE TRIGGER review_no_update BEFORE UPDATE ON opportunity_reviews
+  BEGIN SELECT RAISE(ABORT, 'Review is immutable'); END;
+  CREATE TRIGGER review_no_delete BEFORE DELETE ON opportunity_reviews
+  BEGIN SELECT RAISE(ABORT, 'Review is immutable'); END;
 `;

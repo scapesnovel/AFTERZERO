@@ -5,6 +5,7 @@ import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createDatabase } from "../state/database.js";
 import * as schema from "../state/schema.js";
+import { installThrough } from "./schema-fixture.js";
 
 let dir: string;
 let file: string;
@@ -23,19 +24,7 @@ afterEach(() => {
 function previousVersion() {
   const old = new Database(file);
   try {
-    old.exec(schema.CREATE_TABLES);
-    for (const [i, migration] of [
-      schema.MIGRATION_V2, schema.MIGRATION_V3,
-      [schema.MIGRATION_V4, schema.MIGRATION_V4_ALTER, schema.MIGRATION_V4_ALTER2,
-        schema.MIGRATION_V4_ALTER_INBOX_STATUS, schema.MIGRATION_V4_ALTER_INBOX_RETRY,
-        schema.MIGRATION_V4_ALTER_INBOX_MAX_RETRIES].join("\n"),
-      schema.MIGRATION_V5, schema.MIGRATION_V6, schema.MIGRATION_V7, schema.MIGRATION_V8,
-      schema.MIGRATION_V9 + schema.MIGRATION_V9_ALTER_CHILDREN_ROLE,
-      schema.MIGRATION_V10, schema.MIGRATION_V11,
-    ].entries()) {
-      old.exec(migration);
-      old.prepare("INSERT INTO schema_version(version) VALUES (?)").run(i + 2);
-    }
+    installThrough(old, 11);
     old.exec(`
       INSERT INTO transactions (id, type, amount_cents) VALUES ('legacy', 'transfer', 500);
       INSERT INTO spend_tracking (id, tool_name, amount_cents, category, window_hour, window_day)

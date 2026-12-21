@@ -51,6 +51,7 @@ import {
   MIGRATION_V12,
   MIGRATION_V13,
   MIGRATION_V14,
+  MIGRATION_V15,
 } from "./schema.js";
 import type {
   RiskLevel,
@@ -147,8 +148,14 @@ export function createDatabase(
   });
   createSchema();
 
-  // Apply migrations
-  applyMigrations(db);
+  // Never silently recreate a missing history on a database already marked current.
+  try {
+    applyMigrations(db);
+    requireOpportunitySchema(db);
+  } catch (err) {
+    db.close();
+    throw err;
+  }
 
   // Ensure version is recorded
   const versionRow = db
@@ -614,6 +621,27 @@ export function createDatabase(
 
 // ─── Migration Runner ───────────────────────────────────────────
 
+/** Required on current databases, including staged checkpoints. Check columns and guards, not just v15. */
+export function requireOpportunitySchema(db: DatabaseType): void {
+  const objects = db.prepare<[], { type: string; name: string; tbl_name: string }>(`
+    SELECT type, name, tbl_name FROM sqlite_schema
+    WHERE tbl_name IN ('opportunity_observations', 'opportunity_reviews')
+  `).all();
+  for (const [table, guards] of [
+    ["opportunity_observations", ["observation_new", "observation_no_update", "observation_no_delete"]],
+    ["opportunity_reviews", ["review_next", "review_no_update", "review_no_delete"]],
+  ] as const) {
+    const exists = (kind: string, key: string) => objects.some(row =>
+      row.tbl_name === table && row.type === kind && row.name === key);
+    if (!exists("table", table) || guards.some(name => !exists("trigger", name))) {
+      throw new Error("Incomplete opportunity history or missing protections.");
+    }
+  }
+  db.prepare("SELECT ref,origin,day,segment,need,evidence,budget_cents FROM opportunity_observations LIMIT 0");
+  db.prepare(`SELECT id,sequence,day,evidence_version,based_on,fit,scope,competition,quote_cents,
+    cost_cents,minutes,available_cents,shortfall_cents FROM opportunity_reviews LIMIT 0`);
+}
+
 export function applyMigrations(db: DatabaseType): void {
   const versionRow = db
     .prepare("SELECT MAX(version) as v FROM schema_version")
@@ -684,6 +712,10 @@ export function applyMigrations(db: DatabaseType): void {
     {
       version: 14,
       apply: () => db.exec(MIGRATION_V14),
+    },
+    {
+      version: 15,
+      apply: () => db.exec(MIGRATION_V15),
     },
   ];
 

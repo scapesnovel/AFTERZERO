@@ -4,6 +4,8 @@
 implementation plan and observed results are in [HANDOFF.md](../HANDOFF.md). The Phase 1
 [audit](PHASE1_AUDIT.md) remains a historical record, not a Phase 2 specification.
 
+[Run the offline operator example](../DOCUMENTATION.md#offline-opportunities) with synthetic data.
+
 ## Step 1: from observations to a proposed job
 
 **Question:** which small, legitimate need is worth investigating with the resources already

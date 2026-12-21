@@ -17,6 +17,7 @@ for the current plan, test results and open decisions.
 - [Setup Wizard](#setup-wizard) (optional signed backend)
 - [CLI Reference](#cli-reference)
   - [Operator approvals](#operator-approvals)
+  - [Offline opportunities](#offline-opportunities)
 - [Credits and automatic payments](#credits-and-automatic-payments)
 - [Configuration Reference](#configuration-reference)
 - [How the Agent Works](#how-the-agent-works)
@@ -120,7 +121,7 @@ filter such as `src/__tests__/state-dir` to the script, not to the full verifica
 ### File locations after setup
 
 AFTERZERO uses `~/.afterzero/` for new installations. Normal startup or `--status` tries to
-rename `~/.automaton/` if only the old directory exists. The offline approval, ledger and
+rename `~/.automaton/` if only the old directory exists. The offline approval, ledger, opportunity and
 checkpoint commands do not perform this move.
 It does not copy the wallet. Stop other instances before upgrading. Keep the relative link
 `~/.automaton` created by the move: saved database, heartbeat and skills paths may still use
@@ -252,7 +253,7 @@ before any retry; do not delete the wallet or assume a request failed because se
 `afterzero` is the root package's command. Pass one of the forms below to `node dist/index.js`.
 A leading `pending`, `approve` or `deny` goes straight to the [operator commands](#operator-approvals).
 For all other arguments, version and then help take priority. No arguments prints usage.
-Invalid flag combinations fail before migration. `--ledger`, `--snapshot` and `--restore`
+Invalid flag combinations fail before migration. `--ledger`, `--opportunities`, `--snapshot` and `--restore`
 skip directory migration; the remaining state commands attempt it first.
 
 | Flag | Effect |
@@ -261,6 +262,7 @@ skip directory migration; the remaining state commands attempt it first.
 | `--help`, `-h` | Print usage without migration. |
 | `--snapshot /archive --key-file /key` | [Encrypted checkpoint](#portable-checkpoints). Stop writers first. No startup or migration. |
 | `--restore /archive --key-file /key` | Verify and stage a checkpoint into a fresh HOME. Never start the recovered runtime. |
+| `--opportunities [list]` | [Discover and review](#offline-opportunities) on a current local installation. No automatic upgrade, directory move or runtime. |
 | `--ledger [TOOL key=value ...]` | [Offline ledger](#offline-ledger) in existing local state only. No directory move. |
 | `--init` | Create or reuse a local profile and ID, then exit. |
 | `--setup` | Like `--init`, with local setup guidance. No wizard or model request. |
@@ -272,6 +274,67 @@ skip directory migration; the remaining state commands attempt it first.
 | `--status` | Show backend and stored status. Can create or migrate a configured database. |
 | `--configure` | Edit a signed Conway profile. Model discovery can contact Ollama. |
 | `--pick-model` | Select and save an enabled model on a signed Conway profile. Can contact Ollama. |
+
+### Offline opportunities
+
+Use the root CLI on a **trusted, initialized local installation** with a current schema (15)
+and local ID. The command never initializes, repairs or migrates state. For a prior local
+installation, stop writers and check your backup, profile and database before deliberately
+upgrading via the normal local startup procedure. A missing profile is not an instruction
+to start over. The file owner is the operator; do not expose this CLI as a service or tool.
+Use regular, unlinked profile and database files. The compatibility directory link is fine.
+
+| Form after `--opportunities` | Output and effect |
+|---|---|
+| `list` (default) | Ranked JSON array including ID, revision, evidence counts, current parent cash after holds, last review, `canDraft` and reasons. Read-only. |
+| `import` | Read one [coded CSV](docs/PHASE2.md#discovery-contract) on stdin through EOF. Report distinct `inserted` and `unchanged` references. All or nothing. |
+| `assess ID REVISION key=value ...` | Record a new operator review and return the updated evaluation and revision. A review can record a blocker, not just success. |
+| `plan ID REVISION` | Return an eligible local prototype draft with time limit, deliverable, milestones and acceptance checks. Read-only. |
+
+For `assess` pass all six fields once in any order. Use `unknown` for any missing estimate,
+never substitute zero. A quote is a hypothetical price for one sale in whole USD cents.
+
+- `fit=local` means feasible offline with available capabilities, otherwise `blocked` or `unknown`.
+- `scope=bounded` means the prototype has a clear limit, otherwise `unclear` or `unknown`.
+- `competition=low`, `medium`, `high` or `unknown` is an operator estimate, not measured demand.
+- `quote_cents` and `cost_cents`: 0 to 999999999 or `unknown`. Include all necessary cash costs.
+- `minutes`: 1 to 10080 or `unknown`. Use decimal integers without leading zeros or signs.
+
+Use the exact `id` and 64-character `revision` from a fresh list, then the **new** revision
+from `assess` to plan. On stale input or refusal, list again and read `reasons`. Don't turn an
+old decision into a new one automatically. See [review rules](docs/PHASE2.md#review-and-draft-rules)
+for evidence age, review expiry, the four-hour cap, zero-cost requirement and ranking.
+
+Try a complete synthetic example after building, in a new disposable HOME only:
+
+```bash
+(
+  set -eu
+  scratch=$(mktemp -d)
+  trap 'rm -rf -- "$scratch"' EXIT
+  export HOME="$scratch"
+  node dist/index.js --init --backend local
+  opportunities() { node dist/index.js --opportunities "$@"; }
+  day=$(date -u +%F)
+  opportunities import <<CSV
+origin,ref,day,segment,need,evidence,budget_cents
+o0001,r000001,$day,retail,duplicates,request,6000
+o0002,r000002,$day,retail,formats,request,4500
+CSV
+  revision=$(opportunities list | node -e 'console.log(JSON.parse(require("node:fs").readFileSync(0,"utf8"))[0].revision)')
+  advice=$(opportunities assess retail:cleanup "$revision" fit=local scope=bounded competition=medium \
+    quote_cents=4000 cost_cents=0 minutes=90)
+  printf '%s\n' "$advice"
+  updated=$(printf '%s' "$advice" | node -e 'console.log(JSON.parse(require("node:fs").readFileSync(0,"utf8")).revision)')
+  opportunities plan retail:cleanup "$updated"
+)
+```
+
+Expect two origins, one cleanup opportunity and a 4500-cent ceiling, not 10500 cents of
+income. The 4000-cent conditional surplus is not a sale. No agent turn, external source,
+signer, offer, payment, approval or job is created. Review the draft separately. Do not put
+customer information in commands, shell history or exports. Imports are immutable and
+travel with [portable checkpoints](#portable-checkpoints). The history is private.
 
 ### Operator approvals
 
@@ -627,7 +690,7 @@ When a heartbeat task detects something actionable (low credits, new messages, u
 ## Tool Reference
 
 Local turns can use only [two note tools](#local-setup). The [offline ledger](#offline-ledger)
-is operator-only. The tables below describe selected **signed definitions**, not the tools
+and [offline opportunities](#offline-opportunities) are operator-only. The tables below describe selected **signed definitions**, not the tools
 available to every profile. See [the catalog](src/agent/tools.ts) for the full list.
 
 ### Tool availability
@@ -780,7 +843,7 @@ task-bound check; internal planning, status and completion are not permission to
 
 `afterzero --ledger` prints a JSON report for `parent`. Use `node dist/index.js` in place
 of `afterzero` from a built checkout. Requires an initialized local installation. Opening
-an existing local v11 database upgrades it to v12; even a report logs a policy decision.
+an existing local v11 database upgrades it through v15; even a report logs a policy decision.
 Missing, ambiguous, legacy or signed profiles are not a way to start new books. Do not
 share a database between installations. The operator is the local OS user, not an
 authenticated remote caller; protect the files and terminal and do not expose this command

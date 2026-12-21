@@ -5,6 +5,7 @@ import { selectBackend, requireSignedWallet, type SignedBackend } from "./backen
 import { commandHint, helpText, PRODUCT_NAME, versionLine } from "./branding.js";
 import { loadProfileStatus, resolvePath } from "./config.js";
 import { getOrCreateLocalIdentity } from "./identity/local.js";
+import { runOpportunityCommand } from "./economy/command.js";
 import { runLedgerCommand } from "./ledger/command.js";
 import { provision, saveProvisioning } from "./identity/provision.js";
 import { createLogger } from "./observability/logger.js";
@@ -27,6 +28,11 @@ export async function runCommand(command: RuntimeCommand, runSigned: RunSigned):
     case "--snapshot":
     case "--restore": {
       const result = await runCheckpoint(command);
+      process.stdout.write(JSON.stringify(result) + "\n");
+      return;
+    }
+    case "--opportunities": {
+      const result = await runOpportunityCommand(command);
       process.stdout.write(JSON.stringify(result) + "\n");
       return;
     }

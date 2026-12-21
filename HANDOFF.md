@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 11:08 UTC, session 22 |
+| Last updated | 21.12.2026 11:13 UTC, session 22 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1 development closed. Phase 2 Step 1 (E1), opportunity discovery to draft work plan, in progress. |
-| Where to continue | Next E1e.1 operator-only opportunity commands. See §9. No live activation. D8 and unrelated proposals in §7 remain separate. |
+| Where to continue | Next E1e.2 CLI restart and portable recovery integration. See §9. No live activation. D8 and unrelated proposals in §7 remain separate. |
 
 ---
 
@@ -145,7 +145,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 
 | Step | Scope | Status |
 |---|---|---|
-| E1 | Local demand signals, transparent evaluation and advisory work planning | E1d.2 done. Next E1e.1 operator-only opportunity commands. No execution or external activity. |
+| E1 | Local demand signals, transparent evaluation and advisory work planning | E1e.1 done. Next E1e.2 CLI restart and portable recovery integration. No execution or external activity. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -1957,6 +1957,10 @@ Migration 15 only. Separate strict, append-only tables; no task, financial or ap
 
 [Local history](docs/PHASE2.md#local-history). Write lock before lookup for each import or assessment. A conflicting replay or a failed insert rolls back the batch. Recompute freshness, prior decision and parent cash after holds in one snapshot. Refuse stale concurrent reviews; read-only planning rechecks eligibility and never posts entries. Both strict checks and 237/237 focused tests passed, including real files and a second SQLite connection. Inspected [E1d.1 CI](https://github.com/scapesnovel/AFTERZERO/actions/runs/50786678210): both stages on Node 20/22 each showed 2596/2596 across 124 files, no timeout warnings.
 
+### E1e.1 (21.12.2026)
+
+[Root CLI and runnable example](DOCUMENTATION.md#offline-opportunities). Existing local schema 15 and local identity only. Never migrate or initialize through this command. Bounded coded stdin on import only. All six estimate fields required, explicit unknowns allowed. List and plan open read-only. No signed, model, ledger-write, approval, agent or task dispatch. Fixed diagnostics, no raw input or database errors. Both strict checks and 262/262 focused tests passed. Both packages built; the guide's compiled synthetic example showed two origins, a 4500-cent ceiling and a 90-minute offline cleanup draft at zero spend. Inspected [E1d.2 CI](https://github.com/scapesnovel/AFTERZERO/actions/runs/50787153623): 2603/2603 in 125 files in both stages on both versions, no timeout warnings.
+
 ## 6. Decisions
 
 ### Made
@@ -2524,6 +2528,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `src/economy/review.ts`, `src/__tests__/opportunity-review.test.ts` | Review freshness, economics, ordering and offline drafts | Session 22, E1c |
 | `src/__tests__/schema-fixture.ts`, `src/__tests__/opportunity-schema.test.ts` | Prior DDL, migration 15 and history invariants | Session 22, E1d.1 |
 | `src/economy/store.ts`, `src/__tests__/opportunity-store.test.ts` | Atomic imports, snapshot reads and review concurrency | Session 22, E1d.2 |
+| `src/economy/command.ts`, `src/__tests__/opportunity-command.test.ts` | Operator-only CLI grammar, existing-state checks and bounded input | Session 22, E1e.1 |
 
 ---
 
@@ -2706,6 +2711,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | E1c | `feat(economy): rank reviewed leads and draft zero-cash prototypes` | Next E1d.1 schema 15 and checkpoint compatibility. |
 | 21.12.2026 | E1d.1 | `feat(state): preserve opportunity evidence and review history in schema 15` | Next E1d.2 atomic imports and review persistence. |
 | 21.12.2026 | E1d.2 | `feat(economy): persist atomic evidence batches and revision-bound reviews` | Next E1e.1 operator-only opportunity commands. |
+| 21.12.2026 | E1e.1 | `feat(cli): expose offline opportunity import, assessment and draft planning` | Next E1e.2 CLI restart and portable recovery integration. |
 
 ### Session 1 delta log (historical)
 
@@ -2747,4 +2753,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 19 | 21.12.2026 | S9a: Plan recorded. Next S9b restore-safe approvals. S9b: Next S9c verified SQLite backup and restore. S9c: Next S9d encrypted transport and state repository. S9d.1: Next S9d.2 state files and Git history. S9d.2: Next S9d.3 isolated state Git history. S9d.3: Next S9e offline snapshot and restore commands. S9e.1: Next S9e.2 CLI and operator guide. S9e.1a: Next S9e.1b stabilize Git test setup, then CLI. S9e.1b: Next S9e.2 CLI and guide. S9e.2: Next S9f kill-and-resume and full verification. S9f.1: Next S9f.2 full verification. S9f.2: Step 9 closed. Await separate Step 10 approval. |
 | 20 | 21.12.2026 | S10a: Next S10b.1 orchestration fixtures. S10b.1: Next S10b.2 memory fixtures. S10b.2: Next S10b.3 capability and wallet fixtures. S10b.3: Next S10b.4 repeatable strict test check. S10b.4: Next S10c approval dispatch regression. S10c: Next S10d update guides and map module tests. S10d.1: Next S10d.2 architecture, then module evidence. S10d.2: Next S10d.3 module-to-test evidence and verification instructions. S10d.3: Next S10e final offline, build and CI verification. S10e: Phase 1 development closed. Await separate instructions. |
 | 21 | 21.12.2026 | E1a: Next E1b demand signals and discovery. |
-| 22 | 21.12.2026 | Resumed at `b7b20d8`. E1b: Next E1c evaluation, ranking and offline drafts. E1c: Next E1d.1 schema 15 and checkpoint compatibility. E1d.1: Next E1d.2 atomic imports and review persistence. E1d.2: Next E1e.1 operator-only opportunity commands. |
+| 22 | 21.12.2026 | Resumed at `b7b20d8`. E1b: Next E1c evaluation, ranking and offline drafts. E1c: Next E1d.1 schema 15 and checkpoint compatibility. E1d.1: Next E1d.2 atomic imports and review persistence. E1d.2: Next E1e.1 operator-only opportunity commands. E1e.1: Next E1e.2 CLI restart and portable recovery integration. |

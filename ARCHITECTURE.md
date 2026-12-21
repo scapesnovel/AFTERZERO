@@ -83,6 +83,7 @@ afterzero (src/index.ts)
   version, help, usage -> return without directory migration
   other invalid combinations -> error without directory migration
   --ledger -> operator command on initialized local books, exit
+  --opportunities -> offline evidence and advice on existing local state, exit
   --snapshot / --restore -> offline checkpoint, no migration of the live installation
   other state commands -> migrateStateDir(homeDir()) -> stop on unsafe conflict
     --status -> inspect backend and corresponding history
@@ -198,6 +199,12 @@ src/
     quota.ts               Per-provider reservations and cooldowns
     provider-error.ts      Classify responses without reporting private bodies
     anthropic.ts           Native Messages adapter for explicit providers
+
+  economy/                 Offline operator path only
+    command.ts             Closed grammar, bounded stdin, no startup or migration
+    discovery.ts           Coded observations and per-segment demand
+    review.ts              Evidence-bound assessments, ranking and draft templates
+    store.ts               Atomic imports, history and parent book snapshot
 
   ledger/                  Offline, per-entity USD books
     command.ts             Validate key=value arguments and select existing local books
@@ -320,7 +327,7 @@ not installed by the upstream launcher. See [CLI reference](DOCUMENTATION.md#cli
    `deny` to [the approval handler](src/approvals/command.ts), which opens an explicit
    existing database without setup or migration. For other arguments [command selection](src/runtime-command.ts)
    gives version and then help priority. [Dispatch](src/runtime.ts) handles those, usage,
-   the ledger and checkpoints before `migrateStateDir`. An unsafe conflict stops migration.
+   the ledger, opportunities and checkpoints before `migrateStateDir`. An unsafe conflict stops migration.
    The creator CLI never performs the move. Both status commands and creator `logs` can open
    SQLite and apply migrations without authorizing a signed operation.
 2. **Resolve one profile.** `selectStartup` reads `loadRuntimeConfig`. Only a missing file
@@ -655,6 +662,22 @@ by that factor. The scheduler checks enabled state, tier minimum, leases and due
 ---
 
 ## Financial System
+
+### Offline opportunity path
+
+The [operator command](src/economy/command.ts) opens a current, existing local database
+without creation or automatic migration. Only import and assessment request write access.
+It is not part of the tool catalogs, policy dispatcher, planner or heartbeat. The
+[discovery module](src/economy/discovery.ts) validates a bounded redacted export and combines
+active observations using fixed codes. The [repository](src/economy/store.ts) serializes
+imports and reviews with immediate transactions. It reads the parent report, evidence and
+latest review in one snapshot for each list, assessment or plan. [Evaluation](src/economy/review.ts)
+orders candidates and issues a freshness revision, not a grant. Only a current eligible
+revision yields an advisory draft. No observations are copied into goals, queues or prompts.
+
+See [operator examples](DOCUMENTATION.md#offline-opportunities) and the [scope, vocabulary and
+ranking rules](docs/PHASE2.md). Observations and reviews are append-only; retention, independent
+origins and prior redaction are the trusted operator's responsibility.
 
 ### Business journal
 
@@ -1142,6 +1165,7 @@ find the Phase 1 regressions. The broader suite includes the following examples:
 | Core loop | `loop.test.ts` | State transitions, tool execution, idle detection, inbox |
 | Security | `injection-defense.test.ts`, `command-injection.test.ts`, `tools-security.test.ts` | Input sanitization, shell injection, tool risk levels |
 | Policy | `policy-engine.test.ts`, `authority-rules.test.ts`, `financial.test.ts`, `path-protection.test.ts` | Rule evaluation, authority, treasury, path blocks |
+| Opportunities | `opportunity-*.test.ts` | Discovery, review, migration, store, operator interface and guardrails |
 | Ledger | `ledger-*.test.ts` | Migration, journal, holds, reports, runway, policy and operator commands |
 | Financial | `spend-tracker.test.ts` | Spend recording, limit checks, pruning |
 | Heartbeat | `heartbeat.test.ts`, `heartbeat-scheduler.test.ts` | Tasks, scheduler, tick context, leases |

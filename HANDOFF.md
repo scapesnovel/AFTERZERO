@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 22.12.2026 13:30 UTC, session 28 |
+| Last updated | 22.12.2026 13:40 UTC, session 28 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2 E3: No verified persistent installation. Hosting preference pending. E3w remains blocked. |
-| Where to continue | Clarify whether the $0 hosting review should exclude card verification. No setup. Keep real intake separate. |
+| Current phase / step | Phase 2 E3: No-card hosting first (R23). No deployment confirmed. E3w still blocked. |
+| Where to continue | H28j: check whether AFTERZERO itself revisits hosting, and compare $0 hosting and off-host backup terms. No setup. |
 
 ---
 
@@ -2445,6 +2445,20 @@ Oracle signup under the terms reviewed in H28g. The open question is whether to 
 otherwise free plans that may place a temporary card hold in the comparison. Neither preference
 permits signup, a hold, provisioning or deployment. Keep H28g's recovery checks and E3w.2.
 
+### H28i (22.12.2026)
+
+The user picked no-card hosting first with card verification as a possible fallback, and asks
+whether that choice will be revisited automatically. R23 records the preference, not a decision
+to activate anything. The [vision](docs/VISION.md) §§3.2-3.3, 4.2, 9 and 11 distinguishes
+starting free, choosing better infrastructure when justified and retaining human oversight.
+
+H28j: check the implemented runtime, persistence, spending and recovery behavior against R20.
+Distinguish an objective remembered in this handoff from a working upgrade trigger. Check
+published provider terms for no-card compute and independent backups against H28g, with the
+card route secondary. State what can actually be verified and when to reconsider hosting.
+Read-only review; no code or CI changes, accounts, card use, deployment, schedules, private
+data, state changes, new job sources or spending. E3w remains separate and required.
+
 ## 6. Decisions
 
 ### Made
@@ -2472,6 +2486,7 @@ permits signup, a hold, provisioning or deployment. Keep H28g's recovery checks 
 | R20 | **D2 answered:** support both scheduled GitHub Actions and VPS. Start with free VPS options and allow migration to more powerful paid infrastructure as the system grows. No purchase or activation authorized. | 21.12.2026 | In force |
 | R21 | Keep an append-only audit of every project exchange, including the user’s own words and sessions without changes (§1 rule 8, §2, §11). User request 28.2. | 22.12.2026 | In force from session 28 |
 | R22 | No compromises on agreed tests (§1 rule 9). The real-request evaluation in 28.6 is required. No fictional substitution or waiver by the assistant. | 22.12.2026 | In force; supersedes the optional label in 28.4-5 |
+| R23 | Hosting research (28.10): prefer $0 plans with no card, deposit or hold. Consider otherwise free plans requiring card verification or a possible hold as fallbacks for comparison only. | 22.12.2026 | Supplements R20. No signup, card use, payment, provisioning or migration authorized. |
 
 ### Open (needed from the user)
 | ID | Question | Recommendation | Blocks |
@@ -3045,7 +3060,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. Clarify whether the $0 hosting review should exclude card verification. No setup. Keep real intake separate. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
+1. H28j: check whether AFTERZERO itself revisits hosting, and compare $0 hosting and off-host backup terms. No setup. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -3269,6 +3284,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | H28f | `docs(handoff): plan a read-only GitHub and VPS hosting review [skip ci]` | Docs only. Checked R20-R22, Step 9, portable checkpoints, E3w and 20 subjects. |
 | 22.12.2026 | H28g | `docs(handoff): separate GitHub checks from a proposed single VPS runtime [skip ci]` | Docs only. Checked 110 runs, hosting constraints, recovery rules and history. Deployment lookup denied. No launch. |
 | 22.12.2026 | H28h | `docs(handoff): clarify the card requirement for hosting research [skip ci]` | Discussion only. Checked H28g, R20-R22, vision §3.2, audit and history. No setup or software changes. |
+| 22.12.2026 | H28i | `docs(handoff): prioritize no-card hosting and plan the upgrade check [skip ci]` | Docs only. Checked R20-R22, H28g-h, vision, history and audit. Comparison only. |
 
 ### Session 1 delta log (historical)
 
@@ -3501,3 +3517,15 @@ hold for comparison only. No answer or operational approval inferred. The assist
 the technical review. Refreshed `main` at `47482e4`, matched 20 subjects to §10 and checked
 H28g, R20-R22 and [the zero-capital goal](docs/VISION.md) §3.2. Discussion only; no code or
 CI changes, software rerun, provider action or sourcing. Await the preference. E3w stays open.
+
+**28.10 · 22.12.2026 · User (hosting preference reply; exact reply time unavailable)**
+
+> i choose 1, but also 2 could work.. also i dont know, if i choose 1, will afterzero remember to upgrade to bett option
+
+**28.10 · 22.12.2026, 13:40 UTC · Assistant plan (H28i)**
+
+Option 1 meant no card, deposit or hold; option 2 also allowed otherwise free plans with
+card verification and a possible hold in the comparison. Recorded that order in R23 before
+continuing. Checked `85619d1`, 20 subjects against §10, H28g-h and the vision. Check the code
+before answering what the program itself remembers. The question is not authorization to
+implement an upgrade, register, pay or launch. No user setup needed for this review.

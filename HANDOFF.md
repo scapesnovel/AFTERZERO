@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 22.12.2026 13:40 UTC, session 28 |
+| Last updated | 22.12.2026 13:46 UTC, session 28 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2 E3: No-card hosting first (R23). No deployment confirmed. E3w still blocked. |
-| Where to continue | H28j: check whether AFTERZERO itself revisits hosting, and compare $0 hosting and off-host backup terms. No setup. |
+| Current phase / step | Phase 2 E3: No-card first (R23). Recovery tested offline, no automatic hosting review. E3w still blocked. |
+| Where to continue | Proposed before launch: build and test a persistent hosting review that only recommends changes. Stop for direction before implementation or setup. |
 
 ---
 
@@ -2459,6 +2459,73 @@ card route secondary. State what can actually be verified and when to reconsider
 Read-only review; no code or CI changes, accounts, card use, deployment, schedules, private
 data, state changes, new job sources or spending. E3w remains separate and required.
 
+### H28j (22.12.2026)
+
+**Will it remember to upgrade? Not automatically.** R20 and R23 preserve the direction for
+future development sessions. They do not install a rule in AFTERZERO. At `43a625f`:
+
+- The [local cycle](src/agent/local-cycle.ts) ticks and waits without a model. With a model,
+  [its tools](src/agent/local-tools.ts) keep only the latest 20 local notes and list up to
+  eight. They are observations, not policy. No durable hosting preference, review trigger,
+  plan comparison or host migration action found. The signed [update task](src/heartbeat/tasks.ts)
+  checks Git commits; agent pool management concerns children, not the host.
+- [Reports](src/ledger/reports.ts) deduct commitments and reserves. [Operating tiers](src/survival/operating.ts)
+  inform pacing, not a purchase. A stored balance is not proof of accessible income.
+- [Portable recovery](src/state/checkpoint.ts) makes a later move possible. S9f's existing
+  [recovery test](src/__tests__/checkpoint-resume.test.ts) checks the same ID, note, task,
+  books, reserve and Git history after losing the original test home, with old unused approval
+  invalidated. It does not choose, rent, transfer to or launch a new host. H28g still applies.
+
+**No-card comparison.** Public descriptions only, not evidence of account acceptance, available
+capacity or successful operation. No complete $0 always-on setup with independent recovery
+verified. In particular [the DB](src/state/database.ts) uses [SQLite WAL][az-wal]. Require
+single-host storage with local filesystem semantics, not a shared network filesystem.
+
+- [Silly Development][az-sl] advertises 24/7 no-card containers, 256 MB RAM and 1 GB disk.
+  [Small workers][az-sl-use] are allowed and [SQLite files][az-sl-state] survive restarts.
+  Not a full VPS. Resource fit, private state outside the checkout and safe recovery untested.
+- [ClawCloud Run][az-cl] offers no-card containers and [persistent mounts][az-cl-storage].
+  Recurring $5 credits depend on [GitHub eligibility][az-cl-id] (180 days) and timely linking.
+  [Depletion][az-cl-quota] stops service; resources are cleared after seven days of grace.
+  No [free uptime guarantee][az-cl-terms]. An illustrative 0.25 vCPU, 1 GB RAM, 4 GB disk and
+  2 GB network uses $3.58 at [listed monthly rates][az-cl-rate] or about $4.25 for 31 days at
+  minute rates plus traffic. The storage rates disagree even at 30 days. This is arithmetic,
+  not measured usage, a validated configuration, a model budget or an all-in cost. No account
+  linked. Eligibility, permitted workload and filesystem suitability still need verification.
+- [Railway Free][az-rail] sleeps on outbound inactivity; [Render Free][az-render] loses local
+  changes on restart. [Simafri][az-vps] requires a domain, project selection and public website
+  credit. No such commitment assumed. Oracle A1 remains a comparison fallback only (H28g).
+- [Backblaze B2][az-b2] is a possible separate destination for encrypted checkpoints: no card
+  to start, [first 10 GB free][az-b2-cost], with transfer limits and possible charges. Verify
+  [caps][az-b2-caps], retention, transfer in both directions and a restore before relying on it.
+  Store the recovery key independently. No account, upload or restore performed.
+
+**Proposed next development, not approved or implemented:** persist the hosting preference and
+any pending review outside rotating notes. Reconsider on sustained capacity pressure, outages,
+changes to free terms or verified new earnings. Compare staying put and better free options
+first. Recommend a paid move only if the benefit warrants it and recurring costs including
+backups fit verified earnings after obligations and protected reserves. Never treat a review
+as permission to register, spend or migrate. Test note turnover, restart, checkpoint restore,
+insufficient or uncertain funds, worthwhile free alternatives and no duplicate or live action.
+Follow §§1-3 and push a separate plan before any implementation.
+
+[az-wal]: https://sqlite.org/wal.html
+[az-sl]: https://sillydev.co.uk/
+[az-sl-use]: https://sillydev.co.uk/acceptable-use
+[az-sl-state]: https://sillydev.co.uk/guides/bot-data-json-sqlite-or-database
+[az-cl]: https://run.claw.cloud/
+[az-cl-storage]: https://docs.run.claw.cloud/clawcloud-run/guide/app-launchpad/persistent-storage
+[az-cl-terms]: https://docs.run.claw.cloud/clawcloud-run/legal/terms-and-conditions
+[az-cl-id]: https://docs.run.claw.cloud/clawcloud-run/faq
+[az-cl-quota]: https://docs.run.claw.cloud/clawcloud-run/billing-and-usage
+[az-cl-rate]: https://docs.run.claw.cloud/clawcloud-run/pricing
+[az-rail]: https://docs.railway.com/pricing/free-plan
+[az-render]: https://render.com/docs/free
+[az-vps]: https://www.simafri.com/en/free-vps/
+[az-b2]: https://www.backblaze.com/cloud-storage
+[az-b2-cost]: https://www.backblaze.com/cloud-storage/pricing
+[az-b2-caps]: https://www.backblaze.com/docs/cloud-storage-data-caps-and-alerts
+
 ## 6. Decisions
 
 ### Made
@@ -3060,7 +3127,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. H28j: check whether AFTERZERO itself revisits hosting, and compare $0 hosting and off-host backup terms. No setup. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
+1. Proposed before launch: build and test a persistent hosting review that only recommends changes. Stop for direction before implementation or setup. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -3285,6 +3352,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | H28g | `docs(handoff): separate GitHub checks from a proposed single VPS runtime [skip ci]` | Docs only. Checked 110 runs, hosting constraints, recovery rules and history. Deployment lookup denied. No launch. |
 | 22.12.2026 | H28h | `docs(handoff): clarify the card requirement for hosting research [skip ci]` | Discussion only. Checked H28g, R20-R22, vision §3.2, audit and history. No setup or software changes. |
 | 22.12.2026 | H28i | `docs(handoff): prioritize no-card hosting and plan the upgrade check [skip ci]` | Docs only. Checked R20-R22, H28g-h, vision, history and audit. Comparison only. |
+| 22.12.2026 | H28j | `docs(handoff): distinguish portable recovery from automatic hosting review [skip ci]` | Docs only. Checked runtime, recovery test, hosting and storage terms, cost arithmetic and 20 subjects. No deployment. |
 
 ### Session 1 delta log (historical)
 
@@ -3529,3 +3597,15 @@ card verification and a possible hold in the comparison. Recorded that order in 
 continuing. Checked `85619d1`, 20 subjects against §10, H28g-h and the vision. Check the code
 before answering what the program itself remembers. The question is not authorization to
 implement an upgrade, register, pay or launch. No user setup needed for this review.
+
+**28.10 · 22.12.2026, 13:46 UTC · Assistant findings (H28j)**
+
+No lock-in, but no automatic upgrade reminder. R23 is saved in the handoff, not the runtime.
+Recommend a persistent, tested review before launch, with separate approval for any move or
+spend. No sign-up, card, payment or other setup needed from the user now.
+
+Verified `43a625f` and §10. Reviewed the runtime, ledger, heartbeat, checkpoint and recovery
+test, and compared published terms in §5. An apparent free Enzonic VPS result resolved to
+game hosting, so was not relied on. No verified end-to-end hosting or backup offer. No
+application or CI change, software rerun, account access for hosting, transfer, schedule,
+launch, cost or intake. Keep E3w open. Stop before implementing or provisioning.

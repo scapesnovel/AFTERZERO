@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 22.12.2026 13:54 UTC, session 28 |
+| Last updated | 22.12.2026 14:14 UTC, session 28 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2 E3: Hosting review proposed (H28k), not built. No verified deployment. E3w still blocked. |
-| Where to continue | Await direction on the offline hosting review only. If approved, record the scope and push the implementation plan before code. |
+| Current phase / step | Phase 2: H28l approved for offline development and testing only. No verified deployment. E3w still blocked. |
+| Where to continue | H28l.1: implement the durable review and local evidence triggers, with tests. |
 
 ---
 
@@ -188,6 +188,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | E3 follow-up | Offline fit corrections, channel research and first-income work selection | E3k-q complete, offline only. |
 | E3 permissions | Algora and Airbyte documentation policy, no listings | E3t: no automated read or AI-authored paid submission. No verified payout. |
 | E3 real request | One independent request, offline evaluation only | E3w still blocked: no permitted real request or verified project ledger here. Hosting alone cannot resolve intake. |
+| Hosting review | H28l: offline, advisory only | Plan pushed before implementation. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -2549,6 +2550,47 @@ Only after that, consider a separate host fit and recovery test. No provider sel
 signup, live lookup, schedule, CI edit, deployment, payment or migration included. A real
 request with permitted terms and a trusted current book is still required for E3w.2.
 
+### H28l (22.12.2026)
+
+**Approved scope, one implementation step with small pushes.** Exchange 28.12 authorizes
+H28k development and tests only. Apply R20-R23 and [vision](docs/VISION.md) §§3.2-3.3,
+4.2, 9 and 11. A review is never a grant. No registration, provider lookup, deployment,
+new scheduling, workflow edits, account access, money, card/hold, move or live sourcing.
+No claim of a current installation, verified offer, earned funds or autonomous discovery.
+
+1. **H28l.1, durable review.** Versioned, identity-bound state in existing SQLite `kv`,
+   outside rotating notes. Store R23, bounded trigger history and a single pending review.
+   Use serialized updates, replay protection, fixed reasons and explicit revision-checked
+   acknowledgment, never a grant. On local ticks sample actual local capacity where known;
+   require sustained pressure, not one spike. Accept dated outage and terms evidence offline;
+   do not mistake a missing model or a deliberate stop for a host outage. No new scheduler.
+   Test threshold/reset, duplicates, corruption, turnover, reopen and existing encrypted
+   checkpoint/runner loss with approvals still retired. No schema change planned.
+2. **H28l.2, earnings evidence.** Require current operator-verified settlement evidence
+   tied to actual parent income, not capital, gross promises, business balances or notes.
+   Reconcile observed cash and the book in one snapshot, including commitments and reserves;
+   check repeated recent net earnings after costs for sustainability. Flag new verified income
+   once even if not yet sustainable. Test stale/future, inconsistent, absent, replayed and
+   inadequate evidence. Do not store financial attestations as reusable spending authority.
+3. **H28l.3, comparison.** Bounded, dated, coded evidence. Compare staying put with eligible
+   $0 no-card/no-deposit/no-hold improvements first. Separate verification-only fallbacks.
+   Check workload fit, permissible terms, persistent storage, independent recovery and full
+   cost ceilings including backup, recurring transfer and one-off move. Fail closed on gaps.
+   Only propose paid improvements with measured need and benefit, reviewed free alternatives,
+   sufficient recurring net earnings and available cash. Test unknowns, cost boundaries,
+   reserves, better free options, stay, worthwhile paid cases and deterministic ordering.
+4. **H28l.4, operator path.** Wire a strict offline root command, local status, help and
+   documentation. Bounded input before opening one existing local profile; no setup, external
+   action or model tool. Show policy, pending reasons, evidence limits, blockers and decisions.
+   Check grammar, command isolation, read-only paths, writes, restarts, no network or grants.
+5. **H28l.5, step verification and stop.** Both strict typechecks and affected Vitest files
+   before each code push, updated docs, §10 and §11 each time. Run both builds and the full
+   unfiltered `scripts/colab/test.sh` on the integrated tree; check stages, file set and Vitest
+   JSON, plus compiled command controls. Read hosted Node 20/22 CI logs for all code pushes
+   (D8/P1); record failures and unresolved evidence. Report the distinction between passing
+   offline software and an actual host. Stop before a separate fit/recovery exercise. Preserve
+   the E3w.2 blocker and closed pilot throughout.
+
 ## 6. Decisions
 
 ### Made
@@ -3150,7 +3192,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. Await direction on the offline hosting review only. If approved, record the scope and push the implementation plan before code. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
+1. H28l.1: implement the durable review and local evidence triggers, with tests. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -3377,6 +3419,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | H28i | `docs(handoff): prioritize no-card hosting and plan the upgrade check [skip ci]` | Docs only. Checked R20-R22, H28g-h, vision, history and audit. Comparison only. |
 | 22.12.2026 | H28j | `docs(handoff): distinguish portable recovery from automatic hosting review [skip ci]` | Docs only. Checked runtime, recovery test, hosting and storage terms, cost arithmetic and 20 subjects. No deployment. |
 | 22.12.2026 | H28k | `docs(handoff): propose an offline hosting review with recovery tests [skip ci]` | Proposal only. Checked H28j, R20-R23, local tools, ledger, recovery test, audit and history. No implementation. |
+| 22.12.2026 | H28l | `docs(handoff): plan the approved offline hosting review and regression gates [skip ci]` | Plan only. Clean d25d198, 20/20 history, frozen setup and SQLite smoke check. No product edits. |
 
 ### Session 1 delta log (historical)
 
@@ -3646,3 +3689,23 @@ bring a customer. A question about next steps is not approval to implement or op
 Refreshed `main` at `ab20456`, matched the last 20 subjects to §10 and checked H28j, R20-R23,
 the vision, local notes, financial reporting and the existing recovery test. Handoff only;
 no software run, host setup or change to the blocked real-request check. Stop for direction.
+
+**28.12 · 22.12.2026, 14:06:00 UTC · User**
+
+> proceed
+
+**28.12 · 22.12.2026, 14:14 UTC · Assistant scope and plan (H28l)**
+
+Accepted the go-ahead to implement and test H28k only. This is not approval to select or set
+up a provider, change Actions, use a card, spend, transfer, source requests or operate.
+No registration, customer or setup needed from the user for this step. Refreshed `main`
+with fast-forward only at `d25d198`, clean, latest 20 subjects equal §10. Checked R20-R23,
+the vision, H28j-k, local state, heartbeat, ledger, command and restore boundaries.
+
+Isolated setup attempts: archive owner restoration was denied; with ownership preservation
+off, pnpm lifecycle spawn returned EPERM on Node 22.24 and again on 22.16. Used the verified
+Node 22.16.0 distribution, Git 2.47.3 and pnpm 10.28.1 in a disposable sandbox without
+connectors, running approved dependency scripts as the sandbox user without UID switching.
+Unchanged `bash scripts/colab/setup.sh` frozen install and native SQLite 3.49.2 smoke passed;
+existing pre-build CLI bin warnings and unapproved optional scripts (bufferutil, utf-8-validate)
+unchanged. No application edits or tests yet. Next H28l.1; E3w.2 still blocked.

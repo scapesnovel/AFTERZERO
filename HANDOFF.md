@@ -10,7 +10,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 22.12.2026 11:49 UTC, session 28 |
+| Last updated | 22.12.2026 12:34 UTC, session 28 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2 E3: E3r-t closed. Airbyte paid documentation is not an autonomous income route. |
 | Where to continue | Stop. Agree a new scope. Candidate: evaluate one independently received, AI-permitted request with no upfront cost, if available. |
@@ -3100,6 +3100,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | E3r | `docs(economy): bound one Algora permissions review to official guidance [skip ci]` | Docs only. Clean `9eaaef2`, 20/20 subjects in order, prior audit preserved. |
 | 22.12.2026 | E3s | `docs(economy): document the Algora access limits and Airbyte authorship rule [skip ci]` | Docs only. Checked the policy links, claim boundaries and unchanged earlier audit. |
 | 22.12.2026 | E3t | `docs(economy): close the Airbyte review with payout evidence and a stop [skip ci]` | Docs only. Both strict checks, both builds, 3,167/3,167 offline in 149 files at `ee96aa4`; policy links and audit checked. |
+| 22.12.2026 | H28c | `docs(handoff): clarify the proposed first-income check and its limits [skip ci]` | Discussion 28.4 only. Checked §9, the channel and earn guides, prior audit and 20 subjects. |
 
 ### Session 1 delta log (historical)
 
@@ -3223,3 +3224,17 @@ format a file mode as a path; corrected the reporting script and reran the file 
 **Decision:** do not pursue this route. Suggest assessing one independent, already requested
 job with explicit AI permission and no upfront cost if one is available. None assumed. No new
 source, pilot or work approved. Pause for the user's next scope.
+
+**28.4 · 22.12.2026, 12:33:06 UTC · User**
+
+> is that part of testing or what.. the recomendation
+
+**28.4 · 22.12.2026, 12:34 UTC · Assistant clarification (H28c)**
+
+The recommendation was an optional real-world feasibility check, not a required software test
+or a request for the user to find work. The 3,167 passing tests in E3t checked the software.
+If a suitable request already existed, a human could verify AI permission and payment terms,
+then assess whether AFTERZERO could handle it with no upfront spend, what would remain after
+fees and when funds could be used. This would test judgment, not autonomous customer discovery
+or actual payment. No request assumed, sought or accepted. Checked `518e18b`, §9 and the
+channel and earn guides. Discussion only; no tests rerun. The E3t stop and approvals stand.

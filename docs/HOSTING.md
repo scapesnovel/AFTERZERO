@@ -36,3 +36,30 @@ existing encrypted checkpoint, not as a separate file. A corrupt, wrong-owner or
 record is not overwritten. Check the local clock and state; local checkpoint validation also
 rejects an unreadable record. A failed sample write warns without stopping the local loop.
 Protect the archive and key independently. Restoration still retires old, unused grants.
+
+## What counts as earnings
+
+An operator must have independently checked settled, accessible USD cash, the complete parent
+book (including expenses, fees, obligations and reserves), real receipt dates and amounts.
+The software checks that evidence against a single SQLite snapshot. It **cannot** authenticate
+a bank statement, infer settlement from a posting, guarantee repeat sales or validate an
+operator's claims. Never supply a statement, account identifier, customer data or credentials.
+
+- The observed **total** parent cash must match a reconciled report, checked within 24 hours
+  and not before a later entry, hold or release. No negative, approximate or future figures.
+- Supply unique, verified parent sales/services references only. Match exact integer cents
+  and a settlement no later than the cash posting, within the trailing 90 days. No capital,
+  other income, business cash, forecast, note or unsigned promise substitutes. At least one
+  settlement in the latest 30 days is required. A fresh verification can raise a reminder
+  even if there is not enough history to propose a paid plan. Only a strictly later settlement
+  time is new; equal or older times coalesce. Only that watermark persists, not the references,
+  observed cash, surplus or statement. A reminder is not a reusable income verification.
+- For sustainability use three consecutive 30-day periods ending now, excluding the start
+  and including the end of each. Show net after all recorded parent outflows per period.
+  Require evidence of repeatability and a current estimate of other ongoing costs. Take the
+  **lowest** verified receipts minus the **highest** of the three outflows and that estimate,
+  floored at zero. No assumed savings on a prior plan. A missing cost forecast or unconfirmed
+  repeatability leaves sustainable surplus unknown. One good month cannot cover a bad one.
+- Spendable earned cash for comparison is limited by both the available book and the lower of
+  lifetime profit and 90-day verified net, less open commitments and reserves, floored at zero.
+  A recommendation rechecks the evidence from scratch. No ledger posting or approval results.

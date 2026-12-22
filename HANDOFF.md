@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 22.12.2026 14:20 UTC, session 28 |
+| Last updated | 22.12.2026 14:32 UTC, session 28 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: H28l.1 durable local review tested. Financial and operator paths pending. No verified deployment. E3w still blocked. |
-| Where to continue | H28l.2: link income signals and sustainability to verified parent evidence. |
+| Current phase / step | Phase 2: H28l.2 tested. One hosted repeat timed out (D8). No verified deployment. E3w still blocked. |
+| Where to continue | H28l.3: compare staying, free improvements, verification fallbacks and earned-cost options. |
 
 ---
 
@@ -188,7 +188,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | E3 follow-up | Offline fit corrections, channel research and first-income work selection | E3k-q complete, offline only. |
 | E3 permissions | Algora and Airbyte documentation policy, no listings | E3t: no automated read or AI-authored paid submission. No verified payout. |
 | E3 real request | One independent request, offline evaluation only | E3w still blocked: no permitted real request or verified project ledger here. Hosting alone cannot resolve intake. |
-| Hosting review | H28l: offline, advisory only | H28l.1 durable local review tested. Financial and operator paths pending. |
+| Hosting review | H28l: offline, advisory only | H28l.2 tested. One hosted repeat timed out (D8). |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -2606,6 +2606,23 @@ no skipped tests or tracked mutations. Includes the real test loop, kill, checkp
 source home and restart, with the same review and invalidation of the previous unused grant.
 No real host. Next H28l.2; hosted logs and integrated tests remain due.
 
+### H28l.2 (22.12.2026)
+
+[Income evidence](docs/HOSTING.md#what-counts-as-earnings): direct operator attestation
+checked against the parent USD journal in one transaction. Require current matching observed
+cash, no intervening posting/hold, unique settled sales or service receipts, one in the last
+30 days. Only the latest verified settlement time is retained as a reminder. Compute a
+conservative three-period surplus separately from earned funds free of obligations and reserves.
+No bank verification, child balances, promised receipts, capital or automatic income inference.
+Both strict checks and **214/214** tests in 14 files. No financial action or actual earnings.
+
+H28l.1 [hosted log](https://github.com/scapesnovel/AFTERZERO/actions/runs/51080774367):
+Node 20 and 22 first suites 3,185/3,185 in 150 files. Node 22 repeat also 3,185/3,185. **Node
+20 repeat incomplete**, 180 s cutoff with no final summary, masked as success by P1. Not a
+pass. Non-blocking dependency audit reported 52 (2 low, 23 moderate, 21 high, 6 critical).
+No dependency or CI edits authorized here. Preserve the open finding; check subsequent runs
+individually. Next H28l.3.
+
 ## 6. Decisions
 
 ### Made
@@ -3202,13 +3219,14 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `src/economy/earn/{brief,work,samples}.ts`, `src/__tests__/earn-samples.test.ts` | Fixed shop inputs, five transformations, catalog page and independent check | Session 27, E3o |
 | `src/economy/earn/command.ts`, `src/__tests__/earn-command.test.ts`, E1 store, root CLI and guides | Operator-only read projections and state-free examples | Session 27, E3p |
 | `src/hosting/{capacity,review}.ts`, `src/__tests__/hosting-review.test.ts`, `docs/HOSTING.md` | Local capacity, durable R23 reminder and operator guide | Session 28, H28l.1 |
+| `src/hosting/earnings.ts`, `src/__tests__/hosting-earnings.test.ts` | Operator settlement evidence, cash, costs and protected reserves | Session 28, H28l.2 |
 
 ---
 
 ## 9. Next actions
 
 **Assistant**
-1. H28l.2: link income signals and sustainability to verified parent evidence. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
+1. H28l.3: compare staying, free improvements, verification fallbacks and earned-cost options. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -3437,6 +3455,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | H28k | `docs(handoff): propose an offline hosting review with recovery tests [skip ci]` | Proposal only. Checked H28j, R20-R23, local tools, ledger, recovery test, audit and history. No implementation. |
 | 22.12.2026 | H28l | `docs(handoff): plan the approved offline hosting review and regression gates [skip ci]` | Plan only. Clean d25d198, 20/20 history, frozen setup and SQLite smoke check. No product edits. |
 | 22.12.2026 | H28l.1 | `feat(hosting): preserve a single local review across ticks and recovery` | Both strict checks and 156/156 tests in 13 files. Recovery after source loss, approval retirement and note turnover included. |
+| 22.12.2026 | H28l.2 | `feat(hosting): check settled parent income and protect committed cash` | Both strict checks and 214/214 tests in 14 files. Checked H28l.1 hosted logs, one 180 s repeat incomplete. |
 
 ### Session 1 delta log (historical)
 
@@ -3736,3 +3755,13 @@ The first workbench call hit its 45 s outer deadline after both typechecks, not 
 Retried in a fresh sandbox with 300 s outer allowance and unchanged tests. Both strict checks
 and all 156 cases in the 13 selected files passed, including the runner-loss case. See §5.
 Hosted review due after pushes. No live service action or change to E3w. Next H28l.2.
+
+**28.12 · 22.12.2026, 14:32 UTC · Assistant earnings checks (H28l.2)**
+
+H28l.2 on `2226080`: inspected ledger immutability, hold, time and reporting paths. Added
+receipt-linked triggers and a conservative cash/sustainability assessment. Tests with isolated
+local books included stale, inconsistent, duplicate, single and recurring income, shortfalls,
+capital and protected reserves. Both strict checks and 214/214 passed. No real cash checked.
+Read the completed H28l.1 Actions archive and job timing. The top-level green result masked a
+Node 20 repeat timeout (§5); full first runs completed. Do not call that repeat a pass. The
+separate audit's 52 findings are not resolved. D8/P1 and E3w stay open. Next H28l.3.

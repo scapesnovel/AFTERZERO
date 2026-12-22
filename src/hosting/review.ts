@@ -1,6 +1,7 @@
 /** One local, durable operator reminder. No schedule, model capability or authorization. */
 import { randomUUID } from "node:crypto";
 import type Database from "better-sqlite3";
+import { assessEarnings, type IncomeEvidence } from "./earnings.js";
 import { readLocalIdentity } from "../identity/local.js";
 
 export const HOSTING_POLICY = Object.freeze({
@@ -14,7 +15,7 @@ const KEY = "local_hosting_v1";
 const MINUTE = 60_000;
 const WEEK = 7 * 86_400_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const REASONS = ["memory_pressure", "disk_pressure", "outage", "terms_changed"] as const;
+const REASONS = ["memory_pressure", "disk_pressure", "outage", "terms_changed", "verified_income"] as const;
 type Reason = typeof REASONS[number];
 export type Incident = "outage" | "terms_changed";
 export interface Capacity { memoryUsedPct: number | null; diskUsedPct: number | null }
@@ -26,7 +27,7 @@ interface State {
   sampledAtMs: number | null;
   memory: Sensor;
   disk: Sensor;
-  last: Record<Reason, number | null>;
+  last: Record<Exclude<Reason, "verified_income">, number | null> & { verified_income?: number };
   pending: { revision: string; openedAtMs: number; reasons: Reason[] } | null;
   acknowledgedAtMs: number | null;
 }
@@ -63,8 +64,17 @@ function read(db: Database.Database, now: number): State {
     }
     for (const reason of REASONS) {
       const at = row.last[reason];
-      if (at !== null) date(at, now);
-      base.last[reason] = at;
+      if (reason === "verified_income") {
+        // Optional in v1: a missing watermark means no receipt has triggered a review yet.
+        if (at === undefined) continue;
+        ensure(at !== null);
+        date(at, now);
+        base.last.verified_income = at;
+      } else {
+        ensure(at !== undefined);
+        if (at !== null) date(at, now);
+        base.last[reason] = at;
+      }
     }
     for (const key of ["memory", "disk"] as const) {
       const { usedPct, streak, latched } = row[key];
@@ -83,12 +93,12 @@ function read(db: Database.Database, now: number): State {
       date(openedAtMs, now);
       ensure(typeof revision === "string" && UUID.test(revision));
       ensure(Array.isArray(reasons) && reasons.length > 0 && new Set(reasons).size === reasons.length);
-      ensure(reasons.every(r => REASONS.includes(r) && base.last[r] !== null));
+      ensure(reasons.every(r => REASONS.includes(r) && base.last[r] != null));
       base.pending = { revision, openedAtMs, reasons };
     }
     for (const reason of REASONS) {
       const at = base.last[reason];
-      if (at !== null && !base.pending?.reasons.includes(reason)) {
+      if (at != null && !base.pending?.reasons.includes(reason)) {
         ensure(base.acknowledgedAtMs !== null && at <= base.acknowledgedAtMs);
       }
     }
@@ -132,7 +142,7 @@ function update(db: Database.Database, change: (state: State, now: number) => vo
 /** Per-kind event-time watermarks survive acknowledgment. New evidence invalidates an old ack. */
 function flag(state: State, reason: Reason, at: number, now: number) {
   const last = state.last[reason];
-  if (last !== null && at <= last) return;
+  if (last != null && at <= last) return;
   state.last[reason] = at;
   const reasons = state.pending?.reasons ?? [];
   if (!reasons.includes(reason)) reasons.push(reason);
@@ -145,6 +155,15 @@ export function recordIncident(db: Database.Database, reason: Incident, observed
     date(observedAtMs, now);
     ensure(now - observedAtMs <= WEEK);
     flag(state, reason, observedAtMs, now);
+  });
+}
+
+/** Never accept a bare income signal. Reconcile under the same write lock as the reminder. */
+export function recordEarnings(db: Database.Database, evidence: IncomeEvidence) {
+  return update(db, (state, now) => {
+    const result = assessEarnings(db, evidence);
+    ensure(result.status === "operator_verified_against_book" && result.latestAtMs <= now);
+    flag(state, "verified_income", result.latestAtMs, now);
   });
 }
 

@@ -570,3 +570,16 @@ contract are unchanged. The original permission is spent. There is no operationa
 - A failed body read, wrong declared length, invalid UTF-8 and invalid JSON now give separate
   fixed diagnostics. None echo content, reopen a request or explain the original v1 failure.
   Unknown supplier terms and unrelated tasks never become technical matches by default.
+
+## First-income review: verified offline, 22 December 2026
+
+[Use the commands](../DOCUMENTATION.md#first-income-review) · [Decision model, coded input and six work samples](EARN.md) · [Source policies and first-payment barriers](FIRST_INCOME_CHANNELS.md)
+
+At `c8d186c` both strict checks, root and companion builds, and the unfiltered offline suite passed (3,167/3,167, 149 files; no skips or todo). Both hosted Node versions completed both test stages on every code push in this step. The [final CI run](https://github.com/scapesnovel/AFTERZERO/actions/runs/51011606615) included a 176.97-second second suite on Node 22 under the existing 180-second process timeout. Keep checking logs, not just the status.
+
+Compiled stdout SHA-256, including terminal LF:
+
+- `--earn demo`: `3c6847e3e506541638d57c44d3f9dd6654308f30f27b6fa9a67044b992cf5c5f` (32,430 bytes).
+- `--earn samples`: `1a1b2b4a4211953a6660538bc9d68db651013cc64e30d6e62d5332721469a1f4` (8,525 bytes).
+
+A separate calculation over all 231 nonempty feasible orders in the dated demo agreed with both choices. Independent checks of all six work files agreed with the source and hashes. The static page showed nine products with no horizontal overflow at 320, 390, 768 and 1280 pixels, and made no page requests. No live customer capability, demand, payout forecast, account access or revenue demonstrated. The register is complete for each valid batch but not saved between runs. A future pilot or persistent queue needs its own plan and authorization.

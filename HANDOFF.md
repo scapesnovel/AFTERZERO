@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 22.12.2026 12:39 UTC, session 28 |
+| Last updated | 22.12.2026 12:46 UTC, session 28 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2 E3: E3r-t closed. Airbyte paid documentation is not an autonomous income route. |
-| Where to continue | Stop. Agree a new scope. Candidate: evaluate one independently received, AI-permitted request with no upfront cost, if available. |
+| Current phase / step | Phase 2 E3: E3u plan for the required real-request evaluation. |
+| Where to continue | E3v: record rule 9, then check for one eligible request and test only the offline recommendation. |
 
 ---
 
@@ -180,6 +180,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | E3 pilot | One-off, $0 UK public procurement fit study, no outreach | Finished with partial evidence at E3j. No verified fit. No further reads. |
 | E3 follow-up | Offline fit corrections, channel research and first-income work selection | E3k-q complete, offline only. |
 | E3 permissions | Algora and Airbyte documentation policy, no listings | E3t: no automated read or AI-authored paid submission. No verified payout. |
+| E3 real request | One independent request, offline evaluation only | Planned. No substitute for real evidence. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -2287,6 +2288,30 @@ expected test files exactly once: **3,167/3,167** passed with no failures, skips
 No tracked bytes changed in the test copy. E3r-t are documentation only; no hosted CI claimed.
 No listing or account access, outreach, payment, spend or runtime change. Stop for a decision.
 
+### E3u (22.12.2026)
+
+The user made the check discussed in 28.4 and 28.5 required (28.6). Start at `3efbb50`.
+This is a test of the recommendation on one genuine independent request, not authority to
+perform the work. The [first-income review](docs/EARN.md), [source conditions](docs/FIRST_INCOME_CHANNELS.md)
+and [vision](docs/VISION.md) §§3.4, 3.5 and 11 still apply.
+
+- E3v: put the no-compromise rule in §1 and the decision in §6. Never skip a required check,
+  weaken the criteria or present a rehearsal as real evidence. Keep independent discovery
+  separate from evaluation. A user need not find work on the system's behalf.
+- E3w: check existing, authorized project inputs for one current, independent request with
+  explicit AI permission and no required upfront cost or balance. Use only cleared, coded terms,
+  not client data. Verify the local prerequisites for the read-only command. If admissible,
+  compare the recommendation with a separate check of scope, acceptance, costs, timing, fees,
+  payout eligibility and available minutes. A correct refusal is possible; missing input is not
+  a real-case result. Record evidence and blockers without retaining the request.
+- Keep software controls separate: use a disposable copy with frozen dependencies, strict
+  checks, builds, read-only refusal checks and unfiltered tests. Check the handoff and Git.
+  If a prerequisite is missing, keep the real test open and name exactly what is needed.
+
+Budget $0. No new collection or live sources, tender or Algora reads, new accounts, private
+customer data, outreach, bidding, commitments, execution, delivery, or payments. No application
+or CI changes. Report the outcome, not an assumption of revenue or autonomous discovery.
+
 ## 6. Decisions
 
 ### Made
@@ -2886,7 +2911,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. Stop. Agree a new scope. Candidate: evaluate one independently received, AI-permitted request with no upfront cost, if available. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
+1. E3v: record rule 9, then check for one eligible request and test only the offline recommendation. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -3102,6 +3127,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | E3t | `docs(economy): close the Airbyte review with payout evidence and a stop [skip ci]` | Docs only. Both strict checks, both builds, 3,167/3,167 offline in 149 files at `ee96aa4`; policy links and audit checked. |
 | 22.12.2026 | H28c | `docs(handoff): clarify the proposed first-income check and its limits [skip ci]` | Discussion 28.4 only. Checked §9, the channel and earn guides, prior audit and 20 subjects. |
 | 22.12.2026 | H28d | `docs(handoff): record the optional dry run clarification [skip ci]` | Discussion 28.5. Checked §9, `docs/EARN.md`, prior audit and 20 subjects. |
+| 22.12.2026 | E3u | `docs(economy): plan one required real-request dry run without substitutions [skip ci]` | Docs only. Clean `3efbb50`, 20/20 subjects and prior audit checked. |
 
 ### Session 1 delta log (historical)
 
@@ -3250,3 +3276,14 @@ Optional dry run only. For example, use the permitted terms of a spreadsheet cle
 to check whether AFTERZERO would recommend taking it given the costs and payout. No customer
 file, acceptance or delivery needed. Finding a client is not a prerequisite for development.
 This is a question, not approval. No test run, scope change or live action. The §9 stop stands.
+
+**28.6 · 22.12.2026, 12:42:41 UTC · User**
+
+> no, no cmpromising, actually that a new rule.. so go ahead with the test
+
+**28.6 · 22.12.2026, 12:46 UTC · Assistant plan (E3u)**
+
+The user rejected treating the real-world test as optional. This supersedes the optional
+wording in 28.4 and 28.5 without rewriting the record. Record the new rule and run the agreed
+check, not a demo in place of it. Refreshed `main` at `3efbb50`, matched the last 20 subjects
+to §10 and checked the assessment guide, CLI and boundaries. No new live source approved.

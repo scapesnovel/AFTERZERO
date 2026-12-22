@@ -2,6 +2,10 @@
 
 **Offline scenarios, never a job queue.** This work compares one request at a time without reducing unrelated jobs to a single service, source or market. It does not collect opportunities, interpret job descriptions or confirm a customer's ability to pay. It cannot authorize, accept, start, deliver, invoice or settle anything. Keep [source restrictions](FIRST_INCOME_CHANNELS.md), existing commitments and operator gates ahead of income.
 
+## Operator commands
+
+See the [root command guide](../DOCUMENTATION.md#first-income-review). `--earn demo` and `--earn samples` need no state. `--earn` reads existing E1 opportunities; it does not manufacture independent requests out of grouped evidence. Only `--earn batch MINUTES` uses the register below, from bounded redirected stdin and an existing local book. No commands create work, store a batch or update the book. Recheck timestamps rather than replaying the dated demo as a current request.
+
 ## Cash pressure
 
 Use one reconciled parent USD cash snapshot, not child balances, a provider balance or assumed zero. `available = max(0, book cash - commitments - reserves)`; show the shortfall separately. Use the same liquidity reason as operating policy, without implying any model or service is available. At zero, a shortfall, less than seven estimated days of runway, or an indeterminate runway (including no recorded burn), prefer the fastest credible positive payment. Only a measured week or more permits a total-net-first comparison. A shortfall requires attention first; scenarios cannot cure it. Even with funds the spending limit here stays zero. The time box must be spare time **after** existing obligations. No balance is adjusted by advice.

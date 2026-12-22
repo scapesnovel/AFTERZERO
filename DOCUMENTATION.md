@@ -17,6 +17,7 @@ for the current plan, test results and open decisions.
 - [Setup Wizard](#setup-wizard) (optional signed backend)
 - [CLI Reference](#cli-reference)
   - [Operator approvals](#operator-approvals)
+  - [First-income review](#first-income-review)
   - [Offline scout](#offline-scout)
   - [Offline opportunities](#offline-opportunities)
 - [Credits and automatic payments](#credits-and-automatic-payments)
@@ -264,6 +265,7 @@ migration; the remaining state commands attempt it first.
 | `--help`, `-h` | Print usage without migration. |
 | `--snapshot /archive --key-file /key` | [Encrypted checkpoint](#portable-checkpoints). Stop writers first. No startup or migration. |
 | `--restore /archive --key-file /key` | Verify and stage a checkpoint into a fresh HOME. Never start the recovered runtime. |
+| `--earn` | [First-income review](#first-income-review). Read local evidence, compare a coded batch or inspect fictional examples. |
 | `--scout` | [Offline scout](#offline-scout). Fictional decisions (JSON), `source` (JSON) or `report` (HTML). |
 | `--trial [history]` | [Synthetic cleanup trial](#offline-cleanup-trial). Existing local installation only. |
 | `--opportunities [list]` | [Discover and review](#offline-opportunities) on a current local installation. No automatic upgrade, directory move or runtime. |
@@ -278,6 +280,37 @@ migration; the remaining state commands attempt it first.
 | `--status` | Show backend and stored status. Can create or migrate a configured database. |
 | `--configure` | Edit a signed Conway profile. Model discovery can contact Ollama. |
 | `--pick-model` | Select and save an enabled model on a signed Conway profile. Can contact Ollama. |
+
+### First-income review
+
+Use the root executable after building. These are separate operator commands, not agent
+or worker tools. Each writes one JSON document to stdout. Check the exit code before
+using any output. Failure diagnostics go to stderr. Global help and version retain
+precedence. No account, wallet, approval, inference, runtime, setup or migration.
+
+```sh
+node dist/index.js --earn demo
+node dist/index.js --earn samples
+node dist/index.js --earn
+node dist/index.js --earn batch 60 < requests.csv
+```
+
+The first two are state-free, fictional examples. `demo` includes a coded input and two
+comparisons of the same hour with different available cash. `samples` includes source
+records, six named UTF-8 file contents and their checksums; it does not save files.
+Neither uses stdin. A verified example is not a live order, a permission or revenue.
+
+The last two require one trusted existing local profile, local identity and current
+database. They open it read-only. `--earn` shows the parent position and existing E1
+**grouped** evidence in its original order of review. A possible draft surplus does
+not establish fees, timing or rights: conditional net and receipt time stay unknown.
+Only `batch` reads a finite pipe or redirected file of coded independent requests,
+using the same local parent cash rules. No saved E1 groups are added, no observations
+or results are saved and no book, draft, trial or queue is modified. Use 1-480 whole
+spare minutes after obligations. No customer data or live listings. Read the
+[exact register format and limits](docs/EARN.md#coded-register), including the
+seven-day evidence window, before comparing anything. Output can reveal private
+financial information; keep it private. No other forms or paths are supported.
 
 ### Offline scout
 

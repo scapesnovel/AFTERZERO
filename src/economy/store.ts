@@ -42,8 +42,8 @@ export function importObservations(db: Db, csv: string) {
 }
 
 /** The read of the parent book establishes the snapshot. Do not pool child funds or keep the whole report. */
-function contexts(db: Db): Context[] {
-  const { asOfMs, availableCents, shortfallCents } = financialReport(db, "parent");
+function contexts(db: Db, book = financialReport(db, "parent")): Context[] {
+  const { asOfMs, availableCents, shortfallCents } = book;
   const asOf = new Date(asOfMs).toISOString().slice(0, 10);
   const rows = db.prepare<[], Observation>(observations).all();
   const latest = db.prepare<[OpportunityId], Review>(latestReview);
@@ -64,6 +64,16 @@ export function listOpportunities(db: Db) {
 }
 
 /** A stale assessment must not silently supersede another operator's decision. */
+/** E1 and the cash context must agree even at midnight or during a concurrent post. */
+export function earningSnapshot(db: Db) {
+  independent(db);
+  return db.transaction(() => {
+    const book = financialReport(db, "parent");
+    const opportunities = rank(contexts(db, book).map(evaluate));
+    return { book, opportunities };
+  })();
+}
+
 export function assessOpportunity(db: Db, id: OpportunityId, revision: string, estimate: Estimate) {
   independent(db);
   return db.transaction(() => {

@@ -12,6 +12,11 @@ journal stays operator-only. A successful local turn can run at $0 in `bootstrap
 [local operating tiers](DOCUMENTATION.md#local-operating-tiers) pace work using parent
 runway, heartbeat and observed capacity.
 
+Use [first-income review](docs/EARN.md) to compare small requests across services without spending.
+`node dist/index.js --earn demo` shows the time-to-payment tradeoff on fictional inputs;
+`node dist/index.js --earn samples` produces six independently checked fictional outputs.
+Neither uses an account or installation state. Nothing is earned, accepted or sent.
+
 The [offline opportunity commands](DOCUMENTATION.md#offline-opportunities) group coded
 observations, rank reviewed needs and draft zero-cash prototypes. They do not fetch leads,
 accept work, post income or start a worker. A separate [operator trial](DOCUMENTATION.md#offline-cleanup-trial)
@@ -103,6 +108,7 @@ To enable notes, save both `inferenceModel` and a loopback `ollamaBaseUrl` in th
 | `afterzero --status` | Show the backend, recorded state and (locally) last operating tier. Can migrate state and open the configured database. |
 | `afterzero --snapshot /archive --key-file /key` | [Offline checkpoint](DOCUMENTATION.md#portable-checkpoints) of SQLite and local state, including supported Git history. |
 | `afterzero --restore /archive --key-file /key` | Recover into a fresh HOME without restoring wallet or provider credentials. |
+| `afterzero --earn` | [Review parent cash and grouped demand](docs/EARN.md). `batch MINUTES` compares independent coded requests; `demo` and `samples` are state-free. |
 | `afterzero --scout` | [Replay fictional tenders](DOCUMENTATION.md#offline-scout) for human review only. No profile, network or state changes. |
 | `afterzero --opportunities` | List local evidence and reasons. [Import, assess and draft](DOCUMENTATION.md#offline-opportunities) without starting either backend. |
 | `afterzero --trial` | Inspect [trial history, run or export](DOCUMENTATION.md#offline-cleanup-trial) without starting either backend. |

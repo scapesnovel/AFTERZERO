@@ -5,6 +5,7 @@ import { selectBackend, requireSignedWallet, type SignedBackend } from "./backen
 import { commandHint, helpText, PRODUCT_NAME, versionLine } from "./branding.js";
 import { loadProfileStatus, resolvePath } from "./config.js";
 import { getOrCreateLocalIdentity } from "./identity/local.js";
+import { runEarnCommand } from "./economy/earn/command.js";
 import { runScoutCommand } from "./economy/scout/command.js";
 import { runTrialCommand } from "./economy/trial-command.js";
 import { runOpportunityCommand } from "./economy/command.js";
@@ -33,6 +34,9 @@ export async function runCommand(command: RuntimeCommand, runSigned: RunSigned):
       process.stdout.write(JSON.stringify(result) + "\n");
       return;
     }
+    case "--earn":
+      process.stdout.write(await runEarnCommand(command));
+      return;
     case "--scout":
       process.stdout.write(runScoutCommand(command));
       return;

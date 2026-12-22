@@ -518,3 +518,28 @@ full-notice review; documents, additional classifications and other obligations 
 explicit intent labels. Keep the missed paraphrase visible. Neither those labels nor the
 wider flag check is independently labelled public evidence. Do not calculate market accuracy
 or treat uninspected items as negatives.
+
+### Single read circuit
+
+[Harness](../src/economy/pilot/read.ts) `fts-single-sample-v1`. No built-in HTTP client, live
+command, runtime caller, state, scheduler or credentials. A supervising operator would have
+to provide a trusted transport with redirect rejection and cancellation. The study checks
+purpose, real UTC day and a single-use latch in this module instance. It cannot prevent an
+operator from starting another process or changing code. No retry or reusable authorization.
+Reproduce **only** the mocked checks with `pnpm exec vitest run src/__tests__/pilot-`.
+
+- Fixed official `/api/1.0/ocdsReleasePackages`, `stages=tender`, `updatedFrom` and `updatedTo`
+  from the [plan](../HANDOFF.md#e3g-22122026). This is an update window, not a publication
+  date filter. Same query on each page; accept only validated cursor tokens from an expected
+  `links.next` path. Reject changed filters and loops. Build record URLs only from validated
+  process IDs. No notices, attachments or third-party URLs followed.
+- Up to three pages of 50 releases and five OCID lookups, sequential, one second between
+  calls. At most 12 s per GET including UTF-8 decoding, 6 MiB per decoded response and 90 s
+  total, never past the study day. Stop on warnings, errors or invalid packages, except a
+  record 404 counts as missing. On 429/503 record the indicated minimum delay in seconds
+  where readable and stay stopped; a null delay gives **no** permission to resume.
+- `coverage` concerns the **index** only: `page-cap` means more pages reported,
+  `full-page-no-link` is uncertain, `no-next-reported` means no continuation on a short
+  page and `interrupted` means no established end. None proves full source coverage. A
+  stopped run cannot produce a positive technical count. Keep the counts actually observed,
+  including how many histories were checked. Never infer a negative from a failed request.

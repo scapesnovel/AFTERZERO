@@ -314,6 +314,11 @@ scout argument exits nonzero; check the exit status before using any redirected 
 No notice is fetched, stored, sent to `--opportunities` or run through `--trial`. A human
 can review the reasoning, not act on these examples. [Scope and live pilot conditions](docs/PHASE2.md#stop-line).
 
+The [one-off public fit study](docs/PHASE2.md#one-off-public-pilot) is not a scout mode.
+There is no live command or standing collection permission. To inspect the circuit offline,
+run `pnpm exec vitest run src/__tests__/pilot-` on a frozen install. These tests use invented
+packages, fake time and a mock transport. No public notices or HTTP credentials are needed.
+
 ### Offline opportunities
 
 Use the root CLI on a **trusted, initialized local installation** with a current schema (16)

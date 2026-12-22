@@ -203,7 +203,7 @@ src/
     provider-error.ts      Classify responses without reporting private bodies
     anthropic.ts           Native Messages adapter for explicit providers
 
-  economy/                 Offline operator path only
+  economy/                 Offline operator commands and an isolated fit study
     command.ts             Closed grammar, bounded stdin, no startup or migration
     discovery.ts           Coded observations and per-segment demand
     review.ts              Evidence-bound assessments, ranking and draft templates
@@ -681,6 +681,12 @@ checks the inventory before rendering. Dispatch writes one string; a scout parse
 error goes to stderr instead. No stdin, output path, collection, persistent queue or connection
 to imports, work execution or the books. See [operator example](DOCUMENTATION.md#offline-scout)
 and [policy limits](docs/PHASE2.md#step-3-offline-source-screening).
+
+Separate from every runtime path, the [one-shot study harness](src/economy/pilot/read.ts)
+accepts an explicit operator-supplied transport. It constructs only fixed-origin GETs and
+passes bounded public packages into a temporary [sample](src/economy/pilot/sample.ts). This
+reuses only pure task and code tests, never the fictional decoder. History informs aggregate
+counts, not persisted records or action. [Limits and stop conditions](docs/PHASE2.md#single-read-circuit).
 
 ### Offline opportunity path
 

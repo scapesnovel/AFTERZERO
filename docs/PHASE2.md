@@ -333,12 +333,13 @@ contact, bids, delivery, payments, schedules, or new authority. Do not infer pri
 competition, expected return, zero operating cost, ability to deliver or authorization.
 A human may investigate the reasoning, **not** act on these examples.
 
-A live read-only pilot would need separate approval and a pushed plan. First recheck terms,
+Beyond the offline rehearsal, a live read-only pilot needs separate approval and a pushed plan. First recheck terms,
 licence and attribution, data protection and field minimization (including in prose), rights,
 allowed endpoints, budget and rate limits, bounded pagination and backoff, completeness,
 expiry/deletion and suppression after corrections or removal. Test precision and missed matches
 on permitted, independently labelled material. Validate buyer independence, supplier eligibility,
-actual scope and unit economics before considering any link to E1. None of that is enabled here.
+actual scope and unit economics before considering any link to E1. The rehearsal enables none of that.
+See the [single approved exception](#one-off-public-pilot) below.
 
 ### Synthetic source contract
 
@@ -447,3 +448,33 @@ limitations, two illustrative changes and the operator checklist. Times on this 
 report use UTC. Case numbers are the last two digits of the process number, unique only in
 this fixture. The source fingerprint covers canonicalized JSON (sorted object keys, array order
 preserved), not the transport newline. No scripts, external resources or raw listing prose.
+
+## One-off public pilot
+
+[Scope and plan](../HANDOFF.md#e3g-22122026), 22 December 2026. The owner authorized a
+single, read-only $0 fit test, **not** recurring collection. All three `--scout` views stay
+fictional. No link to the runtime, CLI, accounts, customers, E1 or E2. The question is whether
+this sample shows a bounded task worth investigating, not how much money it could make.
+
+Rechecked the [official data page](https://www.find-tender.service.gov.uk/Developer/Documentation),
+release and record API docs, terms and OGL [linked above](#source-decision-and-conditions) and
+[privacy notice](https://supplier-information.find-tender.service.gov.uk/privacy-notice?language=en_GB).
+Use the published output feed only. No separate numeric rate allowance assumed. Treat input
+as untrusted data, never instructions or code. Do not open notice links or fetch documents.
+No personal data reuse, supplier or buyer profiles, third-party content, logos or endorsement.
+
+The feed returns whole JSON packages; incidental contact fields can arrive even when not
+requested. Do not use them. Keep the application input transient. Derive only closed task
+indicators from limited wording, never reproduce the wording or infer identity. Do not log
+payloads, cursors, notice text or source errors in the application. Do not write a dataset or
+cache. Discard all individual assessments at the end of the read. A correction, disappearance
+or expiry invalidates prior observations; there is no standing shortlist. Historical totals
+are not a current offer. The service logs access; application controls do not govern network
+or execution platform records, which may include request URLs and response bodies.
+
+Use only the bounded dates, request caps and stop rules in the plan. Results on partial data
+must say so. An empty or inaccessible feed is not a market finding. Supplier eligibility,
+actual file and terms, buyer independence, competition, ability to deliver, all costs, payment
+and margin remain unknown. Further use needs a new decision and checks, not just a command.
+
+Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).

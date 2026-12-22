@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 22.12.2026 06:15 UTC, session 25 |
+| Last updated | 22.12.2026 06:36 UTC, session 26 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1, Phase 2 E1-E2 and the offline rehearsal of E3 closed. No live discovery. |
-| Where to continue | Stop at human review. Await separate approval and a pushed plan for any next step (§9). D8 and unrelated proposals in §7 remain separate. |
+| Current phase / step | Phase 2 E3: one approved, read-only Find a Tender pilot ($0). No operational discovery. |
+| Where to continue | E3h: implement the bounded public-data fit screen and offline controls, then E3i and E3j (§5). |
 
 ---
 
@@ -147,7 +147,8 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 |---|---|---|
 | E1 | Local demand signals, transparent evaluation and advisory work planning | Closed. E1 itself never executes work. |
 | E2 | Isolated synthetic CSV trial, verification, packaging and recovery | Closed. |
-| E3 | Synthetic Find a Tender discovery and human triage | Offline portion closed at E3f. No live collection or automatic action. |
+| E3 | Synthetic Find a Tender discovery and human triage | Offline portion closed at E3f. Synthetic commands stay offline. |
+| E3 pilot | One-off, $0 UK public procurement fit study, no outreach | Scoped at E3g, no collection yet. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -2113,6 +2114,18 @@ Closed **only the offline rehearsal** at [tested code `9af3283`](https://github.
 
 Stop at human review. No real inputs, collector, backend activation, deployment, schedule, bids, contact, delivery, approvals, spend, revenue or E1/E2 handoff from scout. A live pilot and E4-E6 require separate approval and a plan pushed before coding. This is not the end of Phase 2.
 
+### E3g (22.12.2026)
+
+The owner approved a **single controlled read-only UK Find a Tender pilot at $0**, not a live agent. Test the gap between actual public requests and the sole demonstrated synthetic service (bounded retail order-line CSV cleanup). Do not equate a tender, keyword, CPV, contract value or resemblance to an order, a viable first sale or permission to act. Offline E3 and its safeguards remain intact. At `9235310`, fast-forward refresh clean, 366 paths/modes/bytes reconciled with GitHub, last 20 subjects in §10. Fresh disposable Linux setup via `scripts/colab/setup.sh` (frozen; Node 22.16.0, pnpm 10.28.1); both strict checks and 165/165 baseline scout cases passed. No live sample yet.
+
+**Plan, in order.** Rechecked the [source, conditions and limits](docs/PHASE2.md#one-off-public-pilot) on 22 December. Use only OGL-covered metadata and bounded in-memory tests of public task wording. No disclosure of raw notices, identities, free text or arbitrary links. No replayable dataset. Preserve only aggregate evidence, fixed diagnostics, policy, query bounds, attribution and the test record.
+
+- E3h: pure, tested projection, accounting and fit screen under `src/economy/pilot/`. Keep all real data out of the synthetic decoder, commands and state. Reuse only pure task criteria, preserving the exact offline outputs. Validate package, identifier, date and licence; deduplicate by process + release. Treat ambiguity, missing facts, inconsistent or stale state, restrictions, non-target scope and supersession conservatively. Require matching history and compiled current state for even a technical review count. Compare against labelled synthetic controls including misleading requests and omissions. Document policy and blind spots.
+- E3i: isolated operator harness with no default transport, no CLI, no import-time or agent path. Time-box to 22 December UTC. Unauthenticated public GET only, trusted origin and rebuilt paths, no redirects, credentials, notice links or retries. Test the entire circuit with mocks, including bad metadata, dates, cursor abuse, bounded streams, warnings, backoff, suppression and no output leakage. Update guides. No live call from tests or CI.
+- E3j: one supervised read of `stages=tender`, update window 15-21 December 2026 (inclusive, UK winter time), up to three 50-entry release pages, then at most five process record checks (prioritize possible scope, include negative controls as capacity permits). No link-following or other sources. Serial, at least 1 s apart, 12 s per GET, max 6 MiB decoded per response, 90 s overall. Stop on errors or warnings; 404 record means suppress, 429/503 means stop and respect Retry-After, no restart. If capped or interrupted report actual coverage and uncertainty, never imply an exhaustive negative. Cross-check counts and possible misses with a separate broader screen on permitted fields during the same read, independent of the narrow parser. Distinguish synthetic regression labels from any independently verified market evidence; no unearned precision/recall. Keep no live queue, even on success. Report actual spend, fit, unknowns and recommendation. Run both strict checks, both builds, full unfiltered suite and file reconciliation, compiled offline checks, read actual hosted Node 20/22 logs for both stages of every code push (D8/P1). Close only what the evidence supports.
+
+Follow §§1-3 at each push. No accounts, profiles, personal data reuse, buyer contact, bidding, customer inputs or work, delivery, provider/model calls, hosting, schedules, wallet, spend, E1/E2 link, E4-E6, CI changes, new dependencies or unrelated proposals. A repeat, operational use or expansion requires new permission and a pushed plan.
+
 ## 6. Decisions
 
 ### Made
@@ -2703,7 +2716,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. Offline E3 is closed. Wait for direction. A live pilot or E4-E6 needs separate approval and a pushed plan; see the [live gate](docs/PHASE2.md#stop-line). Do not enable live discovery or act on the examples.
+1. E3h: implement the bounded public-data fit screen and offline controls, then E3i and E3j (§5). Keep [the stop line](docs/PHASE2.md#stop-line). No operations, repeat collection or E4-E6 without new approval and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -2900,6 +2913,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | E3e.2 | `feat(economy): print the synthetic shortlist and complete decision register` | Next E3e.3 root scout command, help and guides. |
 | 22.12.2026 | E3e.3 | `feat(cli): expose the offline scout replay, synthetic source and review sheet` | Both strict checks, 391/391 in 16 files, both builds and compiled example. Next E3f. |
 | 22.12.2026 | E3f | `docs(economy): close offline scout verification and record the rehearsal [skip ci]` | Both checks and builds, 2949/2949 in 142 files locally and in all four hosted test stages. Offline only. |
+| 22.12.2026 | E3g | `docs(economy): bound the one-off Find a Tender fit pilot [skip ci]` | Docs only. Baseline both checks, 165/165 scout tests. |
 
 ### Session 1 delta log (historical)
 
@@ -2945,3 +2959,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 23 | 21.12.2026 | Resumed at `e83e432`. E2a: Next E2b bounded process runner. E2b: Next E2c synthetic orders and deterministic cleaning. E2c.1: Next E2c.2 CSV cleaner and row map. E2c.2: Next E2d independent verification. E2d: Next E2e.1 verified review package. E2e.1: Next E2e.2 durable outcomes and checkpoint compatibility. E2e.2: Next E2e.3 trial history, freshness and retries. E2e.3: Next E2e.4 root trial command and safe export. E2e.4: Next E2e.5 end-to-end work recovery. E2e.5: Next E2f complete regression, compiled demo, hosted log review and delivery of trial files. E2f: E2 complete. Await separate instructions. |
 | 24 | 21.12.2026 | Resumed at `409c281`. E3a: Next E3b bounded synthetic source contract. E3b: Next E3c reconcile releases, history and current state. E3c: Next E3d evidence and capability checks for human review. E3d: Next E3e.1 labelled two-window synthetic replay. E3e.1: Next E3e.1a bounded paraphrase correction, then E3e.2 printable report. E3e.1a: Next E3e.2 printable offline review. E3e.2: Next E3e.3 root scout command, help and guides. |
 | 25 | 22.12.2026 | Resumed at `3b84aeb`. E3e.3: Next E3f full offline verification, demonstration and hosted log review. E3f: Offline rehearsal closed. Stop at human review. |
+| 26 | 22.12.2026 | Resumed at `9235310`. E3g: Approved one read-only public pilot. Next E3h. |

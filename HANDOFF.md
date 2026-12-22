@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 22.12.2026 11:37 UTC, session 28 |
+| Last updated | 22.12.2026 11:39 UTC, session 28 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2 E3: E3r plan for one permissions check. |
-| Where to continue | E3s: check first-party rules for Algora and Airbyte only. No opportunity reads. |
+| Current phase / step | Phase 2 E3: E3s rules checked. Do not read Algora listings or generate paid Airbyte docs. |
+| Where to continue | E3t: finish the payment evidence and close the review. No live read or work. |
 
 ---
 
@@ -179,7 +179,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | E3 | Synthetic Find a Tender discovery and human triage | Offline portion closed at E3f. Synthetic commands stay offline. |
 | E3 pilot | One-off, $0 UK public procurement fit study, no outreach | Finished with partial evidence at E3j. No verified fit. No further reads. |
 | E3 follow-up | Offline fit corrections, channel research and first-income work selection | E3k-q complete, offline only. |
-| E3 permissions | Algora and Airbyte documentation policy, no listings | E3r planned. E3s is policy research only. |
+| E3 permissions | Algora and Airbyte documentation policy, no listings | E3s: blocked for autonomous documentation. Payment evidence next. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -2264,6 +2264,14 @@ No opportunity feeds, boards, live API experiments, issue/PR reads or changes, s
 access, outreach, work, spending, payments, new code or configuration. The tender pilot stays
 closed. Unknowns block progression. Stop after this review even if permission looks sufficient.
 
+### E3s (22.12.2026)
+
+After plan `d017ab2`, [access and authorship findings](docs/FIRST_INCOME_CHANNELS.md#algora-for-airbyte-documentation):
+no established automated collection or commercial reuse rights for this use. Independently,
+Airbyte's paid documentation must be principally human-authored. No active Algora arrangement,
+assignment or acceptance verified. Do not proceed to listings or production. E3t is limited to
+published payment guidance and the closing decision.
+
 ## 6. Decisions
 
 ### Made
@@ -2863,7 +2871,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. E3s: check first-party rules for Algora and Airbyte only. No opportunity reads. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
+1. E3t: finish the payment evidence and close the review. No live read or work. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -3075,6 +3083,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | H28a | `docs(handoff): record the user requests and plan the session audit rule [skip ci]` | Docs only. Clean `765164d` matched GitHub and the last 20 subjects matched §10 in order. |
 | 22.12.2026 | H28b | `docs(handoff): require an audit of every project exchange from session 28 [skip ci]` | Docs only. Verified both quotes, preserved the prior audit and §9, checked the diff and 20 subjects against §10. |
 | 22.12.2026 | E3r | `docs(economy): bound one Algora permissions review to official guidance [skip ci]` | Docs only. Clean `9eaaef2`, 20/20 subjects in order, prior audit preserved. |
+| 22.12.2026 | E3s | `docs(economy): document the Algora access limits and Airbyte authorship rule [skip ci]` | Docs only. Checked the policy links, claim boundaries and unchanged earlier audit. |
 
 ### Session 1 delta log (historical)
 
@@ -3170,3 +3179,11 @@ Airbyte is the single candidate from the references in E3m. Push the plan, the a
 and the payment decision separately. Each includes this audit. No application change in scope.
 The first local preflight used a root-only Git lookup for a nested file. It stopped before any
 write. Corrected the workbench lookup to traverse `docs/` and checked both files against Git.
+
+**28.3 · 22.12.2026, 11:39 UTC · Assistant findings (E3s)**
+
+Checked Algora's indexed terms and reference against Airbyte's contributor and documentation
+policies. The direct reference returned no extractable text; the indexed description is not a
+live endpoint check or a license. The terms and paid authorship rule each block this proposal
+on current evidence. Recorded the sources and limits in the channel guide. No board, issue,
+claim, submission, access test or contact. Continue only the planned payment review.

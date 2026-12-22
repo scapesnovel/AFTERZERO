@@ -84,6 +84,7 @@ afterzero (src/index.ts)
   version, help, usage -> return without directory migration
   other invalid combinations -> error without directory migration
   --scout -> fixed fictional replay, no installation state or backend, stdout only, exit
+  --hosting -> operator reminder, read-only comparison or explicit local reminder updates, exit
   --ledger -> operator command on initialized local books, exit
   --opportunities -> offline evidence and advice on existing local state, exit
   --trial -> local synthetic review packages, no backend or external delivery, exit
@@ -211,6 +212,7 @@ src/
     scout/                 Fictional inputs, process history, screening and review outputs
     pilot/                 Separate capped public sample study, never called by the runtime
 
+  hosting/                 Local capacity, durable review, verified income gate and advisory comparison
   ledger/                  Offline, per-entity USD books
     command.ts             Validate key=value arguments and select existing local books
     tools.ts               Operator-only catalog and policy
@@ -622,6 +624,10 @@ time under a write transaction. `runLocal` checks it before each possible model 
 After a successful due tick, the local cycle [samples capacity](src/hosting/capacity.ts),
 even without a model. A [single advisory review](docs/HOSTING.md) lives in local `kv`, not
 in the note queue, the prompt, approvals, wake events or the signed task catalog.
+Both local status views render reason codes. The root `--hosting` path accepts only coded
+operator input against current local state. Comparison uses a single read snapshot; explicitly
+recording incidents or earnings and acknowledging a revision update only the local reminder.
+No startup, external provider discovery, signing, spending or failover path is attached.
 
 The signed heartbeat runs continuously in the background via `setTimeout` (no `setInterval` — overlap protection). It uses a `DurableScheduler` backed by the `heartbeat_schedule` DB table.
 

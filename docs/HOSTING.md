@@ -4,6 +4,70 @@ The local runtime remembers to reconsider hosting. It cannot open an account, ve
 spend, provision, upload or move anything. This is not evidence of a deployment, current
 provider terms, working off-site recovery or revenue. GitHub CI is not a running agent.
 
+## Operator commands
+
+Use the root command on **one existing, trusted local installation**. From a built checkout,
+substitute `node dist/index.js` for `afterzero`. No implicit setup, directory migration, remote
+lookup, notification service, scheduler or wallet. Hosting evidence is not a model tool. Do
+not create a blank book to make the command work. Both local status views show pending reason
+codes in words. Ordinary `--status` still uses the normal migration path; `--hosting` does not.
+
+| Command | Effect |
+|---|---|
+| `afterzero --hosting` | Read-only policy, last capacity sample, latches, last operational signal, last acknowledgment and pending review with revision and dated reasons, if any. |
+| `afterzero --hosting report outage OBSERVED_MS` | Record an observed host outage, not a planned stop. |
+| `afterzero --hosting report terms_changed OBSERVED_MS` | Record a verified change in hosting terms. |
+| `afterzero --hosting earnings < receipts.csv` | Check fresh settlement evidence against the book and flag new income. Does not post income. |
+| `afterzero --hosting compare < plans.csv` | Read-only. Re-evaluate the current host and options; append the earnings block below to permit paid comparisons. Does not itself record a signal. |
+| `afterzero --hosting acknowledge REVISION` | After review, clear only the reminder with that exact revision. Does not choose, buy or apply a plan. |
+
+Read `pending.revision` from the current review; do not reuse an old revision. Reporting and
+acknowledging return `changed` and `review`. `compare` returns `stay`, `review_free`,
+`review_paid` or `defer`, a proposed ID if applicable, reasons, per-plan gaps, missing evidence,
+costs, paid blockers, separate verification-only IDs and the current evidence assessment.
+A successful comparison can legitimately defer. Refresh old observations rather than relabeling
+them. A refusal exits nonzero with a fixed diagnostic, no partial stdout or raw input echo.
+Protect stdout as private: comparisons include aggregated financial amounts.
+
+### Coded input
+
+Piped ASCII only, up to 48 KiB, at most 512 characters per line. Use commas and LF with an
+optional final LF. No header, blanks, quotes, spaces, free text, links or file paths. Use
+nonnegative whole decimal numbers, no signs, padding or exponents. Times are Unix milliseconds
+(UTC), costs and benefits are USD **cents**. Use `unknown` for missing plan measurements, dates,
+costs or facts, never a guessed `0` or `no`. No personal, credential or account data.
+
+`plans.csv` has exactly one `needs`, one `current`, 0-32 `option` rows, in that order, and
+optionally one complete earnings block. Positional grammar (placeholders, not evidence):
+
+```text
+needs,checked_ms,memory_mib,disk_mib,max_outage_minutes,monthly_loss,free_search
+current,id,checked_ms,covered_through_ms,access,eligible,permitted,continuous,private_local_storage,independent_restore,memory_mib,disk_mib,outage_minutes,host,backup,transfer,move,benefit
+option,id,checked_ms,covered_through_ms,access,eligible,permitted,continuous,private_local_storage,independent_restore,memory_mib,disk_mib,outage_minutes,host,backup,transfer,move,benefit
+```
+
+- `free_search`: `complete` only after checking the relevant no-card alternatives and costs,
+  otherwise `incomplete`. Use a unique neutral ID matching `[a-z][a-z0-9_-]{0,23}` for each plan.
+- `access`: `none` means no card, deposit or hold; otherwise `card`, `hold`, `deposit` or
+  `unknown`. The next five facts are `yes`, `no` or `unknown`. Say `yes` only with evidence.
+- Plan and needs amounts are at most nine digits (except timestamps). Workload memory and
+  disk must be positive when known, downtime 0-43,200 minutes per 30 days. `host`, `backup`,
+  `transfer`, `benefit` and `monthly_loss` are for the same 30-day workload. `move` is one-off.
+  Current `move` and `benefit` are both literally `0`. See the comparison rules below.
+
+`receipts.csv` is just this block. Use the same block **at the end** of `plans.csv` when
+checking affordability. Never include it unless independently verified:
+
+```text
+settled_parent_usd,checked_ms,total_observed_cash,recurring,other_monthly_cost
+receipt,ledger_reference,amount,settled_ms
+```
+
+Use `confirmed` or `unconfirmed` for `recurring` and an integer or `unknown` for other costs.
+Supply 1-256 receipt rows with non-sensitive exact local ledger references and positive whole
+cents. Use only exact safe integers. A syntactically valid block that fails reconciliation
+cannot support paid advice; the `earnings` write refuses it. See the verification rules below.
+
 ## What persists
 
 A versioned `local_hosting_v1` record in SQLite `kv` belongs to the local ID and creation

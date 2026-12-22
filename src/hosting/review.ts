@@ -205,3 +205,12 @@ export function recordCapacity(db: Database.Database, sample: Capacity) {
     }
   });
 }
+
+/** Shared operator status. Never send plan evidence or finances into model context. */
+export function hostingLabel(db: Database.Database): string {
+  try {
+    const { pending } = hostingReview(db);
+    if (!pending) return "no pending review";
+    return `review pending: ${pending.reasons.map(r => r.reason.replaceAll("_", " ")).join(", ")}`;
+  } catch { return "review unavailable; check local state and clock"; }
+}

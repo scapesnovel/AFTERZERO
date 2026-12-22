@@ -11,6 +11,7 @@ import type { SignedBackend } from "./backends/index.js";
 import { defaultStatePaths, StateDirError } from "./state-dir.js";
 import { resolvePath } from "./config.js";
 import { createDatabase } from "./state/database.js";
+import { HostingCommandError } from "./hosting/command.js";
 import { EarnCommandError } from "./economy/earn/command.js";
 import { ScoutCommandError } from "./economy/scout/command.js";
 import { parseRuntimeCommand } from "./runtime-command.js";
@@ -327,7 +328,8 @@ function sleep(ms: number): Promise<void> {
 // ─── Entry Point ───────────────────────────────────────────────
 
 main().catch((err) => {
-  if (err instanceof StateDirError || err instanceof ScoutCommandError || err instanceof EarnCommandError) {
+  if (err instanceof StateDirError || err instanceof ScoutCommandError ||
+      err instanceof EarnCommandError || err instanceof HostingCommandError) {
     console.error(err.message);
   } else {
     logger.error(`Fatal: ${err.message}`);

@@ -5,6 +5,7 @@ import { selectBackend, requireSignedWallet, type SignedBackend } from "./backen
 import { commandHint, helpText, PRODUCT_NAME, versionLine } from "./branding.js";
 import { loadProfileStatus, resolvePath } from "./config.js";
 import { getOrCreateLocalIdentity } from "./identity/local.js";
+import { runHostingCommand } from "./hosting/command.js";
 import { runEarnCommand } from "./economy/earn/command.js";
 import { runScoutCommand } from "./economy/scout/command.js";
 import { runTrialCommand } from "./economy/trial-command.js";
@@ -34,6 +35,9 @@ export async function runCommand(command: RuntimeCommand, runSigned: RunSigned):
       process.stdout.write(JSON.stringify(result) + "\n");
       return;
     }
+    case "--hosting":
+      process.stdout.write(await runHostingCommand(command));
+      return;
     case "--earn":
       process.stdout.write(await runEarnCommand(command));
       return;
@@ -155,7 +159,8 @@ function showStatus(): void {
     if (local) {
       const activity = getLocalActivity(db, 0);
       lines.push(`Local ID: ${activity.id ?? "not initialized"}`, `Last tick: ${activity.heartbeat ?? "none"}`,
-        `State: ${activity.state}`, `Last tier: ${activity.lastTier}`, `Turns: ${activity.count}`);
+        `State: ${activity.state}`, `Last tier: ${activity.lastTier}`, `Turns: ${activity.count}`,
+        `Hosting: ${activity.hosting} (${commandHint("--hosting")})`);
     } else {
       const children = db.getChildren();
       lines.push(

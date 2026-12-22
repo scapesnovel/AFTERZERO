@@ -108,6 +108,7 @@ To enable notes, save both `inferenceModel` and a loopback `ollamaBaseUrl` in th
 | `afterzero --status` | Show the backend, recorded state and (locally) last operating tier. Can migrate state and open the configured database. |
 | `afterzero --snapshot /archive --key-file /key` | [Offline checkpoint](DOCUMENTATION.md#portable-checkpoints) of SQLite and local state, including supported Git history. |
 | `afterzero --restore /archive --key-file /key` | Recover into a fresh HOME without restoring wallet or provider credentials. |
+| `afterzero --hosting` | [Review local hosting pressure and compare options](docs/HOSTING.md). No live lookup, signup, spending or automatic move. |
 | `afterzero --earn` | [Review parent cash and grouped demand](docs/EARN.md). `batch MINUTES` compares independent coded requests; `demo` and `samples` are state-free. |
 | `afterzero --scout` | [Replay fictional tenders](DOCUMENTATION.md#offline-scout) for human review only. No profile, network or state changes. |
 | `afterzero --opportunities` | List local evidence and reasons. [Import, assess and draft](DOCUMENTATION.md#offline-opportunities) without starting either backend. |

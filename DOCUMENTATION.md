@@ -17,6 +17,7 @@ for the current plan, test results and open decisions.
 - [Setup Wizard](#setup-wizard) (optional signed backend)
 - [CLI Reference](#cli-reference)
   - [Operator approvals](#operator-approvals)
+  - [Offline hosting review](docs/HOSTING.md)
   - [First-income review](#first-income-review)
   - [Offline scout](#offline-scout)
   - [Offline opportunities](#offline-opportunities)
@@ -123,7 +124,7 @@ filter such as `src/__tests__/state-dir` to the script, not to the full verifica
 ### File locations after setup
 
 AFTERZERO uses `~/.afterzero/` for new installations. Normal startup or `--status` tries to
-rename `~/.automaton/` if only the old directory exists. The offline approval, ledger, opportunity and
+rename `~/.automaton/` if only the old directory exists. The offline hosting, approval, ledger, opportunity and
 checkpoint commands do not perform this move.
 It does not copy the wallet. Stop other instances before upgrading. Keep the relative link
 `~/.automaton` created by the move: saved database, heartbeat and skills paths may still use
@@ -256,7 +257,7 @@ before any retry; do not delete the wallet or assume a request failed because se
 A leading `pending`, `approve` or `deny` goes straight to the [operator commands](#operator-approvals).
 For all other arguments, version and then help take priority. No arguments prints usage.
 Invalid flag combinations fail before migration. `--scout` needs no installation state.
-`--ledger`, `--opportunities`, `--trial`, `--snapshot` and `--restore` also skip directory
+`--hosting`, `--earn`, `--ledger`, `--opportunities`, `--trial`, `--snapshot` and `--restore` also skip directory
 migration; the remaining state commands attempt it first.
 
 | Flag | Effect |
@@ -265,6 +266,7 @@ migration; the remaining state commands attempt it first.
 | `--help`, `-h` | Print usage without migration. |
 | `--snapshot /archive --key-file /key` | [Encrypted checkpoint](#portable-checkpoints). Stop writers first. No startup or migration. |
 | `--restore /archive --key-file /key` | Verify and stage a checkpoint into a fresh HOME. Never start the recovered runtime. |
+| `--hosting` | [Local hosting review](docs/HOSTING.md). Show reasons, report incidents or verified income, compare options or acknowledge a revision. No spending or move. |
 | `--earn` | [First-income review](#first-income-review). Read local evidence, compare a coded batch or inspect fictional examples. |
 | `--scout` | [Offline scout](#offline-scout). Fictional decisions (JSON), `source` (JSON) or `report` (HTML). |
 | `--trial [history]` | [Synthetic cleanup trial](#offline-cleanup-trial). Existing local installation only. |

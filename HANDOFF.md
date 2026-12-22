@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 22.12.2026 14:39 UTC, session 28 |
+| Last updated | 22.12.2026 14:45 UTC, session 28 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: H28l.3 comparison tested. Operator command and integrated checks pending. No verified deployment. E3w still blocked. |
-| Where to continue | H28l.4: wire local status, a strict offline hosting command, tests and operator documentation. |
+| Current phase / step | Phase 2: H28l.4 operator path built and tested. Integrated verification pending. No verified deployment. E3w still blocked. |
+| Where to continue | H28l.5: run the full unfiltered suite and compiled controls, then inspect final hosted logs and stop. |
 
 ---
 
@@ -188,7 +188,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | E3 follow-up | Offline fit corrections, channel research and first-income work selection | E3k-q complete, offline only. |
 | E3 permissions | Algora and Airbyte documentation policy, no listings | E3t: no automated read or AI-authored paid submission. No verified payout. |
 | E3 real request | One independent request, offline evaluation only | E3w still blocked: no permitted real request or verified project ledger here. Hosting alone cannot resolve intake. |
-| Hosting review | H28l: offline, advisory only | H28l.3 comparison tested. Operator command and integrated checks pending. |
+| Hosting review | H28l: offline, advisory only | H28l.4 operator path built and tested. Integrated verification pending. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -2640,6 +2640,19 @@ H28l.2 [hosted logs](https://github.com/scapesnovel/AFTERZERO/actions/runs/51083
 all four summaries 3,199/3,199 in 151 files, no process cutoff. Same audit totals. H28l.1
 repeat timeout remains historical, D8/P1 unchanged. Next H28l.4.
 
+### H28l.4 (22.12.2026)
+
+[Operator path](docs/HOSTING.md#operator-commands): `--hosting` and `compare` use a read-only
+existing local database. `report`, `earnings` and `acknowledge` update only the local reminder.
+Strict arguments, bounded ASCII stdin, one JSON line or fixed diagnostic. Both local status
+views show reasons, not financial evidence. No new model capability, runtime startup or service
+calls. Root and creator builds, both strict checks and **631/631** across 38 files passed,
+including all 82 hosting cases. H28l.5 unfiltered and compiled checks still required.
+
+H28l.3 [hosted logs](https://github.com/scapesnovel/AFTERZERO/actions/runs/51084881354):
+all four Node 20/22 summaries 3,226/3,226 in 152 files, no masked cutoff; dependency findings
+unchanged. D8/P1 and E3w remain open.
+
 ## 6. Decisions
 
 ### Made
@@ -3238,13 +3251,14 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `src/hosting/{capacity,review}.ts`, `src/__tests__/hosting-review.test.ts`, `docs/HOSTING.md` | Local capacity, durable R23 reminder and operator guide | Session 28, H28l.1 |
 | `src/hosting/earnings.ts`, `src/__tests__/hosting-earnings.test.ts` | Operator settlement evidence, cash, costs and protected reserves | Session 28, H28l.2 |
 | `src/hosting/compare.ts`, `src/__tests__/hosting-compare.test.ts` | Offline fit, verified free alternatives and cost/benefit comparison | Session 28, H28l.3 |
+| `src/hosting/command.ts`, `src/__tests__/hosting-command.test.ts` | Coded offline operator review, reports, earnings, comparison and revision acknowledgment | Session 28, H28l.4 |
 
 ---
 
 ## 9. Next actions
 
 **Assistant**
-1. H28l.4: wire local status, a strict offline hosting command, tests and operator documentation. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
+1. H28l.5: run the full unfiltered suite and compiled controls, then inspect final hosted logs and stop. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -3475,6 +3489,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | H28l.1 | `feat(hosting): preserve a single local review across ticks and recovery` | Both strict checks and 156/156 tests in 13 files. Recovery after source loss, approval retirement and note turnover included. |
 | 22.12.2026 | H28l.2 | `feat(hosting): check settled parent income and protect committed cash` | Both strict checks and 214/214 tests in 14 files. Checked H28l.1 hosted logs, one 180 s repeat incomplete. |
 | 22.12.2026 | H28l.3 | `feat(hosting): compare staying and free alternatives before paid improvements` | After exporting Sensor, both strict checks and 241/241 tests in 15 files. H28l.2 hosted first and repeat suites complete. |
+| 22.12.2026 | H28l.4 | `feat(cli): expose the offline hosting review and local status reasons` | Both strict checks, both builds and 631/631 tests in 38 files. H28l.3 hosted first and repeat suites complete. |
 
 ### Session 1 delta log (historical)
 
@@ -3793,3 +3808,13 @@ but both strict checks failed TS4058 on the private Sensor return type. Exported
 and reran both checks and the same 15 files: all passed with no skipped cases. Read the
 completed H28l.2 logs: four full summaries, no cutoff; same non-blocking audit findings (§5).
 No Actions changes or external hosting work. E3w open. Next H28l.4.
+
+**28.12 · 22.12.2026, 14:45 UTC · Assistant operator integration (H28l.4)**
+
+H28l.4 on `5bed5e0`: connected the local views and operator-only commands and documented
+coded fields, limits and explicit writes. The first focused Vitest invocation interpreted a
+leading hyphen in a file filter as an option and produced no results or JSON. Replaced that
+filter with the broader literal `command.test`, not a change to the suite. Reran both strict
+checks and builds, and verified all 631 tests in the expected 38 files with no skips. Inspected
+H28l.3 hosted logs (§5). No real profile, deployment or earnings used. H28l.5 next: verify
+unfiltered and compiled behavior, check hosted results manually and stop before operations.

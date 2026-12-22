@@ -761,7 +761,8 @@ zero. Verify the provider record before sending funds.
 ## Heartbeat System
 
 In local mode, the cycle checks only `local_heartbeat` and records `local_last_heartbeat`
-when due. It does not run old signed schedules. In signed mode, a background daemon runs
+when due. It does not run old signed schedules. The local cycle then [checks hosting
+pressure](docs/HOSTING.md), without making provider calls or starting a second schedule. In signed mode, a background daemon runs
 tasks even while the agent sleeps, using a durable, database-backed scheduler.
 
 ### Default schedule

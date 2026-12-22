@@ -10,6 +10,7 @@ import { createDatabase } from "../state/database.js";
 import { stateDirLocations } from "../state-dir.js";
 import { getOrCreateLocalIdentity, readLocalIdentity } from "../identity/local.js";
 import { createBusiness, postEntry, recordHold } from "../ledger/ledger.js";
+import { hostingReview, recordIncident } from "../hosting/review.js";
 import { financialReport } from "../ledger/reports.js";
 import { createLocalTools } from "../agent/local-tools.js";
 import { claim, decide, pending } from "../approvals/queue.js";
@@ -76,6 +77,8 @@ it("recovers committed work after SIGKILL, without the source home or a reusable
     fs.writeFileSync(path.join(src, "notes.md"), "new working revision");
     const db = createDatabase(file);
     const identity = getOrCreateLocalIdentity(db);
+    const reminder = recordIncident(db.raw, "terms_changed", Date.now()).review;
+    expect(reminder.pending).not.toBeNull();
     const approval = claim(db.raw, "pay", "fixture", "{}");
     try {
       decide(db.raw, approval.id, "approve");
@@ -103,6 +106,7 @@ it("recovers committed work after SIGKILL, without the source home or a reusable
     const recovered = createDatabase(path.join(dst, "state.db"), "all", "existing-local");
     try {
       expect(readLocalIdentity(recovered)).toEqual(identity);
+      expect(hostingReview(recovered.raw)).toMatchObject({ policy: reminder.policy, pending: reminder.pending });
       expect(recovered.getKV("local_last_heartbeat")).toBeTruthy();
       const [notes] = await createLocalTools(recovered, identity).run([{ type: "function", id: "read",
         function: { name: "list_local_notes", arguments: "{}" } }]);
@@ -118,6 +122,9 @@ it("recovers committed work after SIGKILL, without the source home or a reusable
     } finally { recovered.close(); }
     expect(await runUntilReady(runner, "SIGTERM")).toContain(identity.id);
     const resumed = createDatabase(path.join(dst, "state.db"), "all", "existing-local");
-    try { expect(resumed.getKV("local_state")).toBe("stopped"); } finally { resumed.close(); }
+    try {
+      expect(resumed.getKV("local_state")).toBe("stopped");
+      expect(hostingReview(resumed.raw).pending).toEqual(reminder.pending);
+    } finally { resumed.close(); }
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 }, 60_000);

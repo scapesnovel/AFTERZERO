@@ -7,6 +7,9 @@ import { createLocalHeartbeat, LOCAL_HEARTBEAT, LOCAL_INTERVAL_MS } from "../hea
 import { readLocalSurvival, recordLocalSurvival } from "../survival/local.js";
 import { getOrCreateLocalIdentity } from "../identity/local.js";
 import { buildContextMessages } from "./context.js";
+import { measureCapacity } from "../hosting/capacity.js";
+import { recordCapacity } from "../hosting/review.js";
+import { createLogger } from "../observability/logger.js";
 import { createLocalTools } from "./local-tools.js";
 import { CONSTITUTION_FALLBACK } from "./system-prompt.js";
 
@@ -39,14 +42,25 @@ export function createLocalCycle(config: LocalConfig, db: AutomatonDatabase) {
     "Respect the operator's oversight. Propose useful next steps, distinguishing proposals from completed work.",
   ].join("\n");
   let busy = false;
+  let capacityWarning = false;
 
   async function runOnce(signal?: AbortSignal): Promise<LocalCycleResult> {
     if (busy) return { status: "busy" };
     busy = true;
     try {
       signal?.throwIfAborted();
-      await heartbeat.tick();
+      const ticked = await heartbeat.tick();
       signal?.throwIfAborted();
+      if (ticked) {
+        try {
+          recordCapacity(db.raw, measureCapacity(db.raw));
+          capacityWarning = false;
+        } catch {
+          // A reminder failure must not disable liveness or overwrite unreadable state.
+          if (!capacityWarning) createLogger("local").warn("Hosting review unavailable. Check local state and clock.");
+          capacityWarning = true;
+        }
+      }
       // Keep ticking while waiting. A disabled tick or a missing model must not shorten
       // a server's deadline, even on restart. Never use a prior success to infer capacity.
       const previous = readLocalSurvival(db, identity.id);

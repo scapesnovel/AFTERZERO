@@ -619,6 +619,9 @@ history mechanisms, **not** the signed tick context or task catalog. One `local_
 row runs at most once per minute, updates `local_last_heartbeat`, and never wakes a relay,
 reads balances or acts on previously saved schedules. The local lease is checked by parsed
 time under a write transaction. `runLocal` checks it before each possible model turn.
+After a successful due tick, the local cycle [samples capacity](src/hosting/capacity.ts),
+even without a model. A [single advisory review](docs/HOSTING.md) lives in local `kv`, not
+in the note queue, the prompt, approvals, wake events or the signed task catalog.
 
 The signed heartbeat runs continuously in the background via `setTimeout` (no `setInterval` — overlap protection). It uses a `DurableScheduler` backed by the `heartbeat_schedule` DB table.
 

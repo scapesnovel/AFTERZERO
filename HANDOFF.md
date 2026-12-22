@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 22.12.2026 14:14 UTC, session 28 |
+| Last updated | 22.12.2026 14:20 UTC, session 28 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: H28l approved for offline development and testing only. No verified deployment. E3w still blocked. |
-| Where to continue | H28l.1: implement the durable review and local evidence triggers, with tests. |
+| Current phase / step | Phase 2: H28l.1 durable local review tested. Financial and operator paths pending. No verified deployment. E3w still blocked. |
+| Where to continue | H28l.2: link income signals and sustainability to verified parent evidence. |
 
 ---
 
@@ -188,7 +188,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | E3 follow-up | Offline fit corrections, channel research and first-income work selection | E3k-q complete, offline only. |
 | E3 permissions | Algora and Airbyte documentation policy, no listings | E3t: no automated read or AI-authored paid submission. No verified payout. |
 | E3 real request | One independent request, offline evaluation only | E3w still blocked: no permitted real request or verified project ledger here. Hosting alone cannot resolve intake. |
-| Hosting review | H28l: offline, advisory only | Plan pushed before implementation. |
+| Hosting review | H28l: offline, advisory only | H28l.1 durable local review tested. Financial and operator paths pending. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -2591,6 +2591,21 @@ No claim of a current installation, verified offer, earned funds or autonomous d
    offline software and an actual host. Stop before a separate fit/recovery exercise. Preserve
    the E3w.2 blocker and closed pilot throughout.
 
+### H28l.1 (22.12.2026)
+
+[Local review](docs/HOSTING.md) in existing `kv` outside notes. Direct operator/library
+incident intake, one review with revision-checked acknowledgment and per-reason time
+watermarks. Memory and data filesystem samples on successful due local ticks, including
+model-free waits. Three readings for the same resource at ≥90%, 1-5 min apart; latch until
+measured recovery, not a provider diagnosis. An outage or terms change needs a report. No
+signed schedule, ledger access by the sampler, model tool or grant. Validate local checkpoint
+records without creating one on reads. Existing schema and encrypted archive format unchanged.
+
+Both strict checks and **156/156** across 13 files (18 new cases); all expected files present,
+no skipped tests or tracked mutations. Includes the real test loop, kill, checkpoint, loss of
+source home and restart, with the same review and invalidation of the previous unused grant.
+No real host. Next H28l.2; hosted logs and integrated tests remain due.
+
 ## 6. Decisions
 
 ### Made
@@ -3186,13 +3201,14 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `src/economy/earn/{select,demo}.ts` and `src/__tests__/earn-select.test.ts` | Time-boxed first-payment selection, alternative and exhaustive fixture checks | Session 27, E3n.2 |
 | `src/economy/earn/{brief,work,samples}.ts`, `src/__tests__/earn-samples.test.ts` | Fixed shop inputs, five transformations, catalog page and independent check | Session 27, E3o |
 | `src/economy/earn/command.ts`, `src/__tests__/earn-command.test.ts`, E1 store, root CLI and guides | Operator-only read projections and state-free examples | Session 27, E3p |
+| `src/hosting/{capacity,review}.ts`, `src/__tests__/hosting-review.test.ts`, `docs/HOSTING.md` | Local capacity, durable R23 reminder and operator guide | Session 28, H28l.1 |
 
 ---
 
 ## 9. Next actions
 
 **Assistant**
-1. H28l.1: implement the durable review and local evidence triggers, with tests. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
+1. H28l.2: link income signals and sustainability to verified parent evidence. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -3420,6 +3436,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | H28j | `docs(handoff): distinguish portable recovery from automatic hosting review [skip ci]` | Docs only. Checked runtime, recovery test, hosting and storage terms, cost arithmetic and 20 subjects. No deployment. |
 | 22.12.2026 | H28k | `docs(handoff): propose an offline hosting review with recovery tests [skip ci]` | Proposal only. Checked H28j, R20-R23, local tools, ledger, recovery test, audit and history. No implementation. |
 | 22.12.2026 | H28l | `docs(handoff): plan the approved offline hosting review and regression gates [skip ci]` | Plan only. Clean d25d198, 20/20 history, frozen setup and SQLite smoke check. No product edits. |
+| 22.12.2026 | H28l.1 | `feat(hosting): preserve a single local review across ticks and recovery` | Both strict checks and 156/156 tests in 13 files. Recovery after source loss, approval retirement and note turnover included. |
 
 ### Session 1 delta log (historical)
 
@@ -3709,3 +3726,13 @@ connectors, running approved dependency scripts as the sandbox user without UID 
 Unchanged `bash scripts/colab/setup.sh` frozen install and native SQLite 3.49.2 smoke passed;
 existing pre-build CLI bin warnings and unapproved optional scripts (bufferutil, utf-8-validate)
 unchanged. No application edits or tests yet. Next H28l.1; E3w.2 still blocked.
+
+**28.12 · 22.12.2026, 14:20 UTC · Assistant implementation (H28l.1)**
+
+H28l.1 on `22bbf97`: implemented local measurements, R23, outage and terms signals, replay
+protection, note turnover, persistence and validation on encrypted recovery. Updated guides.
+A schema text lookup initially assumed `IF NOT EXISTS`; checked the actual v12 SQL instead.
+The first workbench call hit its 45 s outer deadline after both typechecks, not a test pass.
+Retried in a fresh sandbox with 300 s outer allowance and unchanged tests. Both strict checks
+and all 156 cases in the 13 selected files passed, including the runner-loss case. See §5.
+Hosted review due after pushes. No live service action or change to E3w. Next H28l.2.

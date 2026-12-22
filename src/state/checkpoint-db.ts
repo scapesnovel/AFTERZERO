@@ -4,6 +4,7 @@ import fs from "node:fs";
 import Database from "better-sqlite3";
 import { readLocalIdentity } from "../identity/local.js";
 import { isValidAddress, normalizeAddress } from "../identity/chain.js";
+import { hostingReview } from "../hosting/review.js";
 import { financialReport } from "../ledger/reports.js";
 import { retireRestoredApprovals } from "../approvals/queue.js";
 import { applyMigrations, requireOpportunitySchema, requireTrialSchema } from "./database.js";
@@ -57,6 +58,7 @@ function validate(db: Database.Database, backend: CheckpointOwner["backend"]): C
   if (backend === "local") {
     const identity = readLocalIdentity({ raw: db });
     if (!identity) throw new Error("Missing local identity");
+    hostingReview(db); // Validate if present; do not initialize older snapshots.
     return { backend, subject: `${identity.id}/${identity.createdAt}` };
   }
   const read = db.prepare<[string], string>("SELECT value FROM identity WHERE key = ?").pluck();

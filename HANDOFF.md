@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 22.12.2026 14:45 UTC, session 28 |
+| Last updated | 22.12.2026 14:55 UTC, session 28 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: H28l.4 operator path built and tested. Integrated verification pending. No verified deployment. E3w still blocked. |
-| Where to continue | H28l.5: run the full unfiltered suite and compiled controls, then inspect final hosted logs and stop. |
+| Current phase / step | Phase 2: H28l offline hosting review implemented and tested. Stop before live work. No verified deployment. E3w still blocked. |
+| Where to continue | Stop for separate direction. Address dependency risk and D8/P1 before any deployment; a host fit and independent restore check is separate. |
 
 ---
 
@@ -188,7 +188,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | E3 follow-up | Offline fit corrections, channel research and first-income work selection | E3k-q complete, offline only. |
 | E3 permissions | Algora and Airbyte documentation policy, no listings | E3t: no automated read or AI-authored paid submission. No verified payout. |
 | E3 real request | One independent request, offline evaluation only | E3w still blocked: no permitted real request or verified project ledger here. Hosting alone cannot resolve intake. |
-| Hosting review | H28l: offline, advisory only | H28l.4 operator path built and tested. Integrated verification pending. |
+| Hosting review | H28l: offline, advisory only | H28l offline hosting review implemented and tested. Stop before live work. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -2653,6 +2653,50 @@ H28l.3 [hosted logs](https://github.com/scapesnovel/AFTERZERO/actions/runs/51084
 all four Node 20/22 summaries 3,226/3,226 in 152 files, no masked cutoff; dependency findings
 unchanged. D8/P1 and E3w remain open.
 
+### H28l.5 (22.12.2026)
+
+**H28l complete for the approved offline software only.** Tested
+[`b487afc`](https://github.com/scapesnovel/AFTERZERO/commit/b487afc860f3f6e6a3422c3152e03085842e4174).
+See [the hosting guide](docs/HOSTING.md) and H28l.1-4. The local runtime automatically
+reconsiders sustained RAM/disk pressure. A person or an independently trusted process must
+supply observations of outages, changed terms, verified receipts and offer data through the
+operator command. No live offer search, bank verification, buying, migration or failover.
+
+- Clean isolated copy of 398 tracked files, Node 22.16.0, pnpm 10.28.1, Git 2.47.3. Frozen
+  setup and native SQLite smoke passed. `pnpm run typecheck:tests` passed. Unfiltered
+  `bash scripts/colab/test.sh` at 14:46:17 UTC: typecheck/build/tests **0/0/0**, empty filter.
+  Checked the root and creator entry points, report, log and Vitest JSON: **3,249/3,249**
+  tests in **153/153** expected files once each. All 82 new hosting tests passed, plus the
+  strengthened existing runner-loss test. No failed, skipped, pending or todo tests. Tracked
+  files unchanged. Isolated homes only, not a production state or provider test.
+- Separate clean build and **30 compiled CLI controls** including eight expected refusals.
+  Both status views, no installation, malformed and oversized input, duplicates, stale
+  acknowledgment, stale cash, missing costs, staying put, better free, verification fallback,
+  protected funds and justified paid proposal. Independent arithmetic on **test data only**:
+  3 × (175 + 25 + 25) + 65 = 740 cents over 90 days; 3 × 320 - 740 = 220 gain. 1,800 -
+  700 reserved - 250 committed = 850 earned free; preserve 60 for operations. Increasing
+  one-time cost by 51 misses coverage by one cent and defers. No guarded network or child
+  process attempts by the commands; read-only comparison left the main DB bytes unchanged.
+  Profile unchanged, no wallet, journal/hold counts unchanged and no approval, turn, wake,
+  task or heartbeat created by the commands.
+- [Final hosted logs](https://github.com/scapesnovel/AFTERZERO/actions/runs/51086323666):
+  source check and both test stages on Node 20 (145.36/145.64 s) and 22 (157.68/156.89 s).
+  All four summaries report 3,249/3,249 with each expected file once. No process cutoff.
+  The second stage repeats the suite, not an independent security test. The separate audit
+  still reports 52 dependency findings, including 6 critical and 21 high, despite a green job.
+- [Earlier H28l.1 CI](https://github.com/scapesnovel/AFTERZERO/actions/runs/51080774367) is
+  **not** retroactively a pass: the Node 20 repeat logged only 145 of 150 files before the
+  180 s cutoff. Independently replayed the exact `2226080` archive in a clean sandbox using
+  Node 20.20.2, pnpm 10.28.1, the frozen install and the same 180 s command and arguments.
+  Exit 0, Vitest 168.94 s, 3,185/3,185, 150/150 file summaries including the missing five.
+  This does not fix D8/P1. H28l.2 and .3 hosted results recorded above.
+
+**Stop.** No changes to workflows, scripts, dependencies, lockfiles, schema, ledger or
+approval code. Recommend a separately authorized dependency maintenance pass and D8/P1 before
+any deployment. A later host fit and independent encrypted restore exercise still needs its
+own scope, approval and plan under H28g. No complete $0 deployment or real income established.
+Keep E3w.2 open and the pilot closed. No user setup or customer sourcing required here.
+
 ## 6. Decisions
 
 ### Made
@@ -3258,7 +3302,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. H28l.5: run the full unfiltered suite and compiled controls, then inspect final hosted logs and stop. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
+1. Stop for separate direction. Address dependency risk and D8/P1 before any deployment; a host fit and independent restore check is separate. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -3490,6 +3534,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | H28l.2 | `feat(hosting): check settled parent income and protect committed cash` | Both strict checks and 214/214 tests in 14 files. Checked H28l.1 hosted logs, one 180 s repeat incomplete. |
 | 22.12.2026 | H28l.3 | `feat(hosting): compare staying and free alternatives before paid improvements` | After exporting Sensor, both strict checks and 241/241 tests in 15 files. H28l.2 hosted first and repeat suites complete. |
 | 22.12.2026 | H28l.4 | `feat(cli): expose the offline hosting review and local status reasons` | Both strict checks, both builds and 631/631 tests in 38 files. H28l.3 hosted first and repeat suites complete. |
+| 22.12.2026 | H28l.5 | `docs(handoff): record hosting review verification and pre-deployment limits [skip ci]` | Integrated b487afc: both strict checks and builds, 3,249/3,249 in 153 files, 30 compiled controls. Four final hosted summaries checked. Earlier timeout preserved. |
 
 ### Session 1 delta log (historical)
 
@@ -3818,3 +3863,20 @@ filter with the broader literal `command.test`, not a change to the suite. Reran
 checks and builds, and verified all 631 tests in the expected 38 files with no skips. Inspected
 H28l.3 hosted logs (§5). No real profile, deployment or earnings used. H28l.5 next: verify
 unfiltered and compiled behavior, check hosted results manually and stop before operations.
+
+**28.12 · 22.12.2026, 14:55 UTC · Assistant verification and response (H28l.5)**
+
+Update to the session 28 opening table: work now also includes the approved offline hosting
+feature. Plan `22bbf97` preceded code. Small pushes `2226080`, `ab1c987`, `5bed5e0` and
+`b487afc` each carried the handoff and focused verification. Reviewed all four hosted runs
+and reconciled the latest 20 subjects, prior audit prefix, diff and tested tree with GitHub.
+Integrated checks and 30 compiled controls passed as detailed in §5. The earlier masked
+Node 20 timeout is recorded separately from its successful isolated replay. Final hosted
+stages all completed. Dependency warnings remain unresolved; no workflow or dependency edit.
+
+Response: the hosting reminder now survives note rotation, restart and encrypted recovery.
+It flags persistent memory/disk pressure automatically and compares supplied evidence free
+first, protecting obligations and reserves. Report the test totals, limits and outstanding
+risk. No live search, account, charge, provisioning, change of host or new collection. No
+verified deployment or income. Recommend dealing with dependency risk and the CI timeout
+rule before deployment. Stop for a separate decision; H28g and E3w.2 still apply.

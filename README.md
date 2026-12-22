@@ -51,6 +51,9 @@ fictional input or `--scout report` for a printable HTML review. [Save all three
 without initializing the agent. Compare the two days: a cancellation and a larger order
 remove two apparently suitable requests. These are simulated tenders, not leads or bids.
 
+A [separate, one-time UK public data study](docs/FIND_A_TENDER_PILOT.md) found no verified
+match and exposed limits in applying these rules to real notices. No live CLI or collection schedule.
+
 ## Run the tests
 
 `pnpm typecheck` checks the runtime, not the test files. Run `pnpm run typecheck:tests`

@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 22.12.2026 06:50 UTC, session 26 |
+| Last updated | 22.12.2026 07:00 UTC, session 26 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2 E3: one approved, read-only Find a Tender pilot ($0). No operational discovery. |
-| Where to continue | E3j: run the single bounded read, verify offline and hosted results, record aggregate evidence and stop (§5). |
+| Current phase / step | Phase 2 E3: offline rehearsal closed, one-off public pilot stopped with partial evidence. No verified match or operational discovery. |
+| Where to continue | Stop at the [pilot evidence](docs/FIND_A_TENDER_PILOT.md). The read is spent; do not retry. Await separate direction and a pushed plan. |
 
 ---
 
@@ -129,11 +129,11 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
   sha256 `224209e3d919e4713a6487a9d82752342fec03e2b2ec1a566154ba31d259b113`. The exact upstream
   commit is unknown (the zip had no `.git`).
 - **Stack:** TypeScript / Node ≥ 20 / pnpm 10.28.1 / SQLite (better-sqlite3) / vitest.
-- **Size at E3f:** root `src/` has 175 production and 147 test/support TypeScript files. 142 Vitest files, 2,949 cases.
+- **Size at E3j:** root `src/` has 177 production and 150 test/support TypeScript files. 144 Vitest files, 3,063 cases.
 - **Docs:** `docs/VISION.md` (goals; on 13.12.2026 the user re-sent the original goals document
   and it is byte-identical to this file), `docs/PHASE1_AUDIT.md` (codebase audit and Phase 1 plan),
   `docs/COLAB_TESTING.md` (Colab test bench; its delivery part is historical),
-  `DOCUMENTATION.md` and `ARCHITECTURE.md` (runtime and architecture guides, refreshed through offline E3).
+  `DOCUMENTATION.md` and `ARCHITECTURE.md` (runtime and architecture guides, refreshed through the one-off E3 pilot).
 
 ---
 
@@ -148,7 +148,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | E1 | Local demand signals, transparent evaluation and advisory work planning | Closed. E1 itself never executes work. |
 | E2 | Isolated synthetic CSV trial, verification, packaging and recovery | Closed. |
 | E3 | Synthetic Find a Tender discovery and human triage | Offline portion closed at E3f. Synthetic commands stay offline. |
-| E3 pilot | One-off, $0 UK public procurement fit study, no outreach | E3i harness tested. One supervised read pending. |
+| E3 pilot | One-off, $0 UK public procurement fit study, no outreach | Finished with partial evidence at E3j. No verified fit. No further reads. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -2134,6 +2134,25 @@ After plan `df17f84`, added the [aggregate-only projection](src/economy/pilot/sa
 
 Added the [date-locked operator circuit](src/economy/pilot/read.ts), [48 offline cases](src/__tests__/pilot-read.test.ts), [limits and failure handling](docs/PHASE2.md#single-read-circuit) and guides. No import-time activity, default network implementation, agent caller, new flag or dependency. One process-local latch, not a reusable grant or a distributed lock. Only the reviewed public origin, stage, dates, paging and record budget; stop on 429/503 without retry. All tests use mock transport. Both strict checks, both builds and 279/279 in eight files passed, including 114 pilot cases. Compiled bad purpose and missing transport refused with a throwing fetch guard. No other production imports into the pilot. No live requests yet. Verify hosted stages for both code commits at E3j.
 
+### E3j (22.12.2026)
+
+One authorized read, **stopped, not retried**. [Results, constraints and next proposals](docs/FIND_A_TENDER_PILOT.md), [aggregate receipt](docs/fts-pilot-2026-12-22.json), [tested code `bed1de9`](https://github.com/scapesnovel/AFTERZERO/commit/bed1de9dad682984fc1985052e002b1c8c6e3c9c). No verified fit; no proof of absent demand. This closes the one-off authorization, not market validation, live discovery or Phase 2.
+
+- 22 December 06:55 UTC. Trusted anonymous transport, no connectors, one official index request for tender updates 15-21 December and five record requests. HTTP 200 on all six, no continuation reported on one 45-release page, 44 processes. 31 services, 8 goods, 5 works. An independent count on the same responses found 22 active, open services with a deadline more than 48 hours out, two in IT. No main 723 code. Of 32 screened text pairs, one cleanup flag, no CSV signal, no bounded task. Twelve pairs skipped. No human-labelled real positives or market accuracy estimate.
+- The four decoded record packages failed the 24-hour study cutoff. A second in-memory check saw seven releases across these four histories; three of four compiled projections agreed with the index on the selected fields. The fifth record response failed in the stream/UTF-8/JSON step, exact cause unknown; last observation unverified. Stop as planned. No accepted history, no current queue. All 44 processes had a non-empty lot list. None showed both period bounds; none showed explicit reservation status in the projection. A virtual lot need not mean a split contract; publication age is not retrieval age. The conservative policy could eliminate valid work. Do **not** silently loosen it, tune to this sample or infer commercial suitability. No listing prose, IDs or contacts in project outputs. No claim about deletion of infrastructure logs.
+- $0 direct spend. No accounts, models, wallet, outreach, bids, approval actions, real customer files, work, payments, revenue, hosting, schedule, E1/E2 handoff or E4-E6. One-page operator PDF in the thread. Receipt SHA-256 `38a2aa69fcc10db87ff7537ee867371e369fd7a3e32440e43718303b94de965b` (3,351 bytes, pretty JSON + final LF). Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+
+**Verification.** Clean checkout at `bed1de9`, `git fsck --full` and patch whitespace clean, 371 tracked paths/modes/bytes identical to GitHub. Node 22.16.0 and pnpm 10.28.1, disposable worktree and HOME. Both strict checks passed, `typecheck:tests` covered all 327 root TypeScript files. `bash scripts/colab/test.sh` unfiltered, checked status.env **0/0/0**, both builds, Vitest JSON **3063/3063 in 144/144 files**, no missing/duplicate files or failed, pending or todo cases. 179.89 s in Vitest. 114 pilot and 165 scout tests. Compiled scout outputs matched all E3f checksums; `--scout live`, `--scout pilot` and `--scout source --url` each exited 1 with empty stdout.
+
+Hosted logs inspected for **both stages** of each build-and-test job. Reconciled each stage's file counts to local (excluding the 48 harness cases for E3h). No timeout warnings. These results concern the software, not the completeness of the public sample.
+
+| Code | Node 20, seconds | Node 22, seconds | Per stage |
+|---|---|---|---|
+| [E3h](https://github.com/scapesnovel/AFTERZERO/actions/runs/50993274978) | [155.75 + 162.04](https://github.com/scapesnovel/AFTERZERO/actions/runs/50993274978/job/157428636280) | [121.25 + 115.64](https://github.com/scapesnovel/AFTERZERO/actions/runs/50993274978/job/157428636689) | 3015/3015, 143 files |
+| [E3i](https://github.com/scapesnovel/AFTERZERO/actions/runs/50994231605) | [164.41 + 173.37](https://github.com/scapesnovel/AFTERZERO/actions/runs/50994231605/job/157431755003) | [113.22 + 110.98](https://github.com/scapesnovel/AFTERZERO/actions/runs/50994231605/job/157431754476) | 3063/3063, 144 files |
+
+The second stage still repeats the suite with a 180 s timeout and can report a false pass. D8/P1 remains open. No changes to CI, lockfiles, dependencies, schema, vision or licence. Proposed only: test virtual-lot semantics, period evidence, date interpretation and safe failure distinctions offline before another study. A source of explicitly small spreadsheet jobs may fit first-sale research better. No new source, reads or changes authorized.
+
 ## 6. Decisions
 
 ### Made
@@ -2720,13 +2739,14 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `src/economy/scout/command.ts`, `src/__tests__/scout-command.test.ts`, root CLI, help and guides | Three stdout-only views of the built-in fictional replay | Session 25, E3e.3 |
 | `src/economy/pilot/sample.ts`, `src/__tests__/pilot-sample.test.ts`, `pilot-fixture.ts` | Separate bounded public study projection, history gate and aggregate accounting | Session 26, E3h |
 | `src/economy/pilot/read.ts`, `src/__tests__/pilot-read.test.ts`, guides | Operator-only one-shot circuit with no default client or runtime route | Session 26, E3i |
+| `docs/FIND_A_TENDER_PILOT.md`, `docs/fts-pilot-2026-12-22.json` | One-off public fit study, limits, stop and aggregate counters, no raw data | Session 26, E3j |
 
 ---
 
 ## 9. Next actions
 
 **Assistant**
-1. E3j: run the single bounded read, verify offline and hosted results, record aggregate evidence and stop (§5). Keep [the stop line](docs/PHASE2.md#stop-line). No operations, repeat collection or E4-E6 without new approval and a pushed plan.
+1. Stop at the [pilot evidence](docs/FIND_A_TENDER_PILOT.md). The read is spent; do not retry. Await separate direction and a pushed plan. Keep [the stop line](docs/PHASE2.md#stop-line). No operations, repeat collection or E4-E6 without new approval and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -2926,6 +2946,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | E3g | `docs(economy): bound the one-off Find a Tender fit pilot [skip ci]` | Docs only. Baseline both checks, 165/165 scout tests. |
 | 22.12.2026 | E3h | `feat(economy): screen a bounded public procurement sample without retaining listings` | Both checks and builds, 231/231 in 7 files, compiled scout bytes unchanged. |
 | 22.12.2026 | E3i | `feat(economy): bound the supervised Find a Tender read to one fixed sample` | Both strict checks and builds, 279/279 in 8 files, compiled refusals. |
+| 22.12.2026 | E3j | `docs(economy): record the one-off tender sample, stop and evidence gaps [skip ci]` | Docs only. Both checks and builds, 3063/3063 in 144 files, 8 hosted stages checked. Partial live evidence. |
 
 ### Session 1 delta log (historical)
 
@@ -2971,4 +2992,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 23 | 21.12.2026 | Resumed at `e83e432`. E2a: Next E2b bounded process runner. E2b: Next E2c synthetic orders and deterministic cleaning. E2c.1: Next E2c.2 CSV cleaner and row map. E2c.2: Next E2d independent verification. E2d: Next E2e.1 verified review package. E2e.1: Next E2e.2 durable outcomes and checkpoint compatibility. E2e.2: Next E2e.3 trial history, freshness and retries. E2e.3: Next E2e.4 root trial command and safe export. E2e.4: Next E2e.5 end-to-end work recovery. E2e.5: Next E2f complete regression, compiled demo, hosted log review and delivery of trial files. E2f: E2 complete. Await separate instructions. |
 | 24 | 21.12.2026 | Resumed at `409c281`. E3a: Next E3b bounded synthetic source contract. E3b: Next E3c reconcile releases, history and current state. E3c: Next E3d evidence and capability checks for human review. E3d: Next E3e.1 labelled two-window synthetic replay. E3e.1: Next E3e.1a bounded paraphrase correction, then E3e.2 printable report. E3e.1a: Next E3e.2 printable offline review. E3e.2: Next E3e.3 root scout command, help and guides. |
 | 25 | 22.12.2026 | Resumed at `3b84aeb`. E3e.3: Next E3f full offline verification, demonstration and hosted log review. E3f: Offline rehearsal closed. Stop at human review. |
-| 26 | 22.12.2026 | Resumed at `9235310`. E3g: Approved one read-only public pilot. Next E3h. E3h: Tested pure projection and controls. Next E3i. E3i: Single-read circuit and offline mocks. Next E3j. |
+| 26 | 22.12.2026 | Resumed at `9235310`. E3g: Approved one read-only public pilot. Next E3h. E3h: Tested pure projection and controls. Next E3i. E3i: Single-read circuit and offline mocks. Next E3j. E3j: One read consumed. No verified fit, last record unreadable. Verification recorded. Stop. |

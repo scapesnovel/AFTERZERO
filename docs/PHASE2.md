@@ -452,7 +452,9 @@ preserved), not the transport newline. No scripts, external resources or raw lis
 ## One-off public pilot
 
 [Scope and plan](../HANDOFF.md#e3g-22122026), 22 December 2026. The owner authorized a
-single, read-only $0 fit test, **not** recurring collection. All three `--scout` views stay
+single, read-only $0 fit test, **not** recurring collection. **That authorization is spent.**
+[Results and aggregate evidence](FIND_A_TENDER_PILOT.md): no verified match. The final lookup
+failed to decode. No repeat, operational collector or automatic next step. All three `--scout` views stay
 fictional. No link to the runtime, CLI, accounts, customers, E1 or E2. The question is whether
 this sample shows a bounded task worth investigating, not how much money it could make.
 

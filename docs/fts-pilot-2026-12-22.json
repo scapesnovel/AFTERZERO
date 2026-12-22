@@ -1,0 +1,150 @@
+{
+  "result": {
+    "outcome": "stopped",
+    "reason": "encoding",
+    "retryAfterSeconds": null,
+    "source": "UK Find a Tender",
+    "query": {
+      "updatedFrom": "2026-12-15T00:00:00",
+      "updatedTo": "2026-12-21T23:59:59",
+      "stages": "tender",
+      "limit": "50"
+    },
+    "coverage": "no-next-reported",
+    "requests": 6,
+    "statuses": [
+      200,
+      200,
+      200,
+      200,
+      200,
+      200
+    ],
+    "startedAt": "2026-12-22T06:55:14.692Z",
+    "finishedAt": "2026-12-22T06:55:22.906Z",
+    "policy": "fts-single-sample-v1",
+    "authority": "none",
+    "economics": "unknown",
+    "totals": {
+      "pages": 1,
+      "occurrences": 45,
+      "notices": 45,
+      "processes": 44,
+      "multiple": 1,
+      "conflicts": 0,
+      "stale": false,
+      "categories": {
+        "services": 31,
+        "goods": 8,
+        "works": 5,
+        "unknown": 0
+      },
+      "signals": {
+        "active": 44,
+        "open": 31,
+        "beyond48h": 38,
+        "frameworkOrReserved": 10,
+        "lots": 44,
+        "cpvKnown": 44,
+        "it72": 4,
+        "data723": 0,
+        "targetCpv": 0,
+        "wordingChecked": 32,
+        "csv": 0,
+        "retailOrders": 0,
+        "cleanup": 1,
+        "boundedTask": 0,
+        "broaderOnly": 1,
+        "broaderOnlyChecked": 1,
+        "technicalBeforeHistory": 0
+      },
+      "digital": {
+        "services": 4,
+        "open": 2,
+        "beyond48h": 4,
+        "wordingChecked": 4,
+        "checked": 4
+      },
+      "missing": {
+        "method": 2,
+        "window": 44,
+        "noFrameworkProof": 34,
+        "reservationProof": 44,
+        "lotList": 0
+      },
+      "lookupGroups": {
+        "bounded": 0,
+        "wider": 1,
+        "otherIT": 3,
+        "other": 0
+      },
+      "records": {
+        "consistent": 0,
+        "missing": 0,
+        "superseded": 0,
+        "inconsistent": 0,
+        "oldPackage": 4
+      },
+      "decisions": {
+        "technicalOnly": 0,
+        "unproven": 0,
+        "outside": 36,
+        "suppressed": 8
+      }
+    },
+    "attribution": "Contains public sector information licensed under the Open Government Licence v3.0.",
+    "licence": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
+  },
+  "audit": {
+    "observations": [
+      "checked",
+      "checked",
+      "checked",
+      "checked",
+      "checked",
+      "unverified"
+    ],
+    "pageLengths": [
+      45
+    ],
+    "more": [
+      false
+    ],
+    "releases": 45,
+    "scopedIds": 45,
+    "processes": 44,
+    "noticesInDateRange": 45,
+    "categories": {
+      "goods": 8,
+      "services": 31,
+      "works": 5,
+      "unknown": 0
+    },
+    "cpvKnown": 44,
+    "it72": 4,
+    "data723": 0,
+    "target": 0,
+    "open": 31,
+    "active": 44,
+    "activeOpenServicesBeyond48h": 22,
+    "itWithTheseTerms": 2,
+    "targetWithTheseTerms": 0,
+    "wordingChecked": 32,
+    "withDataWord": 2,
+    "fileLanguage": 0,
+    "cleanupLanguage": 1,
+    "retailLanguage": 1,
+    "fileAndCleanup": 0,
+    "retailAndRows": 0,
+    "retailFileOrCleanup": 0,
+    "allFour": 0,
+    "records": 4,
+    "recordReleases": 7,
+    "multiReleaseRecords": 1,
+    "compiledDateIsLatest": 4,
+    "compiledAgreesOnDateCodeCategoryStatusAndDeadline": 3,
+    "compiledTarget": 0,
+    "compiledWordingChecked": 4,
+    "compiledFileOrCleanup": 1
+  }
+}

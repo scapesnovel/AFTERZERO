@@ -41,6 +41,33 @@ acceptance and explicit approval by an Airbyte employee before merge. These are 
 or a promise to pay. Neither the program page nor the documentation hostname establishes a current
 Algora arrangement for this repository. No enrollment, signature, reserved claim or reward verified.
 
+### Can this yield a first payment?
+
+**No verified path for this case.** The following is how Algora describes payment in general,
+not evidence that Airbyte uses it for any particular task.
+
+- **Claim is not funding.** Algora's [process](https://airbyte.algora.io/bounties/workflow)
+  links a claim to a proposed solution. Its [payments guide](https://airbyte.algora.io/bounties/payments)
+  describes acceptance, merge and sponsor payment. Automatic payment on merge is optional after
+  the first payout. None of this proves advance funding, exclusivity, an escrow balance or a
+  deadline for review or payment.
+- **Gross is not spendable cash.** The guide says contributors get the full bounty and the
+  sponsor pays the platform fee on top. Its typical 1-3 business days start **after payment
+  is complete**, not when work starts or merges. No verified amount, zero-cost start, bank or
+  FX charges, withdrawal minimum, holds or end-to-end timing. Net and time to cash stay unknown.
+- **Kenya is listed, not cleared.** Algora lists Kenya but requires eligibility through Stripe.
+  Kenya is not on Stripe's [standard self-serve Connect cross-border list](https://docs.stripe.com/connect/connect-cross-border-payouts).
+  A different product, [Global Payouts](https://docs.stripe.com/global-payouts/recipient-requirements),
+  lists KES wires to eligible recipients from a US sender. That does not establish Algora's
+  configuration or rule out a separate arrangement. No account or personal eligibility checked.
+
+**Stop here.** Reconsider autonomous discovery only with current written authority covering the
+exact automated read and commercial reuse, a confirmed program and paid-work rules allowing the
+intended authorship. A human-led submission is a different scope, not a workaround. Before any
+commitment, the operator must separately confirm an eligible adult contributor with authority to
+agree, a funded assignment, acceptance criteria, claim priority, no upfront cash requirement,
+fees and a usable payout method. No source enabled, no work accepted and no income recorded.
+
 ## Decision record for a future review
 
 1. Separate **permission to read** from permission to reuse material, to use AI, to represent an account, and to do or deliver work. Public visibility is none of these. A person must confirm identity, contractual, tax and provider requirements. An unresolved condition is a blocker, not an assumed yes.

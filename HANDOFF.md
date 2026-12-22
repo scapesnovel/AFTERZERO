@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 22.12.2026 11:39 UTC, session 28 |
+| Last updated | 22.12.2026 11:49 UTC, session 28 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2 E3: E3s rules checked. Do not read Algora listings or generate paid Airbyte docs. |
-| Where to continue | E3t: finish the payment evidence and close the review. No live read or work. |
+| Current phase / step | Phase 2 E3: E3r-t closed. Airbyte paid documentation is not an autonomous income route. |
+| Where to continue | Stop. Agree a new scope. Candidate: evaluate one independently received, AI-permitted request with no upfront cost, if available. |
 
 ---
 
@@ -179,7 +179,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | E3 | Synthetic Find a Tender discovery and human triage | Offline portion closed at E3f. Synthetic commands stay offline. |
 | E3 pilot | One-off, $0 UK public procurement fit study, no outreach | Finished with partial evidence at E3j. No verified fit. No further reads. |
 | E3 follow-up | Offline fit corrections, channel research and first-income work selection | E3k-q complete, offline only. |
-| E3 permissions | Algora and Airbyte documentation policy, no listings | E3s: blocked for autonomous documentation. Payment evidence next. |
+| E3 permissions | Algora and Airbyte documentation policy, no listings | E3t: no automated read or AI-authored paid submission. No verified payout. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -2272,6 +2272,21 @@ Airbyte's paid documentation must be principally human-authored. No active Algor
 assignment or acceptance verified. Do not proceed to listings or production. E3t is limited to
 published payment guidance and the closing decision.
 
+### E3t (22.12.2026)
+
+[Payment evidence and decision](docs/FIRST_INCOME_CHANNELS.md#can-this-yield-a-first-payment):
+no automated read or AI-authored paid submission. No evidence of an assigned, funded job or
+verified net proceeds. Kenya appears in Algora's guide, but the actual Stripe arrangement and
+recipient eligibility are unknown. The quoted payout delay begins after completed payment.
+
+At `ee96aa4`, all 388 tracked files matched GitHub in path, mode and bytes. Pilot receipt hash
+unchanged. Disposable homes and copy, Node 22.16.0, pnpm 10.28.1, frozen setup and SQLite smoke
+check passed. `pnpm run typecheck:tests` passed. Unfiltered `bash scripts/colab/test.sh`:
+typecheck, both builds and tests passed (stage codes 0/0/0). Verified the JSON against all 149
+expected test files exactly once: **3,167/3,167** passed with no failures, skips or todo.
+No tracked bytes changed in the test copy. E3r-t are documentation only; no hosted CI claimed.
+No listing or account access, outreach, payment, spend or runtime change. Stop for a decision.
+
 ## 6. Decisions
 
 ### Made
@@ -2871,7 +2886,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. E3t: finish the payment evidence and close the review. No live read or work. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
+1. Stop. Agree a new scope. Candidate: evaluate one independently received, AI-permitted request with no upfront cost, if available. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -3084,6 +3099,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | H28b | `docs(handoff): require an audit of every project exchange from session 28 [skip ci]` | Docs only. Verified both quotes, preserved the prior audit and §9, checked the diff and 20 subjects against §10. |
 | 22.12.2026 | E3r | `docs(economy): bound one Algora permissions review to official guidance [skip ci]` | Docs only. Clean `9eaaef2`, 20/20 subjects in order, prior audit preserved. |
 | 22.12.2026 | E3s | `docs(economy): document the Algora access limits and Airbyte authorship rule [skip ci]` | Docs only. Checked the policy links, claim boundaries and unchanged earlier audit. |
+| 22.12.2026 | E3t | `docs(economy): close the Airbyte review with payout evidence and a stop [skip ci]` | Docs only. Both strict checks, both builds, 3,167/3,167 offline in 149 files at `ee96aa4`; policy links and audit checked. |
 
 ### Session 1 delta log (historical)
 
@@ -3187,3 +3203,23 @@ policies. The direct reference returned no extractable text; the indexed descrip
 live endpoint check or a license. The terms and paid authorship rule each block this proposal
 on current evidence. Recorded the sources and limits in the channel guide. No board, issue,
 claim, submission, access test or contact. Continue only the planned payment review.
+
+**28.3 · 22.12.2026, 11:49 UTC · Assistant outcome (E3t)**
+
+Plan `d017ab2`, access findings `ee96aa4`, then this payment decision (§10). Checked Algora's
+published claim and payment guidance and Stripe's distinct payout products. No proof of a
+specific Kenya payout path, funded assignment or time to first usable funds. Excluded incidental
+promotional snippets in policy search results; no opportunity page, issue or API feed opened.
+The rules already block automated discovery here and AI-written paid documentation.
+
+Verification: the sandbox rejected an extra Node image. Used the standard Python image with
+Node's checksum-verified distribution instead. The first frozen install failed certificate
+verification because the disposable environment omitted the system CA path. Restored the
+sandbox trust store without disabling TLS checks; the unchanged setup then passed. pnpm warned
+about the not-yet-built CLI link and skipped two optional build scripts under the existing
+allowlist. Both builds and the full test suite passed (§5 E3t). A local diff report tried to
+format a file mode as a path; corrected the reporting script and reran the file and audit checks.
+
+**Decision:** do not pursue this route. Suggest assessing one independent, already requested
+job with explicit AI permission and no upfront cost if one is available. None assumed. No new
+source, pilot or work approved. Pause for the user's next scope.

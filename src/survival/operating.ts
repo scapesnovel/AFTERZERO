@@ -35,6 +35,11 @@ function selectReason({ servicesReady, freeCapacity, book }: Signals): Operating
   if (freeCapacity === "rate_limited") return "rate_limited";
   if (freeCapacity !== "available") return "capacity_unconfirmed";
 
+  return cashReason(book);
+}
+
+/** Read the parent liquidity signal without inventing service or model availability. */
+export function cashReason(book?: OperatingBook) {
   // A missing snapshot is neither a zero balance nor a reason to stop free work.
   if (!book || !Number.isSafeInteger(book.availableCents) || book.availableCents < 0 ||
       !Number.isSafeInteger(book.shortfallCents) || book.shortfallCents < 0) return "book_unavailable";

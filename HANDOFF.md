@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 22.12.2026 08:11 UTC, session 27 |
+| Last updated | 22.12.2026 08:21 UTC, session 27 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2 E3 follow-up: offline corrections and first-income triage across task types. |
-| Where to continue | E3n: build and independently test offline multi-skill selection, then E3o-E3q. |
+| Where to continue | E3n.2: compare time-boxed combinations and synthetic scenarios, then E3o-E3q. |
 
 ---
 
@@ -149,7 +149,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | E2 | Isolated synthetic CSV trial, verification, packaging and recovery | Closed. |
 | E3 | Synthetic Find a Tender discovery and human triage | Offline portion closed at E3f. Synthetic commands stay offline. |
 | E3 pilot | One-off, $0 UK public procurement fit study, no outreach | Finished with partial evidence at E3j. No verified fit. No further reads. |
-| E3 follow-up | Offline fit corrections, channel research and first-income work selection | E3l-m complete; E3n next. |
+| E3 follow-up | Offline fit corrections, channel research and first-income work selection | E3n.1 complete; exact selection next. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -2177,6 +2177,10 @@ After plan `0d0fe81`, [pilot v2](docs/PHASE2.md#offline-pilot-corrections) check
 
 [First-income channel review](docs/FIRST_INCOME_CHANNELS.md): for speed prefer a bounded, already requested, permitted, no-upfront-cost job with verified payout terms if one exists. None established. A separately authorized future check of one organization’s Algora permissions is a discovery candidate, not an approved read. Keep other routes with explicit stops. Official documentation only, including conflicting minimum-balance guidance and unverified live access. No source enabled, accounts touched, bids, payments or cost. Docs only after `316f686`; D8 checks due at E3q.
 
+### E3n.1 (22.12.2026)
+
+After `feb339f`, the [bounded register](docs/EARN.md) checks 1-250 coded observations without reducing distinct requests by segment or task. Seven narrow exercise profiles for comparison (six fixtures still due in E3o, no delivery claim), aliases and open-ended opaque gaps. Stop/unknown gates for evidence, permissions, access, dates, spending, fees, usable payout and effort. Shared the existing seven-day cash rule without changing runtime service decisions; check a reconciled parent position including holds and shortfall. Both strict checks and 251/251 tests in 14 files passed. E3l CI 51007206747: actual Node 20 and 22 logs both showed 3,084/3,084 in 144 files twice each without timeout. E3n.1 hosted verification due at E3q.
+
 ## 6. Decisions
 
 ### Made
@@ -2765,13 +2769,14 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `src/economy/pilot/read.ts`, `src/__tests__/pilot-read.test.ts`, guides | Operator-only one-shot circuit with no default client or runtime route | Session 26, E3i |
 | `docs/FIND_A_TENDER_PILOT.md`, `docs/fts-pilot-2026-12-22.json` | One-off public fit study, limits, stop and aggregate counters, no raw data | Session 26, E3j |
 | `docs/FIRST_INCOME_CHANNELS.md` | Public policy, costs, timing, scope and stop conditions | Session 27, E3m |
+| `src/economy/earn/{cash,register}.ts`, `src/survival/operating.ts`, two earn tests, `docs/EARN.md` | Shared liquidity signal and independent request economics, blocked and excluded work retained | Session 27, E3n.1 |
 
 ---
 
 ## 9. Next actions
 
 **Assistant**
-1. E3n: build and independently test offline multi-skill selection, then E3o-E3q. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
+1. E3n.2: compare time-boxed combinations and synthetic scenarios, then E3o-E3q. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -2975,6 +2980,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | E3k | `docs(economy): plan cash-aware first-income triage and broader offline work [skip ci]` | Docs only. Baseline both checks, 415/415 in 15 files. |
 | 22.12.2026 | E3l | `fix(economy): separate tender capture from publication and check single-lot scope` | Both checks, 300/300 in 8 files. Historical aggregate checksum unchanged. |
 | 22.12.2026 | E3m | `docs(economy): compare small-work channels and first-payment barriers [skip ci]` | Official policy/help/API sources only; no listings or account activity. |
+| 22.12.2026 | E3n.1 | `feat(economy): account for each request, skill gap and cash constraint` | Both typechecks; 251/251 tests in 14 files. |
 
 ### Session 1 delta log (historical)
 
@@ -3021,4 +3027,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 24 | 21.12.2026 | Resumed at `409c281`. E3a: Next E3b bounded synthetic source contract. E3b: Next E3c reconcile releases, history and current state. E3c: Next E3d evidence and capability checks for human review. E3d: Next E3e.1 labelled two-window synthetic replay. E3e.1: Next E3e.1a bounded paraphrase correction, then E3e.2 printable report. E3e.1a: Next E3e.2 printable offline review. E3e.2: Next E3e.3 root scout command, help and guides. |
 | 25 | 22.12.2026 | Resumed at `3b84aeb`. E3e.3: Next E3f full offline verification, demonstration and hosted log review. E3f: Offline rehearsal closed. Stop at human review. |
 | 26 | 22.12.2026 | Resumed at `9235310`. E3g: Approved one read-only public pilot. Next E3h. E3h: Tested pure projection and controls. Next E3i. E3i: Single-read circuit and offline mocks. Next E3j. E3j: One read consumed. No verified fit, last record unreadable. Verification recorded. Stop. |
-| 27 | 22.12.2026 | Resumed at `0774b91`. E3k: Plan first-income prioritization, broader work and offline corrections. Next E3l. E3l: Pilot v2 tested offline only. Next E3m. E3m: Compared six platforms and conditional direct inbound; no source activated. |
+| 27 | 22.12.2026 | Resumed at `0774b91`. E3k: Plan first-income prioritization, broader work and offline corrections. Next E3l. E3l: Pilot v2 tested offline only. Next E3m. E3m: Compared six platforms and conditional direct inbound; no source activated. E3n.1: Per-request register, cost and payout checks, shared parent liquidity signal. |

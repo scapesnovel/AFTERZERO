@@ -10,7 +10,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 22.12.2026 08:39 UTC, session 27 |
+| Last updated | 22.12.2026 11:15 UTC, session 28 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2 E3 follow-up complete: offline first-income comparison and six synthetic samples verified. |
 | Where to continue | Stop. Agree a new bounded scope before proceeding. Candidate: verify one bounty source’s permission and eligibility before any proposed read. |
@@ -2199,6 +2199,15 @@ After `1b7ce9e`, [operator commands](DOCUMENTATION.md#first-income-review) route
 
 Actual GitHub logs checked for both Node 20 and 22 jobs, two complete stages each, no timeout warning/error. Per-stage totals: E3l 51007206747 3,084/144 files; E3n.1 51009717684 3,116/146; E3n.2 51010282839 3,133/147; E3o 51011100171 3,142/148; E3p 51011606615 3,167/149. D8 remains: second Vitest durations reached 177.20s under a 180s process limit. No CI edits. No live collection, bidding, accounts, delivery, spending or income. No persistent batch, new agent authority, or activation of another source. Stop for a decision.
 
+### H28a (22.12.2026)
+
+Session 28, handoff only. The [two user messages and review](#session-28-audit) explain why
+recording changes alone is not enough. Plan for H28b: make recording every project exchange
+mandatory in §1, specify how to resume and log it in §§0 and 2, and register the decision in §6.
+Use §11 for the dated record, including discussion-only sessions. Keep secrets and private data
+out. Check both messages, the existing history, §10 against Git, and the scope of the diff.
+No change to E3q, §9 or the pilot stop. No code, CI changes or live work.
+
 ## 6. Decisions
 
 ### Made
@@ -3006,6 +3015,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | E3o | `feat(economy): produce and independently check six fictional work samples` | Both typechecks; 93/93 tests in 7 files. |
 | 22.12.2026 | E3p | `feat(cli): expose read-only first-income comparisons and verified samples` | Both typechecks; 301/301 tests in 14 files. |
 | 22.12.2026 | E3q | `docs(economy): close first-payment verification and record evidence limits [skip ci]` | Both strict checks, both builds, 3167/3167 in 149 files; 20 hosted stage totals checked. |
+| 22.12.2026 | H28a | `docs(handoff): record the user requests and plan the session audit rule [skip ci]` | Docs only. Clean `765164d` matched GitHub and the last 20 subjects matched §10 in order. |
 
 ### Session 1 delta log (historical)
 
@@ -3053,3 +3063,29 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 25 | 22.12.2026 | Resumed at `3b84aeb`. E3e.3: Next E3f full offline verification, demonstration and hosted log review. E3f: Offline rehearsal closed. Stop at human review. |
 | 26 | 22.12.2026 | Resumed at `9235310`. E3g: Approved one read-only public pilot. Next E3h. E3h: Tested pure projection and controls. Next E3i. E3i: Single-read circuit and offline mocks. Next E3j. E3j: One read consumed. No verified fit, last record unreadable. Verification recorded. Stop. |
 | 27 | 22.12.2026 | Resumed at `0774b91`. E3k: Plan first-income prioritization, broader work and offline corrections. Next E3l. E3l: Pilot v2 tested offline only. Next E3m. E3m: Compared six platforms and conditional direct inbound; no source activated. E3n.1: Per-request register, cost and payout checks, shared parent liquidity signal. E3n.2: Compared exact schedules, deadlines and time to usable funds against independent enumeration. E3o: Added six complete synthetic files with separate checking and a pinned source plus outputs. E3p: Four root command forms with strict grammar, no startup, read-only state or synthetic-only modes. E3q: Verified 231 feasible demo orders and six files independently. Stop for a new decision. |
+| 28 | 22.12.2026 | Resumed at `765164d`. Project review and handoff policy only. [Session 28 audit](#session-28-audit). |
+
+### Session 28 audit
+
+**28.1 · 22.12.2026, 11:04 UTC · User**
+
+> i want you to clone afterzero and look into it, understand the rules and how we are doing things as well as where we currently stand
+
+**Review and reply.** Cloned `main` at `765164d`. Reviewed the rules, vision, constitution,
+project structure, selected source and CI settings. All 20 latest commit subjects matched §10.
+GitHub returned 403 for the issue list, so the status report was based on the repository, not
+an issue review. Reported Phase 1 development closed, E1/E2 and offline E3 work complete, and
+no demonstrated first payment. The 3,167/3,167 tests in 149 files were E3q's evidence, not a
+fresh run. The 231 demo results were feasible schedules, not paid jobs; the six samples were
+fictional. The pilot index returned 45 releases, with incomplete record verification and no
+verified fit. Its one read was spent. Flagged P1/D8, P2, P4, P5 and the limits of R20. Checking
+one bounty source's permissions was a suggestion, not authorization. No changes or live work.
+
+**28.2 · 22.12.2026, 11:10 UTC · User**
+
+> hope the handoff is handled like audit, everything recorded even what i tell you so every session has full details.. if not add that as a new rule
+
+**Finding and plan (H28a).** Rule 1 covered changes. The logs captured some user direction, but
+nothing required every message or a session with no change. The request therefore calls for a
+new rule so another session can resume without the conversation. H28b is limited to this file.
+Sessions 1 to 27 remain historical summaries, not reconstructed transcripts. §9 still applies.

@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 22.12.2026 12:50 UTC, session 28 |
+| Last updated | 22.12.2026 12:54 UTC, session 28 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2 E3: E3w open. No admissible request or existing local book available here. |
-| Where to continue | Keep E3w open. Finish the separate software checks. Locate an authorized, redacted request and a trusted local book before evaluating. |
+| Current phase / step | Phase 2 E3: E3w blocked before scoring. Software checks passed; real-request test still required. |
+| Where to continue | Locate an existing approved intake and trusted local installation. Do not substitute a fixture. Any new source needs separate scope and a pushed plan. |
 
 ---
 
@@ -187,7 +187,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | E3 pilot | One-off, $0 UK public procurement fit study, no outreach | Finished with partial evidence at E3j. No verified fit. No further reads. |
 | E3 follow-up | Offline fit corrections, channel research and first-income work selection | E3k-q complete, offline only. |
 | E3 permissions | Algora and Airbyte documentation policy, no listings | E3t: no automated read or AI-authored paid submission. No verified payout. |
-| E3 real request | One independent request, offline evaluation only | Intake blocked. No real request evaluated. |
+| E3 real request | One independent request, offline evaluation only | Open: no eligible request or current local book here. Software controls only passed. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -2339,6 +2339,36 @@ The [read-only command](DOCUMENTATION.md#first-income-review) requires an existi
 profile, local identity and current reconciled book. Missing state does not mean zero cash.
 A test database can check command behavior, not establish the project's real position.
 
+### E3w.2 (22.12.2026)
+
+**Software checks passed. E3w remains open.** Tested the unchanged software from `f1f0266`
+in an isolated copy of all 388 tracked files with disposable homes, no account credentials.
+Node 22.16.0, pnpm 10.28.1, Git 2.47.3. Frozen `scripts/colab/setup.sh` and SQLite smoke
+check passed. Same pre-build bin link and optional dependency script warnings as E3t. Both
+strict checks passed. Unfiltered `bash scripts/colab/test.sh` returned 0/0/0 for typecheck,
+build and tests. Verified both built entry points and the Vitest JSON: **3,167/3,167** passed
+(including 83 earn tests), 149/149 files exactly once, no failed, pending or todo tests.
+
+23 additional compiled `--earn` calls, **controls only**:
+
+- Six refusals (missing profile, missing book for batch, empty input, header only, free text,
+  conflicting duplicate) exited 1 with fixed diagnostics and empty stdout. No auto-setup.
+  Two reads of the temporary empty book, before and after, showed no demand.
+- Fifteen single-row fictional comparisons in a 60-minute test window: one selected, twelve
+  blocked, one excluded (denied rights) and one deferred (61 minutes). Independently checked
+  fee rounding and timing: 1,299 - 33 - 41 = 1,225 conditional cents, 22 + 75 = 97 minutes.
+  The other cases scheduled nothing. These numbers are not an offer, forecast or income.
+- Main test DB and configuration bytes unchanged, no wallet, no guarded network or subprocess
+  calls from the CLI, all tracked bytes unchanged. No production profile or cash assumed.
+
+**Retry:** use one permitted, redacted request with an independent source, explicit AI and
+handling rights, verified zero upfront cost and deposit, and written terms. On the existing
+trusted local installation, use its current parent book and actual spare minutes. Compare only
+coded fields per [the register](docs/EARN.md#coded-register). Independently verify the decision,
+fees, deadline and time to usable payout; unknowns stay unknown. Do not send raw customer data,
+credentials, balances or database files to the repository. If neither intake nor installation
+exists, define the missing setup separately. No claim of discovery, fulfillment or payment.
+
 ## 6. Decisions
 
 ### Made
@@ -2939,7 +2969,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. Keep E3w open. Finish the separate software checks. Locate an authorized, redacted request and a trusted local book before evaluating. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
+1. Locate an existing approved intake and trusted local installation. Do not substitute a fixture. Any new source needs separate scope and a pushed plan. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -3158,6 +3188,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | E3u | `docs(economy): plan one required real-request dry run without substitutions [skip ci]` | Docs only. Clean `3efbb50`, 20/20 subjects and prior audit checked. |
 | 22.12.2026 | E3v | `docs(handoff): require uncompromised tests and separate real evidence from controls [skip ci]` | Docs only. Rules 1-8, prior decisions and §11 history preserved. R22 added. |
 | 22.12.2026 | E3w.1 | `docs(economy): keep the real-request check open at intake [skip ci]` | Docs only. Verified 388 tracked files against GitHub and excluded the demo and pilot receipt. |
+| 22.12.2026 | E3w.2 | `docs(economy): separate the offline checks from the blocked real case [skip ci]` | Software only at `f1f0266`: both strict checks and builds, 3,167/3,167 tests in 149 files and 23 CLI checks. E3w open. |
 
 ### Session 1 delta log (historical)
 
@@ -3330,3 +3361,12 @@ Plan `d442a5e` and rule `f1f0266` reached `main` separately. Checked the project
 workspace, available intake links and repository metadata. Found no authorized, independently
 received request or usable project book here. Do not turn the prior pilot or an example into a
 job. Separate software controls are in progress. The real-case test is still required.
+
+**28.6 · 22.12.2026, 12:54 UTC · Assistant results (E3w.2)**
+
+The intake finding at `56a1272` stands. Report the required real test as blocked, not passed,
+not failed by a customer request and not waived. The full software run and 23 independent CLI
+checks passed as described in §5. Only handoff changes, each pushed separately. No new source
+opened, contact, spend or work accepted. Next: establish whether an approved intake and local
+installation already exist elsewhere. No request for the user to find a customer or share
+private data. New collection requires separate authorization and a plan.

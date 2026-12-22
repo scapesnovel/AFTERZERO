@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 22.12.2026 13:15 UTC, session 28 |
+| Last updated | 22.12.2026 13:22 UTC, session 28 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2 E3: E3w still open. Reviewing a non-local setup without activation. |
-| Where to continue | H28g: verify GitHub evidence and recommend a free-first setup that does not require the user’s computer. |
+| Current phase / step | Phase 2 E3: H28g review complete. No verified persistent installation. E3w remains blocked. |
+| Where to continue | Stop before setup. Proposed next: verify a $0 VPS configuration and recovery plan. Treat access to a real request separately. |
 
 ---
 
@@ -187,7 +187,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | E3 pilot | One-off, $0 UK public procurement fit study, no outreach | Finished with partial evidence at E3j. No verified fit. No further reads. |
 | E3 follow-up | Offline fit corrections, channel research and first-income work selection | E3k-q complete, offline only. |
 | E3 permissions | Algora and Airbyte documentation policy, no listings | E3t: no automated read or AI-authored paid submission. No verified payout. |
-| E3 real request | One independent request, offline evaluation only | Blocked. No genuine request or trusted project book available here. |
+| E3 real request | One independent request, offline evaluation only | E3w still blocked: no permitted real request or verified project ledger here. Hosting alone cannot resolve intake. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -2382,6 +2382,61 @@ and the one-writer rule. Name the recommended order, verification gates and rema
 No secrets, artifact contents, machine access, purchase, provisioning, schedule, CI edits,
 source collection, live operations or new state. Keep E3w open. A host cannot supply a request.
 
+### H28g (22.12.2026)
+
+**What is running?** No persistent installation verified. At `087eee3` the private repo had
+one branch, `main`. [CI](.github/workflows/ci.yml) checks pushes and pull requests. The
+[release job](.github/workflows/release.yml) tests and builds `v*` tags. Neither deploys,
+schedules the agent or keeps its books. All 110 distinct visible runs (100 + 10, latest
+`51011606615`) were CI on push. Zero retained Actions artifacts, environments or releases
+listed. No tracked state DB or checkpoint found. GitHub denied the deployments query (403).
+No VPS connection here. That leaves any external installation unknown, not disproved.
+
+**Recommendation, not a change to R20.** Keep GitHub for source, audit and development tests.
+[Hosted runner VMs][az-runners] disappear after each job. The [Actions terms][az-terms] limit
+use to project work and [private compute and storage][az-billing] are metered. Do not use CI
+as the business loop, the only backup or a second writer. Any future scheduled recovery test
+would need separate approval and disposable data. D8/P1 remains open.
+
+Use one persistent Linux VPS for the process and SQLite, in a private home outside the
+checkout. The local backend runs on that server, not the user's computer. Without a model it
+waits with a heartbeat. Hosting does not grant model, wallet, sourcing or earning capability.
+
+**Free-first comparison, public terms checked today.** Evaluate [OCI Always Free A1][az-oci]
+first for a controlled test: more memory than the 1 GB AMD micro, but Arm, subject to home
+region capacity and possible idle reclamation. [Signup][az-oci-faq] requires card verification,
+may place a temporary hold and offers no SLA. Not a guaranteed zero-balance option. Google's
+[e2-micro tier][az-gcp] needs a billing account; the [compute guide][az-compute] and
+[network rates][az-net] differ on external IP charges. Do not assume either setup costs $0.
+
+**Order if separately approved:**
+
+1. Before provisioning, verify permitted use, account and region eligibility, actual capacity,
+   disk, network, off-host storage and the complete recurring cost without trial credits or
+   paid fallback. Stop on unknowns or any unapproved card, hold or cost. No signup by default.
+2. On an approved test host, pin a reviewed commit. Verify native Node 22 and SQLite (the
+   [setup fallback](scripts/colab/setup.sh) downloads x64), frozen install, both strict checks,
+   both builds and the full suite. Use disposable state to test restart and single-writer
+   exclusion. S9f proved recovery on the workbench, not on a chosen VPS.
+3. Follow [portable recovery](ARCHITECTURE.md#portable-recovery): stop all writers, keep an
+   [encrypted checkpoint](DOCUMENTATION.md#portable-checkpoints) off-host with its key held
+   separately. Restore into a fresh HOME and verify ID, history and reconciled books before
+   retiring the last good copy. Only saved progress survives host loss. No automatic failover.
+4. Before real use, establish whether to recover prior state or authorize a first installation.
+   Never replace unknown books with an empty one or start a second copy. Activation, schedules,
+   CI edits and real intake each remain separate decisions. E3w.2 still requires an independent
+   request permitting AI and handling, no upfront cost or deposit, confirmed terms, actual
+   spare minutes and a trusted current book. Do not ask the user to source a customer.
+
+[az-runners]: https://docs.github.com/en/actions/how-tos/manage-runners/github-hosted-runners/use-github-hosted-runners
+[az-terms]: https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features#actions
+[az-billing]: https://docs.github.com/en/billing/concepts/product-billing/github-actions
+[az-oci]: https://docs.oracle.com/en-us/iaas/Content/FreeTier/resourceref.htm
+[az-oci-faq]: https://www.oracle.com/cloud/free/faq/
+[az-gcp]: https://cloud.google.com/free/docs/free-cloud-features?hl=en
+[az-compute]: https://docs.cloud.google.com/free/docs/compute-getting-started
+[az-net]: https://cloud.google.com/vpc/network-pricing
+
 ## 6. Decisions
 
 ### Made
@@ -2982,7 +3037,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. H28g: verify GitHub evidence and recommend a free-first setup that does not require the user’s computer. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
+1. Stop before setup. Proposed next: verify a $0 VPS configuration and recovery plan. Treat access to a real request separately. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -3204,6 +3259,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | E3w.2 | `docs(economy): separate the offline checks from the blocked real case [skip ci]` | Software only at `f1f0266`: both strict checks and builds, 3,167/3,167 tests in 149 files and 23 CLI checks. E3w open. |
 | 22.12.2026 | H28e | `docs(handoff): clarify what is needed to locate the existing installation [skip ci]` | Discussion 28.7 only. Checked the README, §9 and current history. No test or scope change. |
 | 22.12.2026 | H28f | `docs(handoff): plan a read-only GitHub and VPS hosting review [skip ci]` | Docs only. Checked R20-R22, Step 9, portable checkpoints, E3w and 20 subjects. |
+| 22.12.2026 | H28g | `docs(handoff): separate GitHub checks from a proposed single VPS runtime [skip ci]` | Docs only. Checked 110 runs, hosting constraints, recovery rules and history. Deployment lookup denied. No launch. |
 
 ### Session 1 delta log (historical)
 
@@ -3408,3 +3464,17 @@ The preceding question asked where records survive between runs. The user has no
 run the system and cannot confirm persistence. The assistant takes responsibility for checking
 what can be verified and proposing the next setup. Reviewed `d4e4dcb`, R20, S9f and §9.
 No personal installation requested or inferred. No approval for external actions inferred.
+
+**28.8 · 22.12.2026, 13:22 UTC · Assistant findings (H28g)**
+
+Refreshed `main` at `087eee3` and matched the last 20 subjects to §10. Checked both Actions
+files and all visible run metadata, S9f, the checkpoint and setup guides and the provider
+terms in §5. A section lookup missed its heading and a repository URL with a trailing slash
+returned 404. Both reads succeeded after correction. Deployment metadata remains inaccessible.
+
+Recommend GitHub for development and one server for durable state, with tested recovery before
+use. No personal installation needed. Verify the full $0 constraints first, otherwise stay
+offline. No provider selected, account created, machine provisioned, state initialized, job
+scheduled, CI edited, live intake opened or money spent. Handoff only; no software rerun.
+E3w stays open independently of hosting. Stop before any setup or new source pending approval
+and a pushed plan.

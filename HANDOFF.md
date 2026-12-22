@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 22.12.2026 11:17 UTC, session 28 |
+| Last updated | 22.12.2026 11:37 UTC, session 28 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2 E3 follow-up complete: offline first-income comparison and six synthetic samples verified. |
-| Where to continue | Stop. Agree a new bounded scope before proceeding. Candidate: verify one bounty source’s permission and eligibility before any proposed read. |
+| Current phase / step | Phase 2 E3: E3r plan for one permissions check. |
+| Where to continue | E3s: check first-party rules for Algora and Airbyte only. No opportunity reads. |
 
 ---
 
@@ -178,7 +178,8 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | E2 | Isolated synthetic CSV trial, verification, packaging and recovery | Closed. |
 | E3 | Synthetic Find a Tender discovery and human triage | Offline portion closed at E3f. Synthetic commands stay offline. |
 | E3 pilot | One-off, $0 UK public procurement fit study, no outreach | Finished with partial evidence at E3j. No verified fit. No further reads. |
-| E3 follow-up | Offline fit corrections, channel research and first-income work selection | E3k-q complete, offline only. Await a new decision. |
+| E3 follow-up | Offline fit corrections, channel research and first-income work selection | E3k-q complete, offline only. |
+| E3 permissions | Algora and Airbyte documentation policy, no listings | E3r planned. E3s is policy research only. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -2243,6 +2244,26 @@ Plan `4ae55d9` checked against GitHub. Added rule 8, resume and recording instru
 R21. Both messages are in [session 28](#session-28-audit). The rule supplements R3 and does
 not change approval boundaries. The E3q stop remains in force.
 
+### E3r (22.12.2026)
+
+The user asked to proceed in small pushes (28.3). Take only the next step proposed in §9 and
+[E3m](docs/FIRST_INCOME_CHANNELS.md): could a later, separately approved check look for one
+funded, non-security documentation task through Algora for `airbytehq/airbyte`? The previous
+review used Airbyte-branded documentation. This selects a policy case, not proof of a current
+program, a paying customer or an eligible contributor. Start at `9eaaef2`.
+
+- E3s: consult official terms, reference and contributor guidance only. Separate permission for
+  automated access and reuse from human eligibility, AI use, assignment and acceptance. Record
+  sources and gaps in the channel guide. No fallback organization or channel.
+- E3t: check official funding, fees, payout and Kenya eligibility guidance against the $0 rule.
+  Distinguish a listed destination from individual clearance and time to usable funds. Record
+  a go/no-go recommendation, evidence needed to reconsider and the stop. Verify documentation,
+  scope, history and §11. Keep this a docs-only review, with separate pushes under §§1-3.
+
+No opportunity feeds, boards, live API experiments, issue/PR reads or changes, scraping, account
+access, outreach, work, spending, payments, new code or configuration. The tender pilot stays
+closed. Unknowns block progression. Stop after this review even if permission looks sufficient.
+
 ## 6. Decisions
 
 ### Made
@@ -2842,7 +2863,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. Stop. Agree a new bounded scope before proceeding. Candidate: verify one bounty source’s permission and eligibility before any proposed read. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
+1. E3s: check first-party rules for Algora and Airbyte only. No opportunity reads. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -3053,6 +3074,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | E3q | `docs(economy): close first-payment verification and record evidence limits [skip ci]` | Both strict checks, both builds, 3167/3167 in 149 files; 20 hosted stage totals checked. |
 | 22.12.2026 | H28a | `docs(handoff): record the user requests and plan the session audit rule [skip ci]` | Docs only. Clean `765164d` matched GitHub and the last 20 subjects matched §10 in order. |
 | 22.12.2026 | H28b | `docs(handoff): require an audit of every project exchange from session 28 [skip ci]` | Docs only. Verified both quotes, preserved the prior audit and §9, checked the diff and 20 subjects against §10. |
+| 22.12.2026 | E3r | `docs(economy): bound one Algora permissions review to official guidance [skip ci]` | Docs only. Clean `9eaaef2`, 20/20 subjects in order, prior audit preserved. |
 
 ### Session 1 delta log (historical)
 
@@ -3135,3 +3157,16 @@ quotes, the prior session history, the last 20 commit subjects and the unchanged
 The external workspace note described in §0 was not available here. The local resume reminder
 now points to this rule. No application tests rerun for this documentation-only change.
 **Stop:** no further project work until the user agrees a new scope. No pilot reads authorized.
+
+**28.3 · 22.12.2026, 11:34:38 UTC · User**
+
+> great, you can now proceed, dont forget to push small changes
+
+**28.3 · 22.12.2026, 11:37 UTC · Assistant plan (E3r)**
+
+Fast-forward refresh confirmed clean `9eaaef2`; the last 20 subjects matched §10 in order.
+Proceed with the one permissions and eligibility review proposed after E3q, not a live read.
+Airbyte is the single candidate from the references in E3m. Push the plan, the access findings
+and the payment decision separately. Each includes this audit. No application change in scope.
+The first local preflight used a root-only Git lookup for a nested file. It stopped before any
+write. Corrected the workbench lookup to traverse `docs/` and checked both files against Git.

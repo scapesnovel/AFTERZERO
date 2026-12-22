@@ -40,3 +40,20 @@ The register shows all applicable blockers and next checks. Do not act on checks
 ### Fictional comparison, no jobs or receipts
 
 `earningDemo()` compares identical inputs and an hour of spare time; only cash changes. 17 observations, 1 exact retry, 16 distinct requests, including a one-cent job and a 90-minute automation. At zero available cash after holds: 3 selected, 6 deferred, 5 blocked and 2 excluded. The single small conversion would net $8 after deductions in 30 minutes from start (10 minutes of work, 20 waiting). A report fits by minute 35 and inventory by minute 60. Combined conditional net **$62**, not $62 collected in the hour. With seven estimated days covered, a $90 net page takes the whole hour and could pay at minute 20,220 (14 days after finishing). The $28 difference is the modeled cost of choosing speed here. The $500 coding request remains a scope and skill gap. None of these terms are estimates for a real market.
+
+## Six checked samples
+
+`sampleBundle()` builds a single in-memory review of **Margin & Fold**, a fictional stationer. It accepts no input. These are finished examples against one fixed brief, not unrestricted converters, accounting software, a deployment or an offer to a customer. Money in the brief is made up and separate from both the earning comparison and the ledger.
+
+| Work | Sample file | Acceptance rule |
+|---|---|---|
+| Conversion | `catalog.json` | Convert nine tab-separated products to typed USD cents without losing punctuation or Unicode. |
+| Comparison | `comparison.csv` | Key by SKU, not position. Include each key once: two increases, two decreases, three unchanged, two new, one retired. Blank means absent, not zero. |
+| Inventory | `inventory.csv` | Available = on hand less reserved. Projected includes incoming. Mark shortages now even when incoming stock would cover them. At or below the reorder floor suggest enough to reach target, including any deficit. Two immediate shortages, 39 units suggested across four items. Not a purchase. |
+| Reporting | `monthly.csv` | Price ten activity lines at catalog prices. Separate sales and returns, retain the empty February, show negative March and signed month-to-month differences. Four months total 17,725 cents gross less 4,250 returned = 13,475 net. |
+| Automation | `routing.csv` | Trace every ticket event. Shipping to fulfillment, receipt to billing, exchange to returns, availability to stock. Urgent review in 30 minutes, ordinary in 240. Six routes, two unknowns to manual review, two identical retries linked to original event 2, both conflicting T03 records withheld. No dispatch. |
+| Static web | `catalog.html` | One offline responsive page with three collections, all nine names, descriptions, SKUs and prices, escaped text, no scripts, requests, forms or checkout. |
+
+Use the source in the bundle to check the work: stock tuples are SKU, on-hand, reserved, incoming, floor, target; activity tuples are date, kind, SKU, quantity; ticket tuples are ID, topic, urgent flag. CSV is UTF-8, comma, CRLF, fixed safe codes and signed integer fields. Prices and report amounts use cents; page prices use dollars.
+
+Two separate trusted, bounded local `runStage` children create tables and HTML. A third recomputes the outputs from the original brief and compares all rows and displayed fields. These processes limit faults in shipped functions; they are **not** a hostile-code sandbox. No path, user code, account, customer record, E2 trial or task is accepted. Exactly six canonical names and at most 32 KiB of serialized files are accepted. A pinned SHA-256 over the compact JSON object `{source,files}` also binds the reviewed source and exact bytes including page structure and styles. Per-file hashes cover UTF-8 contents. These detect drift, not authorship. A stage failure, changed output or missing check withholds the bundle. Changing the fixture requires a new independent review; never regenerate the pin automatically on mismatch.

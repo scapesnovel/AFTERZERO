@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 22.12.2026 13:07 UTC, session 28 |
+| Last updated | 22.12.2026 13:15 UTC, session 28 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2 E3: E3w blocked before scoring. Software checks passed; real-request test still required. |
-| Where to continue | Locate an existing approved intake and trusted local installation. Do not substitute a fixture. Any new source needs separate scope and a pushed plan. |
+| Current phase / step | Phase 2 E3: E3w still open. Reviewing a non-local setup without activation. |
+| Where to continue | H28g: verify GitHub evidence and recommend a free-first setup that does not require the user’s computer. |
 
 ---
 
@@ -187,7 +187,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | E3 pilot | One-off, $0 UK public procurement fit study, no outreach | Finished with partial evidence at E3j. No verified fit. No further reads. |
 | E3 follow-up | Offline fit corrections, channel research and first-income work selection | E3k-q complete, offline only. |
 | E3 permissions | Algora and Airbyte documentation policy, no listings | E3t: no automated read or AI-authored paid submission. No verified payout. |
-| E3 real request | One independent request, offline evaluation only | Open: no eligible request or current local book here. Software controls only passed. |
+| E3 real request | One independent request, offline evaluation only | Blocked. No genuine request or trusted project book available here. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -2369,6 +2369,19 @@ fees, deadline and time to usable payout; unknowns stay unknown. Do not send raw
 credentials, balances or database files to the repository. If neither intake nor installation
 exists, define the missing setup separately. No claim of discovery, fulfillment or payment.
 
+### H28f (22.12.2026)
+
+User 28.8 does not plan to run AFTERZERO personally on a local computer. They want the assistant
+to check the evidence and recommend a professional approach. GitHub and VPS are possibilities,
+consistent with R20, not confirmation of an installation or authorization to provision one.
+
+H28g: review this repository's GitHub automation, deployment and retained-artifact metadata
+read-only. Compare the actual [checkpoint rules](DOCUMENTATION.md#portable-checkpoints) with
+hosted runner and persistent Linux VPS constraints, first-party cost and availability limits,
+and the one-writer rule. Name the recommended order, verification gates and remaining unknowns.
+No secrets, artifact contents, machine access, purchase, provisioning, schedule, CI edits,
+source collection, live operations or new state. Keep E3w open. A host cannot supply a request.
+
 ## 6. Decisions
 
 ### Made
@@ -2969,7 +2982,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. Locate an existing approved intake and trusted local installation. Do not substitute a fixture. Any new source needs separate scope and a pushed plan. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
+1. H28g: verify GitHub evidence and recommend a free-first setup that does not require the user’s computer. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -3190,6 +3203,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | E3w.1 | `docs(economy): keep the real-request check open at intake [skip ci]` | Docs only. Verified 388 tracked files against GitHub and excluded the demo and pilot receipt. |
 | 22.12.2026 | E3w.2 | `docs(economy): separate the offline checks from the blocked real case [skip ci]` | Software only at `f1f0266`: both strict checks and builds, 3,167/3,167 tests in 149 files and 23 CLI checks. E3w open. |
 | 22.12.2026 | H28e | `docs(handoff): clarify what is needed to locate the existing installation [skip ci]` | Discussion 28.7 only. Checked the README, §9 and current history. No test or scope change. |
+| 22.12.2026 | H28f | `docs(handoff): plan a read-only GitHub and VPS hosting review [skip ci]` | Docs only. Checked R20-R22, Step 9, portable checkpoints, E3w and 20 subjects. |
 
 ### Session 1 delta log (historical)
 
@@ -3383,3 +3397,14 @@ user asked what they need to do. Neither location confirmed. No need to find cus
 files, pay or install anything. First distinguish a persistent installation from GitHub and
 temporary tests. If there isn't one, propose the local setup and a permitted source separately.
 No approval inferred. E3w stays open, no new live read, run or application change.
+
+**28.8 · 22.12.2026 · User (reply on installation; exact reply time unavailable)**
+
+> am not really sure, i have not run it personally, it was all you and i expect you to remain proffessional, dont assumbe anything or pick shortcuts, so just find the best approach, i dont plan to really run in locally, maybe on github and vps
+
+**28.8 · 22.12.2026, 13:15 UTC · Assistant plan (H28f)**
+
+The preceding question asked where records survive between runs. The user has not personally
+run the system and cannot confirm persistence. The assistant takes responsibility for checking
+what can be verified and proposing the next setup. Reviewed `d4e4dcb`, R20, S9f and §9.
+No personal installation requested or inferred. No approval for external actions inferred.

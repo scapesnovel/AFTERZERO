@@ -63,3 +63,42 @@ operator's claims. Never supply a statement, account identifier, customer data o
 - Spendable earned cash for comparison is limited by both the available book and the lower of
   lifetime profit and 90-day verified net, less open commitments and reserves, floored at zero.
   A recommendation rechecks the evidence from scratch. No ledger posting or approval results.
+
+## Comparing a move with staying
+
+Use current evidence for the actual workload and each plan, not advertised credits, theoretical
+maximums or untested assumptions. Dates must be within the last seven days and not predate
+the latest pressure, outage or terms signal, even after acknowledgment. Supply a current host
+and at most 32 distinct alternatives. Missing baseline evidence defers the decision. A known
+failure, such as expiring terms, is different from an unknown.
+
+Check eligibility, permission for the workload, continuous execution, private persistent local
+SQLite-compatible storage, **tested independent recovery**, capacity against measured RAM and
+disk needs, downtime against a common 30-day limit and coverage for at least 90 more days.
+`continuous` includes adequate usable CPU and network for this workload without sleeping.
+Include taxes, traffic caps, backup retention and restore costs. Use upper bounds, not teasers:
+
+```
+monthly = hosting + independent backup + recurring transfer (both directions)
+90-day cost = 3 * monthly + one-time move (including overlap, setup and transfer)
+90-day gain = 3 * demonstrated monthly benefit - 90-day cost
+```
+
+A zero figure must be verified; unknown or uncapped costs are not zero. The current plan
+uses zero move cost and zero incremental benefit. Include even one-time costs in the $0 test.
+
+1. Stay on an adequate no-card, no-deposit, no-hold free host. Otherwise prefer a fitting
+   fully free one (least downtime, then most RAM, then most disk, then ID). More capacity
+   alone is not a reason to move from an adequate free host.
+2. Otherwise free plans requiring card verification or a possible hold are listed for review
+   only. A fitting one pauses paid recommendations. Deposits and paid plans with card/hold
+   requirements are excluded. Never infer permission to enter payment details.
+3. Paid comparisons require a completed free search, at least one fully assessed no-card
+   free alternative, no fitting free option and no unresolved offer evidence. Even keeping
+   a paid host requires confirmed sustainable surplus for its monthly cost and enough free
+   earned cash for the whole 90 days plus another month of other operating costs.
+4. A paid move additionally requires a measured current gap, full fit and positive 90-day
+   gain. Benefit must be attributable to fixing that gap and bounded by measured monthly
+   loss, not projected revenue. Rank by net gain, then lower 90-day cost, then ID. If the
+   bar is not met, defer. No spending, renewal or switch occurs. Review never acknowledges
+   a reminder. Recheck all claims before considering any separately authorized action.

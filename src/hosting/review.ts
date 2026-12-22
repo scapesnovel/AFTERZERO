@@ -19,7 +19,7 @@ const REASONS = ["memory_pressure", "disk_pressure", "outage", "terms_changed", 
 type Reason = typeof REASONS[number];
 export type Incident = "outage" | "terms_changed";
 export interface Capacity { memoryUsedPct: number | null; diskUsedPct: number | null }
-interface Sensor { usedPct: number | null; streak: number; latched: boolean }
+export interface Sensor { usedPct: number | null; streak: number; latched: boolean }
 interface State {
   version: 1;
   owner: string;
@@ -109,8 +109,12 @@ function read(db: Database.Database, now: number): State {
 
 function view(state: State) {
   const { policy, sampledAtMs, memory, disk, pending, acknowledgedAtMs } = state;
+  // Acknowledging an incident cannot make a pre-incident comparison current again.
+  const signals = [state.last.memory_pressure, state.last.disk_pressure, state.last.outage, state.last.terms_changed]
+    .filter((ms): ms is number => ms !== null);
   return {
     policy, sampledAtMs, memory, disk, acknowledgedAtMs,
+    lastOperationalSignalMs: signals.length ? Math.max(...signals) : null,
     pending: pending && {
       revision: pending.revision, openedAtMs: pending.openedAtMs,
       reasons: pending.reasons.map(reason => ({ reason, observedAtMs: state.last[reason]! })),

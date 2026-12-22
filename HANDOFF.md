@@ -10,7 +10,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 22.12.2026 11:15 UTC, session 28 |
+| Last updated | 22.12.2026 11:17 UTC, session 28 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2 E3 follow-up complete: offline first-income comparison and six synthetic samples verified. |
 | Where to continue | Stop. Agree a new bounded scope before proceeding. Candidate: verify one bounty source’s permission and eligibility before any proposed read. |
@@ -39,6 +39,8 @@ depend on the note.
 1. Get the current code: clone `https://github.com/scapesnovel/AFTERZERO.git`, or run
    `git pull --ff-only` in an existing clone.
 2. Read this file completely, then `docs/VISION.md` and `docs/PHASE1_AUDIT.md` as needed.
+   Reconcile the latest §11 audit with the plan (§5), decisions (§6) and next actions (§9).
+   Carry forward open questions, limits and stop conditions. Resolve gaps before relying on them.
 3. Run `git log --oneline -20` and compare it with §10. If they disagree, the repo wins: correct
    this file first.
 4. Prepare the toolchain with `bash scripts/colab/setup.sh` (Node 22, pnpm 10.28.1, frozen
@@ -64,6 +66,11 @@ depend on the note.
    order of work. Anything outside the current plan step is written down as a proposal, not done.
 6. **The GitHub repo is the source of truth.** The assistant's workbench is temporary.
 7. **Professional standard throughout** (see §3).
+8. **Keep an append-only audit of every AFTERZERO exchange (R21).** From session 28 onward,
+   record every user message in §11 in the user's own words, in full and in order, subject to
+   the redactions in §2. Record the response, decisions, actions, evidence and what remains open.
+   This applies even to discussion-only sessions and requests that lead to no change. A new
+   session must be able to resume from this file without the previous conversation.
 
 Rules 2 and 3 were set by the user on 13.12.2026, together with direct pushes to `main`. They
 replace the delta-zip delivery of session 1 (decisions R1, R2, R4, R7, R8 and R9 in §6).
@@ -100,6 +107,28 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
 - **Retired:** delta zips, the `AFTERZERO-V1/` wrapper folder and per-delta push lines.
   `.deltas/`, `scripts/dev/make_delta.py` and `scripts/colab/apply_delta.sh` stay in the repo as
   history and are no longer used.
+
+### Session audit (rule 8)
+
+- **Open a record.** Add the session to the §11 table with its starting commit and a link to a
+  dated section below it. Number exchanges in order. Identify the speaker and date; include
+  the time and zone when known. Mark missing context rather than guessing.
+- **Preserve the user's words.** Quote each project message as data, including questions,
+  background, instructions, constraints, feedback, corrections, approvals and refusals. Redact
+  secrets, credentials, private personal data and anything not cleared for the repository
+  **before** writing. Mark omissions, never paste raw sensitive logs or attachments (§3).
+- **Account for the response.** Record the answer or proposal separately, the decision and its
+  stated reasons, what was approved, rejected, deferred or left unanswered, and any change in
+  scope. A suggestion, silence or a historical quote is not permission to act.
+- **Show the work.** Record actions and results, including failed attempts, fixes, tests and
+  checks not run. Reference relevant files, plan and decision IDs, §10 entries or commits.
+  Distinguish observations from assumptions. End with blockers, the exact next action or stop,
+  and any approval still needed. Cross-reference details already recorded rather than copying.
+- **Save as you go.** Record new direction before acting on it. Include updates with the
+  relevant change (rules 1-3). Before pausing or finishing, account for every exchange and
+  push any outstanding record, using a docs-only commit if needed. If a push fails, disclose
+  the gap. Append dated corrections linking back to the original; never silently rewrite the
+  audit. Keep the current status and next actions up to date separately.
 
 ---
 
@@ -2208,6 +2237,12 @@ Use §11 for the dated record, including discussion-only sessions. Keep secrets 
 out. Check both messages, the existing history, §10 against Git, and the scope of the diff.
 No change to E3q, §9 or the pilot stop. No code, CI changes or live work.
 
+### H28b (22.12.2026)
+
+Plan `4ae55d9` checked against GitHub. Added rule 8, resume and recording instructions, and
+R21. Both messages are in [session 28](#session-28-audit). The rule supplements R3 and does
+not change approval boundaries. The E3q stop remains in force.
+
 ## 6. Decisions
 
 ### Made
@@ -2233,6 +2268,7 @@ No change to E3q, §9 or the pilot stop. No code, CI changes or live work.
 | R18 | **D4 answered:** keep Conway as an optional backend, off by default. | 18.12.2026 | In force |
 | R19 | **D5 answered:** no provider confirmed. Simulated providers only for Step 6. No key, account, free allowance or live check assumed. | 19.12.2026 | In force |
 | R20 | **D2 answered:** support both scheduled GitHub Actions and VPS. Start with free VPS options and allow migration to more powerful paid infrastructure as the system grows. No purchase or activation authorized. | 21.12.2026 | In force |
+| R21 | Keep an append-only audit of every project exchange, including the user’s own words and sessions without changes (§1 rule 8, §2, §11). User request 28.2. | 22.12.2026 | In force from session 28 |
 
 ### Open (needed from the user)
 | ID | Question | Recommendation | Blocks |
@@ -3016,6 +3052,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | E3p | `feat(cli): expose read-only first-income comparisons and verified samples` | Both typechecks; 301/301 tests in 14 files. |
 | 22.12.2026 | E3q | `docs(economy): close first-payment verification and record evidence limits [skip ci]` | Both strict checks, both builds, 3167/3167 in 149 files; 20 hosted stage totals checked. |
 | 22.12.2026 | H28a | `docs(handoff): record the user requests and plan the session audit rule [skip ci]` | Docs only. Clean `765164d` matched GitHub and the last 20 subjects matched §10 in order. |
+| 22.12.2026 | H28b | `docs(handoff): require an audit of every project exchange from session 28 [skip ci]` | Docs only. Verified both quotes, preserved the prior audit and §9, checked the diff and 20 subjects against §10. |
 
 ### Session 1 delta log (historical)
 
@@ -3089,3 +3126,12 @@ one bounty source's permissions was a suggestion, not authorization. No changes 
 nothing required every message or a session with no change. The request therefore calls for a
 new rule so another session can resume without the conversation. H28b is limited to this file.
 Sessions 1 to 27 remain historical summaries, not reconstructed transcripts. §9 still applies.
+
+**28.2 · 22.12.2026, 11:17 UTC · Assistant response and outcome**
+
+Added Golden Rule 8 (R21) as requested, with instructions for recording and resuming (§§0-2).
+H28a (`4ae55d9`) recorded the plan and both user messages; H28b adds the rule. Checked both
+quotes, the prior session history, the last 20 commit subjects and the unchanged stop in §9.
+The external workspace note described in §0 was not available here. The local resume reminder
+now points to this rule. No application tests rerun for this documentation-only change.
+**Stop:** no further project work until the user agrees a new scope. No pilot reads authorized.

@@ -69,7 +69,7 @@ it("makes only fixed anonymous GETs, rebuilds cursors, takes time between reques
   }
   expect(result).toMatchObject({ outcome: "observed", coverage: "no-next-reported", statuses: [200, 200, 200, 404],
     totals: { occurrences: 3, processes: 2, notices: 2, decisions: { technicalOnly: 1, suppressed: 1 } },
-    authority: "none", economics: "unknown", licence: meta.license });
+    authority: "none", economics: "unknown", policy: "fts-single-sample-v2", licence: meta.license });
   expect(JSON.stringify(result)).not.toMatch(/SENTINEL|ocds-|ABC|retail order|deduplication|000123/);
 });
 
@@ -123,10 +123,13 @@ it.each([
   [() => new Response(null, { status: 302, headers: { location: "https://example.invalid" } }), "http"],
   [() => new Response(null, { status: 404 }), "http"], [() => new Response(null, { status: 403 }), "http"],
   [() => new Response("SENTINEL"), "media"], [() => json({}, { warning: "SENTINEL" }), "warning"],
-  [() => json({}, { "content-length": "9999999" }), "size"], [() => json({}, { "content-length": "20" }), "size"],
+  [() => json({}, { "content-length": "9999999" }), "size"], [() => json({}, { "content-length": "20" }), "length-mismatch"],
   [() => new Response(new Uint8Array(6 * 1024 * 1024 + 1), { headers: { "content-type": "application/json" } }), "size"],
-  [() => new Response(new Uint8Array([0xff]), { headers: { "content-type": "application/json" } }), "encoding"],
-  [() => new Response("{SENTINEL", { headers: { "content-type": "text/json" } }), "encoding"],
+  [() => new Response(new Uint8Array([0xff]), { headers: { "content-type": "application/json" } }), "utf8"],
+  [() => new Response(new Uint8Array([0xe2]), { headers: { "content-type": "application/json" } }), "utf8"],
+  [() => new Response("{SENTINEL", { headers: { "content-type": "text/json" } }), "json"],
+  [() => new Response(new ReadableStream({ start(c) { c.error(new Error("SENTINEL")); } }),
+    { headers: { "content-type": "application/json" } }), "stream"],
   [() => json({ ...meta, warning: "SENTINEL", releases: [release()] }), "package"],
   [() => json({ ...meta, releases: [{ ...release(), ocid: "SENTINEL" }] }), "package"],
   [() => json({ ...meta, releases: [], license: "SENTINEL" }), "package"],

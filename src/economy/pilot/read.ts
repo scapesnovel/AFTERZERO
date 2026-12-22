@@ -13,7 +13,7 @@ const MAX_BYTES = 6 * 1024 * 1024;
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
 type Reason = "clock" | "limit" | "timeout" | "transport" | "http" | "backoff" | "warning" | "media"
-  | "size" | "encoding" | "package" | "pagination";
+  | "size" | "length-mismatch" | "stream" | "utf8" | "json" | "package" | "pagination";
 type Coverage = "interrupted" | "page-cap" | "full-page-no-link" | "no-next-reported";
 type Transport = (url: string, options: RequestInit) => Promise<Response>;
 type Reply = { status: 200; body: unknown } | { status: 404 };
@@ -70,19 +70,27 @@ async function decode(response: Response, signal: AbortSignal) {
   const cancel = () => { void reader.cancel().catch(() => {}); };
   signal.addEventListener("abort", cancel, { once: true });
   let bytes = 0, text = "";
+  let phase: Reason = "stream";
   try {
     for (;;) {
+      phase = "stream";
       const { value, done } = await reader.read();
       if (done) break;
       bytes += value.byteLength;
       if (bytes > MAX_BYTES) throw new Stop("size");
+      phase = "utf8";
       text += decoder.decode(value, { stream: true });
     }
-    if (!response.headers.has("content-encoding") && length !== null && Number(length) !== bytes) throw new Stop("size");
-    return JSON.parse(text + decoder.decode()) as unknown;
+    if (!response.headers.has("content-encoding") && length !== null && Number(length) !== bytes) {
+      throw new Stop("length-mismatch");
+    }
+    phase = "utf8";
+    text += decoder.decode();
+    phase = "json";
+    return JSON.parse(text) as unknown;
   } catch (error) {
     cancel();
-    throw error instanceof Stop ? error : new Stop("encoding");
+    throw error instanceof Stop ? error : new Stop(phase);
   } finally {
     signal.removeEventListener("abort", cancel);
     reader.releaseLock();
@@ -186,7 +194,7 @@ export async function runPilot(purpose: "one-off-fts-fit-2026-12-22", get: Trans
     retryAfterSeconds: stopped?.retryAfterSeconds ?? null,
     source: "UK Find a Tender", query: { ...QUERY }, coverage, requests, statuses: statuses.slice(),
     startedAt: new Date(start).toISOString(), finishedAt: new Date().toISOString(),
-    policy: "fts-single-sample-v1", authority: "none", economics: "unknown", totals,
+    policy: "fts-single-sample-v2", authority: "none", economics: "unknown", totals,
     attribution: "Contains public sector information licensed under the Open Government Licence v3.0.", licence: LICENCE,
   } as const;
 }

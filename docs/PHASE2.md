@@ -483,6 +483,9 @@ Contains public sector information licensed under the [Open Government Licence v
 
 ### What counts as a match
 
+This section and the circuit below describe **the original v1 study at `bed1de9`**.
+For the current, offline-tested changes see [v2 corrections](#offline-pilot-corrections).
+
 The [pilot screen](../src/economy/pilot/sample.ts) takes at most 150 release occurrences.
 Validate OCDS 1.1 package metadata, publisher, OGL v3, dates, IDs and bounds. Group by
 process ID and deduplicate release IDs **within** each process. Detect conflicting projections
@@ -545,3 +548,25 @@ Reproduce **only** the mocked checks with `pnpm exec vitest run src/__tests__/pi
   page and `interrupted` means no established end. None proves full source coverage. A
   stopped run cannot produce a positive technical count. Keep the counts actually observed,
   including how many histories were checked. Never infer a negative from a failed request.
+
+### Offline pilot corrections
+
+`fts-single-sample-v2` was tested on **invented packages only**. No new retrieval. The
+[historical findings](FIND_A_TENDER_PILOT.md), aggregate file and `--scout` fictional
+contract are unchanged. The original permission is spent. There is no operational collector.
+
+- [OCDS lot guidance](https://extensions.open-contracting.org/en/extensions/lots/master/)
+  allows a single virtual lot. An empty list or a single explicitly active, identified lot
+  with compatible scope can pass the structural test. Do not label it virtual automatically.
+  Require agreement on any repeated title, description, category and period boundaries;
+  allow explicit lot-only timing. Reject a known multi-lot scope, suppress closed lots,
+  and hold missing, malformed, conflicting or extra terms. Check the projected lot ID and
+  facts against history and compiled state. Do not infer supplier eligibility.
+- [Package publication](https://standard.open-contracting.org/latest/en/schema/records_reference/)
+  is about content. Keep chronology checks, but start the 24-hour capture limit at the
+  earliest observed index response, not publication. Reject clock reversals. Still require
+  current history, a release younger than 30 days, a known, started period and more than
+  48 hours to deadline. An older publication alone no longer suppresses an unchanged request.
+- A failed body read, wrong declared length, invalid UTF-8 and invalid JSON now give separate
+  fixed diagnostics. None echo content, reopen a request or explain the original v1 failure.
+  Unknown supplier terms and unrelated tasks never become technical matches by default.

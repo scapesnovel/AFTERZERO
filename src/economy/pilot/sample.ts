@@ -53,8 +53,33 @@ function flag(v: unknown) {
   return typeof v === "boolean" ? v : null;
 }
 
+// A single entry can represent the whole tender. Never infer that it is virtual.
+// Accept only explicit active status, matching optional scope and unambiguous timing.
+function scopeOf(t: ObjectFields) {
+  const list = Array.isArray(t.lots) ? t.lots : null;
+  const lot = fields(list?.length === 1 ? list[0] : null);
+  const id = typeof lot.id === "string" && /^[\w-]{1,32}$/.test(lot.id) ? lot.id :
+    typeof lot.id === "number" && Number.isSafeInteger(lot.id) && lot.id >= 0 ? String(lot.id) : null;
+  const allowed = ["id", "status", "tenderPeriod", "mainProcurementCategory", "title", "description"];
+  const sameScope = ["mainProcurementCategory", "title", "description"].every(k => !(k in lot) || lot[k] === t[k]);
+  const a = fields(t.tenderPeriod), b = fields(lot.tenderPeriod);
+  const boundary = (k: string) => {
+    const parent = instant(a[k]), child = instant(b[k]);
+    if ((k in a && parent === null) || (k in b && child === null) ||
+        (parent !== null && child !== null && parent !== child)) return null;
+    return parent ?? child;
+  };
+  const start = boundary("startDate"), end = boundary("endDate");
+  const periodShape = [t.tenderPeriod, lot.tenderPeriod].every(value => value === undefined ||
+    (value !== null && typeof value === "object" && !Array.isArray(value)));
+  const single = id !== null && lot.status === "active" && sameScope && Object.keys(lot).every(k => allowed.includes(k));
+  const closed = lot.status === "cancelled" || lot.status === "unsuccessful" || lot.status === "complete";
+  return { lots: list?.length ?? null, lotId: id, start, end, closed,
+    supported: periodShape && t.lotDetails == null && t.lotGroups == null && (list?.length === 0 || single) };
+}
+
 function facts(r: ObjectFields) {
-  const t = fields(r.tender), period = fields(t.tenderPeriod), cpv = fields(t.classification);
+  const t = fields(r.tender), cpv = fields(t.classification), scope = scopeOf(t);
   const techniques = fields(t.techniques), terms = fields(t.contractTerms), other = fields(t.otherRequirements);
   const category = t.mainProcurementCategory, method = t.procurementMethod;
   const participation = other.reservedParticipation;
@@ -63,17 +88,16 @@ function facts(r: ObjectFields) {
     t.selectionCriteria != null || terms.performanceTerms != null || other.requiresStaffNamesAndQualifications === true;
   return {
     extra, active: t.status === "active" && r.initiationType === "tender",
-    terminal: t.status === "cancelled" || t.status === "unsuccessful" || t.status === "withdrawn" || t.status === "complete",
+    terminal: scope.closed || t.status === "cancelled" || t.status === "unsuccessful" || t.status === "withdrawn" || t.status === "complete",
     category: category === "services" || category === "works" || category === "goods" ? category : "unknown",
     method: method === "open" ? "open" :
       method === "direct" || method === "selective" || method === "limited" ? "restricted" : "unknown",
     code: cpv.scheme === "CPV" && typeof cpv.id === "string" && /^\d{8}$/.test(cpv.id) ? cpv.id : null,
-    start: instant(period.startDate), end: instant(period.endDate),
+    ...scope,
     framework: techniques.frameworkAgreement != null || techniques.hasDynamicPurchasingSystem === true
       ? true : flag(techniques.hasFrameworkAgreement),
     reserved: participation != null && !Array.isArray(participation) ? null :
       Array.isArray(participation) && participation.length ? true : flag(terms.reservedExecution),
-    lots: Array.isArray(t.lots) ? t.lots.length : null,
     wording: wording(t.title, t.description),
   } as const;
 }
@@ -89,7 +113,7 @@ function observation(input: unknown) {
 }
 
 type Observation = ReturnType<typeof observation>;
-type Check = "consistent" | "missing" | "superseded" | "inconsistent" | "oldPackage";
+type Check = "consistent" | "missing" | "superseded" | "inconsistent";
 interface Process {
   notices: Map<string, Observation>;
   latest: Observation;
@@ -108,8 +132,7 @@ function reconcile(p: Process, body: ObjectFields, now: number): Check {
   const record = fields(body.records[0]), history = record.releases, compiled = fields(record.compiledRelease);
   check(Array.isArray(history) && history.length > 0 && history.length <= 100);
   const { ocid, at, facts: current } = p.latest;
-  if (p.conflict || record.ocid !== ocid) return "inconsistent";
-  if (published <= now - DAY) return "oldPackage";
+  if (p.conflict || record.ocid !== ocid || published < at) return "inconsistent";
   const seen = new Map<string, Observation>();
   for (const r of history.map(observation)) {
     if (r.ocid !== ocid || (seen.has(r.id) && !same(seen.get(r.id), r))) return "inconsistent";
@@ -140,10 +163,10 @@ function disposition(p: Process, now: number, stale: boolean) {
       (p.checked && p.checked !== "consistent") || !f.active ||
       stage === "planning" || at > now || at <= now - 30 * DAY || (f.end !== null && f.end <= now)) return "suppressed";
   if ((f.category !== "services" && f.category !== "unknown") || f.method === "restricted" ||
-      (f.code && !isCleanupCode(f.code)) || f.framework || f.reserved || f.lots ||
+      (f.code && !isCleanupCode(f.code)) || f.framework || f.reserved || (f.lots !== null && f.lots > 1) ||
       (f.end !== null && f.end <= now + 2 * DAY)) return "outside";
   if (f.extra || !f.wording?.task || !f.code || f.method !== "open" || f.category !== "services" ||
-      f.lots !== 0 || f.framework !== false || f.reserved !== false || f.start === null ||
+      !f.supported || f.framework !== false || f.reserved !== false || f.start === null ||
       f.start > now || f.end === null || p.checked !== "consistent") return "unproven";
   return "technicalOnly";
 }
@@ -153,15 +176,19 @@ export class PilotSample {
   readonly #processes = new Map<string, Process>();
   #pages = 0;
   #occurrences = 0;
-  #oldest = Infinity;
+  #firstRead = Infinity;
+  #lastRead = -Infinity;
   #targets?: string[];
 
   addPage(raw: unknown, now: number) {
     const body = fields(raw), published = metadata(body, now);
-    check(!this.#targets && this.#pages < MAX_PAGES && Array.isArray(body.releases) && body.releases.length <= PAGE_SIZE);
+    check(!this.#targets && now >= this.#lastRead && this.#pages < MAX_PAGES &&
+      Array.isArray(body.releases) && body.releases.length <= PAGE_SIZE);
     const observations = body.releases.map(observation); // reject an invalid page atomically
     this.#pages++;
-    this.#oldest = Math.min(this.#oldest, published);
+    // Publication describes content; it is not when we observed it.
+    this.#firstRead = Math.min(this.#firstRead, now);
+    this.#lastRead = now;
     this.#occurrences += observations.length;
     for (const r of observations) {
       let p = this.#processes.get(r.ocid);
@@ -170,7 +197,7 @@ export class PilotSample {
         this.#processes.set(r.ocid, p);
       }
       const prior = p.notices.get(r.id);
-      if (prior && !same(prior, r)) p.conflict = true;
+      if (r.at > published || (prior && !same(prior, r))) p.conflict = true;
       if (!prior && [...p.notices.values()].some(n => n.at === r.at)) p.conflict = true;
       if (!prior) p.notices.set(r.id, r);
       if (r.at > p.latest.at) p.latest = r;
@@ -188,20 +215,22 @@ export class PilotSample {
 
   checkRecord(ocid: string, result: { status: 404 } | { status: 200; body: unknown }, now: number) {
     const p = this.#processes.get(ocid);
-    check(p && !p.checked && this.targets(now).includes(ocid));
+    check(p && !p.checked && Number.isFinite(now) && now >= this.#lastRead && this.targets(now).includes(ocid));
     p.checked = result.status === 404 ? "missing" : reconcile(p, fields(result.body), now);
+    this.#lastRead = now;
   }
 
   totals(now: number) {
     check(Number.isFinite(now));
     const decisions = { technicalOnly: 0, unproven: 0, outside: 0, suppressed: 0 };
-    const records = { consistent: 0, missing: 0, superseded: 0, inconsistent: 0, oldPackage: 0 };
+    const records = { consistent: 0, missing: 0, superseded: 0, inconsistent: 0 };
     const categories = { services: 0, goods: 0, works: 0, unknown: 0 };
     const signals = { active: 0, open: 0, beyond48h: 0, frameworkOrReserved: 0, lots: 0,
       cpvKnown: 0, it72: 0, data723: 0, targetCpv: 0, wordingChecked: 0, csv: 0, retailOrders: 0,
       cleanup: 0, boundedTask: 0, broaderOnly: 0, broaderOnlyChecked: 0, technicalBeforeHistory: 0 };
     let notices = 0, conflicts = 0, multiple = 0;
-    const stale = this.#oldest <= now - DAY;
+    const stale = this.#firstRead <= now - DAY || now < this.#lastRead;
+    const lotScope = { empty: 0, compatibleSingle: 0, uncertainSingle: 0, multiple: 0, missing: 0 };
     const digital = { services: 0, open: 0, beyond48h: 0, wordingChecked: 0, checked: 0 };
     const missing = { method: 0, window: 0, noFrameworkProof: 0, reservationProof: 0, lotList: 0 };
     const lookupGroups = { bounded: 0, wider: 0, otherIT: 0, other: 0 };
@@ -217,7 +246,11 @@ export class PilotSample {
       if (f.start === null || f.end === null) missing.window++;
       if (f.framework === null) missing.noFrameworkProof++;
       if (f.reserved === null) missing.reservationProof++;
-      if (f.lots === null) missing.lotList++;
+      if (f.lots === null) { missing.lotList++; lotScope.missing++; }
+      else if (!f.lots) lotScope.empty++;
+      else if (f.lots > 1) lotScope.multiple++;
+      else if (f.supported) lotScope.compatibleSingle++;
+      else lotScope.uncertainSingle++;
       if (f.active) signals.active++;
       if (f.method === "open") signals.open++;
       if (f.end !== null && f.end > now + 2 * DAY) signals.beyond48h++;
@@ -250,6 +283,6 @@ export class PilotSample {
       if (disposition({ ...p, checked: "consistent" }, now, stale) === "technicalOnly") signals.technicalBeforeHistory++;
     }
     return { pages: this.#pages, occurrences: this.#occurrences, notices, processes: this.#processes.size,
-      multiple, conflicts, stale, categories, signals, digital, missing, lookupGroups, records, decisions };
+      multiple, conflicts, stale, categories, signals, digital, missing, lotScope, lookupGroups, records, decisions };
   }
 }

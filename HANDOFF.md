@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 22.12.2026 13:22 UTC, session 28 |
+| Last updated | 22.12.2026 13:30 UTC, session 28 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2 E3: H28g review complete. No verified persistent installation. E3w remains blocked. |
-| Where to continue | Stop before setup. Proposed next: verify a $0 VPS configuration and recovery plan. Treat access to a real request separately. |
+| Current phase / step | Phase 2 E3: No verified persistent installation. Hosting preference pending. E3w remains blocked. |
+| Where to continue | Clarify whether the $0 hosting review should exclude card verification. No setup. Keep real intake separate. |
 
 ---
 
@@ -2437,6 +2437,14 @@ may place a temporary hold and offers no SLA. Not a guaranteed zero-balance opti
 [az-compute]: https://docs.cloud.google.com/free/docs/compute-getting-started
 [az-net]: https://cloud.google.com/vpc/network-pricing
 
+### H28h (22.12.2026)
+
+Clarification only (28.9). No account or installation needed now. Recommend checking only
+options with $0 hosting and backups and no card, deposit or temporary hold. This would exclude
+Oracle signup under the terms reviewed in H28g. The open question is whether to include
+otherwise free plans that may place a temporary card hold in the comparison. Neither preference
+permits signup, a hold, provisioning or deployment. Keep H28g's recovery checks and E3w.2.
+
 ## 6. Decisions
 
 ### Made
@@ -3037,7 +3045,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. Stop before setup. Proposed next: verify a $0 VPS configuration and recovery plan. Treat access to a real request separately. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
+1. Clarify whether the $0 hosting review should exclude card verification. No setup. Keep real intake separate. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -3260,6 +3268,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | H28e | `docs(handoff): clarify what is needed to locate the existing installation [skip ci]` | Discussion 28.7 only. Checked the README, §9 and current history. No test or scope change. |
 | 22.12.2026 | H28f | `docs(handoff): plan a read-only GitHub and VPS hosting review [skip ci]` | Docs only. Checked R20-R22, Step 9, portable checkpoints, E3w and 20 subjects. |
 | 22.12.2026 | H28g | `docs(handoff): separate GitHub checks from a proposed single VPS runtime [skip ci]` | Docs only. Checked 110 runs, hosting constraints, recovery rules and history. Deployment lookup denied. No launch. |
+| 22.12.2026 | H28h | `docs(handoff): clarify the card requirement for hosting research [skip ci]` | Discussion only. Checked H28g, R20-R22, vision §3.2, audit and history. No setup or software changes. |
 
 ### Session 1 delta log (historical)
 
@@ -3478,3 +3487,17 @@ offline. No provider selected, account created, machine provisioned, state initi
 scheduled, CI edited, live intake opened or money spent. Handoff only; no software rerun.
 E3w stays open independently of hosting. Stop before any setup or new source pending approval
 and a pushed plan.
+
+**28.9 · 22.12.2026, 13:28:46 UTC · User**
+
+> so what exactly am i supposed to do
+
+**28.9 · 22.12.2026, 13:30 UTC · Assistant clarification (H28h)**
+
+No technical setup, account, card details, payment or customer search requested of the user.
+Asked only which $0 plans to consider for hosting and backup research: recommend no card,
+deposit or hold; alternatively include plans requiring card verification with a possible
+hold for comparison only. No answer or operational approval inferred. The assistant owns
+the technical review. Refreshed `main` at `47482e4`, matched 20 subjects to §10 and checked
+H28g, R20-R22 and [the zero-capital goal](docs/VISION.md) §3.2. Discussion only; no code or
+CI changes, software rerun, provider action or sourcing. Await the preference. E3w stays open.

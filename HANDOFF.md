@@ -12,8 +12,8 @@
 | Owner | wisdom sifa (makey) |
 | Last updated | 22.12.2026 12:46 UTC, session 28 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2 E3: E3u plan for the required real-request evaluation. |
-| Where to continue | E3v: record rule 9, then check for one eligible request and test only the offline recommendation. |
+| Current phase / step | Phase 2 E3: E3v rule 9 in force. Real request test required. |
+| Where to continue | E3w: verify the prerequisites and evaluate one eligible request offline. Keep the check open if blocked. |
 
 ---
 
@@ -71,6 +71,13 @@ depend on the note.
    the redactions in §2. Record the response, decisions, actions, evidence and what remains open.
    This applies even to discussion-only sessions and requests that lead to no change. A new
    session must be able to resume from this file without the previous conversation.
+9. **No compromises on testing (R22).** Do not skip, weaken or silently make an agreed test
+   optional. Test what was agreed, with the evidence it requires. If a check fails or cannot
+   run, record the failure or blocker, what remains unproven and what is needed to retry. Keep
+   the check open. Do not call the affected milestone complete until the evidence supports it.
+   Passing controls, simulations or a human-supplied lead cannot prove autonomous discovery.
+   A real-request check requires a genuine request. Never bypass permissions or safety limits
+   to obtain a result.
 
 Rules 2 and 3 were set by the user on 13.12.2026, together with direct pushes to `main`. They
 replace the delta-zip delivery of session 1 (decisions R1, R2, R4, R7, R8 and R9 in §6).
@@ -180,7 +187,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | E3 pilot | One-off, $0 UK public procurement fit study, no outreach | Finished with partial evidence at E3j. No verified fit. No further reads. |
 | E3 follow-up | Offline fit corrections, channel research and first-income work selection | E3k-q complete, offline only. |
 | E3 permissions | Algora and Airbyte documentation policy, no listings | E3t: no automated read or AI-authored paid submission. No verified payout. |
-| E3 real request | One independent request, offline evaluation only | Planned. No substitute for real evidence. |
+| E3 real request | One independent request, offline evaluation only | Required under R22. Do not treat fixtures as real requests. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -2312,6 +2319,12 @@ Budget $0. No new collection or live sources, tender or Algora reads, new accoun
 customer data, outreach, bidding, commitments, execution, delivery, or payments. No application
 or CI changes. Report the outcome, not an assumption of revenue or autonomous discovery.
 
+### E3v (22.12.2026)
+
+After plan `d442a5e`, added §1 rule 9 and R22. This requires the real-request test without
+lowering the criteria. It does not require the user to bring a customer, change the approval
+boundaries or turn an evaluation into autonomous acquisition. Next: E3w.
+
 ## 6. Decisions
 
 ### Made
@@ -2338,6 +2351,7 @@ or CI changes. Report the outcome, not an assumption of revenue or autonomous di
 | R19 | **D5 answered:** no provider confirmed. Simulated providers only for Step 6. No key, account, free allowance or live check assumed. | 19.12.2026 | In force |
 | R20 | **D2 answered:** support both scheduled GitHub Actions and VPS. Start with free VPS options and allow migration to more powerful paid infrastructure as the system grows. No purchase or activation authorized. | 21.12.2026 | In force |
 | R21 | Keep an append-only audit of every project exchange, including the user’s own words and sessions without changes (§1 rule 8, §2, §11). User request 28.2. | 22.12.2026 | In force from session 28 |
+| R22 | No compromises on agreed tests (§1 rule 9). The real-request evaluation in 28.6 is required. No fictional substitution or waiver by the assistant. | 22.12.2026 | In force; supersedes the optional label in 28.4-5 |
 
 ### Open (needed from the user)
 | ID | Question | Recommendation | Blocks |
@@ -2911,7 +2925,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. E3v: record rule 9, then check for one eligible request and test only the offline recommendation. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
+1. E3w: verify the prerequisites and evaluate one eligible request offline. Keep the check open if blocked. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -3128,6 +3142,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | H28c | `docs(handoff): clarify the proposed first-income check and its limits [skip ci]` | Discussion 28.4 only. Checked §9, the channel and earn guides, prior audit and 20 subjects. |
 | 22.12.2026 | H28d | `docs(handoff): record the optional dry run clarification [skip ci]` | Discussion 28.5. Checked §9, `docs/EARN.md`, prior audit and 20 subjects. |
 | 22.12.2026 | E3u | `docs(economy): plan one required real-request dry run without substitutions [skip ci]` | Docs only. Clean `3efbb50`, 20/20 subjects and prior audit checked. |
+| 22.12.2026 | E3v | `docs(handoff): require uncompromised tests and separate real evidence from controls [skip ci]` | Docs only. Rules 1-8, prior decisions and §11 history preserved. R22 added. |
 
 ### Session 1 delta log (historical)
 
@@ -3287,3 +3302,9 @@ The user rejected treating the real-world test as optional. This supersedes the 
 wording in 28.4 and 28.5 without rewriting the record. Record the new rule and run the agreed
 check, not a demo in place of it. Refreshed `main` at `3efbb50`, matched the last 20 subjects
 to §10 and checked the assessment guide, CLI and boundaries. No new live source approved.
+
+**28.6 · 22.12.2026, 12:46 UTC · Assistant decision (E3v)**
+
+Recorded the no-compromise rule and the specific test it applies to. Prior rules, decisions
+and the historical audit are intact. The external workspace pointer described in §0 is not in
+this workbench. The repository and the local resume reminder carry the rule. Next: the test.

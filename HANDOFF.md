@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 22.12.2026 13:46 UTC, session 28 |
+| Last updated | 22.12.2026 13:54 UTC, session 28 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2 E3: No-card first (R23). Recovery tested offline, no automatic hosting review. E3w still blocked. |
-| Where to continue | Proposed before launch: build and test a persistent hosting review that only recommends changes. Stop for direction before implementation or setup. |
+| Current phase / step | Phase 2 E3: Hosting review proposed (H28k), not built. No verified deployment. E3w still blocked. |
+| Where to continue | Await direction on the offline hosting review only. If approved, record the scope and push the implementation plan before code. |
 
 ---
 
@@ -2526,6 +2526,29 @@ Follow §§1-3 and push a separate plan before any implementation.
 [az-b2-cost]: https://www.backblaze.com/cloud-storage/pricing
 [az-b2-caps]: https://www.backblaze.com/docs/cloud-storage-data-caps-and-alerts
 
+### H28k (22.12.2026)
+
+**Proposed next step, not authorized:** build and test a hosting recommendation before
+setting up a server. A decision to start free must not turn into a permanent choice just
+because [old notes](src/agent/local-tools.ts) expire. Keep this first version offline.
+
+1. Preserve R23 and any pending review independently of notes. Use recorded evidence of
+   sustained resource limits, outages, changed terms or verified new earnings to flag one
+   review. Show the reason to the operator. Repeated evidence must not create duplicate work.
+2. Compare staying put with eligible no-card alternatives first. Keep card checks separate.
+   Include backup and transfer costs. Only recommend a paid option for a demonstrated benefit
+   with verified sustainable earnings and enough money after [commitments and reserves](src/ledger/reports.ts).
+   Missing or stale evidence must never justify spending. No automatic purchase or move.
+3. Prove the pending review survives note turnover, a restart and [checkpoint recovery](src/__tests__/checkpoint-resume.test.ts)
+   without reviving a grant. Test staying put, a better free option, unaffordable or unknown
+   costs, protected reserves, an affordable improvement, duplicate signals and no external
+   actions. Apply §§1-3: small immediate pushes, strict checks and affected tests per code
+   commit, both builds, full suite at step end and review hosted logs for timeouts.
+
+Only after that, consider a separate host fit and recovery test. No provider selection,
+signup, live lookup, schedule, CI edit, deployment, payment or migration included. A real
+request with permitted terms and a trusted current book is still required for E3w.2.
+
 ## 6. Decisions
 
 ### Made
@@ -3127,7 +3150,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. Proposed before launch: build and test a persistent hosting review that only recommends changes. Stop for direction before implementation or setup. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
+1. Await direction on the offline hosting review only. If approved, record the scope and push the implementation plan before code. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -3353,6 +3376,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | H28h | `docs(handoff): clarify the card requirement for hosting research [skip ci]` | Discussion only. Checked H28g, R20-R22, vision §3.2, audit and history. No setup or software changes. |
 | 22.12.2026 | H28i | `docs(handoff): prioritize no-card hosting and plan the upgrade check [skip ci]` | Docs only. Checked R20-R22, H28g-h, vision, history and audit. Comparison only. |
 | 22.12.2026 | H28j | `docs(handoff): distinguish portable recovery from automatic hosting review [skip ci]` | Docs only. Checked runtime, recovery test, hosting and storage terms, cost arithmetic and 20 subjects. No deployment. |
+| 22.12.2026 | H28k | `docs(handoff): propose an offline hosting review with recovery tests [skip ci]` | Proposal only. Checked H28j, R20-R23, local tools, ledger, recovery test, audit and history. No implementation. |
 
 ### Session 1 delta log (historical)
 
@@ -3609,3 +3633,16 @@ test, and compared published terms in §5. An apparent free Enzonic VPS result r
 game hosting, so was not relied on. No verified end-to-end hosting or backup offer. No
 application or CI change, software rerun, account access for hosting, transfer, schedule,
 launch, cost or intake. Keep E3w open. Stop before implementing or provisioning.
+
+**28.11 · 22.12.2026, 13:53:12 UTC · User**
+
+> okay what next
+
+**28.11 · 22.12.2026, 13:54 UTC · Assistant recommendation (H28k)**
+
+Recommend the offline hosting review and recovery tests first. The next decision is whether
+to proceed with that development only. The user need not install anything, sign up, pay or
+bring a customer. A question about next steps is not approval to implement or operate.
+Refreshed `main` at `ab20456`, matched the last 20 subjects to §10 and checked H28j, R20-R23,
+the vision, local notes, financial reporting and the existing recovery test. Handoff only;
+no software run, host setup or change to the blocked real-request check. Stop for direction.

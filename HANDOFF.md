@@ -10,7 +10,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 22.12.2026 12:54 UTC, session 28 |
+| Last updated | 22.12.2026 13:07 UTC, session 28 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2 E3: E3w blocked before scoring. Software checks passed; real-request test still required. |
 | Where to continue | Locate an existing approved intake and trusted local installation. Do not substitute a fixture. Any new source needs separate scope and a pushed plan. |
@@ -3189,6 +3189,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | E3v | `docs(handoff): require uncompromised tests and separate real evidence from controls [skip ci]` | Docs only. Rules 1-8, prior decisions and §11 history preserved. R22 added. |
 | 22.12.2026 | E3w.1 | `docs(economy): keep the real-request check open at intake [skip ci]` | Docs only. Verified 388 tracked files against GitHub and excluded the demo and pilot receipt. |
 | 22.12.2026 | E3w.2 | `docs(economy): separate the offline checks from the blocked real case [skip ci]` | Software only at `f1f0266`: both strict checks and builds, 3,167/3,167 tests in 149 files and 23 CLI checks. E3w open. |
+| 22.12.2026 | H28e | `docs(handoff): clarify what is needed to locate the existing installation [skip ci]` | Discussion 28.7 only. Checked the README, §9 and current history. No test or scope change. |
 
 ### Session 1 delta log (historical)
 
@@ -3370,3 +3371,15 @@ checks passed as described in §5. Only handoff changes, each pushed separately.
 opened, contact, spend or work accepted. Next: establish whether an approved intake and local
 installation already exist elsewhere. No request for the user to find a customer or share
 private data. New collection requires separate authorization and a plan.
+
+**28.7 · 22.12.2026 · User (reply to the request-source question; exact reply time unavailable)**
+
+> so what should i do for you
+
+**28.7 · 22.12.2026, 13:07 UTC · Assistant clarification (H28e)**
+
+Asked where permitted requests arrive and where a working installation keeps its ledger. The
+user asked what they need to do. Neither location confirmed. No need to find customers, send
+files, pay or install anything. First distinguish a persistent installation from GitHub and
+temporary tests. If there isn't one, propose the local setup and a permitted source separately.
+No approval inferred. E3w stays open, no new live read, run or application change.

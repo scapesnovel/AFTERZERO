@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 22.12.2026 12:46 UTC, session 28 |
+| Last updated | 22.12.2026 12:50 UTC, session 28 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2 E3: E3v rule 9 in force. Real request test required. |
-| Where to continue | E3w: verify the prerequisites and evaluate one eligible request offline. Keep the check open if blocked. |
+| Current phase / step | Phase 2 E3: E3w open. No admissible request or existing local book available here. |
+| Where to continue | Keep E3w open. Finish the separate software checks. Locate an authorized, redacted request and a trusted local book before evaluating. |
 
 ---
 
@@ -187,7 +187,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | E3 pilot | One-off, $0 UK public procurement fit study, no outreach | Finished with partial evidence at E3j. No verified fit. No further reads. |
 | E3 follow-up | Offline fit corrections, channel research and first-income work selection | E3k-q complete, offline only. |
 | E3 permissions | Algora and Airbyte documentation policy, no listings | E3t: no automated read or AI-authored paid submission. No verified payout. |
-| E3 real request | One independent request, offline evaluation only | Required under R22. Do not treat fixtures as real requests. |
+| E3 real request | One independent request, offline evaluation only | Intake blocked. No real request evaluated. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -2325,6 +2325,20 @@ After plan `d442a5e`, added §1 rule 9 and R22. This requires the real-request t
 lowering the criteria. It does not require the user to bring a customer, change the approval
 boundaries or turn an evaluation into autonomous acquisition. Next: E3w.
 
+### E3w.1 (22.12.2026)
+
+**Real case: blocked before scoring, not a pass or a rejected job.** At `f1f0266`, all 388
+tracked files matched GitHub by path, mode and content. The coded rows are examples, tests or
+demo data. The prior tender receipt is an aggregate with no verified match, not an order.
+No separate request register, existing local profile or parent book was available in this
+thread's workspace. No project intake was identified in the available project links. The
+private repository reported zero open issues; this is not a statement about external demand.
+No new sources searched for work. No live jobs, private files or financial accounts accessed.
+
+The [read-only command](DOCUMENTATION.md#first-income-review) requires an existing local
+profile, local identity and current reconciled book. Missing state does not mean zero cash.
+A test database can check command behavior, not establish the project's real position.
+
 ## 6. Decisions
 
 ### Made
@@ -2925,7 +2939,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. E3w: verify the prerequisites and evaluate one eligible request offline. Keep the check open if blocked. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
+1. Keep E3w open. Finish the separate software checks. Locate an authorized, redacted request and a trusted local book before evaluating. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -3143,6 +3157,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | H28d | `docs(handoff): record the optional dry run clarification [skip ci]` | Discussion 28.5. Checked §9, `docs/EARN.md`, prior audit and 20 subjects. |
 | 22.12.2026 | E3u | `docs(economy): plan one required real-request dry run without substitutions [skip ci]` | Docs only. Clean `3efbb50`, 20/20 subjects and prior audit checked. |
 | 22.12.2026 | E3v | `docs(handoff): require uncompromised tests and separate real evidence from controls [skip ci]` | Docs only. Rules 1-8, prior decisions and §11 history preserved. R22 added. |
+| 22.12.2026 | E3w.1 | `docs(economy): keep the real-request check open at intake [skip ci]` | Docs only. Verified 388 tracked files against GitHub and excluded the demo and pilot receipt. |
 
 ### Session 1 delta log (historical)
 
@@ -3308,3 +3323,10 @@ to §10 and checked the assessment guide, CLI and boundaries. No new live source
 Recorded the no-compromise rule and the specific test it applies to. Prior rules, decisions
 and the historical audit are intact. The external workspace pointer described in §0 is not in
 this workbench. The repository and the local resume reminder carry the rule. Next: the test.
+
+**28.6 · 22.12.2026, 12:50 UTC · Assistant intake check (E3w.1)**
+
+Plan `d442a5e` and rule `f1f0266` reached `main` separately. Checked the project files, thread
+workspace, available intake links and repository metadata. Found no authorized, independently
+received request or usable project book here. Do not turn the prior pilot or an example into a
+job. Separate software controls are in progress. The real-case test is still required.

@@ -209,6 +209,7 @@ src/
     review.ts              Evidence-bound assessments, ranking and draft templates
     store.ts               Atomic imports, history and parent book snapshot
     scout/                 Fictional inputs, process history, screening and review outputs
+    pilot/                 Separate capped public sample study, never called by the runtime
 
   ledger/                  Offline, per-entity USD books
     command.ts             Validate key=value arguments and select existing local books
@@ -1200,6 +1201,7 @@ find the Phase 1 regressions. The broader suite includes the following examples:
 | Core loop | `loop.test.ts` | State transitions, tool execution, idle detection, inbox |
 | Security | `injection-defense.test.ts`, `command-injection.test.ts`, `tools-security.test.ts` | Input sanitization, shell injection, tool risk levels |
 | Policy | `policy-engine.test.ts`, `authority-rules.test.ts`, `financial.test.ts`, `path-protection.test.ts` | Rule evaluation, authority, treasury, path blocks |
+| Public fit study | `pilot-*.test.ts` | [Bounded projection](src/economy/pilot/sample.ts), synthetic controls, suppression and aggregate-only results |
 | Offline scout | `scout-*.test.ts` | Source checks, lifecycle, screening, changes, printable review and [root command isolation](src/__tests__/scout-command.test.ts) |
 | Opportunities | `opportunity-*.test.ts` | Discovery, review, migration, store, operator interface and [CLI recovery without execution](src/__tests__/opportunity-cli.test.ts) |
 | Ledger | `ledger-*.test.ts` | Migration, journal, holds, reports, runway, policy and operator commands |

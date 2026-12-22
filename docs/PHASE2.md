@@ -478,3 +478,43 @@ actual file and terms, buyer independence, competition, ability to deliver, all 
 and margin remain unknown. Further use needs a new decision and checks, not just a command.
 
 Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+
+### What counts as a match
+
+The [pilot screen](../src/economy/pilot/sample.ts) takes at most 150 release occurrences.
+Validate OCDS 1.1 package metadata, publisher, OGL v3, dates, IDs and bounds. Group by
+process ID and deduplicate release IDs **within** each process. Detect conflicting projections
+and ties. Index signals count the latest observed releases of non-conflicting processes,
+not necessarily the latest in the market. `72` is the IT division, `723` includes data services;
+only the three specific [cleanup codes](#meaning-of-a-screening-result) can pass. Neither
+this classification nor a notice value is evidence of the requested task. Ignore amounts.
+
+Do not read parties, contacts, profiles, documents or submission instructions. If the tender
+title/description pair is absent, over 512/8,192 characters or flags possible contact, link,
+markup or rights issues, skip both. This is a conservative exclusion, **not** a general
+personal data detector. Use only fixed indicators, not redacted snippets. The wider check
+uses CSV or comma-separated terms, retail plus order terms, specific cleanup/data-quality
+phrases or a 723 code, independent of whether the narrow English grammar recognizes a task.
+`broaderOnly` measures leads for the omission check, **not** verified missed opportunities.
+Wording coverage and missing structured terms matter as much as positive counts.
+
+Require a complete compatible title and single explicit task (both fields at most 512
+characters), one CSV and at most 1,000 retail order lines. Reuse only the pure grammar and
+code test, not the synthetic source decoder. Suppress stale (24 h package or 30 days release),
+future, closed, conflicted, terminal and inconsistent cases. Rule out known category, method,
+code, framework, reservation, nonempty lot or 48-hour deadline mismatches. Missing evidence
+is not permission. Require an open services process with a started period and explicit terms.
+Supplementary obligations can keep the result unproven. This is deliberately stricter than
+many notice forms, which may carry one lot or omit negative flags even for a simple job.
+
+Prioritize potential fits, then narrow tasks, overlapping wording, target codes, wider
+signals and finally IT and other controls, keeping source order for ties. For up to five
+processes compare index, record history (1-100 releases) and compiled state on this limited
+projection. Do not carry an offer forward on a superseding notice, missing history or 404.
+Only a consistent record can count as `technicalOnly`. No queue. Not a legal, commercial or
+full-notice review; documents, additional classifications and other obligations can be missed.
+
+[Regression controls](../src/__tests__/pilot-sample.test.ts) use new invented examples with
+explicit intent labels. Keep the missed paraphrase visible. Neither those labels nor the
+wider flag check is independently labelled public evidence. Do not calculate market accuracy
+or treat uninspected items as negatives.

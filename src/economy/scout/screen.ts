@@ -58,7 +58,7 @@ const vetoes: [RegExp, Blocker][] = [
   [/\b(ignore|instructions?|download|execute|password|upload|credentials?|click|send|transfer)\b/, "unsafe-text"],
 ];
 
-function scope(t: Tender, exclude: Blocker[], hold: Blocker[]) {
+function scope(t: Pick<Tender, "title" | "description">, exclude: Blocker[], hold: Blocker[]) {
   const title = (t.title ?? "").toLowerCase().trim().replace(/ +/g, " ");
   const description = (t.description ?? "").toLowerCase().trim().replace(/ +/g, " ");
   for (const [pattern, code] of vetoes) {
@@ -77,11 +77,23 @@ function scope(t: Tender, exclude: Blocker[], hold: Blocker[]) {
   return demand;
 }
 
+// Share only the closed grammar and CPV test. Never treat a public release as a demo notice.
+export function boundedTask(title: string, description: string) {
+  if (title.length > 512 || description.length > 512) return null;
+  const exclude: Blocker[] = [], hold: Blocker[] = [];
+  const demand = scope({ title, description }, exclude, hold);
+  return exclude.length || hold.length ? null : demand;
+}
+
+export function isCleanupCode(id: string): boolean {
+  return codes.includes(id);
+}
+
 function terms(t: Tender, exclude: Blocker[], hold: Blocker[]) {
   if (t.status !== "active") exclude.push("not-a-request");
   if (t.procurementMethod && t.procurementMethod !== "open") exclude.push("restricted");
   if (t.mainProcurementCategory && t.mainProcurementCategory !== "services") exclude.push("not-services");
-  if (t.classification && !codes.includes(t.classification.id)) exclude.push("other-cpv");
+  if (t.classification && !isCleanupCode(t.classification.id)) exclude.push("other-cpv");
   if (t.techniques?.hasFrameworkAgreement) exclude.push("framework");
   if (t.contractTerms?.reservedExecution) exclude.push("reserved");
   if (t.lots?.length) exclude.push("lots");

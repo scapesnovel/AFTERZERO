@@ -286,8 +286,9 @@ about other inputs or permission to extend the service.
 
 ## Step 3: offline source screening
 
-**Development status:** [offline commands](../DOCUMENTATION.md#offline-scout) implemented;
-verification pending. This is the pre-live portion of E3 only. The test:
+**Development status:** the [offline rehearsal](../DOCUMENTATION.md#offline-scout) is closed.
+[Verification and output checksums](../HANDOFF.md#e3f-22122026) cover only the bundled
+fictional example. No live search, contact or automated work is enabled. The test:
 can a zero-cash operator tell an explicit, bounded requirement from a keyword coincidence,
 a duplicate, an old opportunity or one already withdrawn? Use a **fictional**, pinned replay.
 Do not confuse an invitation to tender with an order, a qualified lead or proof of demand.

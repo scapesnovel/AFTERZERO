@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 22.12.2026 06:07 UTC, session 25 |
+| Last updated | 22.12.2026 06:15 UTC, session 25 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 1 and Phase 2 E1-E2 closed. Phase 2 Step 3 (E3), offline discovery rehearsal. |
-| Where to continue | Next E3f: full offline verification, demonstration and closure. See §9. No live activation. D8 and unrelated proposals in §7 remain separate. |
+| Current phase / step | Phase 1, Phase 2 E1-E2 and the offline rehearsal of E3 closed. No live discovery. |
+| Where to continue | Stop at human review. Await separate approval and a pushed plan for any next step (§9). D8 and unrelated proposals in §7 remain separate. |
 
 ---
 
@@ -129,11 +129,11 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
   sha256 `224209e3d919e4713a6487a9d82752342fec03e2b2ec1a566154ba31d259b113`. The exact upstream
   commit is unknown (the zip had no `.git`).
 - **Stack:** TypeScript / Node ≥ 20 / pnpm 10.28.1 / SQLite (better-sqlite3) / vitest.
-- **Size at E2f:** root `src/` has 169 production and 140 test/support TypeScript files. 136 Vitest suites, 2,784 cases.
+- **Size at E3f:** root `src/` has 175 production and 147 test/support TypeScript files. 142 Vitest files, 2,949 cases.
 - **Docs:** `docs/VISION.md` (goals; on 13.12.2026 the user re-sent the original goals document
   and it is byte-identical to this file), `docs/PHASE1_AUDIT.md` (codebase audit and Phase 1 plan),
   `docs/COLAB_TESTING.md` (Colab test bench; its delivery part is historical),
-  `DOCUMENTATION.md` and `ARCHITECTURE.md` (runtime and architecture guides, refreshed through E2).
+  `DOCUMENTATION.md` and `ARCHITECTURE.md` (runtime and architecture guides, refreshed through offline E3).
 
 ---
 
@@ -147,7 +147,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 |---|---|---|
 | E1 | Local demand signals, transparent evaluation and advisory work planning | Closed. E1 itself never executes work. |
 | E2 | Isolated synthetic CSV trial, verification, packaging and recovery | Closed. |
-| E3 | Synthetic Find a Tender discovery and human triage | E3e.3 done. Next E3f verification. |
+| E3 | Synthetic Find a Tender discovery and human triage | Offline portion closed at E3f. No live collection or automatic action. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -2092,6 +2092,27 @@ Resumed the [pushed plan](https://github.com/scapesnovel/AFTERZERO/commit/268854
 
 Both strict checks and 391/391 tests across 16 files passed, including 25 new cases. Both packages built. Ran the documented three commands with empty HOME and checked the compiled help and three mixed/path refusals. Read both hosted stages for Node 20/22 for all six earlier E3 code pushes: counts in E3d, E3e.1 and E3e.2 above confirmed. [E3e.1](https://github.com/scapesnovel/AFTERZERO/actions/runs/50850726703) 2908/2908 in 140 files, [E3e.1a](https://github.com/scapesnovel/AFTERZERO/actions/runs/50850933105) 2920/2920 in 140, [E3e.2](https://github.com/scapesnovel/AFTERZERO/actions/runs/50851671255) 2924/2924 in 141. No timeout warnings. This push and full verification still pending E3f.
 
+### E3f (22.12.2026)
+
+Closed **only the offline rehearsal** at [tested code `9af3283`](https://github.com/scapesnovel/AFTERZERO/commit/9af3283e9c933b536e6edb2a1b36edafaf59c1df). [Run the three commands](DOCUMENTATION.md#offline-scout), [trace the data](ARCHITECTURE.md#offline-scout-path) and [check the stop line](docs/PHASE2.md#stop-line).
+
+- Matched all 366 tracked paths, modes and bytes to GitHub. Clean status, `git fsck --full`, patch whitespace and the new guide links checked. Last 20 commit subjects present in §10, each E3 commit included this handoff. No E3 edits to workflows, dependencies, lockfiles, schema, creator CLI, licence, notice, vision, constitution or Phase 1 audit.
+- Disposable Linux copies and homes, Node 22.16.0, pnpm 10.28.1, frozen install. Both strict checks passed; `typecheck:tests` included all 322 root TS files. Runtime and creator CLI built. The initial full-suite attempt hit the bench's 45 s limit and was not counted. Reran unfiltered `bash scripts/colab/test.sh` with a 300 s bench limit. Checked stage codes **0/0/0** and Vitest JSON: **2949/2949 in 142/142 files**, no missing or duplicate files and no failed, pending or todo tests. 159.58 s in Vitest. All 141 prior file counts matched, plus 25 new command cases; 165 scout cases across six files.
+- Ran the compiled guide example and 27 additional CLI checks with fetch, socket and selected HOME filesystem guards. Byte-identical outputs across empty, legacy and conflicting homes despite different stdin. Verified global help and version precedence. All 16 invalid scout forms exited 1, empty stdout, fixed stderr. No observed state changes or files in the working directory.
+- Independent Python reconstruction from `source.json` for this fixture only: both index counts (25 and 35 occurrences), all 54 decisions, reasons, history receipts and revisions, 45 sets of current facts including value or unknown, 13 review expiries and all 30 transitions matched. The same notice ID on processes 01 and 30 did not merge them. Day one 8 review, 4 hold, 10 exclude, 2 suppress. Refresh: 29 indexed plus one disappearance; 5 review, 3 hold, 12 exclude, 10 suppress. Kept 01 and 20, added 05, 24 and 30. Removed 02 (520 to 4,800 lines), 03 (cancelled), 04 (absent), 06 (404), 07 (closing soon), 08 (aged out). These are regression examples, **not** market accuracy, customers or income.
+- Chromium: register, queue, removals, totals and human checks matched JSON, no page requests or visible horizontal overflow at 320, 380, 740, 741, 950, 1280 and 1440 px in light and dark modes. A narrow-screen width flag was the intentionally clipped table header. Inspected mobile view and all three A4 pages, including every row and footer.
+- Supplied the original outputs, a Chromium print copy and checked demonstration ZIP in the thread. The PDF and ZIP are convenience copies outside the CLI. Source fingerprint (canonical JSON): `4ce740cbde35cadd428de5cfcfcc34d3bd354c89d88af08a54d22b5a346243fe`. Transport bytes including final LF:
+
+| Command | Bytes | SHA-256 |
+|---|---:|---|
+| `--scout source` | 122466 | `2cd83f9656750eb8e8306f4bdd8480ba80ce90af20bafa7f1a23c01161bfb7ad` |
+| `--scout` | 63480 | `ffdabc90c1480f178a1c78b0bc53c547e0df31d8b6acc8ff50479ee344abc623` |
+| `--scout report` | 21145 | `68a04fe501ab63caac384be0f2e4f8b9aaeb891373227a8439fef4dacb236f4c` |
+
+[Final hosted CI](https://github.com/scapesnovel/AFTERZERO/actions/runs/50987354771): [Node 20](https://github.com/scapesnovel/AFTERZERO/actions/runs/50987354771/job/157409439332) 163.26 s and 156.91 s; [Node 22](https://github.com/scapesnovel/AFTERZERO/actions/runs/50987354771/job/157409439349) 126.92 s and 126.66 s. Actual logs: all four stages 2949/2949 in 142/142 files, each file count reconciled to local. No timeout warnings. Earlier code pushes checked in E3e.3. The second stage still repeats the full suite and timeouts can still appear green. D8/P1 remains open, no CI edits.
+
+Stop at human review. No real inputs, collector, backend activation, deployment, schedule, bids, contact, delivery, approvals, spend, revenue or E1/E2 handoff from scout. A live pilot and E4-E6 require separate approval and a plan pushed before coding. This is not the end of Phase 2.
+
 ## 6. Decisions
 
 ### Made
@@ -2682,7 +2703,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. Complete E3f offline verification in §5, including actual hosted logs and the demonstration. Stop at verification. A live pilot and E4-E6 require separate approval and planning.
+1. Offline E3 is closed. Wait for direction. A live pilot or E4-E6 needs separate approval and a pushed plan; see the [live gate](docs/PHASE2.md#stop-line). Do not enable live discovery or act on the examples.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -2878,6 +2899,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | E3e.1a | `fix(economy): recognize bounded duplicate removal requests without keyword promotion` | Next E3e.2 printable offline review. |
 | 21.12.2026 | E3e.2 | `feat(economy): print the synthetic shortlist and complete decision register` | Next E3e.3 root scout command, help and guides. |
 | 22.12.2026 | E3e.3 | `feat(cli): expose the offline scout replay, synthetic source and review sheet` | Both strict checks, 391/391 in 16 files, both builds and compiled example. Next E3f. |
+| 22.12.2026 | E3f | `docs(economy): close offline scout verification and record the rehearsal [skip ci]` | Both checks and builds, 2949/2949 in 142 files locally and in all four hosted test stages. Offline only. |
 
 ### Session 1 delta log (historical)
 
@@ -2922,4 +2944,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 22 | 21.12.2026 | Resumed at `b7b20d8`. E1b: Next E1c evaluation, ranking and offline drafts. E1c: Next E1d.1 schema 15 and checkpoint compatibility. E1d.1: Next E1d.2 atomic imports and review persistence. E1d.2: Next E1e.1 operator-only opportunity commands. E1e.1: Next E1e.2 CLI restart and portable recovery integration. E1e.2: Next E1f final offline suite, builds, examples and CI review. E1f: E1 complete. Await separate instructions. |
 | 23 | 21.12.2026 | Resumed at `e83e432`. E2a: Next E2b bounded process runner. E2b: Next E2c synthetic orders and deterministic cleaning. E2c.1: Next E2c.2 CSV cleaner and row map. E2c.2: Next E2d independent verification. E2d: Next E2e.1 verified review package. E2e.1: Next E2e.2 durable outcomes and checkpoint compatibility. E2e.2: Next E2e.3 trial history, freshness and retries. E2e.3: Next E2e.4 root trial command and safe export. E2e.4: Next E2e.5 end-to-end work recovery. E2e.5: Next E2f complete regression, compiled demo, hosted log review and delivery of trial files. E2f: E2 complete. Await separate instructions. |
 | 24 | 21.12.2026 | Resumed at `409c281`. E3a: Next E3b bounded synthetic source contract. E3b: Next E3c reconcile releases, history and current state. E3c: Next E3d evidence and capability checks for human review. E3d: Next E3e.1 labelled two-window synthetic replay. E3e.1: Next E3e.1a bounded paraphrase correction, then E3e.2 printable report. E3e.1a: Next E3e.2 printable offline review. E3e.2: Next E3e.3 root scout command, help and guides. |
-| 25 | 22.12.2026 | Resumed at `3b84aeb`. E3e.3: Next E3f full offline verification, demonstration and hosted log review. |
+| 25 | 22.12.2026 | Resumed at `3b84aeb`. E3e.3: Next E3f full offline verification, demonstration and hosted log review. E3f: Offline rehearsal closed. Stop at human review. |

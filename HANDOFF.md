@@ -10,7 +10,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 22.12.2026 12:34 UTC, session 28 |
+| Last updated | 22.12.2026 12:39 UTC, session 28 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2 E3: E3r-t closed. Airbyte paid documentation is not an autonomous income route. |
 | Where to continue | Stop. Agree a new scope. Candidate: evaluate one independently received, AI-permitted request with no upfront cost, if available. |
@@ -3101,6 +3101,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | E3s | `docs(economy): document the Algora access limits and Airbyte authorship rule [skip ci]` | Docs only. Checked the policy links, claim boundaries and unchanged earlier audit. |
 | 22.12.2026 | E3t | `docs(economy): close the Airbyte review with payout evidence and a stop [skip ci]` | Docs only. Both strict checks, both builds, 3,167/3,167 offline in 149 files at `ee96aa4`; policy links and audit checked. |
 | 22.12.2026 | H28c | `docs(handoff): clarify the proposed first-income check and its limits [skip ci]` | Discussion 28.4 only. Checked §9, the channel and earn guides, prior audit and 20 subjects. |
+| 22.12.2026 | H28d | `docs(handoff): record the optional dry run clarification [skip ci]` | Discussion 28.5. Checked §9, `docs/EARN.md`, prior audit and 20 subjects. |
 
 ### Session 1 delta log (historical)
 
@@ -3238,3 +3239,14 @@ then assess whether AFTERZERO could handle it with no upfront spend, what would 
 fees and when funds could be used. This would test judgment, not autonomous customer discovery
 or actual payment. No request assumed, sought or accepted. Checked `518e18b`, §9 and the
 channel and earn guides. Discussion only; no tests rerun. The E3t stop and approvals stand.
+
+**28.5 · 22.12.2026, 12:38:56 UTC · User**
+
+> is that part of testing or what.. the recomendation
+
+**28.5 · 22.12.2026, 12:39 UTC · Assistant clarification (H28d)**
+
+Optional dry run only. For example, use the permitted terms of a spreadsheet cleanup request
+to check whether AFTERZERO would recommend taking it given the costs and payout. No customer
+file, acceptance or delivery needed. Finding a client is not a prerequisite for development.
+This is a question, not approval. No test run, scope change or live action. The §9 stop stands.

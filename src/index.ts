@@ -11,6 +11,7 @@ import type { SignedBackend } from "./backends/index.js";
 import { defaultStatePaths, StateDirError } from "./state-dir.js";
 import { resolvePath } from "./config.js";
 import { createDatabase } from "./state/database.js";
+import { ScoutCommandError } from "./economy/scout/command.js";
 import { parseRuntimeCommand } from "./runtime-command.js";
 import { runCommand } from "./runtime.js";
 import { createSignedInference } from "./inference/signed-runtime.js";
@@ -325,7 +326,7 @@ function sleep(ms: number): Promise<void> {
 // ─── Entry Point ───────────────────────────────────────────────
 
 main().catch((err) => {
-  if (err instanceof StateDirError) {
+  if (err instanceof StateDirError || err instanceof ScoutCommandError) {
     console.error(err.message);
   } else {
     logger.error(`Fatal: ${err.message}`);

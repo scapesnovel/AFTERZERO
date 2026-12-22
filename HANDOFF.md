@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 21.12.2026 16:55 UTC, session 24 |
+| Last updated | 22.12.2026 06:07 UTC, session 25 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 1 and Phase 2 E1-E2 closed. Phase 2 Step 3 (E3), offline discovery rehearsal. |
-| Where to continue | Next E3e.3 root scout command, help and guides. See §9. No live activation. D8 and unrelated proposals in §7 remain separate. |
+| Where to continue | Next E3f: full offline verification, demonstration and closure. See §9. No live activation. D8 and unrelated proposals in §7 remain separate. |
 
 ---
 
@@ -147,7 +147,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 |---|---|---|
 | E1 | Local demand signals, transparent evaluation and advisory work planning | Closed. E1 itself never executes work. |
 | E2 | Isolated synthetic CSV trial, verification, packaging and recovery | Closed. |
-| E3 | Synthetic Find a Tender discovery and human triage | E3e.2 done. Next E3e.3 root scout command, help and guides. |
+| E3 | Synthetic Find a Tender discovery and human triage | E3e.3 done. Next E3f verification. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -2084,6 +2084,14 @@ As planned in E3e.1, `retail-lines-screen-v2` recognizes explicit duplicate remo
 
 [Self-contained report](docs/PHASE2.md#human-review-sheet). The same replay supplies five items, six removals, all 30 two-day dispositions, reasons, original value context and synthetic input checks. No prose copied from notices, scripts, remote fonts, actions or form. Checks inventory before rendering. Both strict checks and 140/140 tests in five suites passed. Chromium: widths 320, 380, 740, 741, 950 and 1280 px, no page requests or horizontal overflow. Initial A4 register footer spilled over; tightened print spacing and verified three pages. [E3d hosted logs](https://github.com/scapesnovel/AFTERZERO/actions/runs/50850034089): 2903/2903, 139 files on Node 20/22 in both stages, no timeout. Remaining logs to check at closure.
 
+### E3e.3 (22.12.2026)
+
+Resumed the [pushed plan](https://github.com/scapesnovel/AFTERZERO/commit/2688543) at `3b84aeb`. Local `main` matched all 364 tracked GitHub paths, modes and bytes; last 20 subjects matched §10. First frozen setup as root failed with `spawn EPERM` at package lifecycle scripts. Retried the unchanged `bash scripts/colab/setup.sh` as an unprivileged Linux user, Node 22.16.0, pnpm 10.28.1, frozen install and SQLite smoke test passed. Used disposable copies and homes. Baseline: both strict checks, both builds and 237/237 cases in eight files passed.
+
+[Root scout example](DOCUMENTATION.md#offline-scout), [dispatch](ARCHITECTURE.md#offline-scout-path). `--scout` prints the JSON decisions, `--scout source` the fictional JSON input, `--scout report` the standalone HTML. One document to stdout before migration or startup. Invalid scout options and render failures use fixed stderr diagnostics and a nonzero exit. Global version/help precedence unchanged. No input path or stdin, writes to state, network call, agent, bid or automatic handoff. No changes to the fixture, screening or report logic.
+
+Both strict checks and 391/391 tests across 16 files passed, including 25 new cases. Both packages built. Ran the documented three commands with empty HOME and checked the compiled help and three mixed/path refusals. Read both hosted stages for Node 20/22 for all six earlier E3 code pushes: counts in E3d, E3e.1 and E3e.2 above confirmed. [E3e.1](https://github.com/scapesnovel/AFTERZERO/actions/runs/50850726703) 2908/2908 in 140 files, [E3e.1a](https://github.com/scapesnovel/AFTERZERO/actions/runs/50850933105) 2920/2920 in 140, [E3e.2](https://github.com/scapesnovel/AFTERZERO/actions/runs/50851671255) 2924/2924 in 141. No timeout warnings. This push and full verification still pending E3f.
+
 ## 6. Decisions
 
 ### Made
@@ -2667,13 +2675,14 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `src/economy/scout/screen.ts`, `src/__tests__/scout-screen.test.ts` | Conservative request parser, time and scope checks | Session 24, E3d |
 | `src/economy/scout/replay.ts`, `src/__tests__/scout-replay.test.ts` | Pinned synthetic snapshots, differences and intent labels | Session 24, E3e.1 |
 | `src/economy/scout/report.ts`, `src/__tests__/scout-report.test.ts` | Standalone offline review, register and source checks | Session 24, E3e.2 |
+| `src/economy/scout/command.ts`, `src/__tests__/scout-command.test.ts`, root CLI, help and guides | Three stdout-only views of the built-in fictional replay | Session 25, E3e.3 |
 
 ---
 
 ## 9. Next actions
 
 **Assistant**
-1. Follow the E3 offline plan in §5, in order. Stop at verification. A live pilot and E4-E6 require separate approval and planning.
+1. Complete E3f offline verification in §5, including actual hosted logs and the demonstration. Stop at verification. A live pilot and E4-E6 require separate approval and planning.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -2868,6 +2877,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 21.12.2026 | E3e.1 | `test(economy): replay two discovery windows and measure omitted requests` | Next E3e.1a bounded paraphrase correction, then E3e.2 printable report. |
 | 21.12.2026 | E3e.1a | `fix(economy): recognize bounded duplicate removal requests without keyword promotion` | Next E3e.2 printable offline review. |
 | 21.12.2026 | E3e.2 | `feat(economy): print the synthetic shortlist and complete decision register` | Next E3e.3 root scout command, help and guides. |
+| 22.12.2026 | E3e.3 | `feat(cli): expose the offline scout replay, synthetic source and review sheet` | Both strict checks, 391/391 in 16 files, both builds and compiled example. Next E3f. |
 
 ### Session 1 delta log (historical)
 
@@ -2912,3 +2922,4 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 22 | 21.12.2026 | Resumed at `b7b20d8`. E1b: Next E1c evaluation, ranking and offline drafts. E1c: Next E1d.1 schema 15 and checkpoint compatibility. E1d.1: Next E1d.2 atomic imports and review persistence. E1d.2: Next E1e.1 operator-only opportunity commands. E1e.1: Next E1e.2 CLI restart and portable recovery integration. E1e.2: Next E1f final offline suite, builds, examples and CI review. E1f: E1 complete. Await separate instructions. |
 | 23 | 21.12.2026 | Resumed at `e83e432`. E2a: Next E2b bounded process runner. E2b: Next E2c synthetic orders and deterministic cleaning. E2c.1: Next E2c.2 CSV cleaner and row map. E2c.2: Next E2d independent verification. E2d: Next E2e.1 verified review package. E2e.1: Next E2e.2 durable outcomes and checkpoint compatibility. E2e.2: Next E2e.3 trial history, freshness and retries. E2e.3: Next E2e.4 root trial command and safe export. E2e.4: Next E2e.5 end-to-end work recovery. E2e.5: Next E2f complete regression, compiled demo, hosted log review and delivery of trial files. E2f: E2 complete. Await separate instructions. |
 | 24 | 21.12.2026 | Resumed at `409c281`. E3a: Next E3b bounded synthetic source contract. E3b: Next E3c reconcile releases, history and current state. E3c: Next E3d evidence and capability checks for human review. E3d: Next E3e.1 labelled two-window synthetic replay. E3e.1: Next E3e.1a bounded paraphrase correction, then E3e.2 printable report. E3e.1a: Next E3e.2 printable offline review. E3e.2: Next E3e.3 root scout command, help and guides. |
+| 25 | 22.12.2026 | Resumed at `3b84aeb`. E3e.3: Next E3f full offline verification, demonstration and hosted log review. |

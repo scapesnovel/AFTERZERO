@@ -44,6 +44,13 @@ node packages/cli/dist/index.js --help
 These commands build both workspace packages and show usage. They do not start a business,
 provision an account or fund a wallet. The upstream installer installs a different program.
 
+## Try an offline review
+
+After building, run `node dist/index.js --scout` for the decisions, `--scout source` for the
+fictional input or `--scout report` for a printable HTML review. [Save all three outputs](DOCUMENTATION.md#offline-scout)
+without initializing the agent. Compare the two days: a cancellation and a larger order
+remove two apparently suitable requests. These are simulated tenders, not leads or bids.
+
 ## Run the tests
 
 `pnpm typecheck` checks the runtime, not the test files. Run `pnpm run typecheck:tests`
@@ -93,6 +100,7 @@ To enable notes, save both `inferenceModel` and a loopback `ollamaBaseUrl` in th
 | `afterzero --status` | Show the backend, recorded state and (locally) last operating tier. Can migrate state and open the configured database. |
 | `afterzero --snapshot /archive --key-file /key` | [Offline checkpoint](DOCUMENTATION.md#portable-checkpoints) of SQLite and local state, including supported Git history. |
 | `afterzero --restore /archive --key-file /key` | Recover into a fresh HOME without restoring wallet or provider credentials. |
+| `afterzero --scout` | [Replay fictional tenders](DOCUMENTATION.md#offline-scout) for human review only. No profile, network or state changes. |
 | `afterzero --opportunities` | List local evidence and reasons. [Import, assess and draft](DOCUMENTATION.md#offline-opportunities) without starting either backend. |
 | `afterzero --trial` | Inspect [trial history, run or export](DOCUMENTATION.md#offline-cleanup-trial) without starting either backend. |
 | `afterzero --ledger` | Show the parent book on an initialized local installation. [Offline ledger commands](DOCUMENTATION.md#offline-ledger) record entries, not payments. |

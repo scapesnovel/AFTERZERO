@@ -17,6 +17,7 @@ for the current plan, test results and open decisions.
 - [Setup Wizard](#setup-wizard) (optional signed backend)
 - [CLI Reference](#cli-reference)
   - [Operator approvals](#operator-approvals)
+  - [Offline scout](#offline-scout)
   - [Offline opportunities](#offline-opportunities)
 - [Credits and automatic payments](#credits-and-automatic-payments)
 - [Configuration Reference](#configuration-reference)
@@ -253,8 +254,9 @@ before any retry; do not delete the wallet or assume a request failed because se
 `afterzero` is the root package's command. Pass one of the forms below to `node dist/index.js`.
 A leading `pending`, `approve` or `deny` goes straight to the [operator commands](#operator-approvals).
 For all other arguments, version and then help take priority. No arguments prints usage.
-Invalid flag combinations fail before migration. `--ledger`, `--opportunities`, `--trial`, `--snapshot` and `--restore`
-skip directory migration; the remaining state commands attempt it first.
+Invalid flag combinations fail before migration. `--scout` needs no installation state.
+`--ledger`, `--opportunities`, `--trial`, `--snapshot` and `--restore` also skip directory
+migration; the remaining state commands attempt it first.
 
 | Flag | Effect |
 |---|---|
@@ -262,6 +264,7 @@ skip directory migration; the remaining state commands attempt it first.
 | `--help`, `-h` | Print usage without migration. |
 | `--snapshot /archive --key-file /key` | [Encrypted checkpoint](#portable-checkpoints). Stop writers first. No startup or migration. |
 | `--restore /archive --key-file /key` | Verify and stage a checkpoint into a fresh HOME. Never start the recovered runtime. |
+| `--scout` | [Offline scout](#offline-scout). Fictional decisions (JSON), `source` (JSON) or `report` (HTML). |
 | `--trial [history]` | [Synthetic cleanup trial](#offline-cleanup-trial). Existing local installation only. |
 | `--opportunities [list]` | [Discover and review](#offline-opportunities) on a current local installation. No automatic upgrade, directory move or runtime. |
 | `--ledger [TOOL key=value ...]` | [Offline ledger](#offline-ledger) in existing local state only. No directory move. |
@@ -275,6 +278,41 @@ skip directory migration; the remaining state commands attempt it first.
 | `--status` | Show backend and stored status. Can create or migrate a configured database. |
 | `--configure` | Edit a signed Conway profile. Model discovery can contact Ollama. |
 | `--pick-model` | Select and save an enabled model on a signed Conway profile. Can contact Ollama. |
+
+### Offline scout
+
+Use the root CLI after building. This is a rehearsal, not a live search. No `--init`,
+profile, model, credentials or funds are required. Each form writes one complete document
+to stdout. Only the shell creates the files in this example, in a new directory:
+
+```bash
+(
+  set -eu
+  review=$(mktemp -d)
+  node dist/index.js --scout source > "$review/source.json"
+  node dist/index.js --scout > "$review/decisions.json"
+  node dist/index.js --scout report > "$review/review.html"
+  printf 'Review folder: %s\n' "$review"
+)
+```
+
+Open `review.html` locally. Page one shows five requests to inspect, not five jobs. Of
+8 first-day matches, 2 remained and 3 joined. Check the six removals: in case 02 the
+history changed from 520 to 4,800 lines; in case 03 a cancellation superseded the open
+listing. See all 30 decisions on page two and the input checks and limitations on page three.
+
+- `decisions.json`: use `refresh.reviewQueue`, **not** the union of both days. Look up a
+  process by `receipt.ocid` in `refresh.decisions`; compare its reasons with `transitions`.
+  Times refer to the simulation. `reviewUntil` is exclusive. Notice values are not quotes,
+  earnings or an offer to pay. `benchmark` checks development examples, not market accuracy.
+- `source.json`: the two built-in synthetic windows, including invented listing text. Match
+  the [source fingerprint](docs/PHASE2.md#human-review-sheet) in the decisions and report
+  to the canonical JSON, not to a hash of the file bytes.
+
+No other scout subcommands, inputs or destinations are supported. Stdin is ignored. A bad
+scout argument exits nonzero; check the exit status before using any redirected output.
+No notice is fetched, stored, sent to `--opportunities` or run through `--trial`. A human
+can review the reasoning, not act on these examples. [Scope and live pilot conditions](docs/PHASE2.md#stop-line).
 
 ### Offline opportunities
 

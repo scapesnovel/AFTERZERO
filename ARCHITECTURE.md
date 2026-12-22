@@ -28,6 +28,7 @@ not a ready-to-run signed installation. Treat every checkpoint as sensitive.
 - [Memory System](#memory-system)
 - [Heartbeat Daemon](#heartbeat-daemon)
 - [Financial System](#financial-system)
+  - [Offline scout path](#offline-scout-path)
 - [Identity and Wallet](#identity-and-wallet)
 - [Conway Client](#conway-client)
 - [Self-Modification](#self-modification)
@@ -82,6 +83,7 @@ afterzero (src/index.ts)
   otherwise -> runtime-command.ts -> runtime.ts
   version, help, usage -> return without directory migration
   other invalid combinations -> error without directory migration
+  --scout -> fixed fictional replay, no installation state or backend, stdout only, exit
   --ledger -> operator command on initialized local books, exit
   --opportunities -> offline evidence and advice on existing local state, exit
   --trial -> local synthetic review packages, no backend or external delivery, exit
@@ -206,6 +208,7 @@ src/
     discovery.ts           Coded observations and per-segment demand
     review.ts              Evidence-bound assessments, ranking and draft templates
     store.ts               Atomic imports, history and parent book snapshot
+    scout/                 Fictional inputs, process history, screening and review outputs
 
   ledger/                  Offline, per-entity USD books
     command.ts             Validate key=value arguments and select existing local books
@@ -328,7 +331,8 @@ not installed by the upstream launcher. See [CLI reference](DOCUMENTATION.md#cli
    `deny` to [the approval handler](src/approvals/command.ts), which opens an explicit
    existing database without setup or migration. For other arguments [command selection](src/runtime-command.ts)
    gives version and then help priority. [Dispatch](src/runtime.ts) handles those, usage,
-   the ledger, opportunities, synthetic trials and checkpoints before `migrateStateDir`. An unsafe conflict stops migration.
+   scout, the ledger, opportunities, synthetic trials and checkpoints before `migrateStateDir`.
+   An unsafe conflict stops migration.
    The creator CLI never performs the move. Both status commands and creator `logs` can open
    SQLite and apply migrations without authorizing a signed operation.
 2. **Resolve one profile.** `selectStartup` reads `loadRuntimeConfig`. Only a missing file
@@ -663,6 +667,19 @@ by that factor. The scheduler checks enabled state, tier minimum, leases and due
 ---
 
 ## Financial System
+
+### Offline scout path
+
+The root [scout command](src/economy/scout/command.ts) runs without loading a profile or
+opening SQLite. `source` serializes the [built-in fictional windows](src/economy/scout/replay.ts).
+The default and `report` share one deterministic replay: [decode](src/economy/scout/source.ts),
+[reconcile](src/economy/scout/reconcile.ts) the index against history and prior evidence,
+then [screen](src/economy/scout/screen.ts) at each simulated instant. Compute transitions
+and compare labels **after** screening. The [HTML renderer](src/economy/scout/report.ts)
+checks the inventory before rendering. Dispatch writes one string; a scout parse or render
+error goes to stderr instead. No stdin, output path, collection, persistent queue or connection
+to imports, work execution or the books. See [operator example](DOCUMENTATION.md#offline-scout)
+and [policy limits](docs/PHASE2.md#step-3-offline-source-screening).
 
 ### Offline opportunity path
 
@@ -1183,6 +1200,7 @@ find the Phase 1 regressions. The broader suite includes the following examples:
 | Core loop | `loop.test.ts` | State transitions, tool execution, idle detection, inbox |
 | Security | `injection-defense.test.ts`, `command-injection.test.ts`, `tools-security.test.ts` | Input sanitization, shell injection, tool risk levels |
 | Policy | `policy-engine.test.ts`, `authority-rules.test.ts`, `financial.test.ts`, `path-protection.test.ts` | Rule evaluation, authority, treasury, path blocks |
+| Offline scout | `scout-*.test.ts` | Source checks, lifecycle, screening, changes, printable review and [root command isolation](src/__tests__/scout-command.test.ts) |
 | Opportunities | `opportunity-*.test.ts` | Discovery, review, migration, store, operator interface and [CLI recovery without execution](src/__tests__/opportunity-cli.test.ts) |
 | Ledger | `ledger-*.test.ts` | Migration, journal, holds, reports, runway, policy and operator commands |
 | Financial | `spend-tracker.test.ts` | Spend recording, limit checks, pruning |

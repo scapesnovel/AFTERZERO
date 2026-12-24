@@ -1071,7 +1071,7 @@ Step-by-step instructions for the agent...
 
 **Engine:** SQLite via `better-sqlite3` (synchronous, WAL mode, journal_mode=WAL).
 
-**Schema version:** 18. Opening the database enables foreign keys, checks integrity, initializes
+**Schema version:** 19. Opening the database enables foreign keys, checks integrity, initializes
 base tables and applies missing numbered migrations in transactions. v9 adds orchestration
 and `children.role`; v10 adds `knowledge_store`; v11 adds `children.chain_type` (default
 `evm`). v12 adds separate USD books. It seeds a parent chart, never imports credit balances,
@@ -1081,6 +1081,7 @@ not normal migration. v15 adds append-only, coded [opportunity evidence and oper
 v16 adds bounded [offline trial history](docs/PHASE2.md#trial-storage) with packages only on verified results.
 v17 adds the public record of the agent's [own wallet](#own-wallet), never a key.
 v18 adds its transfers, the search position and the last reading for each network.
+v19 adds the entries that the agent proposes. They are not part of the books.
 Add a new numbered migration rather than editing a shipped one.
 
 **Tables on a fresh database** (excluding SQLite internals):
@@ -1088,6 +1089,7 @@ Add a new numbered migration rather than editing a shipped one.
 | Table | Version | Purpose |
 |---|---|---|
 | `schema_version` | v1 | Migration tracking |
+| `entry_proposals` | v19 | Proposed income, expenses and commitments for the parent book. Decided once; an accepted one must already have its entry |
 | `wallet_transfers` | v18 | Final USDC transfers of the own wallet, each once, never changed or deleted |
 | `wallet_search` | v18 | For each network the last searched block, and the last one at which records and balance agreed |
 | `wallet_balances` | v18 | For each network the last complete reading |
@@ -1149,9 +1151,9 @@ checkpoint, not later writes or unrecorded external effects.
 
 | Stage | What happens before publication |
 |---|---|
-| Capture | A read-only [SQLite backup](src/state/checkpoint-db.ts) consolidates committed WAL records from an existing default `state.db`. Check supported schema (13 or newer), tables, opportunity guards since v15, trial guards and package hashes since v16, wallet record and guards since v17, its transfers since v18, identity, integrity, foreign keys and every book. |
+| Capture | A read-only [SQLite backup](src/state/checkpoint-db.ts) consolidates committed WAL records from an existing default `state.db`. Check supported schema (13 or newer), tables, opportunity guards since v15, trial guards and package hashes since v16, wallet record and guards since v17, its transfers since v18, proposals since v19, identity, integrity, foreign keys and every book. |
 | Package | Combine [eligible files](src/state/checkpoint-files.ts) and optional [local Git history](src/state/checkpoint-git.ts) with the DB. A separate owner-only 32-byte key protects the [AES-256-GCM archive](src/state/checkpoint-archive.ts). Publish without replacing another file. |
-| Recover | Authenticate before extraction, validate the inventory and expected identity, migrate the private copy and retire pending and approved-but-unused requests in one transaction. Rebuild Git when present. Publish the staged tree by rename only into an unused installation. |
+| Recover | Authenticate before extraction, validate the inventory and expected identity, migrate the private copy and retire pending and approved-but-unused requests and void open proposals in one transaction. Rebuild Git when present. Publish the staged tree by rename only into an unused installation. |
 
 Local recovery writes a minimal offline profile; signed recovery leaves the profile and
 wallet absent. Neither starts anything. Keep signed data stopped until independent recovery

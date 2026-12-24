@@ -5,7 +5,7 @@
  * The database IS the automaton's memory.
  */
 
-export const SCHEMA_VERSION = 18;
+export const SCHEMA_VERSION = 19;
 
 export const CREATE_TABLES = `
   -- Schema version tracking
@@ -957,4 +957,55 @@ export const MIGRATION_V18 = `
     pending_out INTEGER NOT NULL CHECK (pending_out BETWEEN 0 AND 9007199254740991),
     matches INTEGER NOT NULL CHECK (matches IN (0, 1))
   ) STRICT;
+`;
+
+/** V19: what the agent proposes for the parent book. The books change only with an accepted proposal, and the
+ * guards below want that entry to exist first. A void proposal is from before a restore. */
+export const MIGRATION_V19 = `
+  CREATE TABLE entry_proposals (
+    id INTEGER PRIMARY KEY CHECK (id BETWEEN 1 AND 9007199254740991),
+    kind TEXT NOT NULL CHECK (kind IN ('income', 'expense', 'commitment')),
+    category TEXT,
+    amount_cents INTEGER NOT NULL CHECK (amount_cents BETWEEN 1 AND 9007199254740991),
+    transfer_id INTEGER REFERENCES wallet_transfers(id),
+    settles TEXT CHECK (length(settles) BETWEEN 1 AND 64 AND length(CAST(settles AS BLOB)) = length(settles) AND
+      settles GLOB '[A-Za-z0-9]*' AND settles NOT GLOB '*[^A-Za-z0-9._:-]*'),
+    reason TEXT NOT NULL CHECK (length(reason) BETWEEN 1 AND 200 AND length(CAST(reason AS BLOB)) <= 800 AND
+      instr(reason, char(10)) = 0 AND instr(reason, char(13)) = 0),
+    created_ms INTEGER NOT NULL CHECK (created_ms BETWEEN 1 AND 8640000000000000),
+    decision TEXT CHECK (decision IN ('accepted', 'rejected', 'void')),
+    decided_ms INTEGER CHECK (decided_ms BETWEEN created_ms AND 8640000000000000),
+    CHECK ((decision IS NULL) = (decided_ms IS NULL)),
+    CHECK ((kind = 'income') = (transfer_id IS NOT NULL)),
+    CHECK (settles IS NULL OR kind = 'expense'),
+    CHECK (CASE kind
+      WHEN 'income' THEN category IS NOT NULL AND category IN ('sales', 'services', 'other')
+      WHEN 'expense' THEN category IS NOT NULL AND category IN ('operations', 'infrastructure', 'inference', 'other')
+      ELSE category IS NULL END)
+  ) STRICT;
+  CREATE UNIQUE INDEX entry_proposal_transfer ON entry_proposals(transfer_id) WHERE decision IS NOT 'void';
+  CREATE TRIGGER entry_proposal_next BEFORE INSERT ON entry_proposals WHEN
+    NEW.decision IS NOT NULL OR NEW.id IS NOT (SELECT coalesce(max(id), 0) + 1 FROM entry_proposals)
+    BEGIN SELECT RAISE(ABORT, 'Expected the next open proposal'); END;
+  CREATE TRIGGER entry_proposal_income BEFORE INSERT ON entry_proposals WHEN NEW.transfer_id IS NOT NULL AND (
+    EXISTS (SELECT 1 FROM entry_proposals WHERE transfer_id = NEW.transfer_id AND decision IS NOT 'void') OR
+    NOT EXISTS (SELECT 1 FROM wallet_transfers WHERE id = NEW.transfer_id AND chain_id = 8453 AND direction = 'in' AND
+      units / 10000 = NEW.amount_cents))
+    BEGIN SELECT RAISE(ABORT, 'Expected one new incoming transfer and its whole cents'); END;
+  CREATE TRIGGER entry_proposal_final BEFORE UPDATE ON entry_proposals WHEN
+    OLD.decision IS NOT NULL OR NEW.decision IS NULL OR NEW.id IS NOT OLD.id OR NEW.kind IS NOT OLD.kind OR
+    NEW.category IS NOT OLD.category OR NEW.amount_cents IS NOT OLD.amount_cents OR
+    NEW.transfer_id IS NOT OLD.transfer_id OR NEW.settles IS NOT OLD.settles OR NEW.reason IS NOT OLD.reason OR
+    NEW.created_ms IS NOT OLD.created_ms
+    BEGIN SELECT RAISE(ABORT, 'A proposal is decided once and never changed'); END;
+  CREATE TRIGGER entry_proposal_booked BEFORE UPDATE ON entry_proposals WHEN NEW.decision = 'accepted' AND NOT CASE NEW.kind
+    WHEN 'commitment' THEN EXISTS (SELECT 1 FROM ledger_holds WHERE entity_id = 'parent' AND reference = 'proposal:' || NEW.id AND
+      kind = 'commitment' AND amount_cents = NEW.amount_cents AND recorded_at_ms >= NEW.created_ms)
+    ELSE EXISTS (SELECT 1 FROM ledger_entries WHERE entity_id = 'parent' AND reference = 'proposal:' || NEW.id AND
+      debit = iif(NEW.kind = 'income', 'cash', 'expense:' || NEW.category) AND
+      credit = iif(NEW.kind = 'income', 'income:' || NEW.category, 'cash') AND
+      amount_cents = NEW.amount_cents AND commitment_ref IS NEW.settles AND recorded_at_ms >= NEW.created_ms) END
+    BEGIN SELECT RAISE(ABORT, 'Expected the entry in the parent book first'); END;
+  CREATE TRIGGER entry_proposal_no_delete BEFORE DELETE ON entry_proposals
+    BEGIN SELECT RAISE(ABORT, 'Proposals are permanent'); END;
 `;

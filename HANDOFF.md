@@ -10,7 +10,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 24.12.2026 14:49 UTC, session 30 |
+| Last updated | 24.12.2026 14:55 UTC, session 30 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1 closed. W1 (own wallet and books): W1.1 and W1.2 done, the wallet is made offline and reads what it received. W1.3 (books and proposals) next, then W1.4, W1.5 and E4. No verified deployment or income. E3w still blocked. |
 | Where to continue | W1.3 (§5, W1 plan): the agent reads its books and its wallet and proposes entries, the operator decides. Then W1.4 and W1.5 in order. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and further CI edits each need a separate yes (R25 covers P1 points 1 and 2 only). |
@@ -3854,6 +3854,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 24.12.2026 | W1.2 | `feat(wallet): read the balance and the payments from one named node` | 64 new tests, no agreed test edited. Both strict checks, both builds, 3,375/3,375 tests in 158 files. Compiled `sync`: killed halfway, it went on where it had stopped. |
 | 24.12.2026 | W1.3 plan | `docs(handoff): record session 30, the CI decision and the detail of W1.3 [skip ci]` | Docs only. Clean `e0f6309` matched GitHub. The proposed CI subset was run first: 293 tests in 31 files pass in 54 s. |
 | 24.12.2026 | P1 | `docs(handoff): record that GitHub refused the CI edit from this token [skip ci]` | Docs only. The push with `ci.yml` was rejected for the missing "Workflows" permission. No workflow file changed. |
+| 24.12.2026 | W1.3a | `feat(proposals): keep entries the agent proposes apart from the books until they are decided` | Schema 19. Both strict checks. 58 new tests in `entry-proposals.test.ts`, and the checkpoint, wallet, ledger, trial, opportunity, approval and database tests. No agreed test edited. Nothing uses the module yet. Full suite in W1.3d and in CI. |
 
 ### Session 1 delta log (historical)
 
@@ -4288,3 +4289,4 @@ code for W1.3, found a second agreed test with the list of two tool names. Recor
 - W1.3 plan: the detail and the corrected test list (§5). Next the CI edit.
 - P1, points 1 and 2: the edit to `ci.yml` was refused by GitHub (§7, §9). It waits for the user. Next
   W1.3a.
+- W1.3a: the table of proposals and its rules (schema 19). Next W1.3b, the command.

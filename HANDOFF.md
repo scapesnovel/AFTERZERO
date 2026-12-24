@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 24.12.2026 12:09 UTC, session 29 |
+| Last updated | 24.12.2026 12:18 UTC, session 29 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1 dependency fixes under way (M1.1 to M1.3 done), then W1 (own wallet and books) and E4 (tools to find and do paid work). No verified deployment or income. E3w still blocked. |
-| Where to continue | M1.4 in §5. W1 and E4 need their detail pushed before code. Live sources, accounts, real funds, spending, deployment and CI edits each need a separate yes. |
+| Current phase / step | Phase 2: M1 dependency fixes being closed (M1.1 to M1.4 done, 0 findings left), then W1 (own wallet and books) and E4 (tools to find and do paid work). No verified deployment or income. E3w still blocked. |
+| Where to continue | M1.5 in §5. W1 and E4 need their detail pushed before code. Live sources, accounts, real funds, spending, deployment and CI edits each need a separate yes. |
 
 ---
 
@@ -2744,7 +2744,7 @@ No critical finding is in code that the agent runs. The runtime ones still matte
 | M1.1 | Remove `simple-git`, `gray-matter` and `ora`. No file imports them | Search of the whole tree, both strict checks, both builds, affected tests | done |
 | M1.2 | Update the runtime packages below ours: `@solana/web3.js` 1.99, `rpc-websockets` 9.3, `jayson` 5 (no `uuid`, no `stream-json`), `ws` 7.5 and 8.23, `yaml`, `semver`. Override only where a parent pins an affected version | The real Solana client reads a balance from a local test server; wallet, signing, x402, config and skills tests | done |
 | M1.3 | `cron-parser` 4 to 5 in the heartbeat scheduler | Same next run as version 4 for the built-in schedules and a wider sample; an invalid or oversized expression never runs and never hangs | done |
-| M1.4 | `vitest` 2 to 4.1, `vite` 7, `tsx` with `esbuild` 0.28 | Full suite with the same files and cases; the exact CI commands still run, the `--grep` one included (K4); Node 20 and 22 | todo |
+| M1.4 | `vitest` 2 to 4.1, `vite` 7, `tsx` with `esbuild` 0.28 | Full suite with the same files and cases; the exact CI commands still run, the `--grep` one included (K4); Node 20 and 22 | done |
 | M1.5 | Close M1 | Unfiltered suite, both builds, compiled commands, `pnpm audit`, and the hosted logs of every code push read by hand (D8/P1) | todo |
 
 Limits: no product change beyond what an upgraded package needs. No agreed test is weakened or
@@ -2800,6 +2800,26 @@ other time zones. The full suite follows with M1.4.
 Hosted logs of M1.2, read by hand: 3,257/3,257 in the first run on Node 20 and 22 and in the Node 22
 repeat. **The Node 20 repeat is not a pass**: it was cut off at 180 s with 148 of 154 files done, and
 the job still shows green (D8/P1).
+
+**M1.4 (24.12.2026).** Now `vitest` 4.1.12, `vite` 7.3.8, `tsx` 4.23.15, `esbuild` 0.28.2, `rollup`
+4.70.2, `postcss` 8.5.34, `nanoid` 3.3.20 and `source-map-js` 1.3.0. `vite` is named in `package.json`
+so that it stays on version 7. `tsx` 4.23.16 was refused as younger than 14 days.
+
+`pnpm audit`: **0 findings**, from 52 at the start of M1. No override was needed for the test tools.
+
+**No test was edited.** 3,281/3,281 in 154 files on Node 22.24.0 and on Node 20.20.2. The old and the
+new `vitest` list the same 3,281 names in the same files; one title now ends in `undefined` where it
+ended in `%s`. Both strict checks and both builds passed, a build adds no second copy of the tests, the
+built root and creator programs start, and `tsx` runs the root program.
+
+Both CI commands run unchanged. `--grep` is still ignored, so the second one repeats the whole suite
+(K4). On Node 22 that repeat passed in 136 s. **On Node 20 it was cut off at 180 s** with 139 of 154
+files done, on a workbench with one processor where the full suite takes 183 s. The suite has reached
+that limit, so the repeat on GitHub can be cut off too, and D8/P1 now matters for every push.
+
+Running the tests now needs Node 20.19 or newer, because of `vite` 7. The program keeps Node 20.
+
+Hosted logs of M1.3, read by hand: 3,281/3,281 on Node 20 and 22, first and repeat run complete.
 
 ## 6. Decisions
 
@@ -3644,6 +3664,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 24.12.2026 | M1.1 | `chore(deps): remove three packages nothing imports` | 52 to 42 findings. Lockfile only shrinks. Both strict checks, both builds and 3,249/3,249 tests in 153 files. |
 | 24.12.2026 | M1.2 | `fix(deps): update the packages with known holes that the agent loads` | 42 to 27 findings. Eight new tests with the real Solana client, old packages and new. Both strict checks, both builds and 3,257/3,257 tests in 154 files. |
 | 24.12.2026 | M1.3 | `fix(heartbeat): move the scheduler to cron-parser 5` | 27 to 26 findings. 24 new tests. Same next runs as version 4 for the built-in schedules in five time zones. Both strict checks and 483/483 tests in 16 affected files. |
+| 24.12.2026 | M1.4 | `build(deps): move the test and build tools to fixed versions` | 26 to 0 findings. No test edited. 3,281/3,281 tests in 154 files on Node 20 and 22. Both strict checks and both builds. |
 
 ### Session 1 delta log (historical)
 
@@ -4041,6 +4062,6 @@ disposable copy and checked which packages are imported. No product file changed
 
 - M1.1: three unused packages removed (§5, M1 results). Next M1.2.
 - M1.2: packages the agent loads updated, Solana client proven against a local server. Next M1.3.
-
 - M1.3: scheduler on `cron-parser` 5, two odd schedule forms now read differently (§5). M1.2's Node 20
   repeat was cut off on GitHub, recorded as not a pass. Next M1.4.
+- M1.4: test and build tools updated, `pnpm audit` is empty, no test edited (§5). Next M1.5.

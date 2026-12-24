@@ -10,7 +10,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 24.12.2026 14:46 UTC, session 30 |
+| Last updated | 24.12.2026 14:49 UTC, session 30 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1 closed. W1 (own wallet and books): W1.1 and W1.2 done, the wallet is made offline and reads what it received. W1.3 (books and proposals) next, then W1.4, W1.5 and E4. No verified deployment or income. E3w still blocked. |
 | Where to continue | W1.3 (§5, W1 plan): the agent reads its books and its wallet and proposes entries, the operator decides. Then W1.4 and W1.5 in order. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and further CI edits each need a separate yes (R25 covers P1 points 1 and 2 only). |
@@ -3393,7 +3393,9 @@ After A7 (`-t` in both scripts): `pnpm run test:security` runs 122 tests in 16 f
 `pnpm run test:financial` runs 37 tests in 8 files. All of them pass, in about 18 s per script.
 
 **Proposal P1: changes to `.github/workflows/ci.yml`.** Not applied. It needs the user's
-agreement (D8), and either the token's "Workflows" permission or an edit by the user.
+agreement (D8), and either the token's "Workflows" permission or an edit by the user. Points 1 and 2
+were agreed on 24.12.2026 (R25). The edit was made and pushed, and GitHub refused it: this token may
+not change a workflow file. Nothing was worked around. The rest of the plan does not depend on it.
 
 1. Stop turning a timeout into a pass. Both test steps end with
    `if [ $RC -eq 124 ]; then … exit 0; fi`. With that line a suite that hangs or is cut off is
@@ -3615,9 +3617,9 @@ The local heartbeat reconciles only its own row. No global change is included in
 **User**
 1. D3 and D4 are settled. The local bootstrap passed without an account or funds.
 2. D5 is settled for Step 6 (simulations only). D2 settled in R20.
-3. D8, when convenient: agree to proposal P1 (§7), and either give the token GitHub's
-   "Workflows" permission or make the edit to `ci.yml` by hand. Until then CI still reports a
-   timeout as a pass, and its results are read by hand.
+3. D8 is answered (R25), but GitHub refuses the edit from this token. Give the token GitHub's
+   "Workflows" permission (read and write), or put the two steps from P1 (§7) into `ci.yml` by
+   hand. Until then CI still reports a timeout as a pass, and its results are read by hand.
 4. When convenient: say which name the copyright line in `NOTICE` should carry for the changes
    of this fork. It reads "the AFTERZERO authors" until then.
 5. Yes or no: attach the pointer note to the assistant's standing instructions, so that every
@@ -3851,6 +3853,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 24.12.2026 | W1.1 | `feat(wallet): give the agent its own wallet, offline and with a tested backup` | 30 new tests, one agreed test edit. Both strict checks, both builds, 3,311/3,311 tests in 156 files. Compiled commands: four at once made one wallet. |
 | 24.12.2026 | W1.2 | `feat(wallet): read the balance and the payments from one named node` | 64 new tests, no agreed test edited. Both strict checks, both builds, 3,375/3,375 tests in 158 files. Compiled `sync`: killed halfway, it went on where it had stopped. |
 | 24.12.2026 | W1.3 plan | `docs(handoff): record session 30, the CI decision and the detail of W1.3 [skip ci]` | Docs only. Clean `e0f6309` matched GitHub. The proposed CI subset was run first: 293 tests in 31 files pass in 54 s. |
+| 24.12.2026 | P1 | `docs(handoff): record that GitHub refused the CI edit from this token [skip ci]` | Docs only. The push with `ci.yml` was rejected for the missing "Workflows" permission. No workflow file changed. |
 
 ### Session 1 delta log (historical)
 
@@ -4283,3 +4286,5 @@ code for W1.3, found a second agreed test with the list of two tool names. Recor
 **30.2 · 24.12.2026 · Work done under this approval**
 
 - W1.3 plan: the detail and the corrected test list (§5). Next the CI edit.
+- P1, points 1 and 2: the edit to `ci.yml` was refused by GitHub (§7, §9). It waits for the user. Next
+  W1.3a.

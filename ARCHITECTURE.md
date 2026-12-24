@@ -64,7 +64,7 @@ not a ready-to-run signed installation. Treat every checkpoint as sensitive.
        wait, or one pinned           signed heartbeat and loop
        loopback completion           policies, inference router
                 |                            |
-       local notes and turns      sandbox, tools, provider APIs
+       local notes, turns         sandbox, tools, provider APIs
                                          |
                               Conway and wallet services
 ```
@@ -144,7 +144,7 @@ src/
   agent/                   Core agent intelligence
     local-runtime.ts       Sequential process driver with cancellable delay
     local-cycle.ts         Local prompt, heartbeat, optional completion and persistence
-    local-tools.ts         Local note tools and argument policy
+    local-tools.ts         The five local tools and their argument policy
     loop.ts                ReAct loop (think -> act -> observe -> persist)
     tools.ts               Built-in definitions, signed catalog and executor
     tool-capabilities.ts   Backend, chain, sandbox and optional group checks
@@ -232,6 +232,7 @@ src/
 
   proposals/               Entries that the agent proposes for the parent book
     store.ts               What can be proposed, the list and the void mark. Never writes to the books
+    views.ts               What the agent can read about the parent book and its wallet
     decide.ts              The operator's decision and its entry in one transaction
     command.ts             List, accept and reject with fixed refusals
 
@@ -461,12 +462,16 @@ installed record for extensions. A stale catalog is not authority.
 | `memory` | `remember_fact`, `recall_facts`, `set_goal`, `complete_goal`, `save_procedure`, `recall_procedure`, `note_about_agent`, `review_memory`, `forget` |
 | `orchestration` | `create_goal`, `list_goals`, `cancel_goal`, `get_plan`, `complete_task`, `orchestrator_status` |
 
-The [local tool list](src/agent/local-tools.ts) contains only `save_local_note` and
-`list_local_notes`. They share the policy executor with the signed loop but receive only
+The [local tool list](src/agent/local-tools.ts) contains only `save_local_note`,
+`list_local_notes`, `read_books`, `read_wallet` and `propose_entry`. They share the policy executor with the signed loop but receive only
 database access. A dedicated rule restricts arguments before writing. The session is scoped
 to the local ID; the note tools do not browse other working memory or any installed tools.
 Each turn is limited to ten calls, each saved note to 1,000 characters. The list returns
-at most eight notes, out of 20 retained. Unknown names return an error without execution.
+at most eight notes, out of 20 retained. The other three use [`views.ts`](src/proposals/views.ts) and
+[`store.ts`](src/proposals/store.ts): two read recorded figures without arguments, and one stores a
+[proposal](#proposed-entries). Nothing that local mode loads can decide one, post an entry through the
+operator's tools, open the wallet key or ask a node; a test follows the imports. Unknown names return
+an error without execution.
 
 The main loop supplies `executeTool` with the policy engine and turn context. Passing the
 [approval check](#approval-flow) permits one dispatch attempt. Selected external results
@@ -514,7 +519,7 @@ claim exact request in SQLite
 
 The [final rule](src/approvals/policy-rule.ts) requires a grant for installed tools and all
 signed built-ins except `sleep`, `enter_low_compute` and `list_models`. A gated call without
-policy or turn context cannot run. The local note and operator ledger paths have their own
+policy or turn context cannot run. The local tool and operator ledger paths have their own
 restricted catalogs; neither grants access to signed tools.
 
 The [queue](src/approvals/queue.ts) binds the tool name, serialized scope and exact JSON payload
@@ -796,8 +801,8 @@ usable service. A failed reconciliation is `book_unavailable`, not proof of zero
 `local_survival:<local ID>` in `kv` holds only a reason, time and optional retry deadline.
 The tier is derived on read. The local cycle checks for a successful, enabled heartbeat
 less than one minute old and no held lease before sending a request. A model name is not
-capacity. A completed turn and its observation share one savepoint. No ledger information
-goes to the model. Missing model, failed service or rate limit means no turn. The driver
+capacity. A completed turn and its observation share one savepoint. The tier and its
+reason do not go to the model. It sees figures of the book only when it calls `read_books`. Missing model, failed service or rate limit means no turn. The driver
 checks again after a minute; a stored two-minute conservation gap or longer HTTP 429
 deadline takes precedence over new requests, not over liveness. Cooldowns apply across
 restarts with the same ID. Signed routing and spending do not consult this observation.
@@ -879,7 +884,8 @@ wallet records. Treasury limits, timeouts and log entries are not human authoriz
 
 The local agent's own wallet shares nothing with the signer above: no `wallet.json`, no
 `walletEnabled`, no Conway. Only the root CLI reaches the command, before directory migration
-and without a backend. It is not a tool, and the local cycle does not import it. See
+and without a backend. It is not a tool, and the local cycle loads only the public
+record and the recorded transfers. See
 [usage and custody](DOCUMENTATION.md#own-wallet).
 
 - One secp256k1 key and its creation time are sealed with AES-256-GCM under the operator's
@@ -911,7 +917,7 @@ and without a backend. It is not a tool, and the local cycle does not import it.
 
 ### Proposed entries
 
-**Files:** [`store.ts`](src/proposals/store.ts), [`decide.ts`](src/proposals/decide.ts), [`command.ts`](src/proposals/command.ts)
+**Files:** [`store.ts`](src/proposals/store.ts), [`views.ts`](src/proposals/views.ts), [`decide.ts`](src/proposals/decide.ts), [`command.ts`](src/proposals/command.ts)
 
 `entry_proposals` keeps what the agent wants to have in the parent book apart from the books
 until the operator decides. See [usage](DOCUMENTATION.md#proposed-entries).
@@ -924,7 +930,10 @@ until the operator decides. See [usage](DOCUMENTATION.md#proposed-entries).
   command waits and then finds the decision.
 - A proposal is never changed or deleted, and a decision is final. A partial unique index allows one
   proposal for each transfer, unless a restore has made it void.
-- `store.ts` has no import that writes to the books.
+- `store.ts` and `views.ts` never write to the books. A proposal and the turn that made it are stored
+  together or not at all. Results stay under the 10,000 characters that a turn keeps.
+- The agent sees fixed texts when something cannot be read or stored, and no address before the
+  backup of the wallet is tested.
 
 ---
 
@@ -1300,7 +1309,7 @@ find the Phase 1 regressions. The broader suite includes the following examples:
 | Opportunities | `opportunity-*.test.ts` | Discovery, review, migration, store, operator interface and [CLI recovery without execution](src/__tests__/opportunity-cli.test.ts) |
 | Ledger | `ledger-*.test.ts` | Migration, journal, holds, reports, runway, policy and operator commands |
 | Own wallet | `own-wallet*.test.ts` | Creation, backup proof, recovery, simultaneous commands, secrecy, refusals, record guards and upgrades; transfers and balances from a pretend node on this machine |
-| Proposed entries | `entry-proposals.test.ts`, `proposals-command.test.ts` | Upgrade, record guards, what can be proposed, decisions and the books, void after a restore, the operator command, simultaneous decisions |
+| Proposed entries | `entry-proposals.test.ts`, `proposals-command.test.ts`, `local-books.test.ts` | Upgrade, record guards, what can be proposed, decisions and the books, void after a restore, the operator command, simultaneous decisions, what the agent can read and cannot reach |
 | Financial | `spend-tracker.test.ts` | Spend recording, limit checks, pruning |
 | Heartbeat | `heartbeat.test.ts`, `heartbeat-scheduler.test.ts` | Tasks, scheduler, tick context, leases |
 | Network | `http-client.test.ts` | Retries, backoff, circuit breaker, idempotency |
@@ -1349,7 +1358,7 @@ git diff --no-renames --diff-filter=A --name-only 43ef803 069ad6e -- src package
 | [`heartbeat/local.ts`](src/heartbeat/local.ts) | [`local-heartbeat.test.ts`](src/__tests__/local-heartbeat.test.ts) | Honor active leases and allow only one concurrent tick. |
 | [`agent/local-runtime.ts`](src/agent/local-runtime.ts) | [`local-runtime.test.ts`](src/__tests__/local-runtime.test.ts) | Interrupt a wait and reuse identity on restart. |
 | [`agent/local-cycle.ts`](src/agent/local-cycle.ts) | [`local-cycle.test.ts`](src/__tests__/local-cycle.test.ts) | Roll back note and decision writes if the turn fails to persist. |
-| [`agent/local-tools.ts`](src/agent/local-tools.ts) | [`local-tools.test.ts`](src/__tests__/local-tools.test.ts) | Only two note tools, limited to the current local identity. |
+| [`agent/local-tools.ts`](src/agent/local-tools.ts) | [`local-tools.test.ts`](src/__tests__/local-tools.test.ts) | Only two note tools and three for the books, notes limited to the current local identity. |
 | [`memory/bounded-token-count.ts`](src/memory/bounded-token-count.ts) | [`memory/bounded-token-count.test.ts`](src/__tests__/memory/bounded-token-count.test.ts) | Bound long encoder inputs without splitting surrogate pairs. |
 
 #### Books and operating decisions
@@ -1458,7 +1467,7 @@ index.ts
   |     +-> state/checkpoint -> checkpoint-{archive, db, files, git}
   |     |     +-> approvals/queue, ledger/reports, state/database
   |     +-> agent/local-runtime -> agent/local-cycle
-  |     |     +-> identity/local, heartbeat/local, agent/local-tools
+  |     |     +-> identity/local, heartbeat/local, agent/local-tools -> proposals/{store, views}
   |     |     +-> backends/local-inference, agent/context, state/database
   |     |     +-> survival/{local, operating}, ledger/reports
   |     +-> backends/index -> signed run, or explicit signed setup and maintenance

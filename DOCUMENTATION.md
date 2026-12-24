@@ -53,9 +53,10 @@ for the current plan, test results and open decisions.
 An *automaton* is one agent. AFTERZERO stores state in SQLite and starts in one of two modes:
 
 - **Local** is the default for a fresh installation. It keeps a local ID and heartbeat. A
-  saved loopback model can save and list notes. No model means it waits without making up work.
-  It has no signer, shell, paid fallback, relay, planner, workers or financial tools. The key
-  of [its own wallet](#own-wallet) stays with the operator.
+  saved loopback model can save and list notes, read its books and its wallet, and
+  [propose entries](#proposed-entries) that the operator accepts or rejects. No model means it waits
+  without making up work. It has no signer, shell, paid fallback, relay, planner or workers, and no
+  tool that pays or books. The key of [its own wallet](#own-wallet) stays with the operator.
 - **Conway** is an explicit signed profile with a matching wallet and a saved key. A run can
   contact services, execute sandbox commands and spend money without a prompt for each action.
   Choosing Ollama on this profile does not turn off the other services.
@@ -199,12 +200,14 @@ origin of a trusted Ollama-compatible service. Do not add credentials.
 ```
 
 Restart with `--run --backend local`. Both fields are required. The client sends the prompt,
-recent local history and two tool definitions to `/v1/chat/completions`. Only HTTP(S)
+recent local history and five tool definitions to `/v1/chat/completions`. Only HTTP(S)
 origins on `127.0.0.1`, `[::1]` or `localhost` (pinned to `127.0.0.1`) are accepted.
 No redirects, model discovery, environment override or provider fallback. The server itself
 can forward data or incur costs: verify its model and settings. Do not use cloud tags or
-sensitive prompts. The only tools are `save_local_note` and `list_local_notes`. They retain
-at most 20 notes and list the newest eight. Recorded replies are not evidence of income.
+sensitive prompts. The only tools are `save_local_note` and `list_local_notes`, which retain at most
+20 notes and list the newest eight, and `read_books`, `read_wallet` and `propose_entry` for the
+[books](#proposed-entries). What the model reads there goes to that server too. Recorded replies are not
+evidence of income.
 
 ## Existing profiles
 
@@ -725,7 +728,7 @@ for at least a minute and honors a longer `Retry-After` (seconds or a standard G
 date). It checks again on the first eligible tick, not at an exact time. Restarting with
 the same ID does not erase that delay. If the heartbeat is disabled or stale, check the
 schedule and database. If the book is unavailable, inspect `--ledger`. The model receives
-neither the ledger nor the operating tier. These rules do not authorize payments.
+neither the operating tier nor, unless it calls [`read_books`](#proposed-entries), the book. These rules do not authorize payments.
 
 The following **signed** routing tier is separate from process state and local operating
 tiers. It is based on credit cents, not wallet USDC, business runway or a free quota.
@@ -822,7 +825,8 @@ When a heartbeat task detects something actionable (low credits, new messages, u
 
 ## Tool Reference
 
-Local turns can use only [two note tools](#local-setup). The [offline ledger](#offline-ledger)
+Local turns can use only [two note tools](#local-setup) and [three for the books](#proposed-entries).
+The [offline ledger](#offline-ledger)
 and [offline opportunities](#offline-opportunities) are operator-only. The tables below describe selected **signed definitions**, not the tools
 available to every profile. See [the catalog](src/agent/tools.ts) for the full list.
 
@@ -1131,6 +1135,14 @@ node dist/index.js --proposals reject 4
 | `income` | One recorded payment to the [own wallet](#own-wallet) and a category. The amount comes from that payment, never from the agent. | Income in whole cents. The rest of a cent is not booked. |
 | `expense` | An amount and a category. It can settle an open commitment of the same amount (`settles`). | An expense, and the commitment it settles is closed. |
 | `commitment` | An amount | An open commitment |
+
+The local agent has three tools for this. None of them books, pays or uses the network:
+
+| Tool | Fields | What the agent gets |
+|---|---|---|
+| `read_books` | None | Income, expenses, cash, commitments, reserves, available cash and runway of the parent book, its open commitments, and its latest proposals with your decisions |
+| `read_wallet` | None | The address once its backup is tested, the last recorded balance with its time, and confirmed payments without a proposal |
+| `propose_entry` | `kind`, `reason`, and `transfer_id`, `amount_cents`, `category` or `settles` as the kind needs | The number of the proposal |
 
 - **`agentSays` is the agent's own text.** Nobody has checked it. Everything else in the list comes from
   the records. A payment shows its amount, sender and transaction, so that you can compare it yourself.
@@ -1936,7 +1948,7 @@ are different. Do not repeat a payment just because a local view has not updated
 **Can AFTERZERO run locally without a Conway account?**
 
 Yes. A fresh `--run` needs neither an account nor money. Without a model it waits. See
-[local setup](#local-setup) for the optional, notes-only model cycle.
+[local setup](#local-setup) for the optional model cycle.
 
 **How much does it cost to run?**
 

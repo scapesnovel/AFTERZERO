@@ -10,7 +10,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 24.12.2026 15:02 UTC, session 30 |
+| Last updated | 24.12.2026 15:08 UTC, session 30 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1 closed. W1 (own wallet and books): W1.1 and W1.2 done, the wallet is made offline and reads what it received. W1.3 (books and proposals) next, then W1.4, W1.5 and E4. No verified deployment or income. E3w still blocked. |
 | Where to continue | W1.3 (§5, W1 plan): the agent reads its books and its wallet and proposes entries, the operator decides. Then W1.4 and W1.5 in order. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and further CI edits each need a separate yes (R25 covers P1 points 1 and 2 only). |
@@ -3042,7 +3042,7 @@ the Node 22 repeat, and no known vulnerability. **The Node 20 repeat is not a pa
 - `src/runtime-command.ts` parses intent before `src/runtime.ts` migrates the state directory.
   `--run` selects a stored backend, defaulting to local only for a fresh installation. No
   implicit provisioning. Local mode has a non-signing UUID, local tick and optional loopback
-  model with two note tools. Its state and turn history are logically separate, not OS-isolated.
+  model with two note tools and three for its books (two read, one proposes). Its state and turn history are logically separate, not OS-isolated.
 - `src/backends/index.ts` checks the two signed opt-ins, saved key and matching wallet before
   the signed path in `src/index.ts`. It can register, attempt a USDC top-up and use a relay.
   A blank sandbox is not permission to run adapter commands on the host. Direct low-level
@@ -3604,7 +3604,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `src/own-wallet/{command,sealed-key,record}.ts`, `src/__tests__/own-wallet.test.ts`, `own-wallet-record.test.ts` | The agent's own wallet: sealed key, tested backup and public record (schema 17), operator command only | Session 29, W1.1 |
 | `src/state/{private-paths,local-installation}.ts` | Checks for private paths and for the one local installation, moved out of the checkpoint and ledger commands | Session 29, W1.1 |
 | `src/own-wallet/{node,history,sync}.ts`, `src/__tests__/base-node.ts`, `own-wallet-sync.test.ts`, `own-wallet-history.test.ts` | Balance and payments of the own wallet from one named node: bounded questions, each final transfer once, last good reading (schema 18). A pretend node for the tests | Session 29, W1.2 |
-| `src/proposals/{store,decide,command}.ts`, `src/__tests__/entry-proposals.test.ts`, `proposals-command.test.ts` | Entries that the agent proposes (schema 19), the decision of the operator and the command `--proposals`. The agent may only ever import `store.ts` | Session 30, W1.3a and W1.3b |
+| `src/proposals/{store,views,decide,command}.ts`, `src/__tests__/entry-proposals.test.ts`, `proposals-command.test.ts`, `local-books.test.ts` | Entries that the agent proposes (schema 19), the decision of the operator and the command `--proposals`. The agent may only ever import `store.ts` and `views.ts` | Session 30, W1.3a to W1.3c |
 
 ---
 
@@ -3857,6 +3857,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 24.12.2026 | P1 | `docs(handoff): record that GitHub refused the CI edit from this token [skip ci]` | Docs only. The push with `ci.yml` was rejected for the missing "Workflows" permission. No workflow file changed. |
 | 24.12.2026 | W1.3a | `feat(proposals): keep entries the agent proposes apart from the books until they are decided` | Schema 19. Both strict checks. 58 new tests in `entry-proposals.test.ts`, and the checkpoint, wallet, ledger, trial, opportunity, approval and database tests. No agreed test edited. Nothing uses the module yet. Full suite in W1.3d and in CI. |
 | 24.12.2026 | W1.3b | `feat(proposals): let the operator accept or reject proposed entries` | Command, help and both status views. Both strict checks and both builds. 11 new tests in `proposals-command.test.ts`, and the runtime, status, wallet, checkpoint, ledger and other command tests. No agreed test edited. Three processes that accepted the same proposal at once booked it once. |
+| 24.12.2026 | W1.3c | `feat(agent): let the local agent read its books and wallet and propose entries` | Three tools, prompt and guides. Both strict checks and both builds. 17 new tests in `local-books.test.ts`, and the local, ledger, approval, policy, survival and runtime tests. Two agreed tests edited as planned: the list of tool names in `local-cycle.test.ts` and `local-tools.test.ts`. |
 
 ### Session 1 delta log (historical)
 
@@ -4293,3 +4294,4 @@ code for W1.3, found a second agreed test with the list of two tool names. Recor
   W1.3a.
 - W1.3a: the table of proposals and its rules (schema 19). Next W1.3b, the command.
 - W1.3b: `--proposals`, and the number of open ones in both status views. Next W1.3c, the three tools.
+- W1.3c: `read_books`, `read_wallet` and `propose_entry` for the local agent. Next W1.3d, the whole check.

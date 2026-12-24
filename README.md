@@ -6,9 +6,11 @@ work, and use the proceeds to cover costs, build reserves and grow independent v
 
 **This is a development build.** A fresh installation starts locally with no accounts,
 wallet, API key or funds. It keeps a heartbeat and a stable ID in SQLite. A configured
-local model can work with notes, not run shell commands, contact customers or spend money.
-The optional signed Conway path can run tools and spend funds automatically. The business
-journal stays operator-only. The agent can get [its own wallet](DOCUMENTATION.md#own-wallet)
+local model can keep notes, read its books and wallet and
+[propose entries](DOCUMENTATION.md#proposed-entries), not run shell commands, contact customers or
+spend money.
+The optional signed Conway path can run tools and spend funds automatically. Only the
+operator writes to the business journal. The agent can get [its own wallet](DOCUMENTATION.md#own-wallet)
 offline and without Conway; the operator keeps the key and can read its balance. A successful local turn can run at $0 in `bootstrap`; the
 [local operating tiers](DOCUMENTATION.md#local-operating-tiers) pace work using parent
 runway, heartbeat and observed capacity.

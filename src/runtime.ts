@@ -133,7 +133,7 @@ export async function runCommand(command: RuntimeCommand, runSigned: RunSigned):
           backend: config.backend, localId: identity.id, createdAt: identity.createdAt, configDir: migration.dir,
         }));
         if (command.action === "--setup") {
-          logger.info(`Start with ${commandHint("--run")}. Only local notes are available.`);
+          logger.info(`Start with ${commandHint("--run")}. The model can keep notes, read its books and wallet and propose entries.`);
           if (!config.inferenceModel || !config.ollamaBaseUrl) logger.info(LOCAL_WAIT_HINT);
         }
       } finally {

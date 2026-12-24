@@ -95,7 +95,7 @@ it("persists a real turn and supplies only local context and tools", async () =>
   expect(db.getTurnById(result.turn.id)).toEqual(result.turn);
   expect(result.turn).toMatchObject({ costCents: 0, tokenUsage: { totalTokens: 60 }, thinking: "A proposal, not an action." });
   expect(requests).toHaveLength(1);
-  expect(requests[0].tools.map((t) => t.function.name)).toEqual(["save_local_note", "list_local_notes"]);
+  expect(requests[0].tools.map((t) => t.function.name)).toEqual(["save_local_note", "list_local_notes", "read_books", "read_wallet", "propose_entry"]);
   const payload = JSON.stringify(requests[0]);
   expect(payload).toContain("Make a plan on paper.");
   expect(payload).toContain("Never harm");

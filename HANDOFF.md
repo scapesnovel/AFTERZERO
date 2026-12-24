@@ -10,7 +10,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 24.12.2026 16:46 UTC, session 30 |
+| Last updated | 24.12.2026 16:58 UTC, session 30 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1 closed. W1 (own wallet and books): W1.1 to W1.3 done: the wallet is made offline and reads what it received, and the agent reads its books and proposes entries that the operator decides. W1.4 (payments) next, then W1.5 and E4. No verified deployment or income. E3w still blocked. |
 | Where to continue | W1.4 (§5, W1 plan): the agent proposes a payment, the operator releases it. Ask the user before starting it, because it signs transfers, and push its detail before code. Then W1.5. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and further CI edits each need a separate yes (R25 covers P1 points 1 and 2 only). GitHub starts no run since 24.12.2026, 16:31 UTC (P1, §9). Until it does, run the whole suite on the workbench for every code push. |
@@ -3452,19 +3452,23 @@ by name, in 54 s. That a step over its limit fails was read in the source of Git
 (`StepsRunner.cs` sets the result to failed). No run has reached a limit since, so it was not seen here.
 
 **Hosted result: none yet (24.12.2026).** GitHub refused to start the
-[run of `a9d8b60`](https://github.com/scapesnovel/AFTERZERO/actions/runs/51625312575) twice, at 16:31 and 16:34 UTC.
-All three jobs failed within 20 s with no machine, no step and no log.
+[run of `a9d8b60`](https://github.com/scapesnovel/AFTERZERO/actions/runs/51625312575) three times, at 16:31, 16:34
+and 16:55 UTC. All three jobs failed within 20 s with no machine, no step and no log.
 
 - The edit is not the cause. `security-audit`, which it did not touch, was refused as well. So was a
   second try of an [old run](https://github.com/scapesnovel/AFTERZERO/actions/runs/50739330808) with the old file, which had
   started normally on 21.12.2026.
-- Likely cause: billing on the GitHub account. A run refused over billing
-  [looks like this](https://www.tobiaskrug.com/blog/actions-billing-stall), and GitHub's status page showed no
-  problem. Not confirmed: the reason is on the run page under "Annotations", and this token may not
-  read it.
-- The runs of this repository took 987 minutes in December, each job rounded up. The Free plan
-  [includes $12 a month](https://docs.github.com/en/billing/concepts/product-billing/github-actions), about 2,000 minutes, for all
-  private repositories of the account together. This repository alone has not used that up.
+- Cause: billing. The run page says (30.5): "The job was not started because recent account payments
+  have failed or your spending limit needs to be increased." The account is on the Free plan. Its
+  other workflows still run, because those repositories are public and
+  [public ones are free](https://docs.github.com/en/billing/concepts/product-billing/github-actions). This one is private and uses
+  the plan's $12 a month, about 2,000 minutes, shared by all private repositories of the account.
+- Not clear yet: GitHub shows the same text for used-up minutes and for a failed payment
+  ([example](https://github.com/orgs/community/discussions/213780)). The runs of this repository took at most 987
+  minutes in December, each job rounded up, so it did not use up the month alone. Either another
+  private repository did, or the account has a flag that only GitHub Support can clear. The billing
+  page of the account shows which.
+- The free minutes [start again](https://docs.github.com/en/billing/concepts/billing-cycles) on 01.01.2027, 00:00 UTC.
 - What it blocks: the new file has not run on GitHub yet, and W1.5 needs hosted logs, so it cannot
   close before this is solved. The product code is the same as in `5b31156`, which passed on GitHub.
 
@@ -3664,14 +3668,15 @@ The local heartbeat reconciles only its own row. No global change is included in
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. When GitHub starts runs again: re-run 51625312575, read both logs by hand and record the result in
-   P1. First try on 02.01.2027, in case a new month is enough.
+   P1. First try on 02.01.2027, after the free minutes start again. If it is refused then, it is a flag
+   on the account and a case for GitHub Support.
 
 **User**
 1. D3 and D4 are settled. The local bootstrap passed without an account or funds.
 2. D5 is settled for Step 6 (simulations only). D2 settled in R20.
-3. D8 is settled: the token has the "Workflows" permission and the CI edit is in (P1). Open: GitHub
-   starts no run. Open the [run page](https://github.com/scapesnovel/AFTERZERO/actions/runs/51625312575) and tell the
-   assistant what it says under "Annotations". The next yes or no is D9, whether W1.4 may start.
+3. D8 is settled: the token has the "Workflows" permission and the CI edit is in (P1). GitHub starts no
+   run because of billing (P1). Nothing has to be paid. If the billing page of the account shows free
+   minutes left, only GitHub Support can clear it. The next yes or no is D9, whether W1.4 may start.
 4. When convenient: say which name the copyright line in `NOTICE` should carry for the changes
    of this fork. It reads "the AFTERZERO authors" until then.
 5. Yes or no: attach the pointer note to the assistant's standing instructions, so that every
@@ -3913,6 +3918,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 24.12.2026 | P1 | `fix(ci): fail a test run that is cut off and run only the security tests in the second step` | `ci.yml`, `ARCHITECTURE.md`. No product code or test changed. `actionlint` finds no problem; the second step passes 293 tests in 31 files on the workbench. The hosted run follows. |
 | 24.12.2026 | P1 | `docs(handoff): record that GitHub starts no run, and the status report [skip ci]` | Docs only. Two tries of the run of `a9d8b60` and one of an old run were refused before any step. One branch, nothing left unpushed. |
 | 24.12.2026 | 30.4 | `docs(handoff): record the question about the end goal [skip ci]` | Docs only. The plan did not change. |
+| 24.12.2026 | 30.5 | `docs(handoff): record why GitHub starts no run [skip ci]` | Docs only. The run page names billing. A third try was refused. The other repositories of the account that run workflows are public. |
 
 ### Session 1 delta log (historical)
 
@@ -4407,3 +4413,23 @@ and a host and agreed to real money. Payments and contracts still go through the
 cannot be promised, because only a real job can show it. Asked for a go on W1.4, pretend money only.
 
 No code and no change of plan. Next W1.4, after that go and with its detail before code.
+
+**30.5 · 24.12.2026, 16:54 UTC · User**
+
+> The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings
+>
+>
+> that the anootation.. just note that am on free plan.. and other workflow just run fine
+
+**30.5 · 24.12.2026 · Assistant review and reply**
+
+The first part is the line from the run page that was asked for in 30.3. A third try at 16:55 UTC was
+refused in the same way. The three other repositories of the account that ran workflows this month are
+public, and one of them ran at 16:48 UTC. So it is about private minutes or a flag on the account, not
+about the files of this repository (§7, P1).
+
+Replied that the other workflows run because public repositories are free, that this one uses the free
+minutes of the plan, and that nothing has to be paid. The minutes start again on 01.01.2027 and the next
+try is on 02.01.2027. Until then the whole suite runs on the workbench. Said that this repository used half
+of the minutes at most, so if the billing page shows some left, only GitHub Support can clear it. This does
+not hold up W1.4, which still waits for a yes (D9).

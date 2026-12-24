@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 24.12.2026 17:44 UTC, session 30 |
+| Last updated | 24.12.2026 18:00 UTC, session 30 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1 closed. W1 (own wallet and books): W1.1 to W1.3 done: the wallet is made offline and reads what it received, and the agent reads its books and proposes entries that the operator decides. W1.4 (payments) next, then W1.5 and E4. No verified deployment or income. E3w still blocked. |
-| Where to continue | W1.4 (§5, W1 plan): the agent proposes a payment, the operator releases it. Ask the user before starting it, because it signs transfers, and push its detail before code. Then W1.5. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and further CI edits each need a separate yes (R25 covers P1 points 1 and 2 only). GitHub runs the tests only while this repository is public, at least until 01.01.2027 (R26, P1, §9). While it is private, run the whole suite on the workbench for every code push. |
+| Current phase / step | Phase 2: M1 closed. W1 (own wallet and books): W1.1 to W1.3 done: the wallet is made offline and reads what it received, and the agent reads its books and proposes entries that the operator decides. W1.4 (payments) is under way, then W1.5 and E4. No verified deployment or income. E3w still blocked. |
+| Where to continue | W1.4 (§5, W1.4 in detail), started on 24.12.2026 (R27): the agent proposes a payment, the operator releases it. Disposable wallets and a pretend node only. Then W1.5. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and further CI edits each need a separate yes (R25 covers P1 points 1 and 2 only). GitHub runs the tests only while this repository is public, at least until 01.01.2027 (R26, P1, §9). While it is private, run the whole suite on the workbench for every code push. |
 
 ---
 
@@ -2860,7 +2860,7 @@ ask for a payment. Only the user can release money.
 | W1.1 | `create`, `verify` and `restore`, offline. The address is shown only after the backup was opened and tested in a separate run | done |
 | W1.2 | `sync`: balance and incoming payments from a Base node the operator names in `AFTERZERO_RPC_URL`. No default node | done |
 | W1.3 | The agent reads its books and wallet and proposes entries. The operator accepts or rejects each one | done |
-| W1.4 | The agent proposes a payment. The operator releases it by typing the exact recipient and amount | next |
+| W1.4 | The agent proposes a payment. The operator releases it by typing the exact recipient and amount | under way |
 | W1.5 | Close W1 as M1.5 did | |
 
 **Tests agreed before the code**
@@ -2938,6 +2938,41 @@ W1.4, paying
 4. The expense is booked only after confirmation. A failed payment is recorded as failed.
 5. A payment that the records do not know (an older checkpoint was restored) stops all payments until
    `sync` has found it.
+
+W1.4 in detail (24.12.2026, before its code)
+
+| Part | Change |
+|---|---|
+| W1.4a | Schema 20 with one table of payments, the rules for proposing, signing and settling, and the number of sent transactions in every reading |
+| W1.4b | `--own-wallet pay` and `--own-wallet reject` for the operator, and the settling in `sync` |
+| W1.4c | The tool `propose_payment`, the prompt and the guides |
+| W1.4d | Both strict checks, both builds, the full suite and the compiled commands in a disposable home |
+
+- **A proposal** names a recipient, whole cents, an expense category and a reason. It can name an open
+  commitment of the same amount. Refused: an address with a wrong checksum, the zero address, a USDC
+  contract, the wallet itself, and a wallet without a tested backup. At most five are open. The same
+  one again gives the same number.
+- **Releasing** is `--own-wallet pay NUMBER RECIPIENT AMOUNT --key-file /key`. All of it has to fit the
+  proposal. USDC on Base only, the test network is refused.
+- **Checks before signing.** The last `sync` matches the balance and shows no unknown money on its way out.
+  The node counts as many sent transactions as that `sync` did. There is enough USDC, and the node
+  expects the payment to succeed. The fee, with room for twice the price, fits into 0.0002 ETH and into
+  what the wallet has.
+- **One number for each payment.** Every transaction of a wallet carries the next number (nonce), and the
+  network takes each number once. The payment is signed with it, read back, stored so that it survives a
+  power cut, and only then sent. Repeating the command sends the stored bytes again. No other payment is
+  signed until this one is settled.
+- **Settling** belongs to `sync`. A final transfer with the hash of the payment confirms it and books the
+  expense as `payment:N` in the same write. If its number is used up in final blocks without that
+  transfer, while the records match the balance, it has failed and nothing is booked.
+- **After a checkpoint restore** open payments are void. A signed one stays under way, because it may
+  have been sent.
+- **The fee** is paid in ETH, which the books do not count.
+- **Agreed tests that change:** the list of tool names in `local-cycle.test.ts` and `local-tools.test.ts` gets
+  `propose_payment`, and the list of files that the agent cannot reach in `local-books.test.ts` gets the
+  new operator files. No other agreed test may change.
+- **Not in this step:** calling back or speeding up a signed payment, other coins, and payments on the
+  test network.
 
 W1.5: unfiltered suite on Node 20 and 22, both builds, the compiled commands in disposable homes, no
 network in any test, `pnpm audit`, and the hosted logs of every code push read by hand (D8/P1).
@@ -3057,11 +3092,10 @@ Limits: no real node, model or money was used. How well a real model proposes en
 | R24 | **Own wallet without Conway** (29.2 and 29.3, amends R17): in local mode the agent makes its own wallet and can receive. Every outgoing payment needs the user's approval. It also gets access to its own books. Starting still needs no account and no money. Order: M1, W1, E4. | 24.12.2026 | In force. No real funds, payment, account, live source or deployment authorized. |
 | R25 | **D8 answered** (30.2): change `ci.yml` as in P1, points 1 and 2. A test run that is cut off fails, and the second step runs the security tests only. Points 3 (action versions) and 4 (audit fails the job) were not asked for and stay open. | 24.12.2026 | In force. Applied on 24.12.2026 (P1) |
 | R26 | **D10 answered** (30.7): this repository is public for now, so that GitHub runs the tests (P1). The user made the change on 24.12.2026 and turns it back when the runs are read. The guides go on calling it private for that reason. | 24.12.2026 | In force. No permission for accounts, live sources, money or deployment |
+| R27 | **D9 answered** (30.8): start W1.4, payments, with disposable wallets and a pretend node on this machine only. | 24.12.2026 | In force. No real funds, node, account or deployment authorized |
 
 ### Open (needed from the user)
-| ID | Question | Recommendation | Blocks |
-|---|---|---|---|
-| D9 | Start W1.4, payments? It is the first part that signs transfers. Asked on 24.12.2026 (30.2 to 30.4 and 30.7), not answered yet | Yes, with disposable wallets and a pretend node only | W1.4, W1.5 and E4 |
+None that blocks the work. Points that can wait are in §9.
 
 ---
 
@@ -3677,7 +3711,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. W1 (§5, W1 plan), then E4 (R24). W1.4 waits for D9. Push the detail of E4 before its code. Before any deployment, a host fit and independent restore check is still needed. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
+1. W1 (§5, W1 plan), then E4 (R24). W1.4 is under way (R27). Push the detail of E4 before its code. Before any deployment, a host fit and independent restore check is still needed. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -3689,7 +3723,8 @@ The local heartbeat reconciles only its own row. No global change is included in
 3. D8 and D10 are settled: the CI edit is in and passed on GitHub (P1, R26). The repository can be
    private again at any time, only the user can change that setting. GitHub then refuses its runs, at
    least until 01.01.2027. Nothing has to be paid. If the billing page of the account shows free minutes
-   left, only GitHub Support can clear it. The next yes or no is D9, whether W1.4 may start.
+   left, only GitHub Support can clear it. D9 is settled too: W1.4 has started (R27). The repository
+   stays public until its runs are read.
 4. When convenient: say which name the copyright line in `NOTICE` should carry for the changes
    of this fork. It reads "the AFTERZERO authors" until then.
 5. Yes or no: attach the pointer note to the assistant's standing instructions, so that every
@@ -3934,6 +3969,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 24.12.2026 | 30.5 | `docs(handoff): record why GitHub starts no run [skip ci]` | Docs only. The run page names billing. A third try was refused. The other repositories of the account that run workflows are public. |
 | 24.12.2026 | 30.6 | `docs(handoff): record the question about a public repository [skip ci]` | Docs only. `gitleaks` over all 221 commits: no real key. Opened D10. |
 | 24.12.2026 | 30.7 | `docs(handoff): record the public repository and the hosted run of the CI edit [skip ci]` | Docs only. The repository is public for now (R26). The run of `a9d8b60` passed on its fourth try: 3,461/3,461 in 161 files on Node 20 and 22, then the 293 security tests. |
+| 24.12.2026 | W1.4 plan | `docs(handoff): record the go for W1.4 and its detail [skip ci]` | Docs only. D9 answered (R27). Clean `c919005` matched GitHub, which passed the same product code in 3,461/3,461 tests on Node 20 and 22. |
 
 ### Session 1 delta log (historical)
 
@@ -4487,3 +4523,16 @@ Taken as the answer to D10 (R26). Not taken as a yes to W1.4 (D9).
 Replied that everything passed and that the repository can be private again now. Asked again whether to
 start W1.4, with pretend money only (D9). If yes, the repository is better left public until that is in,
 because GitHub refuses the runs of a private one.
+
+**30.8 · 24.12.2026, 17:51 UTC · User**
+
+> okay its still publiic proceed
+
+**30.8 · 24.12.2026 · Assistant decision**
+
+The reply in 30.7 had asked whether to start payments with pretend money only and to leave the repository
+public until that is in. Taken as yes to both (R27, D9 closed). Not taken as permission for real money, a
+real node, an account or a deployment.
+
+Read the wallet, proposal, ledger and checkpoint code first, then wrote the detail of W1.4 in §5 before any
+code, with the three agreed tests that have to change.

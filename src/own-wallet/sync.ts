@@ -109,5 +109,6 @@ export async function syncWallet(db: Database.Database, wallet: OwnWallet, node:
   const data = encodeFunctionData({ abi: erc20Abi, functionName: "balanceOf", args: [address] });
   const units = whole(await node.call("eth_call", { to: network.usdc, data }, at));
   const wei = quantity(await node.call("eth_getBalance", address, at)).toString();
-  keep(saveReading(db, chainId, searched, { block: head.number, blockMs: head.ms, units, wei, pendingIn, pendingOut }));
+  const sent = whole(await node.call("eth_getTransactionCount", address, at));
+  keep(saveReading(db, chainId, searched, { block: head.number, blockMs: head.ms, units, wei, pendingIn, pendingOut, sent }));
 }

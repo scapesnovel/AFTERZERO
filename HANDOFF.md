@@ -10,7 +10,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 24.12.2026 18:00 UTC, session 30 |
+| Last updated | 24.12.2026 18:33 UTC, session 30 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1 closed. W1 (own wallet and books): W1.1 to W1.3 done: the wallet is made offline and reads what it received, and the agent reads its books and proposes entries that the operator decides. W1.4 (payments) is under way, then W1.5 and E4. No verified deployment or income. E3w still blocked. |
 | Where to continue | W1.4 (§5, W1.4 in detail), started on 24.12.2026 (R27): the agent proposes a payment, the operator releases it. Disposable wallets and a pretend node only. Then W1.5. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and further CI edits each need a separate yes (R25 covers P1 points 1 and 2 only). GitHub runs the tests only while this repository is public, at least until 01.01.2027 (R26, P1, §9). While it is private, run the whole suite on the workbench for every code push. |
@@ -3970,6 +3970,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 24.12.2026 | 30.6 | `docs(handoff): record the question about a public repository [skip ci]` | Docs only. `gitleaks` over all 221 commits: no real key. Opened D10. |
 | 24.12.2026 | 30.7 | `docs(handoff): record the public repository and the hosted run of the CI edit [skip ci]` | Docs only. The repository is public for now (R26). The run of `a9d8b60` passed on its fourth try: 3,461/3,461 in 161 files on Node 20 and 22, then the 293 security tests. |
 | 24.12.2026 | W1.4 plan | `docs(handoff): record the go for W1.4 and its detail [skip ci]` | Docs only. D9 answered (R27). Clean `c919005` matched GitHub, which passed the same product code in 3,461/3,461 tests on Node 20 and 22. |
+| 24.12.2026 | W1.4a | `feat(wallet): keep the payments the agent proposes, what was signed and how each one ended` | Schema 20. Both strict checks. 80 new tests in `wallet-payments.test.ts`, and 821 others that touch the same tables. No agreed test edited. 49 mistakes made on purpose in the new rules were each found by the new tests. Nothing uses the module yet. Full suite in W1.4d and in CI. |
 
 ### Session 1 delta log (historical)
 
@@ -4536,3 +4537,5 @@ real node, an account or a deployment.
 
 Read the wallet, proposal, ledger and checkpoint code first, then wrote the detail of W1.4 in §5 before any
 code, with the three agreed tests that have to change.
+
+- W1.4a: the table of payments and its rules (schema 20). Next W1.4b, the two commands and the settling.

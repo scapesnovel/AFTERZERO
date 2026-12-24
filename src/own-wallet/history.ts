@@ -27,6 +27,8 @@ export interface Reading {
   readonly wei: string;
   readonly pendingIn: number;
   readonly pendingOut: number;
+  /** How many transactions the wallet has sent, up to this block. Every sync reads it. */
+  readonly sent?: number;
 }
 
 export function searchedThrough(db: Database.Database, chainId: number): number | undefined {
@@ -67,11 +69,13 @@ export function saveReading(db: Database.Database, chainId: number, searched: nu
     const matches = recorded + reading.pendingIn - reading.pendingOut === reading.units;
     const kept = db.prepare(`UPDATE wallet_search SET ${matches ? "matched_block = searched_block" : "searched_block = matched_block"}
       WHERE chain_id = ? AND searched_block = ?`).run(chainId, searched);
-    return kept.changes === 1 && db.prepare(`INSERT INTO wallet_balances
-      VALUES (@chainId, @block, @blockMs, @units, @wei, @pendingIn, @pendingOut, @matches)
+    const saved = kept.changes === 1 && db.prepare(`INSERT INTO wallet_balances
+      (chain_id, block, block_ms, units, wei, pending_in, pending_out, matches) VALUES (@chainId, @block, @blockMs, @units, @wei, @pendingIn, @pendingOut, @matches)
       ON CONFLICT (chain_id) DO UPDATE SET block = excluded.block, block_ms = excluded.block_ms, units = excluded.units, wei = excluded.wei,
         pending_in = excluded.pending_in, pending_out = excluded.pending_out, matches = excluded.matches
       WHERE excluded.block >= block`).run({ chainId, ...reading, matches: Number(matches) }).changes === 1;
+    if (saved && reading.sent !== undefined) db.prepare("UPDATE wallet_balances SET sent = ? WHERE chain_id = ?").run(reading.sent, chainId);
+    return saved;
   }).immediate();
 }
 

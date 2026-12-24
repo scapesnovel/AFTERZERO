@@ -39,6 +39,10 @@ export function ownWalletLabel(db: Database.Database): string {
   try {
     const wallet = readOwnWallet(db);
     if (!wallet) return "none";
-    return wallet.testedMs === null ? "created, backup not tested" : "created, backup tested";
+    if (wallet.testedMs === null) return "created, backup not tested";
+    const count = db.prepare<[], number>("SELECT count(*) FROM wallet_payments WHERE outcome IS NULL AND signed_ms IS NULL").pluck().get();
+    const signed = db.prepare<[], number>("SELECT count(*) FROM wallet_payments WHERE outcome IS NULL AND signed_ms IS NOT NULL").pluck().get();
+    const payments = [count ? `${count} open` : "", signed ? `${signed} under way` : ""].filter(Boolean);
+    return ["created, backup tested", ...(payments.length ? [`payments: ${payments.join(", ")}`] : [])].join(", ");
   } catch { return "unavailable; check local state"; }
 }

@@ -59,6 +59,7 @@ import {
   MIGRATION_V17,
   MIGRATION_V18,
   MIGRATION_V19,
+  MIGRATION_V20,
 } from "./schema.js";
 import type {
   RiskLevel,
@@ -166,6 +167,7 @@ export function createDatabase(
     requireWalletSchema(db);
     requireWalletHistorySchema(db);
     requireProposalSchema(db);
+    requirePaymentSchema(db);
   } catch (err) {
     db.close();
     throw err;
@@ -694,6 +696,14 @@ export function requireProposalSchema(db: DatabaseType): void {
     FROM entry_proposals LIMIT 0`);
 }
 
+export function requirePaymentSchema(db: DatabaseType): void {
+  requireObjects(db, "wallet_payments", ["next", "fixed", "signed", "confirmed", "failed", "no_delete"]
+    .map(name => `trigger:wallet_payment_${name}`), "Incomplete payments or missing protections.");
+  db.prepare(`SELECT id,recipient,amount_cents,category,settles,reason,created_ms,nonce,tx_hash,raw,signed_ms,outcome,decided_ms
+    FROM wallet_payments LIMIT 0`);
+  db.prepare("SELECT sent FROM wallet_balances LIMIT 0");
+}
+
 export function applyMigrations(db: DatabaseType): void {
   const versionRow = db
     .prepare("SELECT MAX(version) as v FROM schema_version")
@@ -784,6 +794,10 @@ export function applyMigrations(db: DatabaseType): void {
     {
       version: 19,
       apply: () => db.exec(MIGRATION_V19),
+    },
+    {
+      version: 20,
+      apply: () => db.exec(MIGRATION_V20),
     },
   ];
 

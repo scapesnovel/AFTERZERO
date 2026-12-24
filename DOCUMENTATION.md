@@ -1757,7 +1757,7 @@ HOME="$recovered" node dist/index.js --ledger
 Snapshot reads the active `state.db` (schema 13 or newer) with SQLite's backup API, including
 committed WAL records. Schema 15 adds opportunity observations and review history. Schema 16
 adds trial outcomes and verified review ZIPs, not runnable jobs or grants. Schema 17 adds the
-public record of the [own wallet](#own-wallet), never its key. Schema 18 adds its transfers and last readings. Schema 19 adds proposed entries; those that were open are void after a restore. Checkpoint validation checks package
+public record of the [own wallet](#own-wallet), never its key. Schema 18 adds its transfers and last readings. Schema 19 adds proposed entries; those that were open are void after a restore. Schema 20 adds proposed payments with what was signed; open ones are void after a restore, a signed one stays under way. Checkpoint validation checks package
 digests. Older sources upgrade only on the staged copy during recovery. Snapshot
 checks identity, ledger reconciliation for each business and SQLite
 integrity. It requires an initialized profile; ambiguous installations, external/custom DB

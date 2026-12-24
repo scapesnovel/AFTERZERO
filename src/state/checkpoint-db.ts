@@ -7,11 +7,12 @@ import { isValidAddress, normalizeAddress } from "../identity/chain.js";
 import { hostingReview } from "../hosting/review.js";
 import { financialReport } from "../ledger/reports.js";
 import { retireRestoredApprovals } from "../approvals/queue.js";
+import { voidOpenPayments } from "../own-wallet/payments.js";
 import { readOwnWallet } from "../own-wallet/record.js";
 import { voidOpenProposals } from "../proposals/store.js";
 import {
-  applyMigrations, requireOpportunitySchema, requireProposalSchema, requireTrialSchema, requireWalletHistorySchema,
-  requireWalletSchema,
+  applyMigrations, requireOpportunitySchema, requirePaymentSchema, requireProposalSchema, requireTrialSchema,
+  requireWalletHistorySchema, requireWalletSchema,
 } from "./database.js";
 import { SCHEMA_VERSION } from "./schema.js";
 
@@ -62,6 +63,7 @@ function validate(db: Database.Database, backend: CheckpointOwner["backend"]): C
   }
   if (version >= 18) requireWalletHistorySchema(db);
   if (version >= 19) requireProposalSchema(db);
+  if (version >= 20) requirePaymentSchema(db);
   financialReport(db);
   const children = db.prepare<[], string>("SELECT id FROM ledger_entities WHERE id <> 'parent'").pluck().all();
   for (const id of children) financialReport(db, id);
@@ -133,6 +135,7 @@ export function prepareRecoveredDatabase(file: string, expected: CheckpointOwner
       applyMigrations(db);
       const retired = retireRestoredApprovals(db);
       voidOpenProposals(db);
+      voidOpenPayments(db);
       validate(db, expected.backend);
       return retired;
     }).immediate();

@@ -56,6 +56,11 @@ export async function startPretendNode() {
       .reduce((sum, each) => sum + (same(each.to, owner) ? each.units : 0n) - (same(each.from, owner) ? each.units : 0n), 0n);
     return { result: toHex(total, { size: 32 }) };
   }
+  /** One transaction for each payment. Anybody can report a transfer of nothing, so that is none. */
+  function sent(owner: string, at: Hex) {
+    const count = node.payments.filter(each => same(each.from, owner) && each.units > 0n && each.block <= Number(at)).length;
+    return { result: toHex(count) };
+  }
   function answer({ method, params }: Question): object {
     switch (method) {
       case "eth_chainId": return { result: toHex(node.chainId) };
@@ -67,6 +72,7 @@ export async function startPretendNode() {
       case "eth_getLogs": return logs(params[0] as Parameters<typeof logs>[0]);
       case "eth_call": return balance(params[0] as Parameters<typeof balance>[0], params[1] as Hex);
       case "eth_getBalance": return { result: toHex(node.wei) };
+      case "eth_getTransactionCount": return sent(params[0] as Address, params[1] as Hex);
       default: return refusal;
     }
   }

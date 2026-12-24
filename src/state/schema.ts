@@ -5,7 +5,7 @@
  * The database IS the automaton's memory.
  */
 
-export const SCHEMA_VERSION = 19;
+export const SCHEMA_VERSION = 20;
 
 export const CREATE_TABLES = `
   -- Schema version tracking
@@ -1008,4 +1008,58 @@ export const MIGRATION_V19 = `
     BEGIN SELECT RAISE(ABORT, 'Expected the entry in the parent book first'); END;
   CREATE TRIGGER entry_proposal_no_delete BEFORE DELETE ON entry_proposals
     BEGIN SELECT RAISE(ABORT, 'Proposals are permanent'); END;
+`;
+
+/** V20: payments that the agent proposes and the operator releases. The number of the transaction (nonce), its hash and its
+ * signed bytes are stored together before anything is sent, one payment at a time. The guards want the transfer and the
+ * entry of a confirmed payment to exist first. `sent` is how many transactions the wallet had sent at the last reading. */
+export const MIGRATION_V20 = `
+  ALTER TABLE wallet_balances ADD COLUMN sent INTEGER CHECK (sent BETWEEN 0 AND 9007199254740991);
+  CREATE TABLE wallet_payments (
+    id INTEGER PRIMARY KEY CHECK (id BETWEEN 1 AND 9007199254740991),
+    recipient TEXT NOT NULL CHECK (length(recipient) = 42 AND length(CAST(recipient AS BLOB)) = 42 AND
+      substr(recipient, 1, 2) = '0x' AND substr(recipient, 3) NOT GLOB '*[^0-9a-fA-F]*'),
+    amount_cents INTEGER NOT NULL CHECK (amount_cents BETWEEN 1 AND 900719925474),
+    category TEXT NOT NULL CHECK (category IN ('operations', 'infrastructure', 'inference', 'other')),
+    settles TEXT CHECK (length(settles) BETWEEN 1 AND 64 AND length(CAST(settles AS BLOB)) = length(settles) AND
+      settles GLOB '[A-Za-z0-9]*' AND settles NOT GLOB '*[^A-Za-z0-9._:-]*'),
+    reason TEXT NOT NULL CHECK (length(reason) BETWEEN 1 AND 200 AND length(CAST(reason AS BLOB)) <= 800 AND
+      instr(reason, char(10)) = 0 AND instr(reason, char(13)) = 0),
+    created_ms INTEGER NOT NULL CHECK (created_ms BETWEEN 1 AND 8640000000000000),
+    nonce INTEGER CHECK (nonce BETWEEN 0 AND 9007199254740991),
+    tx_hash TEXT CHECK (length(tx_hash) = 66 AND length(CAST(tx_hash AS BLOB)) = 66 AND
+      substr(tx_hash, 1, 2) = '0x' AND substr(tx_hash, 3) NOT GLOB '*[^0-9a-f]*'),
+    raw TEXT CHECK (length(raw) BETWEEN 6 AND 2048 AND length(raw) % 2 = 0 AND length(CAST(raw AS BLOB)) = length(raw) AND
+      substr(raw, 1, 4) = '0x02' AND substr(raw, 5) NOT GLOB '*[^0-9a-f]*'),
+    signed_ms INTEGER CHECK (signed_ms BETWEEN created_ms AND 8640000000000000),
+    outcome TEXT CHECK (outcome IN ('rejected', 'void', 'confirmed', 'failed')),
+    decided_ms INTEGER CHECK (decided_ms BETWEEN coalesce(signed_ms, created_ms) AND 8640000000000000),
+    CHECK ((nonce IS NULL) = (signed_ms IS NULL) AND (tx_hash IS NULL) = (signed_ms IS NULL) AND (raw IS NULL) = (signed_ms IS NULL)),
+    CHECK ((outcome IS NULL) = (decided_ms IS NULL)),
+    CHECK (outcome IS NULL OR (outcome IN ('confirmed', 'failed')) = (signed_ms IS NOT NULL))
+  ) STRICT;
+  CREATE TRIGGER wallet_payment_next BEFORE INSERT ON wallet_payments WHEN NEW.signed_ms IS NOT NULL OR NEW.outcome IS NOT NULL OR
+    NEW.id IS NOT (SELECT coalesce(max(id), 0) + 1 FROM wallet_payments)
+    BEGIN SELECT RAISE(ABORT, 'Expected the next open payment'); END;
+  CREATE TRIGGER wallet_payment_fixed BEFORE UPDATE ON wallet_payments WHEN OLD.outcome IS NOT NULL OR
+    (NEW.id, NEW.recipient, NEW.amount_cents, NEW.category, NEW.settles, NEW.reason, NEW.created_ms) IS NOT
+    (OLD.id, OLD.recipient, OLD.amount_cents, OLD.category, OLD.settles, OLD.reason, OLD.created_ms) OR
+    (OLD.signed_ms IS NOT NULL AND
+      (NEW.nonce, NEW.tx_hash, NEW.raw, NEW.signed_ms) IS NOT (OLD.nonce, OLD.tx_hash, OLD.raw, OLD.signed_ms)) OR
+    (NEW.signed_ms IS NOT OLD.signed_ms) = (NEW.outcome IS NOT NULL)
+    BEGIN SELECT RAISE(ABORT, 'A payment is signed once, ends once and never changes otherwise'); END;
+  CREATE TRIGGER wallet_payment_signed BEFORE UPDATE ON wallet_payments WHEN OLD.signed_ms IS NULL AND NEW.signed_ms IS NOT NULL AND (
+    EXISTS (SELECT 1 FROM wallet_payments WHERE signed_ms IS NOT NULL AND (outcome IS NULL OR nonce >= NEW.nonce OR tx_hash = NEW.tx_hash))
+    OR EXISTS (SELECT 1 FROM wallet_transfers WHERE tx_hash = NEW.tx_hash))
+    BEGIN SELECT RAISE(ABORT, 'Expected no other payment under way, and a new number and hash'); END;
+  CREATE TRIGGER wallet_payment_confirmed BEFORE UPDATE ON wallet_payments WHEN NEW.outcome = 'confirmed' AND NOT (
+    EXISTS (SELECT 1 FROM wallet_transfers WHERE chain_id = 8453 AND tx_hash = NEW.tx_hash AND direction = 'out' AND
+      lower(counterparty) = lower(NEW.recipient) AND units = NEW.amount_cents * 10000) AND
+    EXISTS (SELECT 1 FROM ledger_entries WHERE entity_id = 'parent' AND reference = 'payment:' || NEW.id))
+    BEGIN SELECT RAISE(ABORT, 'Expected its transfer and its entry in the parent book first'); END;
+  CREATE TRIGGER wallet_payment_failed BEFORE UPDATE ON wallet_payments WHEN NEW.outcome = 'failed' AND EXISTS (
+    SELECT 1 FROM wallet_transfers WHERE chain_id = 8453 AND tx_hash = NEW.tx_hash)
+    BEGIN SELECT RAISE(ABORT, 'A payment with a transfer has not failed'); END;
+  CREATE TRIGGER wallet_payment_no_delete BEFORE DELETE ON wallet_payments
+    BEGIN SELECT RAISE(ABORT, 'Payments are permanent'); END;
 `;

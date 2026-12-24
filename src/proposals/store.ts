@@ -44,13 +44,18 @@ const FIELDS: Record<Draft["kind"], readonly string[]> = {
   commitment: ["kind", "amount_cents", "reason"],
 };
 
+/** One line of the agent's own words, without anything that a model could take for an instruction. */
+export function isReason(value: unknown): value is string {
+  return typeof value === "string" && value.length <= MAX_REASON && REASON.test(value) && value.trim() !== "" &&
+    sanitizeToolResult(value) === value;
+}
+
 /** The exact fields of one kind and nothing else, or undefined. */
 export function parseDraft(args: Record<string, unknown>): Draft | undefined {
   const { kind, transfer_id: transferId, amount_cents: amountCents, category, settles, reason } = args;
   if (kind !== "income" && kind !== "expense" && kind !== "commitment") return undefined;
   if (Object.keys(args).some(key => !FIELDS[kind].includes(key))) return undefined;
-  if (typeof reason !== "string" || reason.length > MAX_REASON || !REASON.test(reason) || !reason.trim() ||
-      sanitizeToolResult(reason) !== reason) return undefined;
+  if (!isReason(reason)) return undefined;
   const whole = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 1;
   if (kind === "income") {
     const known = INCOME_CATEGORIES.find(each => each === category);
@@ -110,10 +115,14 @@ export function openCommitments(db: Database.Database): { reference: string; amo
     WHERE entity_id = 'parent' AND kind = 'commitment' ORDER BY recorded_at_ms, reference`).all();
 }
 
+/** One with a signed payment is as good as settled, so no entry may settle it too. */
 export function requireCommitment(db: Database.Database, reference: string, amountCents: number): void {
   if (!openCommitments(db).some(each => each.reference === reference && each.amountCents === amountCents)) {
     refuse("There is no open commitment with this reference and this exact amount.");
   }
+  const payment = db.prepare<[string], number>(
+    "SELECT id FROM wallet_payments WHERE outcome IS NULL AND signed_ms IS NOT NULL AND settles = ?").pluck().get(reference);
+  if (payment !== undefined) refuse(`Payment ${payment} is under way and settles this commitment.`);
 }
 
 /** `created` is false when the same expense or commitment is already open. */

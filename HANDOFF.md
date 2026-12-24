@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 24.12.2026 16:30 UTC, session 30 |
+| Last updated | 24.12.2026 16:38 UTC, session 30 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1 closed. W1 (own wallet and books): W1.1 to W1.3 done: the wallet is made offline and reads what it received, and the agent reads its books and proposes entries that the operator decides. W1.4 (payments) next, then W1.5 and E4. No verified deployment or income. E3w still blocked. |
-| Where to continue | W1.4 (§5, W1 plan): the agent proposes a payment, the operator releases it. Ask the user before starting it, because it signs transfers, and push its detail before code. Then W1.5. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and further CI edits each need a separate yes (R25 covers P1 points 1 and 2 only). |
+| Where to continue | W1.4 (§5, W1 plan): the agent proposes a payment, the operator releases it. Ask the user before starting it, because it signs transfers, and push its detail before code. Then W1.5. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and further CI edits each need a separate yes (R25 covers P1 points 1 and 2 only). GitHub starts no run since 24.12.2026, 16:31 UTC (P1, §9). Until it does, run the whole suite on the workbench for every code push. |
 
 ---
 
@@ -3060,7 +3060,7 @@ Limits: no real node, model or money was used. How well a real model proposes en
 ### Open (needed from the user)
 | ID | Question | Recommendation | Blocks |
 |---|---|---|---|
-| D9 | Start W1.4, payments? It is the first part that signs transfers. Asked on 24.12.2026 (30.2), not answered yet | Yes, with disposable wallets and a pretend node only | W1.4, W1.5 and E4 |
+| D9 | Start W1.4, payments? It is the first part that signs transfers. Asked on 24.12.2026 (30.2 and 30.3), not answered yet | Yes, with disposable wallets and a pretend node only | W1.4, W1.5 and E4 |
 
 ---
 
@@ -3116,8 +3116,8 @@ Limits: no real node, model or money was used. How well a real model proposes en
 - The GitHub token is a fine-grained one: it reaches only the repositories selected in its
   settings on GitHub, and it has an end date. In session 6 it signed in but was refused for this
   repository (HTTP 403) until the user added the repository to it. In session 7 it reached the
-  repository at the first try. GitHub reports that it
-  expires on 12.01.2027; from then on clone and push fail until the user renews it. When GitHub
+  repository at the first try. In session 30 GitHub reported 23.01.2027 as its end date
+  (12.01.2027 before); from then on clone and push fail until the user renews it. When GitHub
   answers 403 or 404 for this repository, these are the first two things to check.
 - `pnpm typecheck` does not cover the tests: `tsconfig.json` excludes `src/__tests__`, and vitest
   runs them without type checking. From S10b.4, use `pnpm run typecheck:tests` for the
@@ -3451,6 +3451,23 @@ the file. The second step, run word for word, passes 293 tests in 31 files and s
 by name, in 54 s. That a step over its limit fails was read in the source of GitHub's runner
 (`StepsRunner.cs` sets the result to failed). No run has reached a limit since, so it was not seen here.
 
+**Hosted result: none yet (24.12.2026).** GitHub refused to start the
+[run of `a9d8b60`](https://github.com/scapesnovel/AFTERZERO/actions/runs/51625312575) twice, at 16:31 and 16:34 UTC.
+All three jobs failed within 20 s with no machine, no step and no log.
+
+- The edit is not the cause. `security-audit`, which it did not touch, was refused as well. So was a
+  second try of an [old run](https://github.com/scapesnovel/AFTERZERO/actions/runs/50739330808) with the old file, which had
+  started normally on 21.12.2026.
+- Likely cause: billing on the GitHub account. A run refused over billing
+  [looks like this](https://www.tobiaskrug.com/blog/actions-billing-stall), and GitHub's status page showed no
+  problem. Not confirmed: the reason is on the run page under "Annotations", and this token may not
+  read it.
+- The runs of this repository took 987 minutes in December, each job rounded up. The Free plan
+  [includes $12 a month](https://docs.github.com/en/billing/concepts/product-billing/github-actions), about 2,000 minutes, for all
+  private repositories of the account together. This repository alone has not used that up.
+- What it blocks: the new file has not run on GitHub yet, and W1.5 needs hosted logs, so it cannot
+  close before this is solved. The product code is the same as in `5b31156`, which passed on GitHub.
+
 In runs before this change, green means "typecheck passed, and the tests either passed or were cut
 off". To tell which, read the step durations and the `Tests … passed` line in the job log.
 
@@ -3646,12 +3663,15 @@ The local heartbeat reconciles only its own row. No global change is included in
 1. W1 (§5, W1 plan), then E4 (R24). W1.4 waits for D9. Push the detail of E4 before its code. Before any deployment, a host fit and independent restore check is still needed. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
+3. When GitHub starts runs again: re-run 51625312575, read both logs by hand and record the result in
+   P1. First try on 02.01.2027, in case a new month is enough.
 
 **User**
 1. D3 and D4 are settled. The local bootstrap passed without an account or funds.
 2. D5 is settled for Step 6 (simulations only). D2 settled in R20.
-3. D8 is settled: the token has the "Workflows" permission and the CI edit is in (P1). The next yes
-   or no is D9, whether W1.4 may start.
+3. D8 is settled: the token has the "Workflows" permission and the CI edit is in (P1). Open: GitHub
+   starts no run. Open the [run page](https://github.com/scapesnovel/AFTERZERO/actions/runs/51625312575) and tell the
+   assistant what it says under "Annotations". The next yes or no is D9, whether W1.4 may start.
 4. When convenient: say which name the copyright line in `NOTICE` should carry for the changes
    of this fork. It reads "the AFTERZERO authors" until then.
 5. Yes or no: attach the pointer note to the assistant's standing instructions, so that every
@@ -3891,6 +3911,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 24.12.2026 | W1.3c | `feat(agent): let the local agent read its books and wallet and propose entries` | Three tools, prompt and guides. Both strict checks and both builds. 17 new tests in `local-books.test.ts`, and the local, ledger, approval, policy, survival and runtime tests. Two agreed tests edited as planned: the list of tool names in `local-cycle.test.ts` and `local-tools.test.ts`. |
 | 24.12.2026 | W1.3d | `docs(handoff): record the results of W1.3 [skip ci]` | Docs only. Both strict checks, both builds, 3,461/3,461 tests in 161 files and the compiled commands in a disposable home, all on `5b31156`. Hosted logs of the three code pushes read by hand; four of six repeats were cut off (§5, W1 results). |
 | 24.12.2026 | P1 | `fix(ci): fail a test run that is cut off and run only the security tests in the second step` | `ci.yml`, `ARCHITECTURE.md`. No product code or test changed. `actionlint` finds no problem; the second step passes 293 tests in 31 files on the workbench. The hosted run follows. |
+| 24.12.2026 | P1 | `docs(handoff): record that GitHub starts no run, and the status report [skip ci]` | Docs only. Two tries of the run of `a9d8b60` and one of an old run were refused before any step. One branch, nothing left unpushed. |
 
 ### Session 1 delta log (historical)
 
@@ -4349,3 +4370,20 @@ unpushed. The question about W1.4 was not answered, so it does not start (D9).
 **30.3 · 24.12.2026 · Work done under this approval**
 
 - P1, points 1 and 2: the CI edit is in (§7). Next its hosted result and the status report.
+- P1: GitHub started no run, neither for the new file nor for an old one, so it is not the edit. Likely
+  billing, not confirmed (§7). It waits for the user (§9).
+- Everything is pushed: one branch, no open pull request, and every patch that was waiting is in `main`.
+  The status was checked against the guides and the built program of `a9d8b60` in a disposable home.
+
+**30.3 · 24.12.2026 · Assistant reply**
+
+Reported the CI edit in and everything pushed, and that GitHub starts no run, probably over billing. Asked
+for the line under "Annotations". Then the status:
+
+- Can: start at $0 without an account, keep its memory, slow down when money is short, hold its own wallet
+  and see payments, read its books and propose entries, be backed up and moved, practise offline.
+- Cannot: send money, find jobs, do or deliver real work. It has no model and no host, has earned $0, and
+  has never touched a real model, node or money.
+- Left: W1.4, W1.5 and E4. Then going live, with a yes for each part. Then phases 3 to 6.
+
+Asked again whether to start W1.4 with pretend money only (D9).

@@ -276,6 +276,7 @@ also skip directory migration; the remaining state commands attempt it first.
 | `--opportunities [list]` | [Discover and review](#offline-opportunities) on a current local installation. No automatic upgrade, directory move or runtime. |
 | `--ledger [TOOL key=value ...]` | [Offline ledger](#offline-ledger) in existing local state only. No directory move. |
 | `--own-wallet [create, verify or restore /backup --key-file /key]` | [The agent's own wallet](#own-wallet) in existing local state only. Offline, no payments. |
+| `--own-wallet sync` | [Read its balance](#reading-the-balance) from the Base node in `AFTERZERO_RPC_URL`. No payments. |
 | `--init` | Create or reuse a local profile and ID, then exit. |
 | `--setup` | Like `--init`, with local setup guidance. No wizard or model request. |
 | `--run` | Run the saved profile. Fresh installations default to local. A signed run may spend money at startup. |
@@ -539,7 +540,7 @@ accepted. Provider-specific names are unchanged.
 |---|---|
 | `AFTERZERO_CREDITS_BALANCE` | Credit hint for unified inference routing and emergency checks, not a ledger or a live balance. Fallback: `AUTOMATON_CREDITS_BALANCE`. |
 | `AFTERZERO_INFERENCE_TASK_TYPE` | Task label used by the inference emergency policy. Fallback: `AUTOMATON_INFERENCE_TASK_TYPE`. |
-| `AFTERZERO_RPC_URL` | EVM endpoint for Base USDC balance reads and ERC-8004. An explicit registry URL takes priority. Fallback: `AUTOMATON_RPC_URL`, then the chain default. |
+| `AFTERZERO_RPC_URL` | EVM endpoint for Base USDC balance reads and ERC-8004. An explicit registry URL takes priority. Fallback: `AUTOMATON_RPC_URL`, then the chain default. In local mode only `--own-wallet sync` reads it, [without a default](#reading-the-balance). |
 | `CONWAY_API_URL` | Signed wizard endpoint, saved as `conwayApiUrl` (default `https://api.conway.tech`). Existing signed profiles use their configured URL, including for `--provision`. |
 | `CONWAY_API_KEY` | Not a startup override. Inference never sets it. |
 | `OLLAMA_BASE_URL` | Overrides `ollamaBaseUrl` in signed mode only. Does not change the backend. |
@@ -1037,14 +1038,15 @@ Base**. Making it needs no account, service, network or money. It is not the old
 
 The private key is encrypted with the operator's private 32-byte key file, the same kind of file
 that [checkpoints](#portable-checkpoints) use. The running agent has no way to that file or to a
-signer. This version makes the wallet and proves its backup. It cannot read a balance or pay yet.
+signer. This version makes the wallet, proves its backup and reads what it received. It cannot pay yet.
 
 | Form after `--own-wallet` | Effect |
 |---|---|
-| (nothing) | Show the state, the next step and, once the backup is tested, the address. |
+| (nothing) | Show the state, the next step and, once the backup is tested, the address and the last reading. |
 | `create /backup --key-file /key` | Once per installation: write the sealed key and an equal backup. The address is not shown yet. |
 | `verify /backup --key-file /key` | Open the backup, sign a test text with it, compare it with the record, then show the address. Changes no file. |
 | `restore /backup --key-file /key` | Do what `verify` does. Also bring back a missing sealed key, or take over a wallet that is not recorded here. |
+| `sync` | [Read the balance](#reading-the-balance) and every transfer from a Base node. Needs a tested backup, not the key file. |
 
 Example for an initialized local installation, with Bash from the repository root:
 
@@ -1077,8 +1079,36 @@ node dist/index.js --own-wallet verify "$backups/agent.wallet" --key-file "$keys
 - A sealed key that is damaged or belongs to another wallet is never overwritten. Move it aside and
   repeat `restore`. The recorded wallet cannot be exchanged or removed.
 
-The result is one JSON document: `wallet` (`none`, `backup_not_tested` or `ready`), `keyFile`
-(`present`, `missing` or `unusable`), times in UTC and `next` when something is left to do.
+#### Reading the balance
+
+`sync` asks one Base node and nobody else. You choose it, there is no default:
+
+```bash
+AFTERZERO_RPC_URL='https://…' node dist/index.js --own-wallet sync
+```
+
+- **The node** has to be one you trust, because its answers are believed when they fit together. It
+  learns the address of the wallet. Its own address must start with `https`, or with `http` on this
+  machine. It can hold a password, so it is never shown or saved.
+- **Searches.** The node must allow searches for transfers (`eth_getLogs`) over at least 100 blocks at
+  a time, better 1,000 or more. Some free and public ones do not.
+- **What counts** is USDC from the [contract that Circle lists](https://developers.circle.com/stablecoins/usdc-contract-addresses),
+  in both directions. Other coins and amounts of zero are ignored. `eth` is what is there for later
+  fees. The test network Base Sepolia is shown apart, because its money has no value.
+- **Final money.** A transfer is recorded once its block is final, about 20 minutes after it was made.
+  Until then it is part of `usdc` and listed under `notFinal`. Do not deliver work against it.
+- **`records`** says whether the recorded transfers add up to the balance. If they do not, something was
+  missed, and the next `sync` searches the same blocks again.
+- **A failed reading** means that the balance is unknown, not zero. The last good reading stays, and
+  `asOf` says how old it is. Nothing is read on its own.
+- **The first `sync`** starts one day before the wallet was made. Base makes 432,000 blocks a day, so it
+  can take minutes. If it is interrupted, the next one goes on where it stopped.
+- **Never copy an address** from `latestTransfers` to pay someone. Anybody can send a tiny amount from
+  an address that looks like one you know.
+
+The result of every form is one JSON document: `wallet` (`none`, `backup_not_tested` or `ready`), `keyFile`
+(`present`, `missing` or `unusable`), `balances` after the first `sync`, times in UTC and `next` when
+something is left to do.
 Without the key file only the size and header of the sealed key are checked. Refusals go to stderr
 with exit code 1 and never repeat a path.
 
@@ -1679,7 +1709,7 @@ HOME="$recovered" node dist/index.js --ledger
 Snapshot reads the active `state.db` (schema 13 or newer) with SQLite's backup API, including
 committed WAL records. Schema 15 adds opportunity observations and review history. Schema 16
 adds trial outcomes and verified review ZIPs, not runnable jobs or grants. Schema 17 adds the
-public record of the [own wallet](#own-wallet), never its key. Checkpoint validation checks package
+public record of the [own wallet](#own-wallet), never its key. Schema 18 adds its transfers and last readings. Checkpoint validation checks package
 digests. Older sources upgrade only on the staged copy during recovery. Snapshot
 checks identity, ledger reconciliation for each business and SQLite
 integrity. It requires an initialized profile; ambiguous installations, external/custom DB

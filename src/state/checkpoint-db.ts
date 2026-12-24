@@ -8,7 +8,9 @@ import { hostingReview } from "../hosting/review.js";
 import { financialReport } from "../ledger/reports.js";
 import { retireRestoredApprovals } from "../approvals/queue.js";
 import { readOwnWallet } from "../own-wallet/record.js";
-import { applyMigrations, requireOpportunitySchema, requireTrialSchema, requireWalletSchema } from "./database.js";
+import {
+  applyMigrations, requireOpportunitySchema, requireTrialSchema, requireWalletHistorySchema, requireWalletSchema,
+} from "./database.js";
 import { SCHEMA_VERSION } from "./schema.js";
 
 export type CheckpointOwner = { backend: "local" | "conway"; subject: string };
@@ -56,6 +58,7 @@ function validate(db: Database.Database, backend: CheckpointOwner["backend"]): C
     requireWalletSchema(db);
     readOwnWallet(db);
   }
+  if (version >= 18) requireWalletHistorySchema(db);
   financialReport(db);
   const children = db.prepare<[], string>("SELECT id FROM ledger_entities WHERE id <> 'parent'").pluck().all();
   for (const id of children) financialReport(db, id);

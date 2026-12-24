@@ -1,4 +1,4 @@
-/** Operator only and offline. The running agent has no way to this command, the key file or a signer. */
+/** Operator only, and offline except for `sync`. The running agent has no way to this command, the key file or a signer. */
 import { randomBytes } from "node:crypto";
 import path from "node:path";
 import type Database from "better-sqlite3";
@@ -9,12 +9,16 @@ import { readCheckpointKey } from "../state/checkpoint-archive.js";
 import { openLocalInstallation } from "../state/local-installation.js";
 import { absolute, external, inspect, privateHome } from "../state/private-paths.js";
 import type { AutomatonDatabase } from "../types.js";
+import { walletBalances } from "./history.js";
+import { NodeError, connectNode, nodeUrl } from "./node.js";
 import { readOwnWallet, recordBackupTest, recordOwnWallet, type OwnWallet } from "./record.js";
 import { newSealedWallet, openSealed, readSealed, writeSealed, type OpenedWallet } from "./sealed-key.js";
+import { syncWallet } from "./sync.js";
 
 export class OwnWalletError extends Error {}
 export type OwnWalletCommand = { action: "--own-wallet" } & (
   | { operation: "status" }
+  | { operation: "sync" }
   | { operation: "create" | "verify" | "restore"; backup: string; keyFile: string }
 );
 type KeyFile = "present" | "missing" | "unusable";
@@ -27,10 +31,12 @@ function usage(operation: string): string {
 export function parseOwnWalletCommand(options: readonly string[]): OwnWalletCommand {
   const action = "--own-wallet";
   if (!options.length) return { action, operation: "status" };
+  if (options.length === 1 && options[0] === "sync") return { action, operation: "sync" };
   const [operation, backup, flag, keyFile] = options;
   if ((operation !== "create" && operation !== "verify" && operation !== "restore") || options.length !== 4 ||
       flag !== "--key-file" || !absolute(backup) || !absolute(keyFile) || backup === keyFile) {
-    refuse(`Invalid wallet command. Use ${commandHint(action)} alone or ${usage("create|verify|restore")}`);
+    refuse(`Invalid wallet command. Use ${commandHint(action)} alone or ${usage("create|verify|restore")}, ` +
+      `or ${commandHint("--own-wallet sync")}`);
   }
   return { action, operation, backup, keyFile };
 }
@@ -62,7 +68,8 @@ function keyFileState(file: string, matches?: (sealed: Buffer) => boolean): KeyF
 }
 
 /** The address stays hidden until its backup has been proven. */
-function view(record: OwnWallet | undefined, keyFile: KeyFile) {
+function view(db: Database.Database, keyFile: KeyFile) {
+  const record = readOwnWallet(db);
   if (!record) {
     return { wallet: "none", keyFile, next: keyFile === "missing" ? `Create it with ${usage("create")}`
       : `An interrupted command left a sealed key without a record. Take it over with ${usage("restore")}` };
@@ -77,7 +84,20 @@ function view(record: OwnWallet | undefined, keyFile: KeyFile) {
   }
   if (getAddress(address) !== address) throw new Error("Invalid wallet record.");
   return { wallet: "ready", address, receives: "USDC on Base", createdAt,
-    backupTestedAt: new Date(testedMs).toISOString(), keyFile, next: repair };
+    backupTestedAt: new Date(testedMs).toISOString(), keyFile, balances: walletBalances(db), next: repair };
+}
+
+/** The only operation that uses the network. It needs no key file. */
+async function sync(db: Database.Database): Promise<void> {
+  const wallet = readOwnWallet(db);
+  if (!wallet) return refuse(`There is no wallet yet. Create it with ${usage("create")}`);
+  if (wallet.testedMs === null) return refuse(`Test the backup before anything is paid in: ${usage("verify")}`);
+  try { await syncWallet(db, wallet, connectNode(nodeUrl())); }
+  catch (error) {
+    if (error instanceof NodeError) refuse(`The balance is unknown. ${error.message} The last good reading is unchanged.`);
+    if (isBusy(error)) refuse("The local database is busy. What was found so far is kept. Try again in a moment.");
+    throw error;
+  }
 }
 
 /** Open the backup, sign with it and check the signature. A wrong key and a changed byte look the same. */
@@ -109,7 +129,7 @@ function create(db: Database.Database, sealedKey: string, backup: string, operat
   writeSealed(sealedKey, sealed);
   at("recording the wallet");
   recordOwnWallet(db, { address: account.address, createdMs, testedMs: null });
-  return view(readOwnWallet(db), "present");
+  return view(db, "present");
 }
 
 /** `restore` also writes a missing key file and takes over a wallet that is not recorded here. */
@@ -134,7 +154,7 @@ function confirm(db: Database.Database, sealedKey: string, opened: OpenedWallet,
   at("recording the backup test");
   if (!record) recordOwnWallet(db, { address: opened.account.address, createdMs: opened.createdMs, testedMs: Date.now() });
   else if (record.testedMs === null) recordBackupTest(db, Date.now());
-  return view(readOwnWallet(db), keyFile);
+  return view(db, keyFile);
 }
 
 /** Every refusal is a fixed text. No path, key, SQL or system message crosses this boundary. */
@@ -144,10 +164,13 @@ export async function runOwnWalletCommand(command: OwnWalletCommand) {
   let state: AutomatonDatabase | undefined;
   try {
     const sealedKey = path.join(resolveStateDir(), "own-wallet.key");
-    if (command.operation === "status") {
-      state = openInstallation();
+    if (command.operation === "status" || command.operation === "sync") {
+      const { raw: db } = state = openInstallation();
       step = "reading the wallet record";
-      return view(readOwnWallet(state.raw), keyFileState(sealedKey));
+      if (command.operation === "status") return view(db, keyFileState(sealedKey));
+      step = "reading the node";
+      await sync(db);
+      return { action: "sync", ...view(db, keyFileState(sealedKey)) };
     }
     const { operation, backup, keyFile } = command;
     step = "checking HOME, the backup path and the key file path";

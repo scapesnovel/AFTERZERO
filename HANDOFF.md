@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 24.12.2026 12:54 UTC, session 29 |
+| Last updated | 24.12.2026 13:24 UTC, session 29 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1 closed. W1 (own wallet and books): W1.1 done, the wallet is made offline and its backup proven. W1.2 (receiving) next, then W1.3 to W1.5 and E4. No verified deployment or income. E3w still blocked. |
-| Where to continue | W1.2 (§5, W1 plan): `--own-wallet sync` against a pretend node on this machine. Then W1.3 to W1.5 in order. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and CI edits each need a separate yes. |
+| Current phase / step | Phase 2: M1 closed. W1 (own wallet and books): W1.1 and W1.2 done, the wallet is made offline and reads what it received. W1.3 (books and proposals) next, then W1.4, W1.5 and E4. No verified deployment or income. E3w still blocked. |
+| Where to continue | W1.3 (§5, W1 plan): the agent reads its books and its wallet and proposes entries, the operator decides. Then W1.4 and W1.5 in order. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and CI edits each need a separate yes. |
 
 ---
 
@@ -190,7 +190,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | E3 real request | One independent request, offline evaluation only | E3w still blocked: no permitted real request or verified project ledger here. Hosting alone cannot resolve intake. |
 | Hosting review | H28l: offline, advisory only | H28l offline hosting review implemented and tested. Stop before live work. |
 | M1 | Dependency fixes, before anything new is added | Done, 0 findings (24.12.2026). |
-| W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Plan and test list in §5 (24.12.2026). W1.1 next. |
+| W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Plan and test list in §5 (24.12.2026). W1.1 and W1.2 done, W1.3 next. |
 | E4 | Tools to find, assess, do and deliver paid work | Direction agreed (R24), after W1. Detail before code. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
@@ -2859,8 +2859,8 @@ ask for a payment. Only the user can release money.
 | ID | Change | Status |
 |---|---|---|
 | W1.1 | `create`, `verify` and `restore`, offline. The address is shown only after the backup was opened and tested in a separate run | done |
-| W1.2 | `sync`: balance and incoming payments from a Base node the operator names in `AFTERZERO_RPC_URL`. No default node | next |
-| W1.3 | The agent reads its books and wallet and proposes entries. The operator accepts or rejects each one | |
+| W1.2 | `sync`: balance and incoming payments from a Base node the operator names in `AFTERZERO_RPC_URL`. No default node | done |
+| W1.3 | The agent reads its books and wallet and proposes entries. The operator accepts or rejects each one | next |
 | W1.4 | The agent proposes a payment. The operator releases it by typing the exact recipient and amount | |
 | W1.5 | Close W1 as M1.5 did | |
 
@@ -2944,6 +2944,30 @@ enough to lose it. The help, the guide and the plan now say so.
 
 The checks for private paths (checkpoints) and for the one local installation (ledger) are now files of
 their own, so that the wallet uses the same ones. Their refusals and tests did not change.
+
+The hosted logs of `b875d96` were read by hand: 3,311/3,311 in 156 files on Node 20 and 22, complete, and
+no known vulnerability.
+
+**W1.2 (24.12.2026).** `--own-wallet sync` reads the balance and every USDC transfer of the wallet from the one
+Base node that the operator names. Schema 18 keeps the final transfers, the search position and the last
+complete reading. A reading that fails changes nothing and is called unknown. Money of the test network
+is listed apart and marked.
+
+64 new tests cover the agreed list: `own-wallet-sync.test.ts` and `own-wallet-history.test.ts`, against a
+pretend node on this machine (`base-node.ts`) that viem's own client reads in the same way. No agreed test
+was edited. `schema-fixture.ts` can now also build a version 17 database. Both strict checks, both builds
+and the full suite passed: 3,375/3,375 in 158 files on Node 22. With the compiled program, a `sync` that was
+killed after 150 searches went on where it had stopped, four at once counted nothing twice (two of them
+were refused), and the address of the node was in no output and no file.
+
+Found on the way: Base has made a block every 200 ms since 05.11.2026
+([docs](https://docs.base.org/upgrades/denim/200ms-blocks)), so one day is 432,000 blocks. The first version asked
+for 1,000 at a time. A search now starts with 50,000 and is halved until the node accepts it. A node that
+does not allow 100 is refused with that reason. A first `sync` still needs about 1,000 questions at 1,000
+blocks each.
+
+Limits: no real node was asked. What providers allow is known from their documentation only, so the first
+`sync` with a real node is a check of its own.
 
 ## 6. Decisions
 
@@ -3547,6 +3571,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `src/hosting/command.ts`, `src/__tests__/hosting-command.test.ts` | Coded offline operator review, reports, earnings, comparison and revision acknowledgment | Session 28, H28l.4 |
 | `src/own-wallet/{command,sealed-key,record}.ts`, `src/__tests__/own-wallet.test.ts`, `own-wallet-record.test.ts` | The agent's own wallet: sealed key, tested backup and public record (schema 17), operator command only | Session 29, W1.1 |
 | `src/state/{private-paths,local-installation}.ts` | Checks for private paths and for the one local installation, moved out of the checkpoint and ledger commands | Session 29, W1.1 |
+| `src/own-wallet/{node,history,sync}.ts`, `src/__tests__/base-node.ts`, `own-wallet-sync.test.ts`, `own-wallet-history.test.ts` | Balance and payments of the own wallet from one named node: bounded questions, each final transfer once, last good reading (schema 18). A pretend node for the tests | Session 29, W1.2 |
 
 ---
 
@@ -3794,6 +3819,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 24.12.2026 | M1.5 | `docs(handoff): close the dependency fixes` | M1 closed with 0 findings. Clean copy: 3,281/3,281 tests in 154 files, both builds, 35 checks of the compiled programs. Hosted logs of M1.4 complete on Node 20 and 22. |
 | 24.12.2026 | W1 plan | `docs(handoff): plan the own wallet and the books in five steps [skip ci]` | Docs only. Plan and test list pushed before any code of W1. |
 | 24.12.2026 | W1.1 | `feat(wallet): give the agent its own wallet, offline and with a tested backup` | 30 new tests, one agreed test edit. Both strict checks, both builds, 3,311/3,311 tests in 156 files. Compiled commands: four at once made one wallet. |
+| 24.12.2026 | W1.2 | `feat(wallet): read the balance and the payments from one named node` | 64 new tests, no agreed test edited. Both strict checks, both builds, 3,375/3,375 tests in 158 files. Compiled `sync`: killed halfway, it went on where it had stopped. |
 
 ### Session 1 delta log (historical)
 
@@ -4197,3 +4223,4 @@ disposable copy and checked which packages are imported. No product file changed
 - M1.5: M1 closed, 0 findings (§5). Next the W1 detail and test list, before its code.
 - W1 plan: the wallet and books in five steps with their test list (§5). Next W1.1.
 - W1.1: the wallet is made offline and its backup proven (§5, W1 results). Next W1.2.
+- W1.2: the wallet reads what it received, against a pretend node only (§5, W1 results). Next W1.3.

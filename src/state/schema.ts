@@ -5,7 +5,7 @@
  * The database IS the automaton's memory.
  */
 
-export const SCHEMA_VERSION = 17;
+export const SCHEMA_VERSION = 18;
 
 export const CREATE_TABLES = `
   -- Schema version tracking
@@ -916,4 +916,45 @@ export const MIGRATION_V17 = `
     BEGIN SELECT RAISE(ABORT, 'The wallet record is immutable'); END;
   CREATE TRIGGER own_wallet_no_delete BEFORE DELETE ON own_wallet
     BEGIN SELECT RAISE(ABORT, 'The wallet record is immutable'); END;
+`;
+
+/** What nodes reported about the own wallet. A recorded transfer is final and never changes. The other two
+ * tables hold the search position and the last good reading of each network. */
+export const MIGRATION_V18 = `
+  CREATE TABLE wallet_transfers (
+    id INTEGER PRIMARY KEY CHECK (id >= 1),
+    chain_id INTEGER NOT NULL CHECK (chain_id IN (8453, 84532)),
+    tx_hash TEXT NOT NULL CHECK (length(tx_hash) = 66 AND length(CAST(tx_hash AS BLOB)) = 66 AND
+      substr(tx_hash, 1, 2) = '0x' AND substr(tx_hash, 3) NOT GLOB '*[^0-9a-f]*'),
+    log_index INTEGER NOT NULL CHECK (log_index BETWEEN 0 AND 9007199254740991),
+    block INTEGER NOT NULL CHECK (block BETWEEN 1 AND 9007199254740991),
+    block_ms INTEGER NOT NULL CHECK (block_ms BETWEEN 1 AND 8640000000000000),
+    direction TEXT NOT NULL CHECK (direction IN ('in', 'out')),
+    counterparty TEXT NOT NULL CHECK (length(counterparty) = 42 AND length(CAST(counterparty AS BLOB)) = 42 AND
+      substr(counterparty, 1, 2) = '0x' AND substr(counterparty, 3) NOT GLOB '*[^0-9a-fA-F]*'),
+    units INTEGER NOT NULL CHECK (units BETWEEN 1 AND 9007199254740991),
+    UNIQUE (chain_id, tx_hash, log_index)
+  ) STRICT;
+  CREATE TRIGGER wallet_transfer_once BEFORE INSERT ON wallet_transfers WHEN EXISTS (SELECT 1 FROM wallet_transfers
+    WHERE id = NEW.id OR (chain_id = NEW.chain_id AND tx_hash = NEW.tx_hash AND log_index = NEW.log_index))
+    BEGIN SELECT RAISE(ABORT, 'This transfer is already recorded'); END;
+  CREATE TRIGGER wallet_transfer_no_update BEFORE UPDATE ON wallet_transfers
+    BEGIN SELECT RAISE(ABORT, 'Recorded transfers are immutable'); END;
+  CREATE TRIGGER wallet_transfer_no_delete BEFORE DELETE ON wallet_transfers
+    BEGIN SELECT RAISE(ABORT, 'Recorded transfers are immutable'); END;
+  CREATE TABLE wallet_search (
+    chain_id INTEGER PRIMARY KEY CHECK (chain_id IN (8453, 84532)),
+    matched_block INTEGER NOT NULL CHECK (matched_block BETWEEN 0 AND searched_block),
+    searched_block INTEGER NOT NULL CHECK (searched_block BETWEEN 0 AND 9007199254740991)
+  ) STRICT;
+  CREATE TABLE wallet_balances (
+    chain_id INTEGER PRIMARY KEY CHECK (chain_id IN (8453, 84532)),
+    block INTEGER NOT NULL CHECK (block BETWEEN 0 AND 9007199254740991),
+    block_ms INTEGER NOT NULL CHECK (block_ms BETWEEN 1 AND 8640000000000000),
+    units INTEGER NOT NULL CHECK (units BETWEEN 0 AND 9007199254740991),
+    wei TEXT NOT NULL CHECK (length(wei) BETWEEN 1 AND 78 AND wei NOT GLOB '*[^0-9]*'),
+    pending_in INTEGER NOT NULL CHECK (pending_in BETWEEN 0 AND 9007199254740991),
+    pending_out INTEGER NOT NULL CHECK (pending_out BETWEEN 0 AND 9007199254740991),
+    matches INTEGER NOT NULL CHECK (matches IN (0, 1))
+  ) STRICT;
 `;

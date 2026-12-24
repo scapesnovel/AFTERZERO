@@ -86,7 +86,7 @@ afterzero (src/index.ts)
   --scout -> fixed fictional replay, no installation state or backend, stdout only, exit
   --hosting -> operator reminder, read-only comparison or explicit local reminder updates, exit
   --ledger -> operator command on initialized local books, exit
-  --own-wallet -> operator command for the agent's own sealed wallet, offline, exit
+  --own-wallet -> operator command for the agent's own sealed wallet, offline except for sync, exit
   --opportunities -> offline evidence and advice on existing local state, exit
   --trial -> local synthetic review packages, no backend or external delivery, exit
   --snapshot / --restore -> offline checkpoint, no migration of the live installation
@@ -222,9 +222,12 @@ src/
     runway.ts              Recent expense rate and available-cash runway
 
   own-wallet/              The agent's own wallet, operator command only
-    command.ts             Create, verify and restore with fixed refusals
+    command.ts             Create, verify, restore and sync with fixed refusals
     sealed-key.ts          Encrypted key file, written once and read back
     record.ts              Public address and backup test in SQLite
+    sync.ts                Balance and USDC transfers from one node, checked
+    node.ts                Bounded questions to the node that the operator names
+    history.ts             Recorded transfers, search position and last readings
 
   ollama/discover.ts       Local model discovery
   orchestration/           Goals, planner, task graph and worker coordination
@@ -865,7 +868,8 @@ wallet records. Treasury limits, timeouts and log entries are not human authoriz
 
 ### Own wallet
 
-**Files:** [`command.ts`](src/own-wallet/command.ts), [`sealed-key.ts`](src/own-wallet/sealed-key.ts), [`record.ts`](src/own-wallet/record.ts)
+**Files:** [`command.ts`](src/own-wallet/command.ts), [`sealed-key.ts`](src/own-wallet/sealed-key.ts), [`record.ts`](src/own-wallet/record.ts),
+[`sync.ts`](src/own-wallet/sync.ts), [`node.ts`](src/own-wallet/node.ts), [`history.ts`](src/own-wallet/history.ts)
 
 The local agent's own wallet shares nothing with the signer above: no `wallet.json`, no
 `walletEnabled`, no Conway. Only the root CLI reaches the command, before directory migration
@@ -885,6 +889,17 @@ and without a backend. It is not a tool, and the local cycle does not import it.
   without a record, and `restore` takes them over.
 - `verify` opens the backup, signs a random text, checks the signature and compares address and
   time with the record. The address is not shown before that has succeeded once.
+- `sync` is the only operation with a network. `node.ts` asks one node over Node's own client: no
+  redirect, proxy or second node, 20 seconds and 8 MB for an answer, at most four attempts while the
+  node is busy. Its address and its words stay in that file; an error holds at most a number.
+- `sync.ts` first checks the network, the age of the newest and of the final block, then searches the
+  `Transfer` events of the one USDC contract in both directions. A search covers up to 50,000 blocks and
+  is halved when the node refuses it or takes too long. It starts at the first block that is at least
+  a day older than the wallet.
+- `history.ts` stores final transfers together with the search position, so an interruption loses
+  nothing and a late second `sync` changes nothing. A reading is stored only when everything was
+  read. If recorded and pending transfers do not add up to the balance, the reading says so and the
+  search goes back to the last block at which they did. It loads no crypto library either.
 - Refusals are fixed texts. No path, key or system message leaves the command. Both status views
   show the state without the address.
 
@@ -1056,7 +1071,7 @@ Step-by-step instructions for the agent...
 
 **Engine:** SQLite via `better-sqlite3` (synchronous, WAL mode, journal_mode=WAL).
 
-**Schema version:** 17. Opening the database enables foreign keys, checks integrity, initializes
+**Schema version:** 18. Opening the database enables foreign keys, checks integrity, initializes
 base tables and applies missing numbered migrations in transactions. v9 adds orchestration
 and `children.role`; v10 adds `knowledge_store`; v11 adds `children.chain_type` (default
 `evm`). v12 adds separate USD books. It seeds a parent chart, never imports credit balances,
@@ -1065,6 +1080,7 @@ v14 adds a retirement marker and protects retired rows. Only portable restore se
 not normal migration. v15 adds append-only, coded [opportunity evidence and operator reviews](docs/PHASE2.md).
 v16 adds bounded [offline trial history](docs/PHASE2.md#trial-storage) with packages only on verified results.
 v17 adds the public record of the agent's [own wallet](#own-wallet), never a key.
+v18 adds its transfers, the search position and the last reading for each network.
 Add a new numbered migration rather than editing a shipped one.
 
 **Tables on a fresh database** (excluding SQLite internals):
@@ -1072,6 +1088,9 @@ Add a new numbered migration rather than editing a shipped one.
 | Table | Version | Purpose |
 |---|---|---|
 | `schema_version` | v1 | Migration tracking |
+| `wallet_transfers` | v18 | Final USDC transfers of the own wallet, each once, never changed or deleted |
+| `wallet_search` | v18 | For each network the last searched block, and the last one at which records and balance agreed |
+| `wallet_balances` | v18 | For each network the last complete reading |
 | `own_wallet` | v17 | Address, creation time and first backup test of the one own wallet, protected against changes |
 | `work_trials` | v16 | Immutable terminal results, revision binding and review bytes, at most 256 attempts |
 | `opportunity_observations` | v15 | Coded evidence by stable reference; never payments |
@@ -1130,7 +1149,7 @@ checkpoint, not later writes or unrecorded external effects.
 
 | Stage | What happens before publication |
 |---|---|
-| Capture | A read-only [SQLite backup](src/state/checkpoint-db.ts) consolidates committed WAL records from an existing default `state.db`. Check supported schema (13 or newer), tables, opportunity guards since v15, trial guards and package hashes since v16, wallet record and guards since v17, identity, integrity, foreign keys and every book. |
+| Capture | A read-only [SQLite backup](src/state/checkpoint-db.ts) consolidates committed WAL records from an existing default `state.db`. Check supported schema (13 or newer), tables, opportunity guards since v15, trial guards and package hashes since v16, wallet record and guards since v17, its transfers since v18, identity, integrity, foreign keys and every book. |
 | Package | Combine [eligible files](src/state/checkpoint-files.ts) and optional [local Git history](src/state/checkpoint-git.ts) with the DB. A separate owner-only 32-byte key protects the [AES-256-GCM archive](src/state/checkpoint-archive.ts). Publish without replacing another file. |
 | Recover | Authenticate before extraction, validate the inventory and expected identity, migrate the private copy and retire pending and approved-but-unused requests in one transaction. Rebuild Git when present. Publish the staged tree by rename only into an unused installation. |
 
@@ -1255,7 +1274,7 @@ find the Phase 1 regressions. The broader suite includes the following examples:
 | Offline scout | `scout-*.test.ts` | Source checks, lifecycle, screening, changes, printable review and [root command isolation](src/__tests__/scout-command.test.ts) |
 | Opportunities | `opportunity-*.test.ts` | Discovery, review, migration, store, operator interface and [CLI recovery without execution](src/__tests__/opportunity-cli.test.ts) |
 | Ledger | `ledger-*.test.ts` | Migration, journal, holds, reports, runway, policy and operator commands |
-| Own wallet | `own-wallet*.test.ts` | Creation, backup proof, recovery, simultaneous commands, secrecy, refusals, record guards and upgrades |
+| Own wallet | `own-wallet*.test.ts` | Creation, backup proof, recovery, simultaneous commands, secrecy, refusals, record guards and upgrades; transfers and balances from a pretend node on this machine |
 | Financial | `spend-tracker.test.ts` | Spend recording, limit checks, pruning |
 | Heartbeat | `heartbeat.test.ts`, `heartbeat-scheduler.test.ts` | Tasks, scheduler, tick context, leases |
 | Network | `http-client.test.ts` | Retries, backoff, circuit breaker, idempotency |
@@ -1407,7 +1426,7 @@ index.ts
   +-> approvals/command -> approvals/queue
   +-> runtime-command -> runtime (dispatch)
   |     +-> ledger/command -> ledger/{tools, ledger, reports, runway}
-  |     +-> own-wallet/command -> own-wallet/{sealed-key, record}, state/{local-installation, private-paths}
+  |     +-> own-wallet/command -> own-wallet/{sealed-key, record, sync, node, history}, state/{local-installation, private-paths}
   |     +-> state/checkpoint -> checkpoint-{archive, db, files, git}
   |     |     +-> approvals/queue, ledger/reports, state/database
   |     +-> agent/local-runtime -> agent/local-cycle

@@ -56,6 +56,7 @@ import {
   MIGRATION_V15,
   MIGRATION_V16,
   MIGRATION_V17,
+  MIGRATION_V18,
 } from "./schema.js";
 import type {
   RiskLevel,
@@ -160,6 +161,7 @@ export function createDatabase(
     requireOpportunitySchema(db);
     requireTrialSchema(db);
     requireWalletSchema(db);
+    requireWalletHistorySchema(db);
   } catch (err) {
     db.close();
     throw err;
@@ -672,6 +674,14 @@ export function requireWalletSchema(db: DatabaseType): void {
   db.prepare("SELECT id,address,created_ms,tested_ms FROM own_wallet LIMIT 0");
 }
 
+export function requireWalletHistorySchema(db: DatabaseType): void {
+  requireObjects(db, "wallet_transfers", ["trigger:wallet_transfer_once", "trigger:wallet_transfer_no_update",
+    "trigger:wallet_transfer_no_delete"], "Incomplete wallet history or missing protections.");
+  db.prepare("SELECT id,chain_id,tx_hash,log_index,block,block_ms,direction,counterparty,units FROM wallet_transfers LIMIT 0");
+  db.prepare("SELECT chain_id,matched_block,searched_block FROM wallet_search LIMIT 0");
+  db.prepare("SELECT chain_id,block,block_ms,units,wei,pending_in,pending_out,matches FROM wallet_balances LIMIT 0");
+}
+
 export function applyMigrations(db: DatabaseType): void {
   const versionRow = db
     .prepare("SELECT MAX(version) as v FROM schema_version")
@@ -754,6 +764,10 @@ export function applyMigrations(db: DatabaseType): void {
     {
       version: 17,
       apply: () => db.exec(MIGRATION_V17),
+    },
+    {
+      version: 18,
+      apply: () => db.exec(MIGRATION_V18),
     },
   ];
 

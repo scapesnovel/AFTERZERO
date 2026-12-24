@@ -37,6 +37,7 @@ import { logModification } from "./audit-log.js";
 const PROTECTED_FILES: readonly string[] = Object.freeze([
   // Identity
   "wallet.json",
+  "own-wallet.key",
   "config.json",
   // Database
   "state.db",

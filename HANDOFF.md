@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 24.12.2026 12:33 UTC, session 29 |
+| Last updated | 24.12.2026 12:54 UTC, session 29 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1 closed. W1 (own wallet and books) planned in five steps, W1.1 next, then E4 (tools to find and do paid work). No verified deployment or income. E3w still blocked. |
-| Where to continue | W1.1 (§5, W1 plan): the wallet made offline with a tested backup. Then W1.2 to W1.5 in order. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and CI edits each need a separate yes. |
+| Current phase / step | Phase 2: M1 closed. W1 (own wallet and books): W1.1 done, the wallet is made offline and its backup proven. W1.2 (receiving) next, then W1.3 to W1.5 and E4. No verified deployment or income. E3w still blocked. |
+| Where to continue | W1.2 (§5, W1 plan): `--own-wallet sync` against a pretend node on this machine. Then W1.3 to W1.5 in order. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and CI edits each need a separate yes. |
 
 ---
 
@@ -2858,8 +2858,8 @@ ask for a payment. Only the user can release money.
 
 | ID | Change | Status |
 |---|---|---|
-| W1.1 | `create`, `verify` and `restore`, offline. The address is shown only after the backup was opened and tested in a separate run | next |
-| W1.2 | `sync`: balance and incoming payments from a Base node the operator names in `AFTERZERO_RPC_URL`. No default node | |
+| W1.1 | `create`, `verify` and `restore`, offline. The address is shown only after the backup was opened and tested in a separate run | done |
+| W1.2 | `sync`: balance and incoming payments from a Base node the operator names in `AFTERZERO_RPC_URL`. No default node | next |
 | W1.3 | The agent reads its books and wallet and proposes entries. The operator accepts or rejects each one | |
 | W1.4 | The agent proposes a payment. The operator releases it by typing the exact recipient and amount | |
 | W1.5 | Close W1 as M1.5 did | |
@@ -2920,7 +2920,30 @@ network in any test, `pnpm audit`, and the hosted logs of every code push read b
 
 **Limits.** Development and tests with disposable wallets and a pretend node on this machine. No real
 node, real funds, account or payment. The program is ready for real money only after W1.5 and a
-separate yes. Losing both the sealed file and the key file loses the wallet: nobody can recover it.
+separate yes. Losing the key file, or both the sealed key and its backup, loses the wallet: nobody
+can recover it.
+
+### W1 results
+
+**W1.1 (24.12.2026).** `--own-wallet create`, `verify` and `restore` work offline. Schema 17 keeps the public
+record. The sealed key and its backup are equal files of 85 bytes. The address is shown only after a
+separate run has opened the backup, signed with it and compared it with the record.
+
+30 new tests cover the agreed list: `own-wallet.test.ts` (16) and `own-wallet-record.test.ts` (14). One agreed
+test changed as planned: `trial-schema.test.ts` asks for the current database version instead of 16. No
+other test was edited. The helper `schema-fixture.ts` can now also build a version 16 database.
+
+Both strict checks and the full suite passed: 3,311/3,311 in 156 files on Node 22. The build then
+failed: the creator program keeps its own list of status fields, and the new one was missing there.
+Only a build shows that, no test does. Added, and both builds passed. With the compiled program, four
+`create` commands at once made one wallet and three refusals, and the wallet came back after a
+checkpoint restore into a new home.
+
+Corrected on the way: this plan said that losing both files loses the wallet. The key file alone is
+enough to lose it. The help, the guide and the plan now say so.
+
+The checks for private paths (checkpoints) and for the one local installation (ledger) are now files of
+their own, so that the wallet uses the same ones. Their refusals and tests did not change.
 
 ## 6. Decisions
 
@@ -3522,6 +3545,8 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `src/hosting/earnings.ts`, `src/__tests__/hosting-earnings.test.ts` | Operator settlement evidence, cash, costs and protected reserves | Session 28, H28l.2 |
 | `src/hosting/compare.ts`, `src/__tests__/hosting-compare.test.ts` | Offline fit, verified free alternatives and cost/benefit comparison | Session 28, H28l.3 |
 | `src/hosting/command.ts`, `src/__tests__/hosting-command.test.ts` | Coded offline operator review, reports, earnings, comparison and revision acknowledgment | Session 28, H28l.4 |
+| `src/own-wallet/{command,sealed-key,record}.ts`, `src/__tests__/own-wallet.test.ts`, `own-wallet-record.test.ts` | The agent's own wallet: sealed key, tested backup and public record (schema 17), operator command only | Session 29, W1.1 |
+| `src/state/{private-paths,local-installation}.ts` | Checks for private paths and for the one local installation, moved out of the checkpoint and ledger commands | Session 29, W1.1 |
 
 ---
 
@@ -3768,6 +3793,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 24.12.2026 | M1.4 | `build(deps): move the test and build tools to fixed versions` | 26 to 0 findings. No test edited. 3,281/3,281 tests in 154 files on Node 20 and 22. Both strict checks and both builds. |
 | 24.12.2026 | M1.5 | `docs(handoff): close the dependency fixes` | M1 closed with 0 findings. Clean copy: 3,281/3,281 tests in 154 files, both builds, 35 checks of the compiled programs. Hosted logs of M1.4 complete on Node 20 and 22. |
 | 24.12.2026 | W1 plan | `docs(handoff): plan the own wallet and the books in five steps [skip ci]` | Docs only. Plan and test list pushed before any code of W1. |
+| 24.12.2026 | W1.1 | `feat(wallet): give the agent its own wallet, offline and with a tested backup` | 30 new tests, one agreed test edit. Both strict checks, both builds, 3,311/3,311 tests in 156 files. Compiled commands: four at once made one wallet. |
 
 ### Session 1 delta log (historical)
 
@@ -4170,3 +4196,4 @@ disposable copy and checked which packages are imported. No product file changed
 - M1.4: test and build tools updated, `pnpm audit` is empty, no test edited (§5). Next M1.5.
 - M1.5: M1 closed, 0 findings (§5). Next the W1 detail and test list, before its code.
 - W1 plan: the wallet and books in five steps with their test list (§5). Next W1.1.
+- W1.1: the wallet is made offline and its backup proven (§5, W1 results). Next W1.2.

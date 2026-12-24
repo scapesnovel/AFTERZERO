@@ -7,7 +7,8 @@ import { isValidAddress, normalizeAddress } from "../identity/chain.js";
 import { hostingReview } from "../hosting/review.js";
 import { financialReport } from "../ledger/reports.js";
 import { retireRestoredApprovals } from "../approvals/queue.js";
-import { applyMigrations, requireOpportunitySchema, requireTrialSchema } from "./database.js";
+import { readOwnWallet } from "../own-wallet/record.js";
+import { applyMigrations, requireOpportunitySchema, requireTrialSchema, requireWalletSchema } from "./database.js";
 import { SCHEMA_VERSION } from "./schema.js";
 
 export type CheckpointOwner = { backend: "local" | "conway"; subject: string };
@@ -28,7 +29,7 @@ const required = [
 
 function validate(db: Database.Database, backend: CheckpointOwner["backend"]): CheckpointOwner {
   const version = db.prepare<[], number>("SELECT max(version) FROM schema_version").pluck().get();
-  if (version !== 13 && version !== 14 && version !== 15 && version !== SCHEMA_VERSION) throw new Error("Unsupported checkpoint schema");
+  if (!version || version < 13 || version > SCHEMA_VERSION) throw new Error("Unsupported checkpoint schema");
   if (db.pragma("integrity_check", { simple: true }) !== "ok" || db.prepare("PRAGMA foreign_key_check").get()) {
     throw new Error("State integrity check failed");
   }
@@ -50,6 +51,10 @@ function validate(db: Database.Database, backend: CheckpointOwner["backend"]): C
     for (const { archive, digest } of packages.iterate()) {
       if (createHash("sha256").update(archive).digest("hex") !== digest) throw new Error("Trial package mismatch");
     }
+  }
+  if (version >= 17) {
+    requireWalletSchema(db);
+    readOwnWallet(db);
   }
   financialReport(db);
   const children = db.prepare<[], string>("SELECT id FROM ledger_entities WHERE id <> 'parent'").pluck().all();

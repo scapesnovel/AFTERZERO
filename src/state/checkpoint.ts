@@ -5,6 +5,7 @@ import path from "node:path";
 import { loadProfileStatus, resolvePath } from "../config.js";
 import { stateDirLocations } from "../state-dir.js";
 import { PRIVATE_STATE_FILES } from "../git/tools.js";
+import { absolute, external, inspect, privateHome } from "./private-paths.js";
 import { checkpointDatabase, prepareRecoveredDatabase, type CheckpointOwner } from "./checkpoint-db.js";
 import { readCheckpointKey, regularFile, sealArchive, syncPath, unpackArchive } from "./checkpoint-archive.js";
 import { checkInventory, stateFiles } from "./checkpoint-files.js";
@@ -21,10 +22,6 @@ interface Metadata {
   head: string | null;
 }
 
-function absolute(file: string): boolean {
-  return !!file && path.isAbsolute(file) && path.resolve(file) === file && file !== "/" && !/[\x00-\x1f]/.test(file);
-}
-
 export function parseCheckpoint(action: CheckpointCommand["action"], options: readonly string[]): CheckpointCommand {
   const [archive, flag, keyFile] = options;
   if ((action !== "--snapshot" && action !== "--restore") || options.length !== 3 || flag !== "--key-file" ||
@@ -32,21 +29,6 @@ export function parseCheckpoint(action: CheckpointCommand["action"], options: re
     throw new Error("Use --snapshot or --restore with /absolute/archive --key-file /absolute/key");
   }
   return { action, archive, keyFile };
-}
-
-function inspect(file: string) {
-  return fs.lstatSync(file, { throwIfNoEntry: false });
-}
-
-function external(file: string, home: string) {
-  const { current, legacy } = stateDirLocations(home);
-  const parent = path.dirname(file);
-  if (fs.realpathSync(parent) !== parent) throw new Error();
-  for (let dir = file; ; dir = path.dirname(dir)) {
-    if (dir === current || dir === legacy) throw new Error();
-    if (dir === path.dirname(dir)) break;
-    if (dir !== file && inspect(path.join(dir, ".git"))) throw new Error();
-  }
 }
 
 function source(home: string) {
@@ -104,13 +86,7 @@ export async function runCheckpoint(command: CheckpointCommand) {
   let key: Buffer | undefined;
   let stage: string | undefined;
   try {
-    const home = process.env.HOME;
-    if (!home || !absolute(home) || fs.realpathSync(home) !== home) throw new Error();
-    const info = fs.statSync(home);
-    if (!info.isDirectory() || info.uid !== process.getuid?.() || (info.mode & 0o022)) throw new Error();
-    // The state repository itself is allowed; the HOME containing it must not
-    // be inside a checkout. No plaintext staging or live DB under source Git.
-    external(path.join(home, ".afterzero-stage-probe"), home);
+    const home = privateHome();
     external(archive, home);
     external(keyFile, home);
     step = "reading the private 32-byte key file";

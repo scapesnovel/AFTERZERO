@@ -1,9 +1,6 @@
 /** Direct operator input only. The command never starts a runtime or selects a signer. */
-import fs from "node:fs";
 import { commandHint } from "../branding.js";
-import { loadProfileStatus, resolvePath } from "../config.js";
-import { stateDirLocations } from "../state-dir.js";
-import { createDatabase } from "../state/database.js";
+import { openLocalInstallation } from "../state/local-installation.js";
 import { createLedgerTools, isLedgerRequest } from "./tools.js";
 
 export interface LedgerCommand {
@@ -36,21 +33,9 @@ export function parseLedgerCommand(options: readonly string[]): LedgerCommand {
   return { action: "--ledger", tool, args };
 }
 
-/** No directory migration or implicit setup. Only the operator's existing local installation. */
 export async function runLedgerCommand({ tool, args }: LedgerCommand): Promise<string> {
   if (!isLedgerRequest(tool, args)) invalid();
-  const { current, legacy } = stateDirLocations();
-  if (fs.lstatSync(current, { throwIfNoEntry: false }) && fs.lstatSync(legacy, { throwIfNoEntry: false }) &&
-      fs.realpathSync(current) !== fs.realpathSync(legacy)) {
-    throw new Error("Ambiguous state directories. Inspect both installations before using the ledger.");
-  }
-  const profile = loadProfileStatus();
-  if (profile?.backend !== "local") throw new Error("Ledger requires an initialized local profile.");
-  const file = resolvePath(profile.dbPath);
-  if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
-    throw new Error("Local ledger database missing. Check the profile and restore existing state.");
-  }
-  const db = createDatabase(file, "all", "existing-local");
+  const db = openLocalInstallation("ledger");
   try {
     const call = await createLedgerTools(db).run(tool, args, "creator");
     if (call.error) throw new Error(call.error);

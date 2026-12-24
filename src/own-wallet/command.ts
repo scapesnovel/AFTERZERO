@@ -1,0 +1,178 @@
+/** Operator only and offline. The running agent has no way to this command, the key file or a signer. */
+import { randomBytes } from "node:crypto";
+import path from "node:path";
+import type Database from "better-sqlite3";
+import { getAddress, verifyMessage } from "viem";
+import { commandHint } from "../branding.js";
+import { resolveStateDir } from "../state-dir.js";
+import { readCheckpointKey } from "../state/checkpoint-archive.js";
+import { openLocalInstallation } from "../state/local-installation.js";
+import { absolute, external, inspect, privateHome } from "../state/private-paths.js";
+import type { AutomatonDatabase } from "../types.js";
+import { readOwnWallet, recordBackupTest, recordOwnWallet, type OwnWallet } from "./record.js";
+import { newSealedWallet, openSealed, readSealed, writeSealed, type OpenedWallet } from "./sealed-key.js";
+
+export class OwnWalletError extends Error {}
+export type OwnWalletCommand = { action: "--own-wallet" } & (
+  | { operation: "status" }
+  | { operation: "create" | "verify" | "restore"; backup: string; keyFile: string }
+);
+type KeyFile = "present" | "missing" | "unusable";
+
+function refuse(text: string): never { throw new OwnWalletError(text); }
+function usage(operation: string): string {
+  return commandHint(`--own-wallet ${operation} /absolute/backup --key-file /absolute/key`);
+}
+
+export function parseOwnWalletCommand(options: readonly string[]): OwnWalletCommand {
+  const action = "--own-wallet";
+  if (!options.length) return { action, operation: "status" };
+  const [operation, backup, flag, keyFile] = options;
+  if ((operation !== "create" && operation !== "verify" && operation !== "restore") || options.length !== 4 ||
+      flag !== "--key-file" || !absolute(backup) || !absolute(keyFile) || backup === keyFile) {
+    refuse(`Invalid wallet command. Use ${commandHint(action)} alone or ${usage("create|verify|restore")}`);
+  }
+  return { action, operation, backup, keyFile };
+}
+
+function isBusy(error: unknown): boolean {
+  return String((error as { code?: unknown } | null)?.code).startsWith("SQLITE_BUSY");
+}
+
+function openInstallation(): AutomatonDatabase {
+  try { return openLocalInstallation("wallet"); }
+  catch (error) {
+    if (isBusy(error)) throw error;
+    return refuse(`The wallet needs one initialized local installation. Start with ${commandHint("--init")}, ` +
+      "or check the profile, the database and for a second state directory.");
+  }
+}
+
+function belongs(record: OwnWallet, { account, createdMs }: OpenedWallet): boolean {
+  return record.address === account.address && record.createdMs === createdMs;
+}
+
+/** Without the operator's key only the shape can be checked. With it the file must hold this wallet. */
+function keyFileState(file: string, matches?: (sealed: Buffer) => boolean): KeyFile {
+  try {
+    if (!inspect(file)) return "missing";
+    const sealed = readSealed(file);
+    return !matches || matches(sealed) ? "present" : "unusable";
+  } catch { return "unusable"; }
+}
+
+/** The address stays hidden until its backup has been proven. */
+function view(record: OwnWallet | undefined, keyFile: KeyFile) {
+  if (!record) {
+    return { wallet: "none", keyFile, next: keyFile === "missing" ? `Create it with ${usage("create")}`
+      : `An interrupted command left a sealed key without a record. Take it over with ${usage("restore")}` };
+  }
+  const { address, createdMs, testedMs } = record;
+  const createdAt = new Date(createdMs).toISOString();
+  const repair = keyFile === "present" ? undefined
+    : `The sealed key is ${keyFile}. Bring it back before anything is paid in: ${usage("restore")}`;
+  if (testedMs === null) {
+    return { wallet: "backup_not_tested", createdAt, keyFile, next: repair ?? "Keep the backup and the key file in two " +
+      `separate places. Without the key file the wallet is lost. Then test the backup to see the address: ${usage("verify")}` };
+  }
+  if (getAddress(address) !== address) throw new Error("Invalid wallet record.");
+  return { wallet: "ready", address, receives: "USDC on Base", createdAt,
+    backupTestedAt: new Date(testedMs).toISOString(), keyFile, next: repair };
+}
+
+/** Open the backup, sign with it and check the signature. A wrong key and a changed byte look the same. */
+async function proveBackup(backup: string, operator: Buffer): Promise<OpenedWallet> {
+  let sealed: Buffer, opened: OpenedWallet;
+  try { sealed = readSealed(backup); }
+  catch { return refuse("There is no complete sealed wallet at the backup path."); }
+  try { opened = openSealed(sealed, operator); }
+  catch { return refuse("The backup does not open with this key file. One of the two is wrong or damaged."); }
+  if (Date.now() < opened.createdMs) refuse("The clock of this machine is earlier than the wallet. Correct it first.");
+  const message = `AFTERZERO own wallet backup test ${randomBytes(16).toString("hex")}`;
+  const signature = await opened.account.signMessage({ message });
+  if (!await verifyMessage({ address: opened.account.address, message, signature })) throw new Error("Invalid signature");
+  return opened;
+}
+
+/** Backup first, then the working copy, then the record. A crash in between never leaves a wallet that
+ * is recorded without its backup, and no one has seen the address yet. */
+function create(db: Database.Database, sealedKey: string, backup: string, operator: Buffer, at: (step: string) => void) {
+  if (readOwnWallet(db)) refuse("This installation already has a wallet. It is never replaced.");
+  if (inspect(sealedKey)) {
+    refuse(`The state directory holds a sealed key without a record. Take it over with ${usage("restore")}`);
+  }
+  if (inspect(backup)) refuse("Something already exists at the backup path. Choose a new path.");
+  const { account, createdMs, sealed } = newSealedWallet(operator, Date.now());
+  at("writing the backup");
+  writeSealed(backup, sealed);
+  at("writing the sealed key");
+  writeSealed(sealedKey, sealed);
+  at("recording the wallet");
+  recordOwnWallet(db, { address: account.address, createdMs, testedMs: null });
+  return view(readOwnWallet(db), "present");
+}
+
+/** `restore` also writes a missing key file and takes over a wallet that is not recorded here. */
+function confirm(db: Database.Database, sealedKey: string, opened: OpenedWallet, operator: Buffer, restore: boolean,
+  at: (step: string) => void) {
+  const record = readOwnWallet(db);
+  if (!record && !restore) refuse(`No wallet is recorded here. Take over the backup with ${usage("restore")}`);
+  if (record && !belongs(record, opened)) refuse("This backup belongs to another wallet. Nothing was changed.");
+  let keyFile = keyFileState(sealedKey, sealed => {
+    const { account, createdMs } = openSealed(sealed, operator);
+    return account.address === opened.account.address && createdMs === opened.createdMs;
+  });
+  if (restore && keyFile === "unusable") {
+    refuse("The sealed key in the state directory is damaged or belongs to another wallet. It is never " +
+      "overwritten. Move it aside and repeat.");
+  }
+  if (restore && keyFile === "missing") {
+    at("writing the sealed key");
+    writeSealed(sealedKey, opened.sealed);
+    keyFile = "present";
+  }
+  at("recording the backup test");
+  if (!record) recordOwnWallet(db, { address: opened.account.address, createdMs: opened.createdMs, testedMs: Date.now() });
+  else if (record.testedMs === null) recordBackupTest(db, Date.now());
+  return view(readOwnWallet(db), keyFile);
+}
+
+/** Every refusal is a fixed text. No path, key, SQL or system message crosses this boundary. */
+export async function runOwnWalletCommand(command: OwnWalletCommand) {
+  let step = "opening the local installation";
+  let operator: Buffer | undefined;
+  let state: AutomatonDatabase | undefined;
+  try {
+    const sealedKey = path.join(resolveStateDir(), "own-wallet.key");
+    if (command.operation === "status") {
+      state = openInstallation();
+      step = "reading the wallet record";
+      return view(readOwnWallet(state.raw), keyFileState(sealedKey));
+    }
+    const { operation, backup, keyFile } = command;
+    step = "checking HOME, the backup path and the key file path";
+    const home = privateHome();
+    external(backup, home);
+    external(keyFile, home);
+    step = "reading the private 32-byte key file";
+    const key = operator = readCheckpointKey(keyFile);
+    step = "testing the backup";
+    const opened = operation === "create" ? undefined : await proveBackup(backup, key);
+    step = "opening the local installation";
+    const { raw: db } = state = openInstallation();
+    step = "reading the wallet record";
+    const at = (next: string) => { step = next; };
+    // One writer at a time: a second command waits here and then finds the first one's record.
+    const result = db.transaction(() => opened
+      ? confirm(db, sealedKey, opened, key, operation === "restore", at)
+      : create(db, sealedKey, backup, key, at)).immediate();
+    return { action: operation, ...result };
+  } catch (error) {
+    if (error instanceof OwnWalletError) throw error;
+    if (isBusy(error)) throw new OwnWalletError("The local database is busy. Nothing was changed. Try again in a moment.");
+    throw new OwnWalletError(`The wallet command stopped while ${step}. See DOCUMENTATION.md, Own wallet.`);
+  } finally {
+    operator?.fill(0);
+    state?.close();
+  }
+}

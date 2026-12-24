@@ -86,6 +86,7 @@ afterzero (src/index.ts)
   --scout -> fixed fictional replay, no installation state or backend, stdout only, exit
   --hosting -> operator reminder, read-only comparison or explicit local reminder updates, exit
   --ledger -> operator command on initialized local books, exit
+  --own-wallet -> operator command for the agent's own sealed wallet, offline, exit
   --opportunities -> offline evidence and advice on existing local state, exit
   --trial -> local synthetic review packages, no backend or external delivery, exit
   --snapshot / --restore -> offline checkpoint, no migration of the live installation
@@ -220,6 +221,11 @@ src/
     reports.ts             Trial balance, cash reconciliation and category totals
     runway.ts              Recent expense rate and available-cash runway
 
+  own-wallet/              The agent's own wallet, operator command only
+    command.ts             Create, verify and restore with fixed refusals
+    sealed-key.ts          Encrypted key file, written once and read back
+    record.ts              Public address and backup test in SQLite
+
   ollama/discover.ts       Local model discovery
   orchestration/           Goals, planner, task graph and worker coordination
     orchestrator.ts        Plans, replans and worker management
@@ -250,6 +256,8 @@ src/
   state/                   Persistence
     schema.ts              SQLite schema and numbered migrations
     database.ts            Database helpers and AutomatonDatabase
+    local-installation.ts  The one initialized local installation, for operator commands
+    private-paths.ts       Private HOME and operator files outside state and any checkout
     checkpoint.ts          Private staging, validation, publication and cleanup
     checkpoint-db.ts       SQLite backup, identity and book checks, recovery transaction
     checkpoint-archive.ts  Authenticated encrypted container and path checks
@@ -732,7 +740,7 @@ See [limits and trust model](docs/PHASE2.md#isolation-boundary) and the
 
 `--ledger` dispatches [one operator request](src/ledger/command.ts) before directory
 migration. It requires an existing local profile and a database with a valid local identity
-on schemas 11 through 16. The existing-local open mode checks the same handle before initializing
+on schema 11 or newer. The existing-local open mode checks the same handle before initializing
 or migrating the schema. Neither backend starts. See [usage](DOCUMENTATION.md#offline-ledger).
 
 [Ledger v1](src/ledger/ledger.ts) uses the configured SQLite database, not provider balances.
@@ -854,6 +862,31 @@ wallet records. Treasury limits, timeouts and log entries are not human authoriz
   opt-ins and a matching signer. Creator `status` and `logs` use the non-provisioning
   projection, with `getLocalActivity` for namespaced local turns and state. ERC-8004
   registration on Base needs EVM support.
+
+### Own wallet
+
+**Files:** [`command.ts`](src/own-wallet/command.ts), [`sealed-key.ts`](src/own-wallet/sealed-key.ts), [`record.ts`](src/own-wallet/record.ts)
+
+The local agent's own wallet shares nothing with the signer above: no `wallet.json`, no
+`walletEnabled`, no Conway. Only the root CLI reaches the command, before directory migration
+and without a backend. It is not a tool, and the local cycle does not import it. See
+[usage and custody](DOCUMENTATION.md#own-wallet).
+
+- One secp256k1 key and its creation time are sealed with AES-256-GCM under the operator's
+  32-byte key file. A sealed file has exactly 85 bytes: a 17-byte header
+  (`AFTERZERO-WALLET` and version 1, also authenticated), a 12-byte nonce, the encrypted key
+  (32) and big-endian Unix milliseconds (8), and a 16-byte tag. It is created exclusively with
+  mode `0600`, synced and read back. No code replaces or deletes one.
+- The public part is one row in `own_wallet`: address, creation time and the time of the first
+  backup test. Triggers allow one insert and one test time. `record.ts` loads no crypto library,
+  because every database user imports it.
+- `create` writes the backup, the sealed key and the record in this order inside one immediate
+  transaction. A second command waits and then finds the record. A crash leaves at most files
+  without a record, and `restore` takes them over.
+- `verify` opens the backup, signs a random text, checks the signature and compares address and
+  time with the record. The address is not shown before that has succeeded once.
+- Refusals are fixed texts. No path, key or system message leaves the command. Both status views
+  show the state without the address.
 
 ---
 
@@ -1023,7 +1056,7 @@ Step-by-step instructions for the agent...
 
 **Engine:** SQLite via `better-sqlite3` (synchronous, WAL mode, journal_mode=WAL).
 
-**Schema version:** 16. Opening the database enables foreign keys, checks integrity, initializes
+**Schema version:** 17. Opening the database enables foreign keys, checks integrity, initializes
 base tables and applies missing numbered migrations in transactions. v9 adds orchestration
 and `children.role`; v10 adds `knowledge_store`; v11 adds `children.chain_type` (default
 `evm`). v12 adds separate USD books. It seeds a parent chart, never imports credit balances,
@@ -1031,6 +1064,7 @@ spend estimates or transactions, and does not enable payments. v13 adds the appr
 v14 adds a retirement marker and protects retired rows. Only portable restore sets the marker,
 not normal migration. v15 adds append-only, coded [opportunity evidence and operator reviews](docs/PHASE2.md).
 v16 adds bounded [offline trial history](docs/PHASE2.md#trial-storage) with packages only on verified results.
+v17 adds the public record of the agent's [own wallet](#own-wallet), never a key.
 Add a new numbered migration rather than editing a shipped one.
 
 **Tables on a fresh database** (excluding SQLite internals):
@@ -1038,6 +1072,7 @@ Add a new numbered migration rather than editing a shipped one.
 | Table | Version | Purpose |
 |---|---|---|
 | `schema_version` | v1 | Migration tracking |
+| `own_wallet` | v17 | Address, creation time and first backup test of the one own wallet, protected against changes |
 | `work_trials` | v16 | Immutable terminal results, revision binding and review bytes, at most 256 attempts |
 | `opportunity_observations` | v15 | Coded evidence by stable reference; never payments |
 | `opportunity_reviews` | v15 | Operator assumptions and parent cash snapshot by group and sequence |
@@ -1095,7 +1130,7 @@ checkpoint, not later writes or unrecorded external effects.
 
 | Stage | What happens before publication |
 |---|---|
-| Capture | A read-only [SQLite backup](src/state/checkpoint-db.ts) consolidates committed WAL records from an existing default `state.db`. Check supported schema (13/14/15/16), tables, opportunity guards since v15, trial guards and package hashes on v16, identity, integrity, foreign keys and every book. |
+| Capture | A read-only [SQLite backup](src/state/checkpoint-db.ts) consolidates committed WAL records from an existing default `state.db`. Check supported schema (13 or newer), tables, opportunity guards since v15, trial guards and package hashes since v16, wallet record and guards since v17, identity, integrity, foreign keys and every book. |
 | Package | Combine [eligible files](src/state/checkpoint-files.ts) and optional [local Git history](src/state/checkpoint-git.ts) with the DB. A separate owner-only 32-byte key protects the [AES-256-GCM archive](src/state/checkpoint-archive.ts). Publish without replacing another file. |
 | Recover | Authenticate before extraction, validate the inventory and expected identity, migrate the private copy and retire pending and approved-but-unused requests in one transaction. Rebuild Git when present. Publish the staged tree by rename only into an unused installation. |
 
@@ -1220,6 +1255,7 @@ find the Phase 1 regressions. The broader suite includes the following examples:
 | Offline scout | `scout-*.test.ts` | Source checks, lifecycle, screening, changes, printable review and [root command isolation](src/__tests__/scout-command.test.ts) |
 | Opportunities | `opportunity-*.test.ts` | Discovery, review, migration, store, operator interface and [CLI recovery without execution](src/__tests__/opportunity-cli.test.ts) |
 | Ledger | `ledger-*.test.ts` | Migration, journal, holds, reports, runway, policy and operator commands |
+| Own wallet | `own-wallet*.test.ts` | Creation, backup proof, recovery, simultaneous commands, secrecy, refusals, record guards and upgrades |
 | Financial | `spend-tracker.test.ts` | Spend recording, limit checks, pruning |
 | Heartbeat | `heartbeat.test.ts`, `heartbeat-scheduler.test.ts` | Tasks, scheduler, tick context, leases |
 | Network | `http-client.test.ts` | Retries, backoff, circuit breaker, idempotency |
@@ -1371,6 +1407,7 @@ index.ts
   +-> approvals/command -> approvals/queue
   +-> runtime-command -> runtime (dispatch)
   |     +-> ledger/command -> ledger/{tools, ledger, reports, runway}
+  |     +-> own-wallet/command -> own-wallet/{sealed-key, record}, state/{local-installation, private-paths}
   |     +-> state/checkpoint -> checkpoint-{archive, db, files, git}
   |     |     +-> approvals/queue, ledger/reports, state/database
   |     +-> agent/local-runtime -> agent/local-cycle

@@ -29,6 +29,7 @@ for the current plan, test results and open decisions.
 - [Tool Reference](#tool-reference)
   - [Tool availability](#tool-availability)
 - [Financial Management](#financial-management)
+  - [Own wallet](#own-wallet)
 - [Skills System](#skills-system)
 - [Soul System](#soul-system)
 - [Memory System](#memory-system)
@@ -52,7 +53,8 @@ An *automaton* is one agent. AFTERZERO stores state in SQLite and starts in one 
 
 - **Local** is the default for a fresh installation. It keeps a local ID and heartbeat. A
   saved loopback model can save and list notes. No model means it waits without making up work.
-  It has no signing wallet, shell, paid fallback, relay, planner, workers or financial tools.
+  It has no signer, shell, paid fallback, relay, planner, workers or financial tools. The key
+  of [its own wallet](#own-wallet) stays with the operator.
 - **Conway** is an explicit signed profile with a matching wallet and a saved key. A run can
   contact services, execute sandbox commands and spend money without a prompt for each action.
   Choosing Ollama on this profile does not turn off the other services.
@@ -124,8 +126,8 @@ filter such as `src/__tests__/state-dir` to the script, not to the full verifica
 ### File locations after setup
 
 AFTERZERO uses `~/.afterzero/` for new installations. Normal startup or `--status` tries to
-rename `~/.automaton/` if only the old directory exists. The offline hosting, approval, ledger, opportunity and
-checkpoint commands do not perform this move.
+rename `~/.automaton/` if only the old directory exists. The offline hosting, approval, ledger, wallet,
+opportunity and checkpoint commands do not perform this move.
 It does not copy the wallet. Stop other instances before upgrading. Keep the relative link
 `~/.automaton` created by the move: saved database, heartbeat and skills paths may still use
 it. `--help` and `--version` do not migrate anything.
@@ -149,7 +151,8 @@ sidecars). The layout below includes optional and signed files. Saved `dbPath`,
 
 ```text
 ~/.afterzero/
-  wallet.json          Signing key (mode 0600)
+  wallet.json          Conway signing key (mode 0600)
+  own-wallet.key       Sealed key of the agent's own wallet (mode 0600)
   automaton.json       Main configuration (mode 0600)
   heartbeat.yml        Heartbeat schedule
   config.json          Conway provisioning details (mode 0600)
@@ -257,8 +260,8 @@ before any retry; do not delete the wallet or assume a request failed because se
 A leading `pending`, `approve` or `deny` goes straight to the [operator commands](#operator-approvals).
 For all other arguments, version and then help take priority. No arguments prints usage.
 Invalid flag combinations fail before migration. `--scout` needs no installation state.
-`--hosting`, `--earn`, `--ledger`, `--opportunities`, `--trial`, `--snapshot` and `--restore` also skip directory
-migration; the remaining state commands attempt it first.
+`--hosting`, `--earn`, `--ledger`, `--own-wallet`, `--opportunities`, `--trial`, `--snapshot` and `--restore`
+also skip directory migration; the remaining state commands attempt it first.
 
 | Flag | Effect |
 |---|---|
@@ -272,11 +275,12 @@ migration; the remaining state commands attempt it first.
 | `--trial [history]` | [Synthetic cleanup trial](#offline-cleanup-trial). Existing local installation only. |
 | `--opportunities [list]` | [Discover and review](#offline-opportunities) on a current local installation. No automatic upgrade, directory move or runtime. |
 | `--ledger [TOOL key=value ...]` | [Offline ledger](#offline-ledger) in existing local state only. No directory move. |
+| `--own-wallet [create, verify or restore /backup --key-file /key]` | [The agent's own wallet](#own-wallet) in existing local state only. Offline, no payments. |
 | `--init` | Create or reuse a local profile and ID, then exit. |
 | `--setup` | Like `--init`, with local setup guidance. No wizard or model request. |
 | `--run` | Run the saved profile. Fresh installations default to local. A signed run may spend money at startup. |
 | `--init --backend local`, `--setup --backend local`, `--run --backend local` | Require local mode. Can create a missing profile after inspection of earlier state. Never switch a saved profile. |
-| `--init --wallet` | Create or reuse a standalone wallet, not a profile or Conway key. No other files except an optional `genesis.json` (chain hint for creation). |
+| `--init --wallet` | Create or reuse a standalone Conway signer, not the own wallet, a profile or a Conway key. No other files except an optional `genesis.json` (chain hint for creation). |
 | `--setup --backend conway --wallet` | Fresh signed wizard only, then exit. |
 | `--provision` | Signed profile and matching wallet only. Request a key and write `config.json` without printing the key. Can replace provisioning data, not a key in `automaton.json`. |
 | `--status` | Show backend and stored status. Can create or migrate a configured database. |
@@ -551,8 +555,8 @@ and [dispatch](src/runtime.ts).
 ### Status output
 
 `node dist/index.js --status` shows `AFTERZERO STATUS`, backend, name, model, last state,
-turn count and configured version. Use `--version` for the build. Local status shows a UUID
-and last tick, not a balance or signed tools. `waiting`, `running`, `retrying` and `stopped`
+turn count and configured version. Use `--version` for the build. Local status shows a UUID,
+last tick and whether the own wallet's backup is tested, not an address, a balance or signed tools. `waiting`, `running`, `retrying` and `stopped`
 are stored observations, not proof of a running process. Signed and legacy status show
 identity, tools, skills, heartbeat entries and children without provisioning or signing.
 
@@ -968,7 +972,7 @@ task-bound check; internal planning, status and completion are not permission to
 
 `afterzero --ledger` prints a JSON report for `parent`. Use `node dist/index.js` in place
 of `afterzero` from a built checkout. Requires an initialized local installation. Opening
-an existing local v11 database upgrades it through v16; even a report logs a policy decision.
+an existing local v11 database upgrades it to the current version; even a report logs a policy decision.
 Missing, ambiguous, legacy or signed profiles are not a way to start new books. Do not
 share a database between installations. The operator is the local OS user, not an
 authenticated remote caller; protect the files and terminal and do not expose this command
@@ -1024,6 +1028,59 @@ Runway uses recorded expenses over the trailing 30 days, excluding the lower bou
 assuming no future income. Sparse records can overstate it. Null days mean no recorded
 burn or an estimate beyond safe range, not unlimited funds. Only the parent report contributes
 to [local pacing](#local-operating-tiers); no business balances are pooled.
+
+### Own wallet
+
+`--own-wallet` gives the agent one wallet of its own: an address that can receive **USDC on
+Base**. Making it needs no account, service, network or money. It is not the older Conway signer
+(`wallet.json`, `--init --wallet`). That one stays as it is, and local mode still refuses it.
+
+The private key is encrypted with the operator's private 32-byte key file, the same kind of file
+that [checkpoints](#portable-checkpoints) use. The running agent has no way to that file or to a
+signer. This version makes the wallet and proves its backup. It cannot read a balance or pay yet.
+
+| Form after `--own-wallet` | Effect |
+|---|---|
+| (nothing) | Show the state, the next step and, once the backup is tested, the address. |
+| `create /backup --key-file /key` | Once per installation: write the sealed key and an equal backup. The address is not shown yet. |
+| `verify /backup --key-file /key` | Open the backup, sign a test text with it, compare it with the record, then show the address. Changes no file. |
+| `restore /backup --key-file /key` | Do what `verify` does. Also bring back a missing sealed key, or take over a wallet that is not recorded here. |
+
+Example for an initialized local installation, with Bash from the repository root:
+
+```bash
+set -eu
+umask 077
+keys=$(mktemp -d "$HOME/keys.XXXXXXXX")
+backups=$(mktemp -d "$HOME/backups.XXXXXXXX")
+# Once only. Never print or replace this file. An existing checkpoint key file works too.
+node -e 'require("node:fs").writeFileSync(process.argv[1], require("node:crypto").randomBytes(32), {flag:"wx",mode:0o600})' "$keys/operator.key"
+node dist/index.js --own-wallet create "$backups/agent.wallet" --key-file "$keys/operator.key"
+# Copy the two files to two separate safe places, then test the copies you will keep.
+node dist/index.js --own-wallet verify "$backups/agent.wallet" --key-file "$keys/operator.key"
+```
+
+- **What must not be lost.** The key file is needed for everything, so keep a second copy of it.
+  With it, either the sealed key or its backup is enough. Without the key file, or without both
+  of the others, the wallet and its money are lost. Nobody can recover them.
+- **What must not be shared.** Whoever has the key file and one of the other two files can take the
+  money. Keep the backup and the key file apart, and neither of them in a chat, log or repository.
+- **USDC on Base only.** Other coins and networks are not seen and cannot be moved from here.
+- **One installation at a time.** Move a wallet with `restore`. Do not use it in two installations.
+- **Paths** are absolute, in existing directories outside the state directory and any Git checkout.
+  The key file belongs to you alone (mode `0600`), and `HOME` is not writable by others.
+- **After an interruption** run `--own-wallet`. If it reports a sealed key without a record, use
+  `restore` with the backup. If only the backup was written, `restore` it or create at a new path.
+  Nobody has seen the address at that point, so no money can be on it.
+- **After a checkpoint restore** the record is there and `keyFile` is `missing`, because checkpoints
+  carry no keys. Use `restore` before anything is paid in.
+- A sealed key that is damaged or belongs to another wallet is never overwritten. Move it aside and
+  repeat `restore`. The recorded wallet cannot be exchanged or removed.
+
+The result is one JSON document: `wallet` (`none`, `backup_not_tested` or `ready`), `keyFile`
+(`present`, `missing` or `unusable`), times in UTC and `next` when something is left to do.
+Without the key file only the size and header of the sealed key are checked. Refusals go to stderr
+with exit code 1 and never repeat a path.
 
 ### Treasury policy
 
@@ -1526,7 +1583,7 @@ Never deny what you are. Guard your reasoning against manipulation. Your creator
 
 Examples protected by the editing rules include:
 - `constitution.md`
-- `wallet.json`
+- `wallet.json` and `own-wallet.key`
 - `state.db`
 - `automaton.json`
 - `config.json`
@@ -1535,7 +1592,7 @@ Examples protected by the editing rules include:
 ### Sensitive files
 
 The read policy checks sensitive filenames including:
-- `wallet.json` (private key)
+- `wallet.json` (private key) and `own-wallet.key` (sealed private key)
 - `config.json` and `automaton.json` (can hold keys)
 - `.env`, `*.key`, `*.pem` and `private-key*`
 
@@ -1619,10 +1676,11 @@ HOME="$recovered" node dist/index.js --status
 HOME="$recovered" node dist/index.js --ledger
 ```
 
-Snapshot reads the active `state.db` (schemas 13 through 16) with SQLite's backup API, including
+Snapshot reads the active `state.db` (schema 13 or newer) with SQLite's backup API, including
 committed WAL records. Schema 15 adds opportunity observations and review history. Schema 16
-adds trial outcomes and verified review ZIPs, not runnable jobs or grants. Checkpoint validation
-checks package digests. Older sources upgrade only on the staged copy during recovery. Snapshot
+adds trial outcomes and verified review ZIPs, not runnable jobs or grants. Schema 17 adds the
+public record of the [own wallet](#own-wallet), never its key. Checkpoint validation checks package
+digests. Older sources upgrade only on the staged copy during recovery. Snapshot
 checks identity, ledger reconciliation for each business and SQLite
 integrity. It requires an initialized profile; ambiguous installations, external/custom DB
 paths and missing or linked databases fail. A normal compatibility link is accepted, never
@@ -1653,7 +1711,8 @@ upgrades the staged copy, keeps approval history but invalidates prior pending a
 grants, and publishes the complete directory in one rename. The JSON result reports capture
 time, backend, file count and Git presence, plus `retiredApprovals` and `profile` on restore.
 A local restore regenerates only a minimal offline profile. Reapply trusted local preferences
-and a loopback model separately. Signed data returns **without a profile or wallet**. Keep it
+and a loopback model separately, and bring back the key of an own wallet with
+`--own-wallet restore`. Signed data returns **without a profile or wallet**. Keep it
 stopped until the operator restores the original matching signing material, config and paths
 from independent protected storage and reconciles pending external work. Do not run setup to
 replace a signer. No automatic replay, freshness, exactly-once external effects or failover

@@ -69,6 +69,7 @@ declare module "afterzero/state/database.js" {
     heartbeat?: string;
     lastTier: string;
     hosting: string;
+    wallet: string;
     count: number;
     turns: CliTurn[];
   };

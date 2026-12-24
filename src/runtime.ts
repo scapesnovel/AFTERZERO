@@ -11,6 +11,7 @@ import { runScoutCommand } from "./economy/scout/command.js";
 import { runTrialCommand } from "./economy/trial-command.js";
 import { runOpportunityCommand } from "./economy/command.js";
 import { runLedgerCommand } from "./ledger/command.js";
+import { runOwnWalletCommand } from "./own-wallet/command.js";
 import { provision, saveProvisioning } from "./identity/provision.js";
 import { createLogger } from "./observability/logger.js";
 import {
@@ -58,6 +59,11 @@ export async function runCommand(command: RuntimeCommand, runSigned: RunSigned):
     case "--ledger": {
       const result = await runLedgerCommand(command);
       process.stdout.write(result + "\n");
+      return;
+    }
+    case "--own-wallet": {
+      const result = await runOwnWalletCommand(command);
+      process.stdout.write(JSON.stringify(result) + "\n");
       return;
     }
     case "usage":
@@ -160,7 +166,8 @@ function showStatus(): void {
       const activity = getLocalActivity(db, 0);
       lines.push(`Local ID: ${activity.id ?? "not initialized"}`, `Last tick: ${activity.heartbeat ?? "none"}`,
         `State: ${activity.state}`, `Last tier: ${activity.lastTier}`, `Turns: ${activity.count}`,
-        `Hosting: ${activity.hosting} (${commandHint("--hosting")})`);
+        `Hosting: ${activity.hosting} (${commandHint("--hosting")})`,
+        `Own wallet: ${activity.wallet} (${commandHint("--own-wallet")})`);
     } else {
       const children = db.getChildren();
       lines.push(

@@ -44,6 +44,7 @@ if (local) {
   console.log(label("Last tick") + chalk.white(local.heartbeat ?? "none"));
   console.log(label("Last tier") + chalk.white(local.lastTier));
   console.log(label("Hosting") + chalk.white(local.hosting));
+  console.log(label("Own wallet") + chalk.white(local.wallet));
 } else {
   console.log(label("Address") + chalk.white(config.walletAddress ?? "not set"));
   console.log(label("Creator") + chalk.white(config.creatorAddress ?? "not set"));

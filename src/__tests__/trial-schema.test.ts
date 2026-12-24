@@ -6,6 +6,7 @@ import Database from "better-sqlite3";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createDatabase, applyMigrations, requireTrialSchema } from "../state/database.js";
 import { checkpointDatabase, prepareRecoveredDatabase } from "../state/checkpoint-db.js";
+import { SCHEMA_VERSION } from "../state/schema.js";
 import { getOrCreateLocalIdentity } from "../identity/local.js";
 import { installThrough } from "./schema-fixture.js";
 
@@ -38,7 +39,7 @@ it("upgrades a real v15 review without changing it and reopens without resetting
     db.close();
     db = createDatabase(path).raw;
     requireTrialSchema(db);
-    expect(db.prepare("SELECT max(version) FROM schema_version").pluck().get()).toBe(16);
+    expect(db.prepare("SELECT max(version) FROM schema_version").pluck().get()).toBe(SCHEMA_VERSION);
     expect(db.prepare("SELECT * FROM opportunity_reviews").all()).toEqual(original);
     expect(db.prepare("SELECT count(*) FROM work_trials").pluck().get()).toBe(before);
     if (!before) db.prepare(insert).run(failed);

@@ -5,7 +5,7 @@
  * The database IS the automaton's memory.
  */
 
-export const SCHEMA_VERSION = 16;
+export const SCHEMA_VERSION = 17;
 
 export const CREATE_TABLES = `
   -- Schema version tracking
@@ -897,4 +897,23 @@ export const MIGRATION_V16 = `
     BEGIN SELECT RAISE(ABORT, 'Trial history is immutable'); END;
   CREATE TRIGGER trial_no_delete BEFORE DELETE ON work_trials
     BEGIN SELECT RAISE(ABORT, 'Trial history is immutable'); END;
+`;
+
+/** V17: one public record of the agent's own wallet. No key, no path to it and no balance. */
+export const MIGRATION_V17 = `
+  CREATE TABLE own_wallet (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    address TEXT NOT NULL CHECK (length(address) = 42 AND length(CAST(address AS BLOB)) = 42 AND
+      substr(address, 1, 2) = '0x' AND substr(address, 3) NOT GLOB '*[^0-9a-fA-F]*'),
+    created_ms INTEGER NOT NULL CHECK (created_ms BETWEEN 1 AND 8640000000000000),
+    tested_ms INTEGER CHECK (tested_ms BETWEEN created_ms AND 8640000000000000)
+  ) STRICT;
+  CREATE TRIGGER own_wallet_once BEFORE INSERT ON own_wallet WHEN EXISTS (SELECT 1 FROM own_wallet)
+    BEGIN SELECT RAISE(ABORT, 'A wallet is already recorded'); END;
+  CREATE TRIGGER own_wallet_fixed BEFORE UPDATE ON own_wallet WHEN
+    NEW.id IS NOT OLD.id OR NEW.address IS NOT OLD.address OR NEW.created_ms IS NOT OLD.created_ms OR
+    OLD.tested_ms IS NOT NULL OR NEW.tested_ms IS NULL
+    BEGIN SELECT RAISE(ABORT, 'The wallet record is immutable'); END;
+  CREATE TRIGGER own_wallet_no_delete BEFORE DELETE ON own_wallet
+    BEGIN SELECT RAISE(ABORT, 'The wallet record is immutable'); END;
 `;

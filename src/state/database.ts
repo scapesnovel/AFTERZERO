@@ -8,6 +8,7 @@
 import Database from "better-sqlite3";
 import { readLocalIdentity } from "../identity/local.js";
 import { hostingLabel } from "../hosting/review.js";
+import { ownWalletLabel } from "../own-wallet/record.js";
 import { localSurvivalLabel } from "../survival/local.js";
 import type BetterSqlite3 from "better-sqlite3";
 import fs from "fs";
@@ -54,6 +55,7 @@ import {
   MIGRATION_V14,
   MIGRATION_V15,
   MIGRATION_V16,
+  MIGRATION_V17,
 } from "./schema.js";
 import type {
   RiskLevel,
@@ -105,6 +107,7 @@ export function getLocalActivity(db: AutomatonDatabase, limit = 5) {
     heartbeat: db.getKV("local_last_heartbeat"),
     lastTier: localSurvivalLabel(db, identity?.id),
     hosting: identity ? hostingLabel(db.raw) : "not initialized",
+    wallet: identity ? ownWalletLabel(db.raw) : "not initialized",
     count,
     turns,
   };
@@ -156,6 +159,7 @@ export function createDatabase(
     applyMigrations(db);
     requireOpportunitySchema(db);
     requireTrialSchema(db);
+    requireWalletSchema(db);
   } catch (err) {
     db.close();
     throw err;
@@ -646,17 +650,26 @@ export function requireOpportunitySchema(db: DatabaseType): void {
     cost_cents,minutes,available_cents,shortfall_cents FROM opportunity_reviews LIMIT 0`);
 }
 
-/** A current schema must retain both its history and the named append-only guards. */
+/** A current schema must retain both its history and the named guards. */
+function requireObjects(db: DatabaseType, table: string, names: readonly string[], refusal: string): void {
+  const objects = new Set(db.prepare<[string], string>(
+    "SELECT type || ':' || name FROM sqlite_schema WHERE tbl_name = ?",
+  ).pluck().all(table));
+  if ([`table:${table}`, ...names].some(name => !objects.has(name))) throw new Error(refusal);
+}
+
 export function requireTrialSchema(db: DatabaseType): void {
-  const objects = new Set(db.prepare<[], string>(
-    "SELECT type || ':' || name FROM sqlite_schema WHERE tbl_name = 'work_trials'",
-  ).pluck().all());
-  for (const required of ["table:work_trials", "index:trial_verified", "trigger:trial_next",
-    "trigger:trial_no_update", "trigger:trial_no_delete"]) {
-    if (!objects.has(required)) throw new Error("Incomplete trial history or missing protections.");
-  }
+  requireObjects(db, "work_trials", ["index:trial_verified", "trigger:trial_next", "trigger:trial_no_update",
+    "trigger:trial_no_delete"], "Incomplete trial history or missing protections.");
   db.prepare(`SELECT attempt,owner,opportunity,review,revision,recipe,source_sha256,finished_ms,elapsed_ms,
     outcome,archive_sha256,archive FROM work_trials LIMIT 0`);
+}
+
+/** The wallet record can be written once. Never recreate it empty on a database already marked current. */
+export function requireWalletSchema(db: DatabaseType): void {
+  requireObjects(db, "own_wallet", ["trigger:own_wallet_once", "trigger:own_wallet_fixed",
+    "trigger:own_wallet_no_delete"], "Incomplete wallet record or missing protections.");
+  db.prepare("SELECT id,address,created_ms,tested_ms FROM own_wallet LIMIT 0");
 }
 
 export function applyMigrations(db: DatabaseType): void {
@@ -737,6 +750,10 @@ export function applyMigrations(db: DatabaseType): void {
     {
       version: 16,
       apply: () => db.exec(MIGRATION_V16),
+    },
+    {
+      version: 17,
+      apply: () => db.exec(MIGRATION_V17),
     },
   ];
 

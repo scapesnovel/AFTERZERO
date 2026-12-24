@@ -8,7 +8,8 @@ work, and use the proceeds to cover costs, build reserves and grow independent v
 wallet, API key or funds. It keeps a heartbeat and a stable ID in SQLite. A configured
 local model can work with notes, not run shell commands, contact customers or spend money.
 The optional signed Conway path can run tools and spend funds automatically. The business
-journal stays operator-only. A successful local turn can run at $0 in `bootstrap`; the
+journal stays operator-only. The agent can get [its own wallet](DOCUMENTATION.md#own-wallet)
+offline and without Conway; the operator keeps the key. A successful local turn can run at $0 in `bootstrap`; the
 [local operating tiers](DOCUMENTATION.md#local-operating-tiers) pace work using parent
 runway, heartbeat and observed capacity.
 
@@ -114,9 +115,10 @@ To enable notes, save both `inferenceModel` and a loopback `ollamaBaseUrl` in th
 | `afterzero --opportunities` | List local evidence and reasons. [Import, assess and draft](DOCUMENTATION.md#offline-opportunities) without starting either backend. |
 | `afterzero --trial` | Inspect [trial history, run or export](DOCUMENTATION.md#offline-cleanup-trial) without starting either backend. |
 | `afterzero --ledger` | Show the parent book on an initialized local installation. [Offline ledger commands](DOCUMENTATION.md#offline-ledger) record entries, not payments. |
+| `afterzero --own-wallet` | Show the state of the agent's own wallet. [Create, verify or restore it](DOCUMENTATION.md#own-wallet) offline with a private key file. No payments. |
 | `afterzero pending /absolute/path/to/state.db` | List active requests in an existing database. [Review, approve or deny](DOCUMENTATION.md#operator-approvals) with the root CLI. |
 | `afterzero-cli status` or `logs` | Read the selected history. Neither command migrates the directory. |
-| `afterzero --init --wallet` | Wallet only in a separate installation without a profile or database. Not a setup prerequisite. |
+| `afterzero --init --wallet` | The older Conway signer, not the own wallet. Only in a separate installation without a profile or database. Not a setup prerequisite. |
 | `afterzero --setup --backend conway --wallet` | Fresh installation only. Creates a wallet, attempts signed provisioning, saves both opt-ins and exits. |
 | `afterzero --provision` | Explicit signed request using a matching existing wallet. Saves a key without printing it. |
 | `afterzero-cli send` or `fund` | External actions. Both require explicit Conway and wallet opt-ins and a matching wallet. `send` is EVM-only; `fund` needs a saved key. |
@@ -130,7 +132,7 @@ so replication is not ready for this fork.
 
 Stop other instances first. New installations use `~/.afterzero/`. If only `~/.automaton/`
 exists, normal startup or `--status` tries to rename it and leave a relative link at the old
-name. Approval, ledger, opportunity and checkpoint commands do not perform this move. **Keep the link.** Existing database, skills and heartbeat paths may
+name. Approval, ledger, wallet, opportunity and checkpoint commands do not perform this move. **Keep the link.** Existing database, skills and heartbeat paths may
 still use it. No wallet copy is needed.
 
 If both directories exist and only the old one has a wallet, the runtime stops rather than

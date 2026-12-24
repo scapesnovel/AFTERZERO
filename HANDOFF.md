@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 24.12.2026 11:45 UTC, session 29 |
+| Last updated | 24.12.2026 11:54 UTC, session 29 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1 dependency fixes planned, then W1 (own wallet and books) and E4 (tools to find and do paid work). No verified deployment or income. E3w still blocked. |
-| Where to continue | M1.1 in §5. W1 and E4 need their detail pushed before code. Live sources, accounts, real funds, spending, deployment and CI edits each need a separate yes. |
+| Current phase / step | Phase 2: M1 dependency fixes under way (M1.1 done), then W1 (own wallet and books) and E4 (tools to find and do paid work). No verified deployment or income. E3w still blocked. |
+| Where to continue | M1.2 in §5. W1 and E4 need their detail pushed before code. Live sources, accounts, real funds, spending, deployment and CI edits each need a separate yes. |
 
 ---
 
@@ -2741,7 +2741,7 @@ No critical finding is in code that the agent runs. The runtime ones still matte
 
 | ID | Change | Evidence before the next row | Status |
 |---|---|---|---|
-| M1.1 | Remove `simple-git`, `gray-matter` and `ora`. No file imports them | Search of the whole tree, both strict checks, both builds, affected tests | todo |
+| M1.1 | Remove `simple-git`, `gray-matter` and `ora`. No file imports them | Search of the whole tree, both strict checks, both builds, affected tests | done |
 | M1.2 | Update the runtime packages below ours: `@solana/web3.js` 1.99, `rpc-websockets` 9.3, `jayson` 5 (no `uuid`, no `stream-json`), `ws` 7.5 and 8.23, `yaml`, `semver`. Override only where a parent pins an affected version | The real Solana client reads a balance from a local test server; wallet, signing, x402, config and skills tests | todo |
 | M1.3 | `cron-parser` 4 to 5 in the heartbeat scheduler | Same next run as version 4 for the built-in schedules and a wider sample; an invalid or oversized expression never runs and never hangs | todo |
 | M1.4 | `vitest` 2 to 4.1, `vite` 7, `tsx` with `esbuild` 0.28 | Full suite with the same files and cases; the exact CI commands still run, the `--grep` one included (K4); Node 20 and 22 | todo |
@@ -2752,6 +2752,15 @@ dropped to get an upgrade through; a test edit forced by a changed tool API is l
 one. Node 20 stays supported. `viem`, `siwe`, `openai` and `better-sqlite3` keep their versions
 unless a finding needs otherwise. No `ci.yml` edit. A finding that cannot be fixed stays open
 with its reason.
+
+### M1 results
+
+**M1.1 (24.12.2026).** Removed `simple-git`, `gray-matter` and `ora`. A search of every tracked file
+found no import of them. The lockfile lost 235 lines and gained none, so no other package moved.
+`pnpm audit` went from 52 to **42 findings (4 critical, 14 high, 22 moderate, 2 low)** in 15
+packages. Both strict checks and both builds passed, the root `--version` and the creator CLI help
+ran, and the full suite passed: 3,249/3,249 in 153 files. The case count of each file was saved
+as the baseline for M1.4.
 
 ## 6. Decisions
 
@@ -3593,6 +3602,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | H28l.4 | `feat(cli): expose the offline hosting review and local status reasons` | Both strict checks, both builds and 631/631 tests in 38 files. H28l.3 hosted first and repeat suites complete. |
 | 22.12.2026 | H28l.5 | `docs(handoff): record hosting review verification and pre-deployment limits [skip ci]` | Integrated b487afc: both strict checks and builds, 3,249/3,249 in 153 files, 30 compiled controls. Four final hosted summaries checked. Earlier timeout preserved. |
 | 24.12.2026 | H29a | `docs(handoff): record session 29 and plan dependency fixes, the local wallet and work tools [skip ci]` | Docs only. Clean `be77f41` matched GitHub, 20/20 subjects matched §10. Reproduced the 52 dependency findings in a disposable copy. |
+| 24.12.2026 | M1.1 | `chore(deps): remove three packages nothing imports` | 52 to 42 findings. Lockfile only shrinks. Both strict checks, both builds and 3,249/3,249 tests in 153 files. |
 
 ### Session 1 delta log (historical)
 
@@ -3985,3 +3995,7 @@ tests, not of anything live (R24). Refreshed `main`: clean at `be77f41`, last 20
 §10. Read §§0-3, 6, 7, 9 and 10, the H28 plans and results in §5 and the session 28 audit in
 full; the older step plans in §5 by heading only. Reproduced the dependency findings in a
 disposable copy and checked which packages are imported. No product file changed. Next M1.1.
+
+**29.3 · 24.12.2026 · Work done under this approval**
+
+- M1.1: three unused packages removed (§5, M1 results). Next M1.2.

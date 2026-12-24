@@ -10,7 +10,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 24.12.2026 15:17 UTC, session 30 |
+| Last updated | 24.12.2026 16:30 UTC, session 30 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1 closed. W1 (own wallet and books): W1.1 to W1.3 done: the wallet is made offline and reads what it received, and the agent reads its books and proposes entries that the operator decides. W1.4 (payments) next, then W1.5 and E4. No verified deployment or income. E3w still blocked. |
 | Where to continue | W1.4 (§5, W1 plan): the agent proposes a payment, the operator releases it. Ask the user before starting it, because it signs transfers, and push its detail before code. Then W1.5. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and further CI edits each need a separate yes (R25 covers P1 points 1 and 2 only). |
@@ -100,13 +100,12 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
   updated in the same piece of work.
 - **Commits:** authored as `scapesnovel <scapesnovel@gmail.com>`, Conventional Commits, one logical
   change each.
-- **CI:** `.github/workflows/ci.yml` runs on every push. Since the K2 fix a run takes about 3
-  minutes per Node version (before it, 8.5 minutes; §7, K2). A commit that changes only
-  documentation carries `[skip ci]` in its message. Code commits always run CI. A green run is
-  still read by hand, because the workflow reports a timeout as a pass (§7, P1).
-- **Workflow files:** the user listed the token's permissions as Actions, Contents and Pull
-  requests (read and write). GitHub's separate "Workflows" permission was not listed, so files
-  under `.github/workflows/` are not changed unless the user agrees to it first.
+- **CI:** `.github/workflows/ci.yml` runs on every push: the whole suite, then only the security,
+  policy and money tests, on Node 20 and on Node 22. A step that runs out of time fails (§7, P1). A
+  commit that changes only documentation carries `[skip ci]` in its message. Code commits always run
+  CI. The log of a green run is still read by hand, because `pnpm audit` cannot fail its job.
+- **Workflow files:** the token may change them since 24.12.2026 (30.3). Files under
+  `.github/workflows/` are still not changed unless the user agrees to it first.
 - **Debugging:** done directly on the workbench. Diagnostic scripts worth keeping go in
   `scripts/debug/`.
 - **Colab** stays available as an independent check (`docs/COLAB_TESTING.md`). It is no longer the
@@ -197,7 +196,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 
 | # | Step | Status |
 |---|---|---|
-| 0 | Test bench, handoff, delivery layout, baseline test run | Closed in C6a. Baseline A2, repairs A4/A5/A7, completed workbench and CI runs. D8/P1 remains separate: the CI steps can still hide timeouts. |
+| 0 | Test bench, handoff, delivery layout, baseline test run | Closed in C6a. Baseline A2, repairs A4/A5/A7, completed workbench and CI runs. The CI steps could hide a timeout until P1 was applied (24.12.2026). |
 | 1 | Fork setup: rename to AFTERZERO, `NOTICE`, README | Closed in C6a. C1 to C5 complete; attribution intact, both builds and compiled commands checked. |
 | 2 | Conway-optional bootstrap (`backend: local \| conway`) | Closed in S2f. Fresh `--run` starts locally with no accounts or funds. Optional notes via a saved loopback model. Signed operations require explicit opt-ins. |
 | 3 | Fix the dead-state sentinel bug (§7, K1) | Closed in C6b. B1 to B4 cover K1, K5 and K7. Unreadable credit amounts no longer become live zero. Valid readings and the existing cache policy are unchanged. |
@@ -3022,7 +3021,8 @@ there was no known vulnerability:
 | `5b31156` (W1.3c) | 3,461/3,461 in 161 files | **cut off at 180 s, not a pass** | 3,461/3,461 |
 
 Every job still shows green (D8/P1). The first run is getting closer to its own limit of 300 s: the slowest
-took 233 s (`5b31156`, Node 20). If it is cut off too, a push has no complete hosted result.
+took 233 s (`5b31156`, Node 20). If it is cut off too, a push has no complete hosted result. P1 settled
+both later the same day: a cut-off fails, and the limit of the first run is now 10 minutes (§7).
 
 Limits: no real node, model or money was used. How well a real model proposes entries is not known.
 
@@ -3055,12 +3055,12 @@ Limits: no real node, model or money was used. How well a real model proposes en
 | R22 | No compromises on agreed tests (§1 rule 9). The real-request evaluation in 28.6 is required. No fictional substitution or waiver by the assistant. | 22.12.2026 | In force; supersedes the optional label in 28.4-5 |
 | R23 | Hosting research (28.10): prefer $0 plans with no card, deposit or hold. Consider otherwise free plans requiring card verification or a possible hold as fallbacks for comparison only. | 22.12.2026 | Supplements R20. No signup, card use, payment, provisioning or migration authorized. |
 | R24 | **Own wallet without Conway** (29.2 and 29.3, amends R17): in local mode the agent makes its own wallet and can receive. Every outgoing payment needs the user's approval. It also gets access to its own books. Starting still needs no account and no money. Order: M1, W1, E4. | 24.12.2026 | In force. No real funds, payment, account, live source or deployment authorized. |
-| R25 | **D8 answered** (30.2): change `ci.yml` as in P1, points 1 and 2. A test run that is cut off fails, and the second step runs the security tests only. Points 3 (action versions) and 4 (audit fails the job) were not asked for and stay open. | 24.12.2026 | In force |
+| R25 | **D8 answered** (30.2): change `ci.yml` as in P1, points 1 and 2. A test run that is cut off fails, and the second step runs the security tests only. Points 3 (action versions) and 4 (audit fails the job) were not asked for and stay open. | 24.12.2026 | In force. Applied on 24.12.2026 (P1) |
 
 ### Open (needed from the user)
 | ID | Question | Recommendation | Blocks |
 |---|---|---|---|
-| D8 | Answered yes in R25. Still needed only if GitHub refuses the edit from this token | | The CI change, not W1 |
+| D9 | Start W1.4, payments? It is the first part that signs transfers. Asked on 24.12.2026 (30.2), not answered yet | Yes, with disposable wallets and a pretend node only | W1.4, W1.5 and E4 |
 
 ---
 
@@ -3094,8 +3094,8 @@ Limits: no real node, model or money was used. How well a real model proposes en
   fresh temporary `HOME`, not the home of an existing installation. On an empty home this
   now means `~/.afterzero/workspace/`. Do not remove a real state directory to clean up tests.
 - Upstream CI wraps `pnpm test` in `timeout 300` and counts a timeout as a pass. The suite does
-  not "hang after completing", as session 1 assumed: one test file never finished (K2). Since A5 it finishes, but the workflow would still report a
-  timeout as a pass (P1 below).
+  not "hang after completing", as session 1 assumed: one test file never finished (K2). Since A5 it
+  finishes, and since P1 the workflow of this repo fails a step that runs out of time.
 - vitest's `testTimeout` (30 s) cannot stop a test that is stuck in synchronous code. Such a test
   blocks its worker until the whole process is killed from outside.
 - The workbench is temporary and differs between sessions. In sessions 2 and 3 it had 1 CPU and
@@ -3156,9 +3156,9 @@ Limits: no real node, model or money was used. How well a real model proposes en
 | ID | Issue | Location | Planned fix |
 |---|---|---|---|
 | K1 | An unknown balance is treated as a real number. In the agent loop a failed balance fetch with no cached value returns `creditsCents: -1`; the inference routing maps that to the `dead` tier, for which there is no model, so **the agent runs without ever calling the model** (measured: 0 inference calls, 11 empty turns). In the heartbeat the same failure counts as zero credits, which starts the one-hour timer that marks the agent `dead` and can start an automatic top-up. An install without Conway is always in this situation. Details and design below | `src/agent/loop.ts → getFinancialState()` and the routing call; `src/heartbeat/tick-context.ts`, `src/heartbeat/tasks.ts`; `src/agent/system-prompt.ts`; others in the table below | **Agent loop fixed in B2**: on an unknown balance the agent reaches the model. **Prompts fixed in B3a**: the agent is told that its balance is unknown. **Heartbeat fixed in B3b**: it decides nothing on an unknown balance. **Funding notices, resource monitor and start-up top-up fixed in B3c**: nothing is bought and no amount is reported. **Planner context fixed in B3d**: the planner is told the balance that was read, or that it is unknown. K1 covered failures reported by the client. A response the client used to turn into a false zero was fixed separately in B4 (K7). See also "Deliberately not changed by K1" below |
-| K2 | The full suite cannot complete on the upstream code, and CI hides it. Token counting takes time proportional to the **square** of the length of an unbroken run of characters, and `context-hardening.test.ts` counts runs of 50,000 and 500,000 characters. In both CI runs so far, on Node 20 and on Node 22, "Run tests" ended at exactly 300 s and "Run security tests" at exactly 180 s. Those are the `timeout` limits in `ci.yml`, and the workflow turns the timeout exit code into a pass. The same defect can stall the running agent. Details below | `src/memory/context-manager.ts → createTokenCounter()`; `.github/workflows/ci.yml` | **Code fixed in A5** (`src/memory/bounded-token-count.ts`). CI now runs the suite to the end and it passes (A6). The workflow still turns a timeout into a pass: proposal P1 below, waiting for the user (D8) |
+| K2 | The full suite cannot complete on the upstream code, and CI hides it. Token counting takes time proportional to the **square** of the length of an unbroken run of characters, and `context-hardening.test.ts` counts runs of 50,000 and 500,000 characters. In both CI runs so far, on Node 20 and on Node 22, "Run tests" ended at exactly 300 s and "Run security tests" at exactly 180 s. Those are the `timeout` limits in `ci.yml`, and the workflow turns the timeout exit code into a pass. The same defect can stall the running agent. Details below | `src/memory/context-manager.ts → createTokenCounter()`; `.github/workflows/ci.yml` | **Code fixed in A5** (`src/memory/bounded-token-count.ts`). CI now runs the suite to the end and it passes (A6). Since P1 (24.12.2026) a timeout fails the step |
 | K3 | The test "KnowledgeStore add persists all entry fields" stores an entry that expires on the fixed date `2026-12-01`. `KnowledgeStore.get()` correctly hides expired entries, so the test has failed since that date. The store is right; the test data is out of date | `src/__tests__/memory/knowledge-store.test.ts` (~line 66) | **Fixed in A4**: the date is now `2099-12-01` |
-| K4 | The test-name filters do not work, because vitest 2.1.9 has no `--grep` option. (a) `pnpm run test:security` and `pnpm run test:financial` stop with `Unknown option --grep` before any test runs. (b) The CI step "Run security tests" calls `pnpm test -- --grep "…"`, which runs the whole suite a second time: 65 files and 1673 tests, the same as the step before it. Details below | (a) `package.json`, scripts. (b) `.github/workflows/ci.yml`, line 31 | (a) **Fixed in A7**: `-t` in place of `--grep`. (b) Proposal P1 below, waiting for the user (D8) |
+| K4 | The test-name filters do not work, because vitest 2.1.9 has no `--grep` option. (a) `pnpm run test:security` and `pnpm run test:financial` stop with `Unknown option --grep` before any test runs. (b) The CI step "Run security tests" calls `pnpm test -- --grep "…"`, which runs the whole suite a second time: 65 files and 1673 tests, the same as the step before it. Details below | (a) `package.json`, scripts. (b) `.github/workflows/ci.yml`, line 31 | (a) **Fixed in A7**: `-t` in place of `--grep`. (b) **Fixed by P1** (24.12.2026), in the same way |
 | K5 | The planner is told "0 cents credits" and "Survival tier: critical" on every plan and replan that the orchestrator makes, whatever the real balance is. The orchestrator asks the funding protocol for the balance of the agent's own address. That protocol only knows the addresses of child agents and answers 0 for any other address; 0 is taken as the balance, and the cached balance is never looked at. Found and measured in session 5 (see "B3d finding" under the K1 design) | `src/orchestration/orchestrator.ts` (the two calls of `buildPlannerContext()`); `src/orchestration/planner-context.ts → resolveCreditsCents()`; `src/orchestration/simple-tracker.ts → getBalance()` | **Fixed in B3d**, together with the last part of K1: the planner context no longer asks the funding protocol for the agent's own balance. It takes an amount the caller passes in, then the cached balance, and otherwise reports the balance as unknown |
 | K6 | The test suite writes into the real home directory of whoever runs it. The orchestrator and the local worker make an `AgentWorkspace` without a base path, and its default is `<home>/.automaton/workspace/<goal id>` (from `os.homedir()`). A full run on the workbench on 13.12.2026 left seven such directories in `/root/.automaton/workspace/`, six of them with a `plan.md` and a `plan.json`. This is the upstream behaviour and no wallet or configuration is touched, but a test run creates `~/.automaton` on a machine that had none, and after C3b-3 it will create `~/.afterzero` there (or write into `~/.automaton` where that is the directory in use). Found in session 8 | `src/orchestration/workspace.ts` (the default of `basePath`); `src/orchestration/orchestrator.ts` and `src/orchestration/local-worker.ts` (`new AgentWorkspace(goalId)`); the tests that drive them, such as `src/__tests__/orchestration/orchestrator.test.ts` and `src/__tests__/integration/plan-execute-flow.test.ts` | Not planned yet: proposal P5 (below). Until then the directory is removed from the workbench after a full run, and CI starts from a clean machine each time |
 | K7 | A successful credit response with no amount becomes a live zero. Repeated missing amounts can mark the agent dead; the false zero also reaches the startup eligibility check | `src/conway/client.ts`, `getCreditsBalance()` used to supply `0` by default | Fixed in B4. The selected amount must be a finite number; otherwise the client rejects the read. Before/after below. |
@@ -3420,14 +3420,14 @@ Deliberately not changed by K1 (recorded so that they are not lost):
 After A7 (`-t` in both scripts): `pnpm run test:security` runs 122 tests in 16 files and
 `pnpm run test:financial` runs 37 tests in 8 files. All of them pass, in about 18 s per script.
 
-**Proposal P1: changes to `.github/workflows/ci.yml`.** Not applied. It needs the user's
-agreement (D8), and either the token's "Workflows" permission or an edit by the user. Points 1 and 2
-were agreed on 24.12.2026 (R25). The edit was made and pushed, and GitHub refused it: this token may
-not change a workflow file. Nothing was worked around. The rest of the plan does not depend on it.
+**Proposal P1: changes to `.github/workflows/ci.yml`.** Points 1 and 2 are applied (24.12.2026, R25).
+GitHub refused the first attempt, because this token was not allowed to change a workflow file. The
+user added that permission (30.3) and the same edit went in. Points 3 and 4 were not asked for and
+stay open.
 
-1. Stop turning a timeout into a pass. Both test steps end with
-   `if [ $RC -eq 124 ]; then … exit 0; fi`. With that line a suite that hangs or is cut off is
-   reported green, which is how K2 stayed hidden upstream. Each step becomes the plain command,
+1. Stop turning a timeout into a pass. Both test steps ended with
+   `if [ $RC -eq 124 ]; then … exit 0; fi`. With that line a suite that hangs or is cut off was
+   reported green, which is how K2 stayed hidden upstream. Each step is now the plain command,
    and `timeout-minutes` is the limit, so a step that runs out of time fails.
 2. Make the security step run a subset, with `-t` in place of `--grep`.
 3. Optional: move the three actions to versions built for Node 24 (the warning above). Which
@@ -3435,7 +3435,7 @@ not change a workflow file. Nothing was worked around. The rest of the plan does
 4. Optional, a decision for later: let `pnpm audit` fail the job on high-severity findings, by
    removing `|| true`. It may be meant as a report only; it is listed so that it is a decision.
 
-The two steps as proposed (points 1 and 2):
+The two steps as they are now (points 1 and 2):
 
 ```yaml
       - name: Run tests
@@ -3446,9 +3446,13 @@ The two steps as proposed (points 1 and 2):
         run: pnpm exec vitest run -t "security|injection|policy|financial"
 ```
 
-Until P1 is applied, a green CI run means "typecheck passed, and the tests either passed or
-were cut off". To tell which, read the step durations and the `Tests … passed` line in the job
-log. Since A5 the durations are far below the limits.
+Checked before the push, on the workbench with Node 22.24.0: `actionlint` 1.7.7 finds no problem in
+the file. The second step, run word for word, passes 293 tests in 31 files and skips the other 3,168
+by name, in 54 s. That a step over its limit fails was read in the source of GitHub's runner
+(`StepsRunner.cs` sets the result to failed). No run has reached a limit since, so it was not seen here.
+
+In runs before this change, green means "typecheck passed, and the tests either passed or were cut
+off". To tell which, read the step durations and the `Tests … passed` line in the job log.
 
 **Proposal P2: a child should run this code, not the upstream code.** Not applied; it is
 outside Step 1 and needs a decision. Found in the C2 survey on 13.12.2026.
@@ -3639,16 +3643,15 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. W1 (§5, W1 plan), then E4 (R24). Push the detail of E4 before its code. Address D8/P1 before any deployment; a host fit and independent restore check is separate. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
+1. W1 (§5, W1 plan), then E4 (R24). W1.4 waits for D9. Push the detail of E4 before its code. Before any deployment, a host fit and independent restore check is still needed. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
 **User**
 1. D3 and D4 are settled. The local bootstrap passed without an account or funds.
 2. D5 is settled for Step 6 (simulations only). D2 settled in R20.
-3. D8 is answered (R25), but GitHub refuses the edit from this token. Give the token GitHub's
-   "Workflows" permission (read and write), or put the two steps from P1 (§7) into `ci.yml` by
-   hand. Until then CI still reports a timeout as a pass, and its results are read by hand.
+3. D8 is settled: the token has the "Workflows" permission and the CI edit is in (P1). The next yes
+   or no is D9, whether W1.4 may start.
 4. When convenient: say which name the copyright line in `NOTICE` should carry for the changes
    of this fork. It reads "the AFTERZERO authors" until then.
 5. Yes or no: attach the pointer note to the assistant's standing instructions, so that every
@@ -3887,6 +3890,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 24.12.2026 | W1.3b | `feat(proposals): let the operator accept or reject proposed entries` | Command, help and both status views. Both strict checks and both builds. 11 new tests in `proposals-command.test.ts`, and the runtime, status, wallet, checkpoint, ledger and other command tests. No agreed test edited. Three processes that accepted the same proposal at once booked it once. |
 | 24.12.2026 | W1.3c | `feat(agent): let the local agent read its books and wallet and propose entries` | Three tools, prompt and guides. Both strict checks and both builds. 17 new tests in `local-books.test.ts`, and the local, ledger, approval, policy, survival and runtime tests. Two agreed tests edited as planned: the list of tool names in `local-cycle.test.ts` and `local-tools.test.ts`. |
 | 24.12.2026 | W1.3d | `docs(handoff): record the results of W1.3 [skip ci]` | Docs only. Both strict checks, both builds, 3,461/3,461 tests in 161 files and the compiled commands in a disposable home, all on `5b31156`. Hosted logs of the three code pushes read by hand; four of six repeats were cut off (§5, W1 results). |
+| 24.12.2026 | P1 | `fix(ci): fail a test run that is cut off and run only the security tests in the second step` | `ci.yml`, `ARCHITECTURE.md`. No product code or test changed. `actionlint` finds no problem; the second step passes 293 tests in 31 files on the workbench. The hosted run follows. |
 
 ### Session 1 delta log (historical)
 
@@ -3936,7 +3940,7 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 27 | 22.12.2026 | Resumed at `0774b91`. E3k: Plan first-income prioritization, broader work and offline corrections. Next E3l. E3l: Pilot v2 tested offline only. Next E3m. E3m: Compared six platforms and conditional direct inbound; no source activated. E3n.1: Per-request register, cost and payout checks, shared parent liquidity signal. E3n.2: Compared exact schedules, deadlines and time to usable funds against independent enumeration. E3o: Added six complete synthetic files with separate checking and a pinned source plus outputs. E3p: Four root command forms with strict grammar, no startup, read-only state or synthetic-only modes. E3q: Verified 231 feasible demo orders and six files independently. Stop for a new decision. |
 | 28 | 22.12.2026 | Resumed at `765164d`. Project review and handoff policy only. [Session 28 audit](#session-28-audit). |
 | 29 | 24.12.2026 | Resumed at `be77f41`. Project review, the wallet question and the agreed order M1, W1, E4. [Session 29 audit](#session-29-audit). |
-| 30 | 24.12.2026 | Resumed at `e0f6309`. Project review, the CI decision (R25), then W1.3. [Session 30 audit](#session-30-audit). |
+| 30 | 24.12.2026 | Resumed at `e0f6309`. Project review, the CI decision (R25), W1.3, then the CI edit (P1) and a status report. [Session 30 audit](#session-30-audit). |
 
 ### Session 28 audit
 
@@ -4326,3 +4330,22 @@ code for W1.3, found a second agreed test with the list of two tool names. Recor
 - W1.3c: `read_books`, `read_wallet` and `propose_entry` for the local agent. Next W1.3d, the whole check.
 - W1.3d: the whole check and its results (§5). W1.3 is closed. Next W1.4, after the user's yes and with its
   detail before code.
+
+**30.2 · 24.12.2026 · Assistant reply**
+
+Reported W1.3 done and pushed, 3,461 tests passing, and that no real model or money has touched it. Said
+that GitHub refused the CI edit and that 4 of the 6 repeats had been cut off while showing green. Asked for
+the token's "Workflows" permission, and whether to start W1.4 with pretend money only.
+
+**30.3 · 24.12.2026, 16:25 UTC · User**
+
+> the permission updated.. as you do that, also give me the full status of what our guy can and cant do and the remaining part.. also be sure to push everything
+
+**30.3 · 24.12.2026 · Assistant decision**
+
+Taken as the go for the CI edit that R25 agreed, for a status report, and for a check that nothing is left
+unpushed. The question about W1.4 was not answered, so it does not start (D9).
+
+**30.3 · 24.12.2026 · Work done under this approval**
+
+- P1, points 1 and 2: the CI edit is in (§7). Next its hosted result and the status report.

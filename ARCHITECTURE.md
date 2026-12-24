@@ -1443,10 +1443,10 @@ sum the per-file totals. A subset, a typecheck or a report alone cannot establis
   totals, not just the wrapper's exit code. `pnpm run test:security` and `pnpm run test:financial`
   select tests by name with `-t`.
 - [CI](.github/workflows/ci.yml) runs on pushes and pull requests for Node 20 and 22. It
-  installs with a frozen lockfile and runs the ordinary typecheck, not `typecheck:tests` or the build. Both test steps can turn
-  timeout exit 124 into success. The second invocation can run the full suite again rather
-  than a filtered subset. Verify the summaries and durations in **both** steps for each
-  version. The audit job is non-blocking. The proposed CI correction is still open.
+  installs with a frozen lockfile and runs the ordinary typecheck, not `typecheck:tests` or the
+  build. The first test step runs the whole suite. The second one selects the security, policy and
+  money tests by name with `-t`. A step that runs longer than its `timeout-minutes` fails. The
+  audit job is non-blocking, so read its log.
 - [Release checks](.github/workflows/release.yml) on `v*` tags typecheck, test and build.
   They are not a package publishing step. The upstream `scripts/automaton.sh` installer is
   not an AFTERZERO installation path. The soak script is not a routine verification command.

@@ -8,12 +8,12 @@
 | | |
 |---|---|
 | Project | **AFTERZERO** |
-| Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
+| Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 24.12.2026 17:34 UTC, session 30 |
+| Last updated | 24.12.2026 17:44 UTC, session 30 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1 closed. W1 (own wallet and books): W1.1 to W1.3 done: the wallet is made offline and reads what it received, and the agent reads its books and proposes entries that the operator decides. W1.4 (payments) next, then W1.5 and E4. No verified deployment or income. E3w still blocked. |
-| Where to continue | W1.4 (§5, W1 plan): the agent proposes a payment, the operator releases it. Ask the user before starting it, because it signs transfers, and push its detail before code. Then W1.5. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and further CI edits each need a separate yes (R25 covers P1 points 1 and 2 only). GitHub starts no run since 24.12.2026, 16:31 UTC (P1, §9). Until it does, run the whole suite on the workbench for every code push. |
+| Where to continue | W1.4 (§5, W1 plan): the agent proposes a payment, the operator releases it. Ask the user before starting it, because it signs transfers, and push its detail before code. Then W1.5. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and further CI edits each need a separate yes (R25 covers P1 points 1 and 2 only). GitHub runs the tests only while this repository is public, at least until 01.01.2027 (R26, P1, §9). While it is private, run the whole suite on the workbench for every code push. |
 
 ---
 
@@ -3056,12 +3056,12 @@ Limits: no real node, model or money was used. How well a real model proposes en
 | R23 | Hosting research (28.10): prefer $0 plans with no card, deposit or hold. Consider otherwise free plans requiring card verification or a possible hold as fallbacks for comparison only. | 22.12.2026 | Supplements R20. No signup, card use, payment, provisioning or migration authorized. |
 | R24 | **Own wallet without Conway** (29.2 and 29.3, amends R17): in local mode the agent makes its own wallet and can receive. Every outgoing payment needs the user's approval. It also gets access to its own books. Starting still needs no account and no money. Order: M1, W1, E4. | 24.12.2026 | In force. No real funds, payment, account, live source or deployment authorized. |
 | R25 | **D8 answered** (30.2): change `ci.yml` as in P1, points 1 and 2. A test run that is cut off fails, and the second step runs the security tests only. Points 3 (action versions) and 4 (audit fails the job) were not asked for and stay open. | 24.12.2026 | In force. Applied on 24.12.2026 (P1) |
+| R26 | **D10 answered** (30.7): this repository is public for now, so that GitHub runs the tests (P1). The user made the change on 24.12.2026 and turns it back when the runs are read. The guides go on calling it private for that reason. | 24.12.2026 | In force. No permission for accounts, live sources, money or deployment |
 
 ### Open (needed from the user)
 | ID | Question | Recommendation | Blocks |
 |---|---|---|---|
-| D9 | Start W1.4, payments? It is the first part that signs transfers. Asked on 24.12.2026 (30.2 to 30.4), not answered yet | Yes, with disposable wallets and a pretend node only | W1.4, W1.5 and E4 |
-| D10 | Make this repository public for now, so that GitHub runs the tests? The user's idea (30.6), not decided yet | Acceptable if the user is fine with everyone reading and copying it, §11 included. No real key in any commit | Hosted runs before 01.01.2027, and with them the close of W1.5 |
+| D9 | Start W1.4, payments? It is the first part that signs transfers. Asked on 24.12.2026 (30.2 to 30.4 and 30.7), not answered yet | Yes, with disposable wallets and a pretend node only | W1.4, W1.5 and E4 |
 
 ---
 
@@ -3452,9 +3452,21 @@ the file. The second step, run word for word, passes 293 tests in 31 files and s
 by name, in 54 s. That a step over its limit fails was read in the source of GitHub's runner
 (`StepsRunner.cs` sets the result to failed). No run has reached a limit since, so it was not seen here.
 
-**Hosted result: none yet (24.12.2026).** GitHub refused to start the
-[run of `a9d8b60`](https://github.com/scapesnovel/AFTERZERO/actions/runs/51625312575) three times, at 16:31, 16:34
-and 16:55 UTC. All three jobs failed within 20 s with no machine, no step and no log.
+**Hosted result (24.12.2026): passed.** The fourth try of the
+[run of `a9d8b60`](https://github.com/scapesnovel/AFTERZERO/actions/runs/51625312575) started at 17:38 UTC, once the
+repository was public (R26), and took 2 min 39 s. Both test logs read by hand:
+
+| Step | Node 20.20.2 | Node 22.24.0 |
+|---|---|---|
+| Run tests | 3,461/3,461 in 161 files, 96 s | 3,461/3,461 in 161 files, 60 s |
+| Run security tests | 293 passed in 31 files, 3,168 skipped, 30 s | 293 passed in 31 files, 3,168 skipped, 18 s |
+
+Nothing was cut off, and the second step ran only its part, as points 1 and 2 ask. `security-audit`: no
+known vulnerability.
+
+**Why it was refused before.** While the repository was private, GitHub refused to start the same run
+three times, at 16:31, 16:34 and 16:55 UTC. All three jobs failed within 20 s with no machine, no step
+and no log.
 
 - The edit is not the cause. `security-audit`, which it did not touch, was refused as well. So was a
   second try of an [old run](https://github.com/scapesnovel/AFTERZERO/actions/runs/50739330808) with the old file, which had
@@ -3462,7 +3474,7 @@ and 16:55 UTC. All three jobs failed within 20 s with no machine, no step and no
 - Cause: billing. The run page says (30.5): "The job was not started because recent account payments
   have failed or your spending limit needs to be increased." The account is on the Free plan. Its
   other workflows still run, because those repositories are public and
-  [public ones are free](https://docs.github.com/en/billing/concepts/product-billing/github-actions). This one is private and uses
+  [public ones are free](https://docs.github.com/en/billing/concepts/product-billing/github-actions). A private one uses
   the plan's $12 a month, about 2,000 minutes, shared by all private repositories of the account.
 - Not clear yet: GitHub shows the same text for used-up minutes and for a failed payment
   ([example](https://github.com/orgs/community/discussions/213780)). The runs of this repository took at most 987
@@ -3470,8 +3482,8 @@ and 16:55 UTC. All three jobs failed within 20 s with no machine, no step and no
   private repository did, or the account has a flag that only GitHub Support can clear. The billing
   page of the account shows which.
 - The free minutes [start again](https://docs.github.com/en/billing/concepts/billing-cycles) on 01.01.2027, 00:00 UTC.
-- What it blocks: the new file has not run on GitHub yet, and W1.5 needs hosted logs, so it cannot
-  close before this is solved. The product code is the same as in `5b31156`, which passed on GitHub.
+- What to expect: once the repository is private again its runs are refused again, at least until that
+  day. W1.5 needs hosted logs, so it closes either while the repository is public or after that day.
 
 In runs before this change, green means "typecheck passed, and the tests either passed or were cut
 off". To tell which, read the step durations and the `Tests … passed` line in the job log.
@@ -3668,17 +3680,16 @@ The local heartbeat reconciles only its own row. No global change is included in
 1. W1 (§5, W1 plan), then E4 (R24). W1.4 waits for D9. Push the detail of E4 before its code. Before any deployment, a host fit and independent restore check is still needed. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
-3. When GitHub starts runs again: re-run 51625312575, read both logs by hand and record the result in
-   P1. First try on 02.01.2027, after the free minutes start again. If it is refused then, it is a flag
-   on the account and a case for GitHub Support.
+3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
+   starts its runs. If it refuses them then, it is a flag on the account and a case for GitHub Support.
 
 **User**
 1. D3 and D4 are settled. The local bootstrap passed without an account or funds.
 2. D5 is settled for Step 6 (simulations only). D2 settled in R20.
-3. D8 is settled: the token has the "Workflows" permission and the CI edit is in (P1). GitHub starts no
-   run because of billing (P1). Nothing has to be paid. If the billing page of the account shows free
-   minutes left, only GitHub Support can clear it. The next yes or no is D9, whether W1.4 may start,
-   and D10, whether the repository becomes public for now. Only the user can change that setting.
+3. D8 and D10 are settled: the CI edit is in and passed on GitHub (P1, R26). The repository can be
+   private again at any time, only the user can change that setting. GitHub then refuses its runs, at
+   least until 01.01.2027. Nothing has to be paid. If the billing page of the account shows free minutes
+   left, only GitHub Support can clear it. The next yes or no is D9, whether W1.4 may start.
 4. When convenient: say which name the copyright line in `NOTICE` should carry for the changes
    of this fork. It reads "the AFTERZERO authors" until then.
 5. Yes or no: attach the pointer note to the assistant's standing instructions, so that every
@@ -3922,6 +3933,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 24.12.2026 | 30.4 | `docs(handoff): record the question about the end goal [skip ci]` | Docs only. The plan did not change. |
 | 24.12.2026 | 30.5 | `docs(handoff): record why GitHub starts no run [skip ci]` | Docs only. The run page names billing. A third try was refused. The other repositories of the account that run workflows are public. |
 | 24.12.2026 | 30.6 | `docs(handoff): record the question about a public repository [skip ci]` | Docs only. `gitleaks` over all 221 commits: no real key. Opened D10. |
+| 24.12.2026 | 30.7 | `docs(handoff): record the public repository and the hosted run of the CI edit [skip ci]` | Docs only. The repository is public for now (R26). The run of `a9d8b60` passed on its fourth try: 3,461/3,461 in 161 files on Node 20 and 22, then the 293 security tests. |
 
 ### Session 1 delta log (historical)
 
@@ -3971,7 +3983,7 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 27 | 22.12.2026 | Resumed at `0774b91`. E3k: Plan first-income prioritization, broader work and offline corrections. Next E3l. E3l: Pilot v2 tested offline only. Next E3m. E3m: Compared six platforms and conditional direct inbound; no source activated. E3n.1: Per-request register, cost and payout checks, shared parent liquidity signal. E3n.2: Compared exact schedules, deadlines and time to usable funds against independent enumeration. E3o: Added six complete synthetic files with separate checking and a pinned source plus outputs. E3p: Four root command forms with strict grammar, no startup, read-only state or synthetic-only modes. E3q: Verified 231 feasible demo orders and six files independently. Stop for a new decision. |
 | 28 | 22.12.2026 | Resumed at `765164d`. Project review and handoff policy only. [Session 28 audit](#session-28-audit). |
 | 29 | 24.12.2026 | Resumed at `be77f41`. Project review, the wallet question and the agreed order M1, W1, E4. [Session 29 audit](#session-29-audit). |
-| 30 | 24.12.2026 | Resumed at `e0f6309`. Project review, the CI decision (R25), W1.3, then the CI edit (P1) and a status report. [Session 30 audit](#session-30-audit). |
+| 30 | 24.12.2026 | Resumed at `e0f6309`. Project review, the CI decision (R25), W1.3, then the CI edit (P1) with its hosted run, and a status report. [Session 30 audit](#session-30-audit). |
 
 ### Session 28 audit
 
@@ -4457,3 +4469,21 @@ Checked before answering:
 Replied that it should work, because the public repositories of the account run, that no key would leak, and
 what everyone could read and keep. The user decides and changes the setting (D10); this token cannot. Then
 re-run 51625312575. Once the repository is private again the block is back, at least until 01.01.2027.
+
+**30.7 · 24.12.2026, 17:38 UTC · User**
+
+> done its public, once you done ill switch it, am not that famous for guys to notice
+
+**30.7 · 24.12.2026 · Assistant decision, work and reply**
+
+Taken as the answer to D10 (R26). Not taken as a yes to W1.4 (D9).
+
+- GitHub reports the repository as public, with no forks.
+- Re-ran 51625312575. It started at once and passed in 2 min 39 s, on Node 20 and 22. Read the logs by
+  hand (§7, P1).
+- The check planned for 02.01.2027 stays. It now asks whether GitHub starts runs while the repository is
+  private.
+
+Replied that everything passed and that the repository can be private again now. Asked again whether to
+start W1.4, with pretend money only (D9). If yes, the repository is better left public until that is in,
+because GitHub refuses the runs of a private one.

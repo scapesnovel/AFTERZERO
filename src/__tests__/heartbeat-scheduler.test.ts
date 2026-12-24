@@ -7,6 +7,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { DurableScheduler } from "../heartbeat/scheduler.js";
 import { buildTickContext } from "../heartbeat/tick-context.js";
+import { loadHeartbeatConfig } from "../heartbeat/config.js";
 import {
   MockConwayClient,
   createTestDb,
@@ -465,6 +466,74 @@ describe("DurableScheduler", () => {
       expect(config.lowComputeMultiplier).toBe(0);
 
       fs.rmSync(tmpDir, { recursive: true });
+    });
+  });
+
+  describe("cron schedules", () => {
+    // Local time on both sides, because a schedule is read in local time.
+    const lastRun = new Date(2026, 11, 24, 11, 52, 30);
+    // Next runs as version 4 of cron-parser gave them. Version 5 has to agree.
+    const nextRuns: Array<[string, Date]> = [
+      ["*/2 * * * *", new Date(2026, 11, 24, 11, 54)],
+      ["*/5 * * * *", new Date(2026, 11, 24, 11, 55)],
+      ["*/15 * * * *", new Date(2026, 11, 24, 12, 0)],
+      ["*/30 * * * *", new Date(2026, 11, 24, 12, 0)],
+      ["0 */4 * * *", new Date(2026, 11, 24, 12, 0)],
+      ["0 */6 * * *", new Date(2026, 11, 24, 12, 0)],
+      ["0 */12 * * *", new Date(2026, 11, 24, 12, 0)],
+      ["0 9 * * 1-5", new Date(2026, 11, 25, 9, 0)],
+      ["15,45 18 * * *", new Date(2026, 11, 24, 18, 15)],
+      ["0 0 * * 0", new Date(2026, 11, 27, 0, 0)],
+      ["0 0 1 * *", new Date(2027, 0, 1, 0, 0)],
+      ["0 0 13 * 5", new Date(2026, 11, 25, 0, 0)],
+      ["0 0 29 2 *", new Date(2028, 1, 29, 0, 0)],
+    ];
+    const context = { survivalTier: "normal" } as TickContext;
+
+    function due(now: Date): string[] {
+      vi.useFakeTimers({ now, toFake: ["Date"] });
+      try {
+        const scheduler = new DurableScheduler(rawDb, DEFAULT_HB_CONFIG, new Map(), createLegacyContext(db, conway));
+        return scheduler.getDueTasks(context).map((row) => row.taskName);
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+
+    it.each(nextRuns)("due for %s at its next run and not before", (cronExpression, next) => {
+      seedScheduleRow(rawDb, "task", { cronExpression, lastRunAt: lastRun.toISOString() });
+      expect(due(new Date(next.getTime() - 1))).toEqual([]);
+      expect(due(next)).toEqual(["task"]);
+    });
+
+    it("covers every built-in schedule", () => {
+      const builtIn = loadHeartbeatConfig("/nonexistent/heartbeat.yml").entries.map((entry) => entry.schedule);
+      expect(builtIn).not.toHaveLength(0);
+      expect(nextRuns.map(([expression]) => expression)).toEqual(expect.arrayContaining(builtIn));
+    });
+
+    it.each([
+      ["not a schedule", "abc"],
+      ["a value out of range", "60 * * * *"],
+      ["a day that never comes", "0 0 31 2 *"],
+      ["a step of zero", "*/0 * * * *"],
+      ["a shell command", "; rm -rf /"],
+      ["only a space", " "],
+      ["a huge range", "0-99999999999 * * * *"],
+      ["a million values", `${Array(1_000_000).fill("1").join(",")} * * * *`],
+      // GHSA-r9w7-75q6-r884: every wildcard became sixty values, until memory ran out.
+      ["a wildcard repeated 800,000 times", `${"*,".repeat(800_000)}* * * * *`],
+    ])("never runs %s and answers at once", (_name, cronExpression) => {
+      seedScheduleRow(rawDb, "task", { cronExpression });
+      const started = performance.now();
+      expect(due(lastRun)).toEqual([]);
+      expect(performance.now() - started).toBeLessThan(1_000);
+    });
+
+    it("keeps the other tasks running next to a bad schedule", () => {
+      seedScheduleRow(rawDb, "bad", { cronExpression: "60 * * * *", priority: 0 });
+      seedScheduleRow(rawDb, "good", { priority: 1 });
+      expect(due(lastRun)).toEqual(["good"]);
     });
   });
 });

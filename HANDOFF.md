@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 24.12.2026 12:01 UTC, session 29 |
+| Last updated | 24.12.2026 12:09 UTC, session 29 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1 dependency fixes under way (M1.1 and M1.2 done), then W1 (own wallet and books) and E4 (tools to find and do paid work). No verified deployment or income. E3w still blocked. |
-| Where to continue | M1.3 in §5. W1 and E4 need their detail pushed before code. Live sources, accounts, real funds, spending, deployment and CI edits each need a separate yes. |
+| Current phase / step | Phase 2: M1 dependency fixes under way (M1.1 to M1.3 done), then W1 (own wallet and books) and E4 (tools to find and do paid work). No verified deployment or income. E3w still blocked. |
+| Where to continue | M1.4 in §5. W1 and E4 need their detail pushed before code. Live sources, accounts, real funds, spending, deployment and CI edits each need a separate yes. |
 
 ---
 
@@ -2743,7 +2743,7 @@ No critical finding is in code that the agent runs. The runtime ones still matte
 |---|---|---|---|
 | M1.1 | Remove `simple-git`, `gray-matter` and `ora`. No file imports them | Search of the whole tree, both strict checks, both builds, affected tests | done |
 | M1.2 | Update the runtime packages below ours: `@solana/web3.js` 1.99, `rpc-websockets` 9.3, `jayson` 5 (no `uuid`, no `stream-json`), `ws` 7.5 and 8.23, `yaml`, `semver`. Override only where a parent pins an affected version | The real Solana client reads a balance from a local test server; wallet, signing, x402, config and skills tests | done |
-| M1.3 | `cron-parser` 4 to 5 in the heartbeat scheduler | Same next run as version 4 for the built-in schedules and a wider sample; an invalid or oversized expression never runs and never hangs | todo |
+| M1.3 | `cron-parser` 4 to 5 in the heartbeat scheduler | Same next run as version 4 for the built-in schedules and a wider sample; an invalid or oversized expression never runs and never hangs | done |
 | M1.4 | `vitest` 2 to 4.1, `vite` 7, `tsx` with `esbuild` 0.28 | Full suite with the same files and cases; the exact CI commands still run, the `--grep` one included (K4); Node 20 and 22 | todo |
 | M1.5 | Close M1 | Unfiltered suite, both builds, compiled commands, `pnpm audit`, and the hosted logs of every code push read by hand (D8/P1) | todo |
 
@@ -2778,6 +2778,28 @@ error, a broken answer or no server at all is a failure and never a zero balance
 `cron-parser` (M1.3) and the test tools (M1.4). Both strict checks and both builds passed, and the
 full suite passed: 3,257/3,257 in 154 files, with the case counts of the other 153 files unchanged.
 Hosted logs of M1.1, read by hand: 3,249/3,249 on Node 20 and 22, first and repeat run complete.
+
+**M1.3 (24.12.2026).** The heartbeat scheduler now uses `cron-parser` 5.10.7. Only its import and its
+one call changed. 5.11 and 5.12 were refused as younger than 14 days.
+
+24 new tests in `heartbeat-scheduler.test.ts`. The 13 that check a next run also pass with version 4,
+so they describe the old behavior. With version 4, an expression of one space and one with a million
+values fail the new tests, and a wildcard repeated 800,000 times kills the process (out of memory,
+exit 134 with a 512 MB heap). Version 5 refuses that one in 32 ms, because it accepts at most 1,024
+characters. The pattern in `src/agent/policy-rules/validation.ts` would have let it through.
+
+Compared with version 4 in five time zones, the built-in schedules (4,800 comparisons in each) and a
+wider sample (8,700) gave the same next run every time. A random sample differed 21 times in 9,000,
+from four expressions of two kinds. A value repeated in a list (`2,2`) is now refused, so that task
+does not run. `*/1` as the weekday beside a range of days of the month now means every day.
+
+`pnpm audit`: **26 findings (4 critical, 8 high, 12 moderate, 2 low)**, all in the test tools (M1.4).
+Both strict checks passed, 483/483 tests in the 16 affected files, and the scheduler file again in four
+other time zones. The full suite follows with M1.4.
+
+Hosted logs of M1.2, read by hand: 3,257/3,257 in the first run on Node 20 and 22 and in the Node 22
+repeat. **The Node 20 repeat is not a pass**: it was cut off at 180 s with 148 of 154 files done, and
+the job still shows green (D8/P1).
 
 ## 6. Decisions
 
@@ -3621,6 +3643,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 24.12.2026 | H29a | `docs(handoff): record session 29 and plan dependency fixes, the local wallet and work tools [skip ci]` | Docs only. Clean `be77f41` matched GitHub, 20/20 subjects matched §10. Reproduced the 52 dependency findings in a disposable copy. |
 | 24.12.2026 | M1.1 | `chore(deps): remove three packages nothing imports` | 52 to 42 findings. Lockfile only shrinks. Both strict checks, both builds and 3,249/3,249 tests in 153 files. |
 | 24.12.2026 | M1.2 | `fix(deps): update the packages with known holes that the agent loads` | 42 to 27 findings. Eight new tests with the real Solana client, old packages and new. Both strict checks, both builds and 3,257/3,257 tests in 154 files. |
+| 24.12.2026 | M1.3 | `fix(heartbeat): move the scheduler to cron-parser 5` | 27 to 26 findings. 24 new tests. Same next runs as version 4 for the built-in schedules in five time zones. Both strict checks and 483/483 tests in 16 affected files. |
 
 ### Session 1 delta log (historical)
 
@@ -4018,3 +4041,6 @@ disposable copy and checked which packages are imported. No product file changed
 
 - M1.1: three unused packages removed (§5, M1 results). Next M1.2.
 - M1.2: packages the agent loads updated, Solana client proven against a local server. Next M1.3.
+
+- M1.3: scheduler on `cron-parser` 5, two odd schedule forms now read differently (§5). M1.2's Node 20
+  repeat was cut off on GitHub, recorded as not a pass. Next M1.4.

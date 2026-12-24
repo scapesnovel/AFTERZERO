@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 24.12.2026 13:24 UTC, session 29 |
+| Last updated | 24.12.2026 14:46 UTC, session 30 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1 closed. W1 (own wallet and books): W1.1 and W1.2 done, the wallet is made offline and reads what it received. W1.3 (books and proposals) next, then W1.4, W1.5 and E4. No verified deployment or income. E3w still blocked. |
-| Where to continue | W1.3 (§5, W1 plan): the agent reads its books and its wallet and proposes entries, the operator decides. Then W1.4 and W1.5 in order. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and CI edits each need a separate yes. |
+| Where to continue | W1.3 (§5, W1 plan): the agent reads its books and its wallet and proposes entries, the operator decides. Then W1.4 and W1.5 in order. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and further CI edits each need a separate yes (R25 covers P1 points 1 and 2 only). |
 
 ---
 
@@ -2903,6 +2903,31 @@ W1.3, books and proposals
    twice. A rejected proposal changes no figure.
 4. Open proposals are limited, and proposals from before a checkpoint restore are void.
 5. The only agreed test that has to change is the list of tool names in `local-cycle.test.ts` (R24).
+   **Corrected on 24.12.2026, before any code:** `local-tools.test.ts` checks the same list of two names,
+   so its first test changes in the same way. No other agreed test may change.
+
+W1.3 in detail (24.12.2026, before its code)
+
+| Part | Change |
+|---|---|
+| W1.3a | Schema 19 with one table of proposals, the rules for proposing and deciding, and the void mark on a checkpoint restore |
+| W1.3b | `--proposals`, `--proposals accept N` and `--proposals reject N` for the operator, and the number of open ones in both status views |
+| W1.3c | The three new tools, the prompt and the guides |
+| W1.3d | Both strict checks, both builds, the full suite and the compiled commands in a disposable home |
+
+- **Income** names a recorded transfer, never an amount. It has to be incoming, on the main network, worth
+  at least one cent, and part of records that added up to the balance. The last reading has to match, when
+  it is proposed and again when it is accepted.
+- **An expense** gives an amount, a category and a reason. It can name an open commitment of the same
+  amount, so that the two are not counted twice. **A commitment** gives an amount and a reason.
+- **The reason** is the agent's own text: one line, at most 200 characters, no control or invisible
+  characters. The operator sees it as such, next to the recorded facts.
+- **At most ten open proposals.** The same open expense or commitment again gives the same number.
+- **Accepting** books and decides in one transaction, in the parent book, under the reference `proposal:N`.
+  If the books already use that reference, nothing is changed.
+- **A rejected transfer** cannot be proposed again. The operator can still book it with `--ledger`, for
+  example as capital. After a restore a void proposal frees its transfer.
+- Capital, reserves, other books and releasing a commitment stay with the operator only.
 
 W1.4, paying
 1. No payment without the operator's key file and the exact recipient and amount, typed again. The
@@ -2969,6 +2994,10 @@ blocks each.
 Limits: no real node was asked. What providers allow is known from their documentation only, so the first
 `sync` with a real node is a check of its own.
 
+Hosted logs of `e0f6309`, read by hand: 3,375/3,375 in 158 files in the first run on Node 20 and 22 and in
+the Node 22 repeat, and no known vulnerability. **The Node 20 repeat is not a pass**: it was cut off at
+180 s and the job still shows green (D8/P1).
+
 ## 6. Decisions
 
 ### Made
@@ -2998,11 +3027,12 @@ Limits: no real node was asked. What providers allow is known from their documen
 | R22 | No compromises on agreed tests (§1 rule 9). The real-request evaluation in 28.6 is required. No fictional substitution or waiver by the assistant. | 22.12.2026 | In force; supersedes the optional label in 28.4-5 |
 | R23 | Hosting research (28.10): prefer $0 plans with no card, deposit or hold. Consider otherwise free plans requiring card verification or a possible hold as fallbacks for comparison only. | 22.12.2026 | Supplements R20. No signup, card use, payment, provisioning or migration authorized. |
 | R24 | **Own wallet without Conway** (29.2 and 29.3, amends R17): in local mode the agent makes its own wallet and can receive. Every outgoing payment needs the user's approval. It also gets access to its own books. Starting still needs no account and no money. Order: M1, W1, E4. | 24.12.2026 | In force. No real funds, payment, account, live source or deployment authorized. |
+| R25 | **D8 answered** (30.2): change `ci.yml` as in P1, points 1 and 2. A test run that is cut off fails, and the second step runs the security tests only. Points 3 (action versions) and 4 (audit fails the job) were not asked for and stay open. | 24.12.2026 | In force |
 
 ### Open (needed from the user)
 | ID | Question | Recommendation | Blocks |
 |---|---|---|---|
-| D8 | Change `.github/workflows/ci.yml` as in proposal P1 (§7)? Either the token gets GitHub's "Workflows" permission and the assistant commits it, or the user makes the edit | Yes. Without it CI still reports a timeout as a pass | Nothing. Until then CI results are read by hand |
+| D8 | Answered yes in R25. Still needed only if GitHub refuses the edit from this token | | The CI change, not W1 |
 
 ---
 
@@ -3820,6 +3850,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 24.12.2026 | W1 plan | `docs(handoff): plan the own wallet and the books in five steps [skip ci]` | Docs only. Plan and test list pushed before any code of W1. |
 | 24.12.2026 | W1.1 | `feat(wallet): give the agent its own wallet, offline and with a tested backup` | 30 new tests, one agreed test edit. Both strict checks, both builds, 3,311/3,311 tests in 156 files. Compiled commands: four at once made one wallet. |
 | 24.12.2026 | W1.2 | `feat(wallet): read the balance and the payments from one named node` | 64 new tests, no agreed test edited. Both strict checks, both builds, 3,375/3,375 tests in 158 files. Compiled `sync`: killed halfway, it went on where it had stopped. |
+| 24.12.2026 | W1.3 plan | `docs(handoff): record session 30, the CI decision and the detail of W1.3 [skip ci]` | Docs only. Clean `e0f6309` matched GitHub. The proposed CI subset was run first: 293 tests in 31 files pass in 54 s. |
 
 ### Session 1 delta log (historical)
 
@@ -3869,6 +3900,7 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 27 | 22.12.2026 | Resumed at `0774b91`. E3k: Plan first-income prioritization, broader work and offline corrections. Next E3l. E3l: Pilot v2 tested offline only. Next E3m. E3m: Compared six platforms and conditional direct inbound; no source activated. E3n.1: Per-request register, cost and payout checks, shared parent liquidity signal. E3n.2: Compared exact schedules, deadlines and time to usable funds against independent enumeration. E3o: Added six complete synthetic files with separate checking and a pinned source plus outputs. E3p: Four root command forms with strict grammar, no startup, read-only state or synthetic-only modes. E3q: Verified 231 feasible demo orders and six files independently. Stop for a new decision. |
 | 28 | 22.12.2026 | Resumed at `765164d`. Project review and handoff policy only. [Session 28 audit](#session-28-audit). |
 | 29 | 24.12.2026 | Resumed at `be77f41`. Project review, the wallet question and the agreed order M1, W1, E4. [Session 29 audit](#session-29-audit). |
+| 30 | 24.12.2026 | Resumed at `e0f6309`. Project review, the CI decision (R25), then W1.3. [Session 30 audit](#session-30-audit). |
 
 ### Session 28 audit
 
@@ -4224,3 +4256,30 @@ disposable copy and checked which packages are imported. No product file changed
 - W1 plan: the wallet and books in five steps with their test list (§5). Next W1.1.
 - W1.1: the wallet is made offline and its backup proven (§5, W1 results). Next W1.2.
 - W1.2: the wallet reads what it received, against a pretend node only (§5, W1 results). Next W1.3.
+
+### Session 30 audit
+
+**30.1 · 24.12.2026, 14:34 UTC · User**
+
+> i want you to clone afterzero and look into it, understand the rules and how we are doing things as well as where we currently stand
+
+**30.1 · 24.12.2026 · Assistant review and reply**
+
+Cloned `e0f6309`. Reviewed the rules, the workflow, the W1 plan and results, the decisions and the open
+proposals, and read the hosted run of W1.2. Reported M1, W1.1 and W1.2 done, W1.3 next, no verified
+deployment or income, and the cut-off CI run that shows green. Asked: "Ok to fix the CI file, then start
+W1.3?" No change and no commit.
+
+**30.2 · 24.12.2026, 14:36 UTC · User**
+
+> continue
+
+**30.2 · 24.12.2026 · Assistant decision**
+
+Taken as yes to both questions, in that order: P1 points 1 and 2 (R25), then W1.3. Not taken as permission
+for a live source, an account, a provider key, real funds, a payment or a deployment. While reading the
+code for W1.3, found a second agreed test with the list of two tool names. Recorded in §5 before any code.
+
+**30.2 · 24.12.2026 · Work done under this approval**
+
+- W1.3 plan: the detail and the corrected test list (§5). Next the CI edit.

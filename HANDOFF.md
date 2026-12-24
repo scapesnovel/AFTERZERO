@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 24.12.2026 15:08 UTC, session 30 |
+| Last updated | 24.12.2026 15:17 UTC, session 30 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1 closed. W1 (own wallet and books): W1.1 and W1.2 done, the wallet is made offline and reads what it received. W1.3 (books and proposals) next, then W1.4, W1.5 and E4. No verified deployment or income. E3w still blocked. |
-| Where to continue | W1.3 (§5, W1 plan): the agent reads its books and its wallet and proposes entries, the operator decides. Then W1.4 and W1.5 in order. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and further CI edits each need a separate yes (R25 covers P1 points 1 and 2 only). |
+| Current phase / step | Phase 2: M1 closed. W1 (own wallet and books): W1.1 to W1.3 done: the wallet is made offline and reads what it received, and the agent reads its books and proposes entries that the operator decides. W1.4 (payments) next, then W1.5 and E4. No verified deployment or income. E3w still blocked. |
+| Where to continue | W1.4 (§5, W1 plan): the agent proposes a payment, the operator releases it. Ask the user before starting it, because it signs transfers, and push its detail before code. Then W1.5. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and further CI edits each need a separate yes (R25 covers P1 points 1 and 2 only). |
 
 ---
 
@@ -190,7 +190,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | E3 real request | One independent request, offline evaluation only | E3w still blocked: no permitted real request or verified project ledger here. Hosting alone cannot resolve intake. |
 | Hosting review | H28l: offline, advisory only | H28l offline hosting review implemented and tested. Stop before live work. |
 | M1 | Dependency fixes, before anything new is added | Done, 0 findings (24.12.2026). |
-| W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Plan and test list in §5 (24.12.2026). W1.1 and W1.2 done, W1.3 next. |
+| W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Plan and test list in §5 (24.12.2026). W1.1 to W1.3 done, W1.4 next. |
 | E4 | Tools to find, assess, do and deliver paid work | Direction agreed (R24), after W1. Detail before code. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
@@ -2860,8 +2860,8 @@ ask for a payment. Only the user can release money.
 |---|---|---|
 | W1.1 | `create`, `verify` and `restore`, offline. The address is shown only after the backup was opened and tested in a separate run | done |
 | W1.2 | `sync`: balance and incoming payments from a Base node the operator names in `AFTERZERO_RPC_URL`. No default node | done |
-| W1.3 | The agent reads its books and wallet and proposes entries. The operator accepts or rejects each one | next |
-| W1.4 | The agent proposes a payment. The operator releases it by typing the exact recipient and amount | |
+| W1.3 | The agent reads its books and wallet and proposes entries. The operator accepts or rejects each one | done |
+| W1.4 | The agent proposes a payment. The operator releases it by typing the exact recipient and amount | next |
 | W1.5 | Close W1 as M1.5 did | |
 
 **Tests agreed before the code**
@@ -2997,6 +2997,34 @@ Limits: no real node was asked. What providers allow is known from their documen
 Hosted logs of `e0f6309`, read by hand: 3,375/3,375 in 158 files in the first run on Node 20 and 22 and in
 the Node 22 repeat, and no known vulnerability. **The Node 20 repeat is not a pass**: it was cut off at
 180 s and the job still shows green (D8/P1).
+
+**W1.3 (24.12.2026).** The local agent has three more tools: `read_books`, `read_wallet` and
+`propose_entry`. A proposal is kept apart from the books (schema 19). Nothing is booked until the operator
+runs `--proposals accept N`; `reject N` closes it without an entry. Both status views show the number of
+open ones. A checkpoint restore marks every open proposal as void.
+
+Results on the workbench: 86 new tests (58, 11 and 17), and 3,461/3,461 in 161 files on Node 22, run in two
+halves. Both strict checks and both builds passed. Two agreed tests were edited as planned: the lists of
+tool names in `local-cycle.test.ts` and `local-tools.test.ts`.
+
+The compiled program was run from start to end in a disposable home, against a pretend Base node and a
+pretend model. The agent read its wallet and proposed an income, a commitment and an expense. Four
+`accept 1` at once booked $12.34 once. Accepting a rejected proposal and an unknown number were refused.
+On its next turn the agent read the new revenue. After a restore all three open proposals were void.
+
+Hosted logs, read by hand. In the first run every test passed on Node 20 and 22, for all three pushes, and
+there was no known vulnerability:
+
+| Commit | First run, Node 20 and 22 | Repeat, Node 20 | Repeat, Node 22 |
+|---|---|---|---|
+| `b83202c` (W1.3a) | 3,433/3,433 in 159 files | 3,433/3,433 | **cut off at 180 s, not a pass** |
+| `2ed2bea` (W1.3b) | 3,444/3,444 in 160 files | **cut off at 180 s, not a pass** | **cut off at 180 s, not a pass** |
+| `5b31156` (W1.3c) | 3,461/3,461 in 161 files | **cut off at 180 s, not a pass** | 3,461/3,461 |
+
+Every job still shows green (D8/P1). The first run is getting closer to its own limit of 300 s: the slowest
+took 233 s (`5b31156`, Node 20). If it is cut off too, a push has no complete hosted result.
+
+Limits: no real node, model or money was used. How well a real model proposes entries is not known.
 
 ## 6. Decisions
 
@@ -3858,6 +3886,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 24.12.2026 | W1.3a | `feat(proposals): keep entries the agent proposes apart from the books until they are decided` | Schema 19. Both strict checks. 58 new tests in `entry-proposals.test.ts`, and the checkpoint, wallet, ledger, trial, opportunity, approval and database tests. No agreed test edited. Nothing uses the module yet. Full suite in W1.3d and in CI. |
 | 24.12.2026 | W1.3b | `feat(proposals): let the operator accept or reject proposed entries` | Command, help and both status views. Both strict checks and both builds. 11 new tests in `proposals-command.test.ts`, and the runtime, status, wallet, checkpoint, ledger and other command tests. No agreed test edited. Three processes that accepted the same proposal at once booked it once. |
 | 24.12.2026 | W1.3c | `feat(agent): let the local agent read its books and wallet and propose entries` | Three tools, prompt and guides. Both strict checks and both builds. 17 new tests in `local-books.test.ts`, and the local, ledger, approval, policy, survival and runtime tests. Two agreed tests edited as planned: the list of tool names in `local-cycle.test.ts` and `local-tools.test.ts`. |
+| 24.12.2026 | W1.3d | `docs(handoff): record the results of W1.3 [skip ci]` | Docs only. Both strict checks, both builds, 3,461/3,461 tests in 161 files and the compiled commands in a disposable home, all on `5b31156`. Hosted logs of the three code pushes read by hand; four of six repeats were cut off (§5, W1 results). |
 
 ### Session 1 delta log (historical)
 
@@ -4295,3 +4324,5 @@ code for W1.3, found a second agreed test with the list of two tool names. Recor
 - W1.3a: the table of proposals and its rules (schema 19). Next W1.3b, the command.
 - W1.3b: `--proposals`, and the number of open ones in both status views. Next W1.3c, the three tools.
 - W1.3c: `read_books`, `read_wallet` and `propose_entry` for the local agent. Next W1.3d, the whole check.
+- W1.3d: the whole check and its results (§5). W1.3 is closed. Next W1.4, after the user's yes and with its
+  detail before code.

@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 24.12.2026 11:54 UTC, session 29 |
+| Last updated | 24.12.2026 12:01 UTC, session 29 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1 dependency fixes under way (M1.1 done), then W1 (own wallet and books) and E4 (tools to find and do paid work). No verified deployment or income. E3w still blocked. |
-| Where to continue | M1.2 in §5. W1 and E4 need their detail pushed before code. Live sources, accounts, real funds, spending, deployment and CI edits each need a separate yes. |
+| Current phase / step | Phase 2: M1 dependency fixes under way (M1.1 and M1.2 done), then W1 (own wallet and books) and E4 (tools to find and do paid work). No verified deployment or income. E3w still blocked. |
+| Where to continue | M1.3 in §5. W1 and E4 need their detail pushed before code. Live sources, accounts, real funds, spending, deployment and CI edits each need a separate yes. |
 
 ---
 
@@ -2742,7 +2742,7 @@ No critical finding is in code that the agent runs. The runtime ones still matte
 | ID | Change | Evidence before the next row | Status |
 |---|---|---|---|
 | M1.1 | Remove `simple-git`, `gray-matter` and `ora`. No file imports them | Search of the whole tree, both strict checks, both builds, affected tests | done |
-| M1.2 | Update the runtime packages below ours: `@solana/web3.js` 1.99, `rpc-websockets` 9.3, `jayson` 5 (no `uuid`, no `stream-json`), `ws` 7.5 and 8.23, `yaml`, `semver`. Override only where a parent pins an affected version | The real Solana client reads a balance from a local test server; wallet, signing, x402, config and skills tests | todo |
+| M1.2 | Update the runtime packages below ours: `@solana/web3.js` 1.99, `rpc-websockets` 9.3, `jayson` 5 (no `uuid`, no `stream-json`), `ws` 7.5 and 8.23, `yaml`, `semver`. Override only where a parent pins an affected version | The real Solana client reads a balance from a local test server; wallet, signing, x402, config and skills tests | done |
 | M1.3 | `cron-parser` 4 to 5 in the heartbeat scheduler | Same next run as version 4 for the built-in schedules and a wider sample; an invalid or oversized expression never runs and never hangs | todo |
 | M1.4 | `vitest` 2 to 4.1, `vite` 7, `tsx` with `esbuild` 0.28 | Full suite with the same files and cases; the exact CI commands still run, the `--grep` one included (K4); Node 20 and 22 | todo |
 | M1.5 | Close M1 | Unfiltered suite, both builds, compiled commands, `pnpm audit`, and the hosted logs of every code push read by hand (D8/P1) | todo |
@@ -2761,6 +2761,23 @@ found no import of them. The lockfile lost 235 lines and gained none, so no othe
 packages. Both strict checks and both builds passed, the root `--version` and the creator CLI help
 ran, and the full suite passed: 3,249/3,249 in 153 files. The case count of each file was saved
 as the baseline for M1.4.
+
+**M1.2 (24.12.2026).** Now `@solana/web3.js` 1.99.0, `yaml` 2.9.1, `rpc-websockets` 9.3.9, `semver`
+7.8.6 and `ws` 7.5.16 and 8.23.4. `package.json` gained three overrides: `jayson` 5.1 under
+`@solana/web3.js`, which still asks for version 4 and with it `uuid` 8 and `stream-json`, and `ws`
+under `viem` and `ethers`, which pin affected versions exactly. `uuid` stays, at the fixed 14.0.3,
+because the `rpc-websockets` release without it is marked as deprecated. While resolving, releases
+younger than 14 days were refused, except `ws`: its release of 18.12.2026 closes two more ways to
+overload a client.
+
+New `solana-balance.test.ts`, eight tests with the real Solana client against a server on this
+machine. They passed with the old packages first, then with the new ones. An RPC error, a server
+error, a broken answer or no server at all is a failure and never a zero balance.
+
+`pnpm audit`: **27 findings (4 critical, 8 high, 13 moderate, 2 low)**. What is left is
+`cron-parser` (M1.3) and the test tools (M1.4). Both strict checks and both builds passed, and the
+full suite passed: 3,257/3,257 in 154 files, with the case counts of the other 153 files unchanged.
+Hosted logs of M1.1, read by hand: 3,249/3,249 on Node 20 and 22, first and repeat run complete.
 
 ## 6. Decisions
 
@@ -3603,6 +3620,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 22.12.2026 | H28l.5 | `docs(handoff): record hosting review verification and pre-deployment limits [skip ci]` | Integrated b487afc: both strict checks and builds, 3,249/3,249 in 153 files, 30 compiled controls. Four final hosted summaries checked. Earlier timeout preserved. |
 | 24.12.2026 | H29a | `docs(handoff): record session 29 and plan dependency fixes, the local wallet and work tools [skip ci]` | Docs only. Clean `be77f41` matched GitHub, 20/20 subjects matched §10. Reproduced the 52 dependency findings in a disposable copy. |
 | 24.12.2026 | M1.1 | `chore(deps): remove three packages nothing imports` | 52 to 42 findings. Lockfile only shrinks. Both strict checks, both builds and 3,249/3,249 tests in 153 files. |
+| 24.12.2026 | M1.2 | `fix(deps): update the packages with known holes that the agent loads` | 42 to 27 findings. Eight new tests with the real Solana client, old packages and new. Both strict checks, both builds and 3,257/3,257 tests in 154 files. |
 
 ### Session 1 delta log (historical)
 
@@ -3999,3 +4017,4 @@ disposable copy and checked which packages are imported. No product file changed
 **29.3 · 24.12.2026 · Work done under this approval**
 
 - M1.1: three unused packages removed (§5, M1 results). Next M1.2.
+- M1.2: packages the agent loads updated, Solana client proven against a local server. Next M1.3.

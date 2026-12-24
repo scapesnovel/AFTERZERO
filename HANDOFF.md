@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 24.12.2026 12:25 UTC, session 29 |
+| Last updated | 24.12.2026 12:33 UTC, session 29 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1 dependency fixes closed (0 findings). Next W1 (own wallet and books), then E4 (tools to find and do paid work). No verified deployment or income. E3w still blocked. |
-| Where to continue | Push the W1 detail and its test list in §5, then W1.1. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and CI edits each need a separate yes. |
+| Current phase / step | Phase 2: M1 closed. W1 (own wallet and books) planned in five steps, W1.1 next, then E4 (tools to find and do paid work). No verified deployment or income. E3w still blocked. |
+| Where to continue | W1.1 (§5, W1 plan): the wallet made offline with a tested backup. Then W1.2 to W1.5 in order. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and CI edits each need a separate yes. |
 
 ---
 
@@ -190,7 +190,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | E3 real request | One independent request, offline evaluation only | E3w still blocked: no permitted real request or verified project ledger here. Hosting alone cannot resolve intake. |
 | Hosting review | H28l: offline, advisory only | H28l offline hosting review implemented and tested. Stop before live work. |
 | M1 | Dependency fixes, before anything new is added | Done, 0 findings (24.12.2026). |
-| W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Direction agreed (R24). Detail before code. |
+| W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Plan and test list in §5 (24.12.2026). W1.1 next. |
 | E4 | Tools to find, assess, do and deliver paid work | Direction agreed (R24), after W1. Detail before code. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
@@ -2839,6 +2839,89 @@ line. They passed when repeated with that corrected, with no change to the progr
 Still open, and not part of M1: a cut-off test run counts as a pass on GitHub (D8/P1), and the second CI
 command repeats the whole suite instead of the security tests (K4). Both need an edit of `ci.yml`.
 
+### W1 plan (24.12.2026)
+
+**Goal.** The agent gets its own wallet without Conway, can be paid into it, sees its own books and can
+ask for a payment. Only the user can release money.
+
+**How it is built**
+
+- One new command, `--own-wallet`. The old Conway signer stays as it is: `walletEnabled` is still
+  refused in local mode and its tests do not change. No new package.
+- One wallet per installation, an EVM address for USDC on Base. Made on this machine, with no account,
+  network call or cost.
+- The private key is sealed (AES-256-GCM) with the operator's 32-byte key file, the same kind that
+  checkpoints use. The running agent has the address, never the key and never that file. A fooled
+  agent can ask for a payment but cannot make one.
+- A reading that fails is "unknown", never zero. Only a confirmed transfer counts as money received.
+- One database version per row, each with its upgrade test. Shipped versions are not edited.
+
+| ID | Change | Status |
+|---|---|---|
+| W1.1 | `create`, `verify` and `restore`, offline. The address is shown only after the backup was opened and tested in a separate run | next |
+| W1.2 | `sync`: balance and incoming payments from a Base node the operator names in `AFTERZERO_RPC_URL`. No default node | |
+| W1.3 | The agent reads its books and wallet and proposes entries. The operator accepts or rejects each one | |
+| W1.4 | The agent proposes a payment. The operator releases it by typing the exact recipient and amount | |
+| W1.5 | Close W1 as M1.5 did | |
+
+**Tests agreed before the code**
+
+W1.1, wallet and backup
+1. `create` writes the sealed key and its backup, records the wallet and does not show the address.
+2. `verify` opens the backup again, compares the address, signs a test text with it and only then shows
+   the address. A wrong key file, a changed byte, a cut file or another wallet's backup fails.
+3. A second `create` never replaces a wallet, a key file or a backup, also when two run at once.
+4. `restore` brings back a missing key file, can be repeated, refuses another wallet and takes over the
+   wallet in an installation that has no record of it (after a crash, or on a new machine).
+5. The key, the address before verification and the paths are never in output, errors or logs. Files
+   are private (0600). Backup and key file must be outside the state directory and any Git checkout.
+6. A missing profile, a Conway profile, two state directories and an unknown database version are
+   refused without changing anything. No network call.
+7. The sealed key stays out of Git, checkpoints and the agent's file reads. After a checkpoint restore
+   the wallet says that its key is missing, and `restore` brings it back.
+8. The record cannot be replaced, deleted or given another address. Databases from 13 to 16 upgrade.
+9. One agreed test has to change: `trial-schema.test.ts` expects 16 as the newest database version. It
+   will ask for the current version instead, as the other upgrade tests already do.
+
+W1.2, receiving
+1. Without a node address, or with one that is not HTTPS (or HTTP on this machine), nothing is read. The
+   address of the node is never printed, because it can contain a password.
+2. A wrong network, an old or future block, an error, a redirect, a timeout or a broken answer gives
+   "unknown". The last good reading stays with its time.
+3. Transfers in both directions are found over many blocks, once each, also after an interruption.
+   Only the real USDC contract counts. Zero-value transfers are ignored, because they are a known trick.
+4. A transfer is recorded only when its block is final. Records have to add up to the balance, or the
+   reading is marked as not matching and cannot be used for the books.
+5. Test-network money is marked and never reaches the books.
+
+W1.3, books and proposals
+1. The agent has exactly five tools: two for notes, `read_books`, `read_wallet` and `propose_entry`. None
+   of them writes to the books or uses the network.
+2. Income can be proposed only for a confirmed incoming transfer, once for each transfer, rounded down
+   to whole cents. An expense or a commitment waits for the operator in the same way.
+3. Nothing is booked before `--proposals accept N`. A decision is final, and repeating it books nothing
+   twice. A rejected proposal changes no figure.
+4. Open proposals are limited, and proposals from before a checkpoint restore are void.
+5. The only agreed test that has to change is the list of tool names in `local-cycle.test.ts` (R24).
+
+W1.4, paying
+1. No payment without the operator's key file and the exact recipient and amount, typed again. The
+   agent has no way to reach the key.
+2. Refused: a wrong or empty recipient, the token contract as recipient, too little USDC, too little ETH
+   for the fee, a fee above the limit, a balance that is unknown, or another payment under way.
+3. The signed payment is stored before it is sent. Repeating the command sends the same payment again
+   and cannot pay twice, also after a crash at any point.
+4. The expense is booked only after confirmation. A failed payment is recorded as failed.
+5. A payment that the records do not know (an older checkpoint was restored) stops all payments until
+   `sync` has found it.
+
+W1.5: unfiltered suite on Node 20 and 22, both builds, the compiled commands in disposable homes, no
+network in any test, `pnpm audit`, and the hosted logs of every code push read by hand (D8/P1).
+
+**Limits.** Development and tests with disposable wallets and a pretend node on this machine. No real
+node, real funds, account or payment. The program is ready for real money only after W1.5 and a
+separate yes. Losing both the sealed file and the key file loses the wallet: nobody can recover it.
+
 ## 6. Decisions
 
 ### Made
@@ -3445,7 +3528,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. M1 (§5), then W1, then E4 (R24). Push the detail of W1 and of E4 before their code. Address D8/P1 before any deployment; a host fit and independent restore check is separate. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
+1. W1 (§5, W1 plan), then E4 (R24). Push the detail of E4 before its code. Address D8/P1 before any deployment; a host fit and independent restore check is separate. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 
@@ -3684,6 +3767,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 24.12.2026 | M1.3 | `fix(heartbeat): move the scheduler to cron-parser 5` | 27 to 26 findings. 24 new tests. Same next runs as version 4 for the built-in schedules in five time zones. Both strict checks and 483/483 tests in 16 affected files. |
 | 24.12.2026 | M1.4 | `build(deps): move the test and build tools to fixed versions` | 26 to 0 findings. No test edited. 3,281/3,281 tests in 154 files on Node 20 and 22. Both strict checks and both builds. |
 | 24.12.2026 | M1.5 | `docs(handoff): close the dependency fixes` | M1 closed with 0 findings. Clean copy: 3,281/3,281 tests in 154 files, both builds, 35 checks of the compiled programs. Hosted logs of M1.4 complete on Node 20 and 22. |
+| 24.12.2026 | W1 plan | `docs(handoff): plan the own wallet and the books in five steps [skip ci]` | Docs only. Plan and test list pushed before any code of W1. |
 
 ### Session 1 delta log (historical)
 
@@ -4085,3 +4169,4 @@ disposable copy and checked which packages are imported. No product file changed
   repeat was cut off on GitHub, recorded as not a pass. Next M1.4.
 - M1.4: test and build tools updated, `pnpm audit` is empty, no test edited (§5). Next M1.5.
 - M1.5: M1 closed, 0 findings (§5). Next the W1 detail and test list, before its code.
+- W1 plan: the wallet and books in five steps with their test list (§5). Next W1.1.

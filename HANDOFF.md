@@ -10,7 +10,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 24.12.2026 16:38 UTC, session 30 |
+| Last updated | 24.12.2026 16:46 UTC, session 30 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1 closed. W1 (own wallet and books): W1.1 to W1.3 done: the wallet is made offline and reads what it received, and the agent reads its books and proposes entries that the operator decides. W1.4 (payments) next, then W1.5 and E4. No verified deployment or income. E3w still blocked. |
 | Where to continue | W1.4 (§5, W1 plan): the agent proposes a payment, the operator releases it. Ask the user before starting it, because it signs transfers, and push its detail before code. Then W1.5. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and further CI edits each need a separate yes (R25 covers P1 points 1 and 2 only). GitHub starts no run since 24.12.2026, 16:31 UTC (P1, §9). Until it does, run the whole suite on the workbench for every code push. |
@@ -3060,7 +3060,7 @@ Limits: no real node, model or money was used. How well a real model proposes en
 ### Open (needed from the user)
 | ID | Question | Recommendation | Blocks |
 |---|---|---|---|
-| D9 | Start W1.4, payments? It is the first part that signs transfers. Asked on 24.12.2026 (30.2 and 30.3), not answered yet | Yes, with disposable wallets and a pretend node only | W1.4, W1.5 and E4 |
+| D9 | Start W1.4, payments? It is the first part that signs transfers. Asked on 24.12.2026 (30.2 to 30.4), not answered yet | Yes, with disposable wallets and a pretend node only | W1.4, W1.5 and E4 |
 
 ---
 
@@ -3912,6 +3912,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 24.12.2026 | W1.3d | `docs(handoff): record the results of W1.3 [skip ci]` | Docs only. Both strict checks, both builds, 3,461/3,461 tests in 161 files and the compiled commands in a disposable home, all on `5b31156`. Hosted logs of the three code pushes read by hand; four of six repeats were cut off (§5, W1 results). |
 | 24.12.2026 | P1 | `fix(ci): fail a test run that is cut off and run only the security tests in the second step` | `ci.yml`, `ARCHITECTURE.md`. No product code or test changed. `actionlint` finds no problem; the second step passes 293 tests in 31 files on the workbench. The hosted run follows. |
 | 24.12.2026 | P1 | `docs(handoff): record that GitHub starts no run, and the status report [skip ci]` | Docs only. Two tries of the run of `a9d8b60` and one of an old run were refused before any step. One branch, nothing left unpushed. |
+| 24.12.2026 | 30.4 | `docs(handoff): record the question about the end goal [skip ci]` | Docs only. The plan did not change. |
 
 ### Session 1 delta log (historical)
 
@@ -4387,3 +4388,22 @@ for the line under "Annotations". Then the status:
 - Left: W1.4, W1.5 and E4. Then going live, with a yes for each part. Then phases 3 to 6.
 
 Asked again whether to start W1.4 with pretend money only (D9).
+
+**30.4 · 24.12.2026, 16:45 UTC · User**
+
+> so finally it will be able to do all these - send money
+> - find jobs, he has no web access
+> - do or deliver real work, or talk to customers
+> - run for real yet: no AI model picked, no host, $0 earned, only tested with pretend money
+
+**30.4 · 24.12.2026 · Assistant decision and reply**
+
+A question about the end goal, quoting the list from the reply in 30.3. Checked against the vision (§§3.5, 11
+and 13) and §5. Not taken as a yes to W1.4 (D9).
+
+Answered yes, all of it, in this order: payments (W1.4 and W1.5), then finding, doing and delivering work
+and talking to customers (E4 and the phase 2 goals), then running for real, once the user has picked a model
+and a host and agreed to real money. Payments and contracts still go through the user. Said that earning
+cannot be promised, because only a real job can show it. Asked for a go on W1.4, pretend money only.
+
+No code and no change of plan. Next W1.4, after that go and with its detail before code.

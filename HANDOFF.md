@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 24.12.2026 12:18 UTC, session 29 |
+| Last updated | 24.12.2026 12:25 UTC, session 29 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1 dependency fixes being closed (M1.1 to M1.4 done, 0 findings left), then W1 (own wallet and books) and E4 (tools to find and do paid work). No verified deployment or income. E3w still blocked. |
-| Where to continue | M1.5 in §5. W1 and E4 need their detail pushed before code. Live sources, accounts, real funds, spending, deployment and CI edits each need a separate yes. |
+| Current phase / step | Phase 2: M1 dependency fixes closed (0 findings). Next W1 (own wallet and books), then E4 (tools to find and do paid work). No verified deployment or income. E3w still blocked. |
+| Where to continue | Push the W1 detail and its test list in §5, then W1.1. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and CI edits each need a separate yes. |
 
 ---
 
@@ -189,7 +189,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | E3 permissions | Algora and Airbyte documentation policy, no listings | E3t: no automated read or AI-authored paid submission. No verified payout. |
 | E3 real request | One independent request, offline evaluation only | E3w still blocked: no permitted real request or verified project ledger here. Hosting alone cannot resolve intake. |
 | Hosting review | H28l: offline, advisory only | H28l offline hosting review implemented and tested. Stop before live work. |
-| M1 | Dependency fixes, before anything new is added | Planned at H29a. |
+| M1 | Dependency fixes, before anything new is added | Done, 0 findings (24.12.2026). |
 | W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Direction agreed (R24). Detail before code. |
 | E4 | Tools to find, assess, do and deliver paid work | Direction agreed (R24), after W1. Detail before code. |
 
@@ -2745,7 +2745,7 @@ No critical finding is in code that the agent runs. The runtime ones still matte
 | M1.2 | Update the runtime packages below ours: `@solana/web3.js` 1.99, `rpc-websockets` 9.3, `jayson` 5 (no `uuid`, no `stream-json`), `ws` 7.5 and 8.23, `yaml`, `semver`. Override only where a parent pins an affected version | The real Solana client reads a balance from a local test server; wallet, signing, x402, config and skills tests | done |
 | M1.3 | `cron-parser` 4 to 5 in the heartbeat scheduler | Same next run as version 4 for the built-in schedules and a wider sample; an invalid or oversized expression never runs and never hangs | done |
 | M1.4 | `vitest` 2 to 4.1, `vite` 7, `tsx` with `esbuild` 0.28 | Full suite with the same files and cases; the exact CI commands still run, the `--grep` one included (K4); Node 20 and 22 | done |
-| M1.5 | Close M1 | Unfiltered suite, both builds, compiled commands, `pnpm audit`, and the hosted logs of every code push read by hand (D8/P1) | todo |
+| M1.5 | Close M1 | Unfiltered suite, both builds, compiled commands, `pnpm audit`, and the hosted logs of every code push read by hand (D8/P1) | done |
 
 Limits: no product change beyond what an upgraded package needs. No agreed test is weakened or
 dropped to get an upgrade through; a test edit forced by a changed tool API is listed one by
@@ -2820,6 +2820,24 @@ that limit, so the repeat on GitHub can be cut off too, and D8/P1 now matters fo
 Running the tests now needs Node 20.19 or newer, because of `vite` 7. The program keeps Node 20.
 
 Hosted logs of M1.3, read by hand: 3,281/3,281 on Node 20 and 22, first and repeat run complete.
+
+**M1.5 (24.12.2026). M1 is closed.** A clean copy of `cccb5f7` (399 tracked files) went through
+`scripts/colab/test.sh` on Node 22.24.0 with an empty filter: typecheck, build and tests all exit 0,
+3,281/3,281 in 154 files, nothing failed, skipped or pending, and no tracked file changed. Tests still
+leave workspace directories in HOME (K6).
+
+35 checks of the compiled programs passed with disposable homes: version, help, refusal of bad
+commands, first start, the ledger with a repeated and a conflicting entry, the views of opportunities,
+trials and hosting, a short `--run` that recorded one tick, an encrypted snapshot and its restore with
+the same identity and books, the refusal of a wrong key and of an existing target, and the creator
+program. Two of them were first reported as failed: my check looked for unescaped quotes in a logged
+line. They passed when repeated with that corrected, with no change to the program.
+
+`pnpm audit`: **0 findings**, here and on GitHub. Hosted logs of M1.4, read by hand: 3,281/3,281 on Node
+20 and 22, first and repeat run complete. The Node 20 repeat took 134 s of the 180 s it is given.
+
+Still open, and not part of M1: a cut-off test run counts as a pass on GitHub (D8/P1), and the second CI
+command repeats the whole suite instead of the security tests (K4). Both need an edit of `ci.yml`.
 
 ## 6. Decisions
 
@@ -3665,6 +3683,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 24.12.2026 | M1.2 | `fix(deps): update the packages with known holes that the agent loads` | 42 to 27 findings. Eight new tests with the real Solana client, old packages and new. Both strict checks, both builds and 3,257/3,257 tests in 154 files. |
 | 24.12.2026 | M1.3 | `fix(heartbeat): move the scheduler to cron-parser 5` | 27 to 26 findings. 24 new tests. Same next runs as version 4 for the built-in schedules in five time zones. Both strict checks and 483/483 tests in 16 affected files. |
 | 24.12.2026 | M1.4 | `build(deps): move the test and build tools to fixed versions` | 26 to 0 findings. No test edited. 3,281/3,281 tests in 154 files on Node 20 and 22. Both strict checks and both builds. |
+| 24.12.2026 | M1.5 | `docs(handoff): close the dependency fixes` | M1 closed with 0 findings. Clean copy: 3,281/3,281 tests in 154 files, both builds, 35 checks of the compiled programs. Hosted logs of M1.4 complete on Node 20 and 22. |
 
 ### Session 1 delta log (historical)
 
@@ -4065,3 +4084,4 @@ disposable copy and checked which packages are imported. No product file changed
 - M1.3: scheduler on `cron-parser` 5, two odd schedule forms now read differently (§5). M1.2's Node 20
   repeat was cut off on GitHub, recorded as not a pass. Next M1.4.
 - M1.4: test and build tools updated, `pnpm audit` is empty, no test edited (§5). Next M1.5.
+- M1.5: M1 closed, 0 findings (§5). Next the W1 detail and test list, before its code.

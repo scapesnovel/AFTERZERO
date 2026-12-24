@@ -70,6 +70,7 @@ declare module "afterzero/state/database.js" {
     lastTier: string;
     hosting: string;
     wallet: string;
+    proposals: string;
     count: number;
     turns: CliTurn[];
   };

@@ -12,6 +12,7 @@ import { runTrialCommand } from "./economy/trial-command.js";
 import { runOpportunityCommand } from "./economy/command.js";
 import { runLedgerCommand } from "./ledger/command.js";
 import { runOwnWalletCommand } from "./own-wallet/command.js";
+import { runProposalsCommand } from "./proposals/command.js";
 import { provision, saveProvisioning } from "./identity/provision.js";
 import { createLogger } from "./observability/logger.js";
 import {
@@ -66,6 +67,9 @@ export async function runCommand(command: RuntimeCommand, runSigned: RunSigned):
       process.stdout.write(JSON.stringify(result) + "\n");
       return;
     }
+    case "--proposals":
+      process.stdout.write(JSON.stringify(runProposalsCommand(command)) + "\n");
+      return;
     case "usage":
       logger.info(`Run "${commandHint("--help")}" for usage information.`);
       logger.info(`Run "${commandHint("--run")}" to start the selected backend (local on a fresh install).`);
@@ -167,7 +171,8 @@ function showStatus(): void {
       lines.push(`Local ID: ${activity.id ?? "not initialized"}`, `Last tick: ${activity.heartbeat ?? "none"}`,
         `State: ${activity.state}`, `Last tier: ${activity.lastTier}`, `Turns: ${activity.count}`,
         `Hosting: ${activity.hosting} (${commandHint("--hosting")})`,
-        `Own wallet: ${activity.wallet} (${commandHint("--own-wallet")})`);
+        `Own wallet: ${activity.wallet} (${commandHint("--own-wallet")})`,
+        `Proposals: ${activity.proposals} (${commandHint("--proposals")})`);
     } else {
       const children = db.getChildren();
       lines.push(

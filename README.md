@@ -116,6 +116,7 @@ To enable notes, save both `inferenceModel` and a loopback `ollamaBaseUrl` in th
 | `afterzero --trial` | Inspect [trial history, run or export](DOCUMENTATION.md#offline-cleanup-trial) without starting either backend. |
 | `afterzero --ledger` | Show the parent book on an initialized local installation. [Offline ledger commands](DOCUMENTATION.md#offline-ledger) record entries, not payments. |
 | `afterzero --own-wallet` | Show the state of the agent's own wallet. [Create, verify or restore it](DOCUMENTATION.md#own-wallet) offline with a private key file. `sync` [reads its balance](DOCUMENTATION.md#reading-the-balance) from a Base node that you name. No payments. |
+| `afterzero --proposals` | Show the [book entries that the agent proposes](DOCUMENTATION.md#proposed-entries). `accept NUMBER` books one, `reject NUMBER` books nothing. No payments. |
 | `afterzero pending /absolute/path/to/state.db` | List active requests in an existing database. [Review, approve or deny](DOCUMENTATION.md#operator-approvals) with the root CLI. |
 | `afterzero-cli status` or `logs` | Read the selected history. Neither command migrates the directory. |
 | `afterzero --init --wallet` | The older Conway signer, not the own wallet. Only in a separate installation without a profile or database. Not a setup prerequisite. |

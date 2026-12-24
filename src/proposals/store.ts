@@ -72,6 +72,12 @@ export function countOpen(db: Database.Database): number {
   return db.prepare<[], number>("SELECT count(*) FROM entry_proposals WHERE decision IS NULL").pluck().get() ?? 0;
 }
 
+/** One line for both status views. */
+export function proposalsLabel(db: Database.Database): string {
+  try { return `${countOpen(db) || "none"} open`; }
+  catch { return "unavailable; check local state"; }
+}
+
 /** All open ones, then the latest decided ones. */
 export function listProposals(db: Database.Database, decided: number): Proposal[] {
   return [

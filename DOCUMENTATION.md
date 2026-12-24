@@ -30,6 +30,7 @@ for the current plan, test results and open decisions.
   - [Tool availability](#tool-availability)
 - [Financial Management](#financial-management)
   - [Own wallet](#own-wallet)
+  - [Proposed entries](#proposed-entries)
 - [Skills System](#skills-system)
 - [Soul System](#soul-system)
 - [Memory System](#memory-system)
@@ -260,7 +261,7 @@ before any retry; do not delete the wallet or assume a request failed because se
 A leading `pending`, `approve` or `deny` goes straight to the [operator commands](#operator-approvals).
 For all other arguments, version and then help take priority. No arguments prints usage.
 Invalid flag combinations fail before migration. `--scout` needs no installation state.
-`--hosting`, `--earn`, `--ledger`, `--own-wallet`, `--opportunities`, `--trial`, `--snapshot` and `--restore`
+`--hosting`, `--earn`, `--ledger`, `--own-wallet`, `--proposals`, `--opportunities`, `--trial`, `--snapshot` and `--restore`
 also skip directory migration; the remaining state commands attempt it first.
 
 | Flag | Effect |
@@ -277,6 +278,7 @@ also skip directory migration; the remaining state commands attempt it first.
 | `--ledger [TOOL key=value ...]` | [Offline ledger](#offline-ledger) in existing local state only. No directory move. |
 | `--own-wallet [create, verify or restore /backup --key-file /key]` | [The agent's own wallet](#own-wallet) in existing local state only. Offline, no payments. |
 | `--own-wallet sync` | [Read its balance](#reading-the-balance) from the Base node in `AFTERZERO_RPC_URL`. No payments. |
+| `--proposals [accept or reject NUMBER]` | [Entries that the agent proposes](#proposed-entries) in existing local state only. Accepting books one, no payments. |
 | `--init` | Create or reuse a local profile and ID, then exit. |
 | `--setup` | Like `--init`, with local setup guidance. No wizard or model request. |
 | `--run` | Run the saved profile. Fresh installations default to local. A signed run may spend money at startup. |
@@ -557,7 +559,8 @@ and [dispatch](src/runtime.ts).
 
 `node dist/index.js --status` shows `AFTERZERO STATUS`, backend, name, model, last state,
 turn count and configured version. Use `--version` for the build. Local status shows a UUID,
-last tick and whether the own wallet's backup is tested, not an address, a balance or signed tools. `waiting`, `running`, `retrying` and `stopped`
+last tick, whether the own wallet's backup is tested and how many
+[proposed entries](#proposed-entries) are open, not an address, a balance or signed tools. `waiting`, `running`, `retrying` and `stopped`
 are stored observations, not proof of a running process. Signed and legacy status show
 identity, tools, skills, heartbeat entries and children without provisioning or signing.
 
@@ -1111,6 +1114,39 @@ The result of every form is one JSON document: `wallet` (`none`, `backup_not_tes
 something is left to do.
 Without the key file only the size and header of the sealed key are checked. Refusals go to stderr
 with exit code 1 and never repeat a path.
+
+### Proposed entries
+
+The books stay with the operator. What the agent wants to have in the parent book waits in a list of
+its own until you decide:
+
+```sh
+node dist/index.js --proposals
+node dist/index.js --proposals accept 3
+node dist/index.js --proposals reject 4
+```
+
+| Kind | What it names | What accepting books |
+|---|---|---|
+| `income` | One recorded payment to the [own wallet](#own-wallet) and a category. The amount comes from that payment, never from the agent. | Income in whole cents. The rest of a cent is not booked. |
+| `expense` | An amount and a category. It can settle an open commitment of the same amount (`settles`). | An expense, and the commitment it settles is closed. |
+| `commitment` | An amount | An open commitment |
+
+- **`agentSays` is the agent's own text.** Nobody has checked it. Everything else in the list comes from
+  the records. A payment shows its amount, sender and transaction, so that you can compare it yourself.
+- **Accepting** books the entry in the parent book as `proposal:NUMBER` (`bookedAs`) and records the
+  decision in the same moment. It pays nothing.
+- **A decision is final.** The same decision again says `"changed": false` and books nothing twice.
+  Correct a wrong entry in the [ledger](#offline-ledger).
+- **Income needs matching records.** The payment has to be final, on Base and worth at least one cent, and
+  the last `--own-wallet sync` has to say that the records match the balance, also when you accept.
+- **One proposal for each payment.** After a rejection it cannot be proposed again. You can still book it
+  with `--ledger`, for example as capital.
+- **Limits.** At most ten proposals are open at a time. The list shows all of them and the ten decided last.
+- **After a checkpoint restore** the proposals that were open are `void`, because they may have been
+  decided since. Their payments can be proposed again.
+
+The result is one JSON document. Refusals go to stderr with exit code 1. They never repeat a path.
 
 ### Treasury policy
 

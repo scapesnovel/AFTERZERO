@@ -9,6 +9,7 @@ import Database from "better-sqlite3";
 import { readLocalIdentity } from "../identity/local.js";
 import { hostingLabel } from "../hosting/review.js";
 import { ownWalletLabel } from "../own-wallet/record.js";
+import { proposalsLabel } from "../proposals/store.js";
 import { localSurvivalLabel } from "../survival/local.js";
 import type BetterSqlite3 from "better-sqlite3";
 import fs from "fs";
@@ -110,6 +111,7 @@ export function getLocalActivity(db: AutomatonDatabase, limit = 5) {
     lastTier: localSurvivalLabel(db, identity?.id),
     hosting: identity ? hostingLabel(db.raw) : "not initialized",
     wallet: identity ? ownWalletLabel(db.raw) : "not initialized",
+    proposals: identity ? proposalsLabel(db.raw) : "not initialized",
     count,
     turns,
   };

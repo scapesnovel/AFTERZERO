@@ -87,6 +87,7 @@ afterzero (src/index.ts)
   --hosting -> operator reminder, read-only comparison or explicit local reminder updates, exit
   --ledger -> operator command on initialized local books, exit
   --own-wallet -> operator command for the agent's own sealed wallet, offline except for sync, exit
+  --proposals -> operator command that shows, books or rejects proposed entries, offline, exit
   --opportunities -> offline evidence and advice on existing local state, exit
   --trial -> local synthetic review packages, no backend or external delivery, exit
   --snapshot / --restore -> offline checkpoint, no migration of the live installation
@@ -228,6 +229,11 @@ src/
     sync.ts                Balance and USDC transfers from one node, checked
     node.ts                Bounded questions to the node that the operator names
     history.ts             Recorded transfers, search position and last readings
+
+  proposals/               Entries that the agent proposes for the parent book
+    store.ts               What can be proposed, the list and the void mark. Never writes to the books
+    decide.ts              The operator's decision and its entry in one transaction
+    command.ts             List, accept and reject with fixed refusals
 
   ollama/discover.ts       Local model discovery
   orchestration/           Goals, planner, task graph and worker coordination
@@ -903,6 +909,23 @@ and without a backend. It is not a tool, and the local cycle does not import it.
 - Refusals are fixed texts. No path, key or system message leaves the command. Both status views
   show the state without the address.
 
+### Proposed entries
+
+**Files:** [`store.ts`](src/proposals/store.ts), [`decide.ts`](src/proposals/decide.ts), [`command.ts`](src/proposals/command.ts)
+
+`entry_proposals` keeps what the agent wants to have in the parent book apart from the books
+until the operator decides. See [usage](DOCUMENTATION.md#proposed-entries).
+
+- Income points to a recorded incoming transfer and takes its amount from there. It has to be final, on
+  the main network and part of records that match the last reading, when it is proposed and when
+  it is accepted. The triggers check the transfer and the amount again.
+- `decide.ts` is the only way from a proposal into the books. The entry `proposal:N` and the decision are
+  one immediate transaction, and a trigger refuses `accepted` without that exact entry. A second
+  command waits and then finds the decision.
+- A proposal is never changed or deleted, and a decision is final. A partial unique index allows one
+  proposal for each transfer, unless a restore has made it void.
+- `store.ts` has no import that writes to the books.
+
 ---
 
 ## Conway Client
@@ -1277,6 +1300,7 @@ find the Phase 1 regressions. The broader suite includes the following examples:
 | Opportunities | `opportunity-*.test.ts` | Discovery, review, migration, store, operator interface and [CLI recovery without execution](src/__tests__/opportunity-cli.test.ts) |
 | Ledger | `ledger-*.test.ts` | Migration, journal, holds, reports, runway, policy and operator commands |
 | Own wallet | `own-wallet*.test.ts` | Creation, backup proof, recovery, simultaneous commands, secrecy, refusals, record guards and upgrades; transfers and balances from a pretend node on this machine |
+| Proposed entries | `entry-proposals.test.ts`, `proposals-command.test.ts` | Upgrade, record guards, what can be proposed, decisions and the books, void after a restore, the operator command, simultaneous decisions |
 | Financial | `spend-tracker.test.ts` | Spend recording, limit checks, pruning |
 | Heartbeat | `heartbeat.test.ts`, `heartbeat-scheduler.test.ts` | Tasks, scheduler, tick context, leases |
 | Network | `http-client.test.ts` | Retries, backoff, circuit breaker, idempotency |
@@ -1429,6 +1453,8 @@ index.ts
   +-> runtime-command -> runtime (dispatch)
   |     +-> ledger/command -> ledger/{tools, ledger, reports, runway}
   |     +-> own-wallet/command -> own-wallet/{sealed-key, record, sync, node, history}, state/{local-installation, private-paths}
+  |     +-> proposals/command -> proposals/{store, decide}, own-wallet/history, state/local-installation
+  |     |     +-> proposals/decide -> ledger/ledger
   |     +-> state/checkpoint -> checkpoint-{archive, db, files, git}
   |     |     +-> approvals/queue, ledger/reports, state/database
   |     +-> agent/local-runtime -> agent/local-cycle

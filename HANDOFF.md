@@ -10,7 +10,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (private, single branch `main`) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 24.12.2026 16:58 UTC, session 30 |
+| Last updated | 24.12.2026 17:34 UTC, session 30 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1 closed. W1 (own wallet and books): W1.1 to W1.3 done: the wallet is made offline and reads what it received, and the agent reads its books and proposes entries that the operator decides. W1.4 (payments) next, then W1.5 and E4. No verified deployment or income. E3w still blocked. |
 | Where to continue | W1.4 (§5, W1 plan): the agent proposes a payment, the operator releases it. Ask the user before starting it, because it signs transfers, and push its detail before code. Then W1.5. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and further CI edits each need a separate yes (R25 covers P1 points 1 and 2 only). GitHub starts no run since 24.12.2026, 16:31 UTC (P1, §9). Until it does, run the whole suite on the workbench for every code push. |
@@ -3061,6 +3061,7 @@ Limits: no real node, model or money was used. How well a real model proposes en
 | ID | Question | Recommendation | Blocks |
 |---|---|---|---|
 | D9 | Start W1.4, payments? It is the first part that signs transfers. Asked on 24.12.2026 (30.2 to 30.4), not answered yet | Yes, with disposable wallets and a pretend node only | W1.4, W1.5 and E4 |
+| D10 | Make this repository public for now, so that GitHub runs the tests? The user's idea (30.6), not decided yet | Acceptable if the user is fine with everyone reading and copying it, §11 included. No real key in any commit | Hosted runs before 01.01.2027, and with them the close of W1.5 |
 
 ---
 
@@ -3676,7 +3677,8 @@ The local heartbeat reconciles only its own row. No global change is included in
 2. D5 is settled for Step 6 (simulations only). D2 settled in R20.
 3. D8 is settled: the token has the "Workflows" permission and the CI edit is in (P1). GitHub starts no
    run because of billing (P1). Nothing has to be paid. If the billing page of the account shows free
-   minutes left, only GitHub Support can clear it. The next yes or no is D9, whether W1.4 may start.
+   minutes left, only GitHub Support can clear it. The next yes or no is D9, whether W1.4 may start,
+   and D10, whether the repository becomes public for now. Only the user can change that setting.
 4. When convenient: say which name the copyright line in `NOTICE` should carry for the changes
    of this fork. It reads "the AFTERZERO authors" until then.
 5. Yes or no: attach the pointer note to the assistant's standing instructions, so that every
@@ -3919,6 +3921,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 24.12.2026 | P1 | `docs(handoff): record that GitHub starts no run, and the status report [skip ci]` | Docs only. Two tries of the run of `a9d8b60` and one of an old run were refused before any step. One branch, nothing left unpushed. |
 | 24.12.2026 | 30.4 | `docs(handoff): record the question about the end goal [skip ci]` | Docs only. The plan did not change. |
 | 24.12.2026 | 30.5 | `docs(handoff): record why GitHub starts no run [skip ci]` | Docs only. The run page names billing. A third try was refused. The other repositories of the account that run workflows are public. |
+| 24.12.2026 | 30.6 | `docs(handoff): record the question about a public repository [skip ci]` | Docs only. `gitleaks` over all 221 commits: no real key. Opened D10. |
 
 ### Session 1 delta log (historical)
 
@@ -4433,3 +4436,24 @@ minutes of the plan, and that nothing has to be paid. The minutes start again on
 try is on 02.01.2027. Until then the whole suite runs on the workbench. Said that this repository used half
 of the minutes at most, so if the billing page shows some left, only GitHub Support can clear it. This does
 not hold up W1.4, which still waits for a yes (D9).
+
+**30.6 · 24.12.2026, 17:32 UTC · User**
+
+> what if i make it public for now
+
+**30.6 · 24.12.2026 · Assistant review and reply**
+
+Checked before answering:
+
+- `gitleaks` 8.28.0 over all 221 commits: two hits, both the well-known public test key in test files. No
+  real key, password or state file. The workflows use no secrets.
+- What others could read: the code, this file with the name of the owner and the user's messages word for
+  word (since 22.12.2026), and the logs of all runs. GitHub says that
+  [forks stay public](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
+  after a change back to private.
+- The public feed of the account shows pushes to this repository until 21.12.2026, 10:56 UTC, and none
+  after that. So it seems to have been public until that day. It has no forks.
+
+Replied that it should work, because the public repositories of the account run, that no key would leak, and
+what everyone could read and keep. The user decides and changes the setting (D10); this token cannot. Then
+re-run 51625312575. Once the repository is private again the block is back, at least until 01.01.2027.

@@ -42,6 +42,7 @@ CUTS = {
                                        '      if (this.#db.prepare("SELECT 1 FROM releases WHERE paymentId=? AND id<>?").get(paymentId, releaseId)) automaticRefusal();\n'),
                                       (S, '      this.#db.prepare("UPDATE releases SET paymentId=NULL WHERE paymentId=? AND id<>?").run(paymentId, id);\n', "")],
     "F11 recovered nonce kept": [(S, "      this.#db.prepare(\"UPDATE releases SET recovered=0 WHERE recovered=1 AND signingNonce=? AND state IN ('reserved','held') AND id<>?\")\n        .run(release.signed?.nonce ?? -1, id);\n", "")],
+    "F13 enable refused after an interrupted signing": [(S, "if (signing.some(id => this.#signingHere.has(id))) automaticRefusal();", "if (signing.length) automaticRefusal();")],
     "F12 schema 21 taken out": [("src/state/schema.ts", "CASE WHEN substr(NEW.reason, 1, 31) = 'Automatic canonical obligation '", "CASE WHEN 0")],
     "F10/F12 mirror round stops at a refusal": [(R, '    for (const each of signed) if (this.#mirror(this.#store.release(each.id)) === "busy") return;',
                                                  '    for (const each of signed) if (this.#mirror(this.#store.release(each.id)) !== "in") return;')],

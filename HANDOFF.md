@@ -4034,6 +4034,13 @@ at the moment of signing; hard kill, then stop; node not answering about the non
 `enable` lets the others go on); other pauses cleared and the same opening still refused. DOCUMENTATION.md says what `enable` does
 then. No existing test changed.
 
+**AP1f.6a soak after F13 (25.12.2026, session 32.26; the test changes went out with `a0123a3`).** The lifelike node takes one
+payment per nonce: a used nonce is answered "nonce too low", a second payment for a pending one "replacement transaction
+underpriced"; the soak also checks at every tick that no nonce was mined twice. In every second seed the owner stops the service
+right after a kill at the signature and enables it later, so F13's path runs in seeds 2, 4 and 6 of the suite. The calm end waits up
+to eight hours for a restart. The expected number of `stalled` notices is now a true range: a tick with one failed read may or may
+not have ended a stretch. Her `enable` counts only the pauses it really cleared. `ap1f-bite.py` has a cut for F13.
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -5458,6 +5465,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AP1f.6a closing evidence | `docs(handoff): record the soak's long run, bite proof and hosted logs [skip ci]` | Docs only. Seeds 1-200 on 39c7cb9 clean; bite table recorded; hosted runs through 9a39706 read (all passed). |
 | 25.12.2026 | F13 plan | `docs(handoff): F13, the owner cannot enable after an interrupted signing` | Seed 53 `--steady` reproduced and traced; seeds 1, 25, 79, 102 and 123 `--steady` explained. No code. |
 | 25.12.2026 | F13 | `fix(wallet): let the owner enable again after an interrupted signing` | Both strict checks; new tests 5/5, 5 fail without the fix; release, resume, recovery and lifelike test files pass. No existing test edited. |
+| 25.12.2026 | AP1f.6a soak after F13 | `test(wallet): prove F13 in the bite script` | Strict test typecheck; soak suite 6/6; seeds 1-24 clean, F13 reached in every second seed; seed 53 `--steady` clean. No existing test edited. |
 
 ### Session 1 delta log (historical)
 
@@ -6514,3 +6522,8 @@ No new User exchange. AP1 remains open.
 **32.25 · 25.12.2026 · Assistant work**
 
 F13 fixed with its tests and guide text (§5, "F13 fixed"). No new User exchange. AP1 remains open.
+
+**32.26 · 25.12.2026 · Assistant work**
+
+Soak after F13: one payment per nonce at the pretend node, the owner's stop right after a kill at the signature, true ranges for
+notices, a cut for F13 (§5). No new User exchange. AP1 remains open.

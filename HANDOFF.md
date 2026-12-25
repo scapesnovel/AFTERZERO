@@ -3013,6 +3013,20 @@ cases, plus the unchanged payment rules, own-wallet and sync tests). No agreed t
 Pretend node/disposable state only. Full suite and hosted Node 20/22 logs follow this push;
 W1 stays open.
 
+Hosted logs for W1.4b.1 `61cbd54` read: [51759941861](https://github.com/scapesnovel/AFTERZERO/actions/runs/51759941861).
+Node 20.20.2 and 22.24.0 each passed 3,554/3,554 in 163 files, no full-suite skips,
+then the selected 293 security tests. Audit reported no known vulnerabilities.
+The action-runtime Node-20 deprecation warning is not the tested Node version; no workflow
+change was made.
+
+**W1.4b.2 (25.12.2026).** Real operator-only `pay`: exact repeated facts before key/network,
+Base USDC/EIP-1559 signing with viem, known L2/L1-data/operator fee components, current/pending
+nonce checks, durable signature before broadcast and exact-byte retries. Both strict checks
+and 77/77 new send/settlement tests passed. Missing each fee component refuses signing;
+twice the current total must fit 0.0002 ETH and available ETH. This is a pre-sign estimate,
+not a guaranteed mined-fee ceiling. No real node/funds used. Live Base oracle compatibility
+and mined fees remain unproven. Next W1.4c; full integrated verification remains due.
+
 **W1.1 (24.12.2026).** `--own-wallet create`, `verify` and `restore` work offline. Schema 17 keeps the public
 record. The sealed key and its backup are equal files of 85 bytes. The address is shown only after a
 separate run has opened the backup, signed with it and compared it with the record.
@@ -4003,6 +4017,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 24.12.2026 | W1.4a | `feat(wallet): keep the payments the agent proposes, what was signed and how each one ended` | Schema 20. Both strict checks. 80 new tests in `wallet-payments.test.ts`, and 821 others that touch the same tables. No agreed test edited. 49 mistakes made on purpose in the new rules were each found by the new tests. Nothing uses the module yet. Full suite in W1.4d and in CI. |
 | 25.12.2026 | 31, W1 continuation | `docs(handoff): record owner direction and W1 completion plan [skip ci]` | Docs only. Current main, complete handoff, vision, audit and 20 subjects checked before code. |
 | 25.12.2026 | W1.4b.1 | `feat(wallet): reject requests offline and settle final payments in sync` | Both strict checks; 160/160 in four targeted files, 13 new cases. Hosted logs due next. |
+| 25.12.2026 | W1.4b.2 | `feat(wallet): durably sign and release exact Base USDC payments` | Both strict checks; 77/77 new send/settlement tests. Guides/help explain estimated fee limit and live-use boundary. |
 
 ### Session 1 delta log (historical)
 
@@ -4635,3 +4650,13 @@ no existing test was edited. The earlier new fixture incorrectly placed transfer
 already-searched blocks and treated a pending nonce as final; corrected those new fixtures,
 not the production contract or agreed tests. Next read this push's hosted logs, then add
 the real Base-USDC pay path with the same test-only authority limits.
+
+**31.5 · Assistant work**
+
+Read W1.4b.1's actual hosted full/security/audit logs on both Node versions (counts above).
+Added `pay` and 64 new tests. viem's parser omits zero-valued fields; the initial new
+zero-tip test found that an omitted zero was incorrectly refused. Corrected the production
+zero handling, not an agreed test. Known/missing fee components, wrong facts/keys/network,
+low balances, simulation, concurrent proposals, persistence/broadcast interruptions, stored
+signer/transaction checks and final outcomes are tested. The guide/help clearly call the
+fee limit a pre-sign estimate, not a guaranteed mined ceiling. No live action was taken.

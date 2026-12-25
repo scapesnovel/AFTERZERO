@@ -1,4 +1,4 @@
-/** Operator only, and offline except for `sync`. The running agent has no way to this command, the key file or a signer. */
+/** Operator only, and offline except for `sync` and `pay`. The running agent has no way to this command, the key file or a signer. */
 import { randomBytes } from "node:crypto";
 import path from "node:path";
 import type Database from "better-sqlite3";
@@ -12,8 +12,9 @@ import type { AutomatonDatabase } from "../types.js";
 import { walletBalances } from "./history.js";
 import { decimal } from "./history.js";
 import { NodeError, connectNode, nodeUrl } from "./node.js";
-import { listPayments, type WalletPayment } from "./payments.js";
-import { rejectPayment } from "./release.js";
+import { MAX_CENTS, listPayments, type WalletPayment } from "./payments.js";
+import { rejectPayment, requirePayment } from "./release.js";
+import { authorizePayment, sendPayment } from "./send.js";
 import { ProposalError } from "../proposals/store.js";
 import { readOwnWallet, recordBackupTest, recordOwnWallet, type OwnWallet } from "./record.js";
 import { newSealedWallet, openSealed, readSealed, writeSealed, type OpenedWallet } from "./sealed-key.js";
@@ -24,6 +25,7 @@ export type OwnWalletCommand = { action: "--own-wallet" } & (
   | { operation: "status" }
   | { operation: "sync" }
   | { operation: "reject"; id: number }
+  | { operation: "pay"; id: number; recipient: string; amountCents: number; keyFile: string }
   | { operation: "create" | "verify" | "restore"; backup: string; keyFile: string }
 );
 type KeyFile = "present" | "missing" | "unusable";
@@ -39,11 +41,24 @@ export function parseOwnWalletCommand(options: readonly string[]): OwnWalletComm
   if (options.length === 1 && options[0] === "sync") return { action, operation: "sync" };
   if (options[0] === "reject" && options.length === 2 && /^[1-9][0-9]{0,15}$/.test(options[1]) &&
       Number.isSafeInteger(Number(options[1]))) return { action, operation: "reject", id: Number(options[1]) };
+  if (options[0] === "pay" && options.length === 6) {
+    const [, number, recipient, amount, flag, keyFile] = options;
+    if (/^[1-9][0-9]{0,15}$/.test(number) && Number.isSafeInteger(Number(number)) &&
+        /^0x[0-9a-fA-F]{40}$/.test(recipient) && /^(0|[1-9][0-9]{0,10})(\.[0-9]{1,2})?$/.test(amount) &&
+        flag === "--key-file" && absolute(keyFile)) {
+      const [dollars, fraction = ""] = amount.split(".");
+      const cents = BigInt(dollars) * 100n + BigInt(fraction.padEnd(2, "0"));
+      if (cents >= 1n && cents <= BigInt(MAX_CENTS)) {
+        return { action, operation: "pay", id: Number(number), recipient, amountCents: Number(cents), keyFile };
+      }
+    }
+  }
   const [operation, backup, flag, keyFile] = options;
   if ((operation !== "create" && operation !== "verify" && operation !== "restore") || options.length !== 4 ||
       flag !== "--key-file" || !absolute(backup) || !absolute(keyFile) || backup === keyFile) {
     refuse(`Invalid wallet command. Use ${commandHint(action)} alone or ${usage("create|verify|restore")}, ` +
-      `or ${commandHint("--own-wallet sync")}, or ${commandHint("--own-wallet reject NUMBER")}`);
+      `or ${commandHint("--own-wallet sync")}, ${commandHint("--own-wallet reject NUMBER")}, ` +
+      `or ${commandHint("--own-wallet pay NUMBER RECIPIENT AMOUNT --key-file /absolute/key")}`);
   }
   return { action, operation, backup, keyFile };
 }
@@ -191,6 +206,22 @@ export async function runOwnWalletCommand(command: OwnWalletCommand) {
       await sync(db);
       return { action: "sync", ...view(db, keyFileState(sealedKey)) };
     }
+    if (command.operation === "pay") {
+      const { raw: db } = state = openInstallation();
+      const payment = authorizePayment(db, command.id, command.recipient, command.amountCents);
+      const record = readOwnWallet(db);
+      if (!record || record.testedMs === null) return refuse("There is no wallet with a tested backup yet.");
+      step = "checking HOME and the key file path";
+      external(command.keyFile, privateHome());
+      step = "opening the sealed key with the private 32-byte key file";
+      operator = readCheckpointKey(command.keyFile);
+      const opened = openSealed(readSealed(sealedKey), operator);
+      if (!belongs(record, opened)) refuse("The sealed key does not belong to the recorded wallet. Nothing was sent.");
+      step = "releasing the payment";
+      await sendPayment(db, payment, opened.account, connectNode(nodeUrl()));
+      return { action: "pay", payment: paymentView(requirePayment(db, command.id)),
+        next: "Run sync until the payment is final. Do not book this expense by hand; sync books it once." };
+    }
     const { operation, backup, keyFile } = command;
     step = "checking HOME, the backup path and the key file path";
     const home = privateHome();
@@ -212,6 +243,7 @@ export async function runOwnWalletCommand(command: OwnWalletCommand) {
   } catch (error) {
     if (error instanceof OwnWalletError) throw error;
     if (error instanceof ProposalError) throw new OwnWalletError(error.message);
+    if (error instanceof NodeError) throw new OwnWalletError(error.message);
     if (isBusy(error)) throw new OwnWalletError("The local database is busy. Nothing was changed. Try again in a moment.");
     throw new OwnWalletError(`The wallet command stopped while ${step}. See DOCUMENTATION.md, Own wallet.`);
   } finally {

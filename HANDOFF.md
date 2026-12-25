@@ -10,7 +10,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 25.12.2026 09:26 UTC, session 31, W1 closed; E4 proposal only |
+| Last updated | 25.12.2026, session 31, W1 closed; E4 proposal only |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1 and W1 closed. The local agent reads its wallet/books and proposes entries/payments; only the operator can release an exact real Base USDC payment with the key, and final sync books it. 3,652/3,652 tests on Node 20 and 22 locally and hosted. E4 is a detailed proposal only, with no code. No verified deployment, real payment or income. E3w still blocked. |
 | Where to continue | Review §5, E4 proposal, and obtain a decision before E4 code. No live sources, accounts, real node/funds/payment, model provider, spending, deployment or further CI edit is authorized by W1 closure. Each needs a separate yes (R25 covers P1 points 1 and 2 only). Every W1 code push's hosted logs have been read. Only the owner changes visibility; GitHub currently runs tests while public (R26, P1, §9). While private, run the whole suite on the workbench for every code push. |
@@ -3266,7 +3266,7 @@ E4 code, actual earning, host setup, sources, models, spending and deployment ha
 | R11 | Work starts by documenting the plan in this file (user's rule) | 13.12.2026 | In force |
 | R12 | Every small change is pushed, so an interruption does not lose the work (user's rule) | 13.12.2026 | In force |
 | R13 | Tests and debugging run on the assistant's workbench; Colab stays as an optional independent check. Follows from R10. Proposed to the user on 13.12.2026, no objection | 13.12.2026 | In force |
-| R14 | Commits are authored as `scapesnovel <scapesnovel@gmail.com>`, matching the existing history. Proposed to the user on 13.12.2026, no objection. **25.12.2026 exception (31.3):** the GitHub integration may set both author and committer to `scapesnovel` with this account's linked GitHub private address instead. No other identity is authorized. | 13.12.2026; exception 25.12.2026 | In force with the scoped exception |
+| R14 | Commits use `scapesnovel` and the historical author identity recorded on 13.12.2026 (personal address not repeated here). **25.12.2026 exception (31.3):** the GitHub integration may set both author and committer to `scapesnovel` with this account's linked GitHub private address instead. No other identity is authorized. | 13.12.2026; exception 25.12.2026 | In force with the scoped exception |
 | R15 | **D6 answered:** the repo is `https://github.com/scapesnovel/AFTERZERO` | 13.12.2026 | In force |
 | R16 | **D7:** naming applied as recommended (package `afterzero`, CLI `afterzero`, config dir `~/.afterzero/` with auto-migration from `~/.automaton/`, env prefix `AFTERZERO_`). Asked again on 13.12.2026; the user's answer was to pick up from where we are, with no objection | 13.12.2026 | In force |
 | R17 | **D3 answered:** keep crypto wallets and USDC as an optional plugin, off by default. | 18.12.2026 | In force |
@@ -4175,6 +4175,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | W1.4c | `feat(agent): propose payments without signing or spending authority` | Both strict checks; 74/74 across four local-tool files, 27 new cases. Exactly the three agreed existing test expectations changed. |
 | 25.12.2026 | W1.4d/W1.5 | `test(wallet): recover actual pay processes and checkpoints without duplicate transfers` | Seven new process controls; unfiltered 3,652/3,652 in 166 files on Node 20.20.2 and 22.23.5; both strict checks/builds and compiled 7/7 each; audit clean. Hosted logs due next. |
 | 25.12.2026 | W1 closure / E4 proposal | `docs(handoff): close verified W1 and propose the E4 paid-work loop [skip ci]` | Docs only. Final hosted run 51762200711 read: 3,652/3,652 each on Node 20/22, 293 selected security each, audit clean. All code pushes read; W1 closed. E4 is a proposal only, no code/live grant. |
+| 25.12.2026 | 31 privacy wording | `docs(handoff): avoid repeating a personal address in current rules [skip ci]` | Docs only. R14 refers to the historical identity without repeating its personal address; the approved account-linked author/committer exception is unchanged. No history rewrite. |
 
 ### Session 1 delta log (historical)
 
@@ -4853,3 +4854,9 @@ operator books and custody/node/live-use limits, and the decisions needed before
 real payment. The real-request test E3w remains blocked, not waived or replaced by pretend
 work. No real node, funds, account, provider, source, contact, deployment, visibility change
 or E4 implementation occurred.
+
+**31.9 · Assistant privacy wording**
+
+The current R14 row now refers to its historical identity without reproducing the old
+personal address. Its approved exception and exact identity checks are unchanged. The
+historical commits are not rewritten. No code or test result changed.

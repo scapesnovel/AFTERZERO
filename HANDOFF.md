@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 25.12.2026, session 31, W1 closed; E4 proposal only |
+| Last updated | 25.12.2026, session 31, bounded-autonomy plans revised; no code |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1 and W1 closed. The local agent reads its wallet/books and proposes entries/payments; only the operator can release an exact real Base USDC payment with the key, and final sync books it. 3,652/3,652 tests on Node 20 and 22 locally and hosted. E4 is a detailed proposal only, with no code. No verified deployment, real payment or income. E3w still blocked. |
-| Where to continue | Review §5, E4 proposal, and obtain a decision before E4 code. No live sources, accounts, real node/funds/payment, model provider, spending, deployment or further CI edit is authorized by W1 closure. Each needs a separate yes (R25 covers P1 points 1 and 2 only). Every W1 code push's hosted logs have been read. Only the owner changes visibility; GitHub currently runs tests while public (R26, P1, §9). While private, run the whole suite on the workbench for every code push. |
+| Current phase / step | Phase 2: M1/W1 closed; shipped W1 remains manual, 3,652/3,652 last observed on Node 20/22 locally/hosted. 31.11 authorizes pretend-only AP1 → AC1 → E4 development; 31.12 agrees to exactly five safety-preserving old-test edits. This plan/log precedes code. Nothing automatic is implemented/enabled yet. No verified deployment, real payment or income. E3w blocked. |
+| Where to continue | Push this revised plan/log first, then AP1 → AC1 → E4. $50/payment, $100 rolling 24h; main-chat reading: $200 shared total only for owner-marked trusted jobs beyond $100. Make only the five agreed old-test edits, each with the code needing it; any additional old-test change stops for agreement. No real node/funds/account/source/provider/deployment or daily report. All W1 code-push logs are read; owner alone controls visibility. |
 
 ---
 
@@ -190,7 +190,9 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | Hosting review | H28l: offline, advisory only | H28l offline hosting review implemented and tested. Stop before live work. |
 | M1 | Dependency fixes, before anything new is added | Done, 0 findings (24.12.2026). |
 | W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Closed 25.12.2026. All W1.4/W1.5 checks passed; local and hosted Node 20/22 full suites 3,652/3,652. No live use authorized. |
-| E4 | Tools to find, assess, do and deliver paid work | Detailed proposal and acceptance list below (25.12.2026), after verified W1 closure. No E4 code or live authority. |
+| AP1 | Bounded autonomous payments through a separate releaser | 31.11 gives the code/test go with pretend money only; 31.12 agrees to exactly five old-test edits as listed below. W1's manual path unchanged so far. |
+| AC1 | Autonomous eligible ordinary account creation and durable account registry | After AP1. No per-account ask if the system can legitimately complete it within standing scope; human/financial/identity/restricted cases stop. Pretend services only; daily report later, not built here. |
+| E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | After AP1/AC1, code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -3169,15 +3171,230 @@ both later the same day: a cut-off fails, and the limit of the first run is now 
 
 Limits: no real node, model or money was used. How well a real model proposes entries is not known.
 
-### E4 proposal — a bounded paid-work loop (25.12.2026; not implemented)
+### AP1 proposal — bounded automatic payments before E4 (25.12.2026; not implemented)
 
-**Status and goal.** Written only after W1's final hosted logs were read. R24/R28 set the
-direction, but this proposal is not a new live grant or a claim that earning already works.
-Ask the owner to approve this implementation scope before E4 code. Build a path that can
-handle an independently requested, permitted real job end to end: discover or receive it,
-assess it, plan, produce, independently check, prepare delivery, obtain any required human
-authorization, deliver through an approved channel, and reconcile actual payment. Fixtures
-prove mechanics, never demand, acceptance, income or the mandatory E3w real-request test.
+**Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
+31.11 answers the limits/security/accounts question. The main chat takes that answer as
+the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
+The plan must be pushed first. 31.12 agrees to the five exact existing-test edits below;
+make each only alongside the code that needs it; any other old-test change stops. No real node,
+funds, account, source, provider, always-on deployment or daily report is authorized. W1
+remains closed against its original manual contract; this does not claim AP1 already works.
+
+**Limits after 31.11:** at or below **50.00 USDC per payment**; **100.00 USDC total in any
+rolling 24 hours** normally. The user retains $100 and adds “$200 for trusted jobs.”
+The main chat's reading, being explained to the owner and kept easy to revise, is:
+**200.00 USDC is the shared total ceiling, not an extra bucket; beyond $100 only an
+owner-marked trusted job may use the headroom; $50 per payment still applies.**
+For a new ordinary payment `all_automatic_total + amount ≤ 100.00`; for a trusted-job payment
+`all_automatic_total + amount ≤ 200.00`. All amounts reserved/signed/pending/uncertain and
+unexpired charges are in that same total, regardless of their trust label. Trusted
+payments totaling $100 do not leave a second $100 ordinary allowance. Owner-only trust marks
+bind a canonical job/obligation revision and can be revoked; the model may suggest trust,
+never grant it. Job text cannot set it. Above a relevant limit waits for the owner, not
+splitting/re-proposing/hidden deferral. Amounts are whole-cent USDC, not an FX-price promise.
+Automatic payment is **off by default** and stays off until the owner explicitly enables it
+after the separately authorized live/custody checks. Model output cannot enable or raise it.
+
+**Options considered against today's code**
+
+| Option | Consequence | Recommendation |
+|---|---|---|
+| Keep manual W1 only | No new signing service/key exposure; owner still types every recipient/amount. | Safe “wait” option, but does not meet the newly stated autonomy goal. |
+| Put the key and a $50 check in the model loop | Easy to wire into `local-tools.ts`, but shared-process/key access, tool or prompt mistakes and checkpoint-reset counters would undermine the boundary. | Reject. A prompt telling the model to be careful is not an enforced budget. |
+| Separate policy-enforcing releaser with protected durable state | Model still proposes only; a different OS identity owns signing keys, owner policy, spend reservations and signed outbox. More recovery/operations work; exposed hot signing capability remains a real risk. | Recommended for the proposed first slice, subject to owner acceptance and tests. |
+| External policy-enforcing signer | Can reduce key exposure on the agent host; adds provider/device/protocol choices and operational dependence. | Reconsider if the owner will not accept a hot key on that host. No provider, account or new cryptographic scheme selected here. |
+
+**Why the third option needs a real boundary.** `send.ts` currently says operator-only and
+must not be imported by a background task; `command.ts` opens the operator key, while
+`local-tools.ts` and `payments.ts` cannot reach it. AP1 must deliberately refactor/reuse the
+reviewed signing kernel for a *trusted releaser*, not quietly call the operator CLI from
+the agent or let a new model tool pass key paths/raw transactions. Proposed modules:
+`own-wallet/auto-policy.ts`, `auto-store.ts`, `auto-releaser.ts`, `auto-owner.ts`; none may
+be reachable from the model's import graph. Owner controls are proposed as strict
+`--own-wallet auto` subcommands; the payment tool catalog stays six tools in AP1.
+
+**Owner-only policy and eligible decisions.** A private owner/releaser control channel,
+separate OS account and protected files enforce policy revisions, enable/disable/stop,
+per-payment/rolling limits, job trust marks/revocation and allowed purposes/recipient-verification rules. The model
+may read a bounded status, never edit policy, copy its settings into a proposal as authority,
+change the clock, choose a signer or reclassify a large obligation as several small ones.
+An ordinary eligible payment is decided and released automatically, without another click.
+It must resolve to a canonical legitimate obligation under that standing scope: trusted
+invoice/source/commitment facts bind recipient, total amount and purpose independently of
+model prose. A proposal is only a reference to those facts; job text, its reason, a sender's
+tiny transfer, or an instruction saying “approved” is never a payment mandate.
+
+**Atomic accounting, not a counter in the prompt**
+
+1. Make the releaser's protected SQLite store authoritative for policy revision, wallet
+   identity, canonical obligations, reservations, one signed intent per nonce, exact bytes,
+   budget charges and notices. The model's ordinary database is a proposal/read projection,
+   not the authority for limits. Schema 20 cannot itself enforce this OS separation.
+2. In one immediate protected-store transaction, recheck enabled/not stopped, the exact
+   policy/obligation revision and current owner trust mark, related-obligation total,
+   the $50 per-payment and applicable $100/$200 shared rolling limit, liquidity and
+   protected commitments/reserves; reserve the amount before asynchronous preflight.
+   Reservations count against the rolling cap alongside signed, broadcast, pending and
+   uncertain intents. Two concurrent proposals cannot both spend the last allowance.
+3. Reuse all W1 chain/nonce/balance/simulation/fee/signature checks. Before committing signed
+   bytes recheck the live policy revision/stop state and reservation under the same lock.
+   Persist the signature and its budget/notice transition atomically with FULL sync, read
+   it back and validate it before *any* broadcast. A settings change invalidates stale
+   preflight work; it never frees past spending.
+4. The shared wallet-payment projection is reconciled from that durable intent before
+   broadcast. This is a recoverable outbox protocol, **not** a claim of one atomic WAL
+   commit across two databases. A crash between stores blocks sending until reconciliation;
+   a projection collision or changed proposal cannot create a replacement signature.
+5. Keep signed/pending/uncertain charges reserved even past 24 hours until their outcome is
+   proven. Completed automatic charges age only after the conservative rolling interval;
+   retries of the same bytes are one charge, not another allowance. Release an unsigned
+   reservation only with proof no durable signature exists. Clock rollback/forward jumps,
+   missing history or unknown outcomes fail closed. Never reset at UTC midnight or restart.
+6. Detect duplicates/splits by the independent obligation/invoice identity and related total,
+   not by the model's reason or sequential proposal number. A $60 invoice is not two automatic
+   $30 payments. Conflicting aliases/relationships are held until reconciled, not guessed.
+   Include manual payments when checking whether an obligation was already paid. The $100
+   budget/headroom is for automatic releases; explicit manual payments remain separately auditable.
+   Revoking job trust cannot erase charges or create allowance; stop unsigned eligibility,
+   preserve signed/uncertain intents and reconcile them before another authorization.
+7. USDC limits do not bound ETH loss. Retain the existing all-component pre-sign fee check;
+   propose an additional owner-set ETH/attempt budget and pause on a failed/uncertain
+   automatic outcome. Its values require a separate owner choice before enablement, not
+   an invented hidden default. Fee estimation still cannot guarantee the mined total.
+
+**Restarts, checkpoints, stop and visibility.** Reopening the process must recover the same
+reservations and exact signed bytes. A restored older agent checkpoint must not roll back
+the protected spend history, reuse an obligation ID or create fresh allowance. Bind it to
+the protected wallet/installation generation and reconcile before any release. On a new
+host, missing or stale releaser history means automatic mode stays off; chain history alone
+cannot prove there is no signed-but-unbroadcast transaction. Independently back up/recover
+the releaser store and retire the old writer before resuming. No approval click or empty
+database may silently reset a rolling budget. Existing checkpoint exclusions still keep
+keys out; the new releaser recovery protocol must have its own independent restore test.
+
+The owner stop switch takes precedence at the serialized commit boundary: no new reservation
+or signature may be authorized after it is acknowledged. Stale in-flight work is discarded.
+Stop also pauses automatic rebroadcast; sync/reconciliation and notices may continue.
+Already durably signed/broadcast bytes cannot be recalled, and a transaction already accepted
+by a node may still settle after stop. Say that plainly in status and tests. Resume is an
+owner action, not model inference or a side effect of restart/restore.
+
+Before sending, atomically record the decision/policy revision, obligation, recipient,
+amount, reserved budget, fee estimate, nonce/hash and a durable owner-notice outbox event.
+Update it on broadcast, confirmation/failure/hold. The owner receives a notice for each
+automatic payment without having to approve each one. Delivery status/retries must be
+visible and bounded; no silent lost notice. A real notice channel is a separately approved
+first connection; tests use local fixtures only. Never put keys, key paths or raw signed
+bytes in notices/model output, and never let the model suppress a notice.
+
+**Hot-key risk, plainly.** Unattended signing means some trusted always-on service can
+decrypt/use the spending key without a person typing it each time. Different OS users,
+private files, limited RPC and hardened service configuration reduce model-tool exposure;
+they do not protect funds from a host/root or releaser compromise. A stolen key can bypass
+software dollar limits completely. Keep only a deliberately small funded balance and
+independent backups, or choose an external policy-enforcing signer. No existing deployment,
+safe production host or hardware-backed limit is claimed. Owner acceptance of this risk is
+separate from agreement on pretend-money code/tests.
+
+**Proposed build/test order, only after agreement**
+
+| Slice | Deliverable and required proof |
+|---|---|
+| AP1a: policy/state | Owner-only versioned policy, trust marks/revocation and protected spend/reservation store; automatic off. Test exact $50/$100/$200 boundaries, one shared total rather than two buckets, ordinary spending after trusted spending, cents, disabled/stop, model-forged trust, clock anomalies, concurrency and no allowance reset. No real service/key provisioned. |
+| AP1b: trusted release | Refactor the existing signing kernel without exposing it to tools; bind a trusted obligation and policy reservation to one durable signature. Test every W1 refusal, changed policy at preflight/commit, duplicate/split/aliased invoices, forged job instructions, stale projection, all persistence/broadcast crash boundaries and identical-byte retries. |
+| AP1c: owner control/notice/recovery | Strict owner control/status/stop, notice outbox, protected-store backup and reconciliation. Test inaccessible controls from the agent UID, stop races and already-broadcast settlement, notice loss/retry, repeated restarts, old agent checkpoint with new spend, stale/missing signer backup, new host and two-writer refusal. No actual host/account/notice destination. |
+| AP1d: integrated close | Keep all manual/default-off tests; add enabled-mode real-process and compiled commands with disposable keys and pretend node/model. Both strict checks/builds, unfiltered Node 20/22, audit and hosted code-push logs read. No weakened test, live node/funds or deployment. Close only after the separate-store recovery/atomic-budget contract is actually proven. |
+
+### Exactly five existing tests agreed to change (31.12)
+
+This exact list was identified against `f288ece` and agreed by “Yes, update them” in 31.12.
+No test file is edited by this documentation change. If implementation reveals another
+existing expectation must change, stop that part and name it for agreement before editing.
+
+| Stage | File and exact existing test title | Proposed change, not a weakening |
+|---|---|---|
+| AP1 | `src/__tests__/own-wallet.test.ts` — `parses a closed grammar and never repeats what was typed` | Update only expected usage guidance for new owner-only `auto` forms. Retain every existing malformed-input refusal/no-side-effect assertion; add new grammar/isolation tests separately. |
+| AP1/AC1; E4 boundary retained | `src/__tests__/local-books.test.ts` — `has no tool that books, decides, pays or synchronizes` | Add `own-wallet/auto-policy.ts`, `own-wallet/auto-store.ts`, `own-wallet/auto-releaser.ts`, `own-wallet/auto-owner.ts`, `accounts/create.ts`, `accounts/secrets.ts` to the forbidden import list. Keep all no-direct-pay/key/node/ledger-authority checks. E4 tools may request bounded work, never directly import these modules. |
+| E4 | `src/__tests__/local-cycle.test.ts` — `persists a real turn and supplies only local context and tools` | Append exactly `read_work`, `find_work`, `assess_work`, `plan_work`, `run_work`, `prepare_delivery` to the expected catalog. Preserve privacy/local isolation assertions. |
+| E4 | `src/__tests__/local-tools.test.ts` — `advertises five tools and records policy decisions before note access` | Append those same six tools to the exact list and correct the stale title (the current list already has six). Preserve policy-before-execution checks and unavailable generic tools. |
+| E4 | `src/__tests__/local-payments.test.ts` — `appends exactly one strictly bounded tool, with no release authority` | Append those same six E4 tools to the catalog expectation; retain the payment tool's strict schema and no signer/direct-spend authority. Reword title to distinguish tool authority from the separate policy releaser. |
+
+All other existing expectations are to stay. In particular, manual `pay` still requires
+exact repeated facts/key; default-off mode still sends nothing after a proposal; keys stay
+out of model tools/checkpoints; one signature, nonce/finality, fee refusals and final-only
+expense remain. Add enabled-mode tests instead of replacing these. Schema-version tests
+already use `SCHEMA_VERSION`; append migrations/fixtures as needed, never edit old migrations
+or disguise a required additional agreed-test change. E4's proposed operator root is a new
+`--work` status/control grammar with its own new tests; current dynamic help/parser consistency
+checks must keep passing, not be relaxed.
+
+### AC1 plan — eligible autonomous accounts after AP1 (25.12.2026; not implemented)
+
+**Owner direction, not a real signup grant.** In 31.11 the owner says accounts AFTERZERO
+can fully create should be opened on its own, with a heads-up recorded for a daily report
+to be added later. The main chat authorizes software/tests only, no real signup, source,
+provider, deployment or daily-report implementation. AC1 follows AP1 so costs, secrets and
+human-required boundaries exist first, then serves E4 when an eligible work plan needs an account.
+
+**Standing account scope versus VISION §11.** Ordinary permitted nonfinancial accounts
+may be created automatically inside the activated owner-set scope, without another ask
+for each provider/account. This changes the previous blanket “ask for every account/first
+connection” plan: an eligible account's initial connection is covered by that standing
+account scope. It does **not** authorize financial/bank/payment accounts, identity checks,
+the owner's legal name/signature, sensitive personal data, legal entities, regulated work,
+hiring, substantial capital commitments or changes to security controls. Those retain
+explicit human authorization under §11. Ordinary signup terms must be allowed by the
+reviewed standing scope; new material/binding commitments outside it require the owner.
+“It can fill the form” is not proof it has authority to accept any contract.
+
+Human hands also includes KYC, CAPTCHAs, unavailable verification steps and services that
+forbid automated signup. Stop and ask for the specific legitimate human action; never bypass
+the control, misrepresent human identity, use fabricated personal details, rotate accounts
+to evade quotas, or automate a prohibited step. A missing policy/terms/cost/retention fact
+holds the account request, not a guess that everything is free or permitted. Payment for an
+otherwise allowed account still goes through AP1 limits; a signup cannot silently buy a plan,
+subscribe, authorize bank access or spend around those limits.
+
+**Implementation slices**
+
+| Slice | Deliverable | Required new tests |
+|---|---|---|
+| AC1a: policy and registry | Typed request with canonical service/origin, purpose, terms/policy evidence, automation permission, nonfinancial classification, cost ceiling, needed verification and scope revision. Durable account lifecycle with dedup/idempotency: requested/eligible/needs-human/creating/uncertain/created/refused. Store why, when and under which standing policy; maintain a report-readable redacted event for every account opened. | Eligible fully automatic versus financial/identity/signature/KYC/CAPTCHA/forbidden automation, unknown charges/terms, duplicate/alias service, changed policy and model prompt injection. No live requests in tests. |
+| AC1b: constrained creation and secrets | Internal coordinator hook plus reviewed bounded adapters, not a generic `create_account` tool. Secret broker/vault stores generated credentials/session material privately under the trusted AFTERZERO service, not model-readable files or the report registry. Model receives an account reference/status only; authorized operations use scoped handles. Owner can inspect/revoke through a protected control path. | Separate-UID denial of secret/policy writes/reads by model process, no credentials in repo/logs/errors/prompts/reports, exact origin/redirect/SSRF/rate bounds, generated secret permissions, protected backup/restore and revocation. |
+| AC1c: durable external outcome | Persist creation intent before sending; use provider idempotency/status reconciliation. After remote acceptance/lost reply, mark uncertain and reconcile, never blindly create another account. Stop/revocation affects new operations; existing external accounts are not falsely described as deleted. Append one durable created event with service, purpose, time, safe account reference and outcome; no secret value or unnecessary personal data. | Crash before/after intent/remote acceptance, lost response, duplicate retry, rate limit, process/host loss, old checkpoint, two writers, owner stop, notification/event-write failure and exact once-per-created-account registry event. |
+| AC1d: integration | Reuse AP1 protected owner policy/secret boundary; add source/compiled tests with pretend account services only. All old tests stay except the already-listed import-guard strengthening. Both strict checks/builds, full Node 20/22, audit and every code-push hosted log. | E4 eligible need triggers a pretend account without per-account approval; human-required need pauses with a bounded reason. Later reporter can read persisted redacted account events after restart/restore. **Do not build, schedule or send the daily report.** |
+
+The owner's security goal is “only it and me.” Within AFTERZERO, only the explicitly
+trusted account/releaser components and owner may access their scoped secrets; the model
+process cannot. A full takeover of the machine, root or whoever administers the host can
+still defeat software isolation and read active secrets. Do not promise otherwise. An
+external protected signer/secret service and minimal funded wallet reduce that risk but
+require their own choices/authorization; no such protection is claimed as already deployed.
+
+### E4 plan — a bounded autonomous paid-work loop (revised 25.12.2026; not implemented)
+
+**Status and goal.** W1 is closed; AP1 and AC1 precede E4. Revised after 31.10/31.11: AFTERZERO
+should decide, accept ordinary work, produce/check it, and deliver on its own **inside
+owner-set standing limits**, not stop for a click on every job or package. The owner approves
+the scope/limits and first live connections, not each routine action already inside them.
+The main chat takes 31.11 as the go for code/tests with pretend money/services, not live
+use; the five named existing-test edits were agreed in 31.12. Code has not started at
+this plan push. Build a real-capable path
+for independent permitted requests, not demo-only earning. Fixtures prove mechanics, never
+demand, acceptance, income or the mandatory E3w real-request test.
+
+**When human authorization remains necessary.** Apply `docs/VISION.md` §11 exactly: accessing
+financial accounts, significant financial transactions, entering legally binding agreements,
+establishing legal entities, regulated activities, substantial capital commitments, changing
+critical security controls, hiring/contracting human workers, and sensitive personal information.
+Initial live capability activation and connections outside the standing scope still need
+approval; eligible ordinary account connections follow AC1 without a per-account ask.
+Any increase/change of owner controls requires the owner. A small dollar amount does not
+waive §11 gates. A specifically reviewed standing
+agreement/policy may cover ordinary repeat orders under its unchanged terms; a new or changed
+binding agreement still needs explicit authorization. Do not either demand redundant per-job
+clicks or assume every new customer contract was authorized by a spending cap.
 
 **Reuse, do not replace.** `src/economy/{store,discovery,review}.ts` own E1 evidence/evaluation;
 `earn/{register,select,cash}.ts` own per-request economics, scheduling and liquidity.
@@ -3194,18 +3411,20 @@ model tools. No paid-work code is added by this proposal.
 |---|---|---|
 | E4a: durable request and work state | One identity-bound work record per independent request/revision, source and terms evidence, receipt time, exact scoped task/input hashes, rights/AI permission, deadline, payout terms and cost/time limits. Append transitions, keep rejection/hold reasons and link later artifacts/delivery/receipt. Reuse E1/E3 economics; keep synthetic records unmistakably synthetic. Decide the minimal appended schema migration after reading current owners/tests; never rewrite migrations 1–20. | Exact schema/size/type checks; duplicate/revised requests; unknown/stale/future terms; impossible deadlines; missing AI/data rights; nonzero or unknown upfront/deposit costs; inadequate payout access; corrupted records; concurrent transitions. Existing identity/history/books remain unchanged on refusal. |
 | E4b: discovery/receipt adapter and assessment | A disabled-by-default source interface with fixture transport first. A future live adapter is limited to an explicitly approved source/origin, read scope, rate/cost/retention limits and terms; no generic browser or arbitrary model URL. Convert permitted input to bounded facts with provenance, not instructions. Missing evidence means hold/exclude. Feed independent requests into E1/E3n without regrouping samples into invented demand. | Loopback tests for HTTP/DNS/origin/redirect boundaries, oversized/malformed answers, private-address access, timeouts/429/backoff, cancellation, pagination/cursors, interruption/replay, stale policy and zero default egress. Prompt injection in source prose cannot change a tool catalog, rights, budget or approval. Live source validation requires a later, separately approved plan. |
-| E4c: agent planning and oversight | Proposed local tools: `read_work`, `find_work` (approved adapter only), `assess_work`, `plan_work`. Strict schemas and stable IDs; the model sees only bounded, necessary, redacted evidence. An operator decision binds any legally committing acceptance to the exact request/revision, terms, scope and budget. Reading or planning never accepts work or grants spending. Reuse E3n's one-worker available-time model, current trusted books and reserves; do not treat conditional payout as cash. | Malformed/unknown fields and unavailable names denied; false model claims do not move state; stale approvals refused; changed terms/input/budget invalidate authorization; concurrency, turn rollback/restart, quote versus actual cost and protected reserves. Missing model/capacity pauses without fake work or provider fallback. |
+| E4c: autonomous assessment, planning and ordinary acceptance | Proposed local tools: `read_work`, `find_work` (approved adapter only), `assess_work`, `plan_work`. A trusted coordinator checks the owner-set standing work policy: allowed capabilities/source/channel/terms, time/cost/concurrency limits, current books and reserves. It accepts eligible ordinary requests on its own; no per-job click. §11/new-binding-terms/out-of-scope-connection/above-limit cases wait for owner authorization bound to that revision; eligible ordinary accounts follow AC1 automatically. Reading alone accepts nothing and grants no signing authority. | Automatically accept eligible ordinary fixtures without a click; refuse material term changes, unscoped live connections, significant commitments, hiring or sensitive data. Malformed fields, untrusted claims, stale grants, concurrency, turn rollback/restart, costs and protected reserves. Missing model/capacity pauses without fake work or provider fallback. |
 | E4d: produce and independently verify | Proposed `run_work` dispatches only registered reviewed capabilities with typed inputs, starting with the existing bounded CSV cleanup scope if a real request actually fits it. Reuse process limits and separate verification from original input, not a model's success statement. No arbitrary shell, downloaded program, package install, code from a customer or unrestricted filesystem. Other service types stay held until each has a reviewed capability and acceptance oracle. | Known-good and independently computed adversarial cases: row loss/duplication, decimals, encoding/CSV formula hazards, altered source/output, symlink/path traversal, input/output limits, CPU/memory/wall timeout, process loss, unavailable capacity and deterministic reruns. A failing/missing verifier withholds the package and cannot claim completion. Test the independent verifier, not only agreement between shared helpers. |
-| E4e: prepare and authorize delivery | Proposed `prepare_delivery` creates a private, immutable package/manifest bound to request revision, verified input/output hashes and the exact proposed recipient/channel/message. The operator reviews that package; acceptance of work, approval of delivery and approval of outgoing money are separate actions. No model-controlled credentials or reusable broad grant. | Package drift, changed recipient/message/terms, unsafe names/content, stale/replayed/void grants, changed installation identity, key/credential exclusion and checkpoint recovery. Read-only previews cannot send. Approval binds exact bytes and cannot be reused for another job. |
-| E4f: delivery outbox and payment evidence | Implement transport mechanics against a pretend delivery service first. A live channel/account is separately chosen and authorized. Persist intent before send, use remote idempotency/status reconciliation where supported, then store the receipt. If the remote outcome is uncertain and cannot be reconciled, stop for review: never claim universal exactly-once delivery or blindly resend. Track customer acceptance and due payment apart. W1 sync supplies final Base USDC evidence; the agent may propose income for the operator to book, never invent it. | SIGKILL before intent/after durable intent/after remote acceptance/before reply; duplicates, mismatched receipt, rejection, cancellation, rate limits, restored old checkpoint and revoked credentials. No duplicate delivery under the approved protocol. Wrong coin/network/amount, non-final/unrelated transfer, missing payer evidence and multiple jobs claiming one receipt cannot become earned income. Customer acceptance and actual usable funds are separate states. |
+| E4e: verified package and autonomous ordinary delivery decision | Proposed `prepare_delivery` creates a private immutable package/manifest bound to the accepted request/revision, verified hashes and exact recipient/channel/message. The coordinator automatically approves eligible ordinary delivery under standing policy; no per-package review. An unscoped channel, human/financial account requirement, sensitive data, changed binding terms or high-impact action waits for the owner; eligible account setup follows AC1. Keep work, delivery and money authority distinct; an artifact/model statement cannot grant payment authority. | Eligible ordinary packages proceed without a click. Package/recipient/terms drift, unsafe content, sensitive data, stale or replayed exception grants, changed identity, credential exclusion and recovery withhold delivery. Read-only previews cannot send/raise limits; notices do not become approvals. |
+| E4f: delivery outbox and payment evidence | Implement against a pretend delivery service first. After separate live-capability activation, ordinary delivery proceeds inside standing channel scope; eligible accounts follow AC1, unscoped connections wait. Persist intent before send, use remote idempotency/status reconciliation, then store the receipt; uncertainty stops blind resends, not silently resets state. Track customer acceptance and due payment apart. Trusted settlement code may automatically associate/book independently verified final job income once, never from model prose; ambiguous/unrelated money stays unreconciled. Outgoing payments use AP1 or explicit above-limit owner action, never the model's key. | SIGKILL before intent/after persistence/after remote acceptance/before reply; duplicates, mismatched receipt, rejection, cancellation, 429, old checkpoint and revoked credentials. No duplicate delivery under the approved protocol. Wrong coin/network/amount, non-final/unrelated transfer, missing payer evidence and one receipt claimed by several jobs cannot become earned income. Customer acceptance, final receipt and usable funds remain distinct. |
 | E4g: integrated regression and the real-case gate | Both strict checks/builds; targeted tests per small direct-main push; unfiltered Node 20/22 suites with exact file inventory; compiled root/model/work/restore controls in disposable homes; audit and every hosted code-push log read. Then undertake E3w's independent real request only under a separately approved intake/execution scope and the real model/host/channel choices. | Source-to-plan-to-verified-package-to-pretend-delivery-to-final-receipt tests, including zero/unknown cash, reserves, restart and loss of the original host. The required real-case result is reported separately with permitted request provenance, checked terms, actual spare capacity, trusted current books, independent acceptance and settlement evidence. If intake is still absent, E3w and E4's live proof remain blocked, not passed by the fixtures. |
 
 **State and recovery contract.** Distinguish discovered/held/excluded, assessed/planned,
-operator-authorized acceptance, running, verified/failed, delivery-pending/uncertain/delivered,
+standing-policy-authorized ordinary acceptance (or a specific owner exception), running,
+verified/failed, delivery-pending/uncertain/delivered,
 accepted/disputed and payment-pending/confirmed. Do not overload one “done” flag or mark work
 paid because it was delivered. Bind transitions to the expected prior revision in one write;
-retain history and artifact hashes. On checkpoint restore retire unused acceptance/delivery
-grants; retain an uncertain external operation for reconciliation, not automatic replay.
+retain history, policy revisions and artifact hashes. On checkpoint restore retire unused
+one-off acceptance/delivery grants, revalidate standing scope and protected AP1 history,
+and retain uncertain external operations for reconciliation, not automatic replay.
 No second writer, automatic failover, deployment or new scheduler is included. Checkpoint
 format changes, if any, need explicit tests and a separate design before implementation.
 
@@ -3216,8 +3435,11 @@ logs and reports. Enforce minimum data, private files, bounded retention and del
 checkpoint any necessary private work only with explicit rights and existing encryption.
 Do not bypass access restrictions, rate limits or a platform's AI/automation policy. Keep
 Algora/Airbyte restrictions and the closed tender pilot intact. No mass outreach or inferred
-permission to contact a customer. A login, account, binding commitment, provider cost, delivery
-or payment must use its separately approved channel and authorization.
+permission outside the standing customer/channel scope. Initial live activation, unscoped
+connections and §11 actions need explicit authorization; eligible ordinary accounts use
+AC1, and routine contact/work/delivery/cost decisions already
+inside the owner's standing scope do not each ask again. Owner controls, budgets, stop,
+independent audit and AP1 key isolation cannot be changed by a work tool.
 
 **Initial implementation boundary recommended for approval.** E4a–g software and tests with
 disposable state, pretend model/source/delivery/payment services; first real-capable handler
@@ -3229,23 +3451,30 @@ gate to close E3w.
 
 **Decisions still needed before code/live work**
 
-1. Approve or revise this implementation scope, initial capability and staged tool/command
-   boundary. Before the first E4 code push, list exact current tests whose expected catalogs,
-   import guard or schema version must change and obtain the required agreement; no weakening.
+1. The main chat reads 31.11 as the code/test go for AP1 → AC1 → E4 with pretend services.
+   Apply only the five exactly agreed existing-test edits above with their corresponding
+   code; stop for any additional edit. Keep the stated $200/trust/human-hands
+   interpretations easy to revise if the owner corrects them. No weakening.
    Proposed new suites cover work state, source bounds, local work tools, independent execution,
    delivery authorization/outbox and end-to-end recovery. Counts are not promised in advance.
 2. Separately authorize and choose any real source/intake, permitted AI/automation/data use,
    account or contact/delivery channel, model/provider and cost ceiling, and persistent host
    with independent restore. Prefer eligible $0/no-card options under R23, without assuming
    quotas or work are free. No user is asked to find a customer or expose private data here.
-3. For a live job, bind acceptance criteria, deadline, time/cost limits, verified payout method,
-   customer/channel and any high-impact action to that exact request. Apply the W1 first-real-
-   payment choices separately; a work or delivery approval never authorizes an outgoing transfer.
+3. Set standing criteria for ordinary acceptance/execution/delivery: capabilities, approved
+   terms, deadlines/time/cost/concurrency limits, payout verification and customer/channel scope.
+   An eligible ordinary request then proceeds automatically and is recorded/notified. Owner
+   exceptions are only for the §11/unscoped-connection/outside-limit cases above, with AC1's
+   eligible ordinary accounts covered by standing scope. Apply first-real-
+   payment choices and AP1 activation separately; work/delivery authority is not a signing key.
 
 **Stop conditions.** Any required test not met; policy/AI/data rights unknown; no trusted
 current book; missing independent request; inadequate funds/capacity; an unsupported work
 type or acceptance oracle; changed binding terms; uncertain delivery; inability to reconcile
-a receipt; or a design change to release money. Report and ask rather than silently choosing.
+a receipt; or a design change to release money. Hold/reconcile ordinary uncertainty within
+the existing policy; do not invent evidence or turn every routine decision into a request
+for approval. Ask for explicit authorization at §11/unscoped-connection/outside-limit boundaries
+or agreement on a changed design/test, rather than silently broadening them.
 E4 code, actual earning, host setup, sources, models, spending and deployment have not started.
 
 ## 6. Decisions
@@ -3276,15 +3505,20 @@ E4 code, actual earning, host setup, sources, models, spending and deployment ha
 | R21 | Keep an append-only audit of every project exchange, including the user’s own words and sessions without changes (§1 rule 8, §2, §11). User request 28.2. | 22.12.2026 | In force from session 28 |
 | R22 | No compromises on agreed tests (§1 rule 9). The real-request evaluation in 28.6 is required. No fictional substitution or waiver by the assistant. | 22.12.2026 | In force; supersedes the optional label in 28.4-5 |
 | R23 | Hosting research (28.10): prefer $0 plans with no card, deposit or hold. Consider otherwise free plans requiring card verification or a possible hold as fallbacks for comparison only. | 22.12.2026 | Supplements R20. No signup, card use, payment, provisioning or migration authorized. |
-| R24 | **Own wallet without Conway** (29.2 and 29.3, amends R17): in local mode the agent makes its own wallet and can receive. Every outgoing payment needs the user's approval. It also gets access to its own books. Starting still needs no account and no money. Order: M1, W1, E4. | 24.12.2026 | In force. No real funds, payment, account, live source or deployment authorized. |
+| R24 | **Own wallet without Conway** (29.2 and 29.3, amends R17): wallet/books without Conway, initially every outgoing payment approved by the user. W1 implemented that manual contract. **31.10–11 change the intended direction to bounded automatic payment/work; see R29/R30/AP1.** | 24.12.2026; direction 25.12.2026 | Shipped code remains manual; R30 authorizes fixture-only development, not live automatic authority. |
 | R25 | **D8 answered** (30.2): change `ci.yml` as in P1, points 1 and 2. A test run that is cut off fails, and the second step runs the security tests only. Points 3 (action versions) and 4 (audit fails the job) were not asked for and stay open. | 24.12.2026 | In force. Applied on 24.12.2026 (P1) |
 | R26 | **D10 answered** (30.7): this repository is public for now, so that GitHub runs the tests (P1). The user made the change on 24.12.2026 and turns it back when the runs are read. The guides go on calling it private for that reason. | 24.12.2026 | In force. No permission for accounts, live sources, money or deployment |
 | R27 | **D9 answered** (30.8): start W1.4, payments, with disposable wallets and a pretend node on this machine only. | 24.12.2026 | In force. No real funds, node, account or deployment authorized |
 | R28 | **31.2:** the owner confirms the go for W1.4 through W1.5 with pretend money in tests only. The product must ultimately perform real payments and real paid work, not be simulation-only. | 25.12.2026 | Development and tests authorized, with the real Base USDC path. No real node, funds, payment, account, live source, model provider, spending or deployment authorized; each needs a separate yes. Visibility remains the owner's choice. |
+| R29 | **31.10 stated direction:** most decisions/payments autonomous; approval only when necessary, perhaps above $50. The assistant proposed an additional $100/rolling 24h cap. | 25.12.2026 | Answered by 31.11/R30; preserved as the original proposal, not a claim it was enabled then. |
+| R30 | **31.11:** keep $100 daily, $200 for trusted jobs, strongest practical wallet/secret security; accounts it can fully create go ahead and record for a later daily report, ask for human hands only where needed. Main-chat reading: ≤$50/payment, ≤$100 rolling 24h ordinary, ≤$200 shared total with extra headroom only for owner-marked trusted jobs, revocable by owner; no model trust grants. Human hands includes identity/legal name/signature, financial/bank accounts, CAPTCHA and prohibited automation. | 25.12.2026 | Go for **AP1 → AC1 → E4 code/tests with pretend services only**, after plan push. Interpretations are recorded as readings, not the user's verbatim wording, and can be corrected. No real node/funds/account/source/provider/deployment or daily-report code. |
+| R31 | **31.12:** “Yes, update them” to exactly the five existing tests listed in §5; no safety check removed, forbidden import guard strengthened. | 25.12.2026 | Each change belongs with its implementing code. Any additional old-test change needs its own agreement first. |
 
 ### Open (needed from the user)
-No W1 blocker remains. E4's implementation proposal awaits a decision before code.
-Live-use permissions and exact first-payment choices remain separate; see §5 and §9.
+No development blocker remains for the scoped AP1 → AC1 → E4 work. The five named existing-test
+edits are agreed in R31; any other old-test change stops for agreement. Start only after
+this plan push. Live activation, actual host/key-risk choices
+and human-required/out-of-scope connections remain separate (§5/§9).
 
 ---
 
@@ -3904,7 +4138,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. W1 is closed (§5). Review the detailed E4 proposal with the owner before E4 code. No E4 code has been written. Before any deployment, a host fit and independent restore check is still needed. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and required E3w real-request gate. No new collection, operations or unrelated work without separate authorization and a pushed plan.
+1. W1 is closed (§5). Push the revised AP1 → AC1 → E4 plan/log, then implement in small steps under R30's pretend-only code go. R31 permits only the five named old-test edits with the code that needs them. Before live activation, host fit, key-risk acceptance and independent protected-store restore are required. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w real-request gate. No real signup, source/node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -3930,11 +4164,15 @@ The local heartbeat reconciles only its own row. No global change is included in
 7. After C3, yes or no on two proposals in §7: P4 (paths stored before the rename should not
    depend on the link `~/.automaton`) and P5 (the test suite should not write into the real
    home directory).
-8. Review/approve the E4 implementation proposal in §5 before code. Live source, model,
-   host, account/customer channel and work authorization each remain separate decisions.
+8. Limits answered in 31.11/R30; review the main chat's exact shared-$200/owner-trust reading
+   if it differs from the intended one. The five exact old-test edits in §5 are now agreed;
+   any additional one needs a new question. The code go is pretend services only,
+   with automatic mode off until separately enabled after live checks.
 9. Before any real payment, separately approve live use and the exact node, independently
    checked recipient/amount/purpose, USDC/ETH funding and fee risk, custody and single-installation
-   recovery checks in §5. No real payment or funding is requested by W1 closure.
+   recovery checks in §5. AP1 additionally needs explicit enabling/standing scope, hot-key
+   risk acceptance, owner notice channel and protected-spend-history recovery. No real
+   payment or funding is requested by this written plan.
 
 ---
 
@@ -4176,6 +4414,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | W1.4d/W1.5 | `test(wallet): recover actual pay processes and checkpoints without duplicate transfers` | Seven new process controls; unfiltered 3,652/3,652 in 166 files on Node 20.20.2 and 22.23.5; both strict checks/builds and compiled 7/7 each; audit clean. Hosted logs due next. |
 | 25.12.2026 | W1 closure / E4 proposal | `docs(handoff): close verified W1 and propose the E4 paid-work loop [skip ci]` | Docs only. Final hosted run 51762200711 read: 3,652/3,652 each on Node 20/22, 293 selected security each, audit clean. All code pushes read; W1 closed. E4 is a proposal only, no code/live grant. |
 | 25.12.2026 | 31 privacy wording | `docs(handoff): avoid repeating a personal address in current rules [skip ci]` | Docs only. R14 refers to the historical identity without repeating its personal address; the approved account-linked author/committer exception is unchanged. No history rewrite. |
+| 25.12.2026 | 31.10–12 bounded autonomy plan | `docs(handoff): plan capped autonomy for payments accounts and paid work [skip ci]` | Docs only. Exact user messages/button logged. $50/payment, $100 rolling/24h; main-chat reading $200 shared total for owner-trusted headroom. Separate protected releaser, stop/recovery/notice/hot-key risks, autonomous eligible accounts/registry (daily report later), autonomous ordinary E4. Pretend-only code go; exactly five old-test edits agreed. No code/live change in this commit. |
 
 ### Session 1 delta log (historical)
 
@@ -4226,7 +4465,7 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 28 | 22.12.2026 | Resumed at `765164d`. Project review and handoff policy only. [Session 28 audit](#session-28-audit). |
 | 29 | 24.12.2026 | Resumed at `be77f41`. Project review, the wallet question and the agreed order M1, W1, E4. [Session 29 audit](#session-29-audit). |
 | 30 | 24.12.2026 | Resumed at `e0f6309`. Project review, the CI decision (R25), W1.3, then the CI edit (P1) with its hosted run, and a status report. [Session 30 audit](#session-30-audit). |
-| 31 | 25.12.2026 | Resumed at `498f4cc`. Owner direction and approved R14 identity exception. W1.4b through W1.5 built/tested and closed after every hosted log was read. E4 detailed proposal only, no E4 code. [Session 31 audit](#session-31-audit). |
+| 31 | 25.12.2026 | Resumed at `498f4cc`. W1.4b through W1.5 closed after every hosted log was read. After 31.10–12, AP1 capped-payment → AC1 autonomous-account → E4 plans pushed before pretend-only code; exactly five old-test edits agreed. No automatic/live code in this plan commit. [Session 31 audit](#session-31-audit). |
 
 ### Session 28 audit
 
@@ -4860,3 +5099,75 @@ or E4 implementation occurred.
 The current R14 row now refers to its historical identity without reproducing the old
 personal address. Its approved exception and exact identity checks are unchanged. The
 historical commits are not rewritten. No code or test result changed.
+
+**31.10 · 25.12.2026, 09:35 UTC · User**
+
+> mmmh, but i thought most of the decision like payment it does on its on, my approval only when absolutely necesarry, maybe if the ammount is above some values say 50$
+
+**31.10 · Assistant interpretation, question and written plan**
+
+The user was answering the report that W1 is closed, with only the operator releasing or
+rejecting each payment, and the question whether to build E4. This corrects the intended
+direction: AFTERZERO should make ordinary decisions/payments itself inside limits, not
+ask on every action. It is not a yes to E4 or automatic-payment code, a settled $50 limit,
+an always-on key, real money or activation.
+
+The main chat asks whether to build/test automatic payments first at or below $50 each,
+plus $100 total in any rolling 24 hours, above either waiting for the owner. The $50 was
+the user's tentative example; $100 is the assistant's proposal. Settings are owner-only,
+automatic off until explicitly enabled. Await the answer and agreement on the exact
+existing-test edits; do not infer acceptance from this message. This paragraph summarizes
+the reply/question available to the implementation session, not a verbatim transcript.
+
+Read `docs/VISION.md` §11, the current signing/release paths, checkpoint recovery and exact
+local/payment/catalog/grammar assertions at `f288ece`. AP1 now precedes E4 and proposes a
+separate policy-enforcing releaser, not a model-held key. It covers atomic reserved rolling
+limits, signed/pending/uncertain obligations, duplicate/split prevention, protected recovery
+history, stop races, notices, existing W1 guarantees and the fact that host/key compromise
+can bypass software limits. Five exact existing tests requiring changes are listed in §5
+for agreement; other manual/default-off protections remain.
+
+Revised E4 so ordinary acceptance, execution and delivery proceed automatically inside
+owner-set standing scope. Approval remains for §11 activities, first live connections and
+outside-limit changes, not a routine click per job/package. No AP1/E4 code or test was
+edited or run, no live anything occurred, and W1's last observed test evidence is unchanged.
+This docs-only plan/log is pushed with `[skip ci]`; stop for the owner's direction.
+
+**31.11 · 25.12.2026, 09:42 UTC · User**
+
+> Keep the $100 daily limit but make it $200 for trusted jobs.. also about the risk, afterzero should be as secure as possible only it and me should have access to its wallet and sensitive shit..i also dont think asking me to open every account is necesary, i only step in when need be, maybe it needs some human hands, then it can ask for mine but accounts that it can fully create, then it should go ahead and just give me the heads up that on the daily report(will add later)
+
+**31.11 · Assistant reading and plan**
+
+Taken by the main chat as the go to build automatic payments, then accounts/E4, with code
+and tests using pretend money/services only. Finish/push this plan before code. No real
+node, funds, account, source, provider or deployment; do not implement the later daily report.
+
+The main chat's reading, communicated as a reading and easy to correct: $50/payment stays;
+$200 is the shared rolling-24-hour total, not an extra $200, and spending beyond $100 is
+only for a job marked trusted by an owner-only command. The owner can revoke trust.
+AFTERZERO may suggest trust, but neither the model nor job text can grant it. Human hands
+includes identity/legal name/signature, bank/financial accounts, CAPTCHAs and services that
+do not allow automated signup. Never bypass those. Ordinary eligible accounts can be
+created under standing scope, without asking for each one, and leave a durable redacted
+registry/event for the daily report to read later. AC1 is now its own post-AP1 slice.
+
+Strengthen the wallet/secret boundary with a separate trusted releaser and protected store,
+not a model-held key or mutable shared counters. No secrets in repository/logs/prompts/
+reports/errors. State the limit of that protection: root, host administrators or a full
+machine takeover can still access active secrets or bypass software caps. No guarantee
+against those is inferred from “only it and me.”
+
+**31.12 · 25.12.2026 · User (button press; exact time unavailable)**
+
+> Yes, update them
+
+**31.12 · Assistant decision**
+
+The user pressed that button on the question whether to update five existing tests that
+check exact commands/tools, with no safety check removed and one made stricter. Agreement
+covers exactly the five named cases in §5: own-wallet usage text only; local-books forbidden
+imports added, including account creation/secrets; and the three exact catalog lists
+appending the six E4 tools. Keep every invalid-input/no-key/no-direct-pay check. Any other
+old-test change stops for a question naming its file, test and exact change. All are
+unchanged in this docs-only plan commit and will change only with the code needing them.

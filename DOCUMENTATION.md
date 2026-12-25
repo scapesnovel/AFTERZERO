@@ -1162,7 +1162,8 @@ AFTERZERO_RPC_URL='https://…' node dist/index.js --own-wallet pay NUMBER RECIP
   There is no cancellation, speed-up or automatic fee bump. An unmined payment may stay under way.
 - **Settlement:** only `sync` settles it. A matching final transfer books one expense under
   `payment:N`, and closes a still-open matching commitment in the same transaction. Do not also
-  accept a separate expense proposal for it. A final consumed nonce without its transfer becomes
+  accept a separate expense proposal for it or manually use the reserved `payment:N` reference.
+  Operator postings are trusted, not independently corrected by settlement. A final consumed nonce without its transfer becomes
   `failed` only when searched transfers explain the balance; nothing is booked. Pending money
   alone never establishes failure or confirmation.
 - **Recovery:** unsigned requests from a restored checkpoint are `void`; signed ones remain

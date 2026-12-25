@@ -10,7 +10,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 25.12.2026, session 31, W1.4c |
+| Last updated | 25.12.2026, session 31, W1.4d/W1.5 verification |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1 closed. W1 (own wallet and books): W1.1 to W1.3 done: the wallet is made offline and reads what it received, and the agent reads its books and proposes entries that the operator decides. W1.4 (payments) is under way, then W1.5 and E4. No verified deployment or income. E3w still blocked. |
 | Where to continue | W1.4 (§5, W1.4 in detail), started on 24.12.2026 (R27): the agent proposes a payment, the operator releases it. Disposable wallets and a pretend node only. Then W1.5. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and further CI edits each need a separate yes (R25 covers P1 points 1 and 2 only). GitHub runs the tests only while this repository is public, at least until 01.01.2027 (R26, P1, §9). While it is private, run the whole suite on the workbench for every code push. |
@@ -3035,6 +3035,40 @@ files passed, including 27 new cases for strict policy, custody prerequisite, de
 commitment checks, rejected/void visibility, no authority and model-turn rollback/replay.
 Only the three pre-agreed existing test expectations changed. Integrated W1.4d/W1.5 due.
 
+**W1.4d / W1.5 local verification (25.12.2026).** Seven new real-process recovery controls:
+SIGKILL before signature persistence, after durable storage/before acceptance, and after node
+acceptance/before reply; concurrent pay processes; an older checkpoint with an unknown outgoing
+transfer; a signed checkpoint with separate key recovery; and an actual root local loop with
+a loopback pretend model proposing a payment that only the operator can release.
+
+The final unfiltered `scripts/colab/test.sh` runs passed on **Node 22.23.5 and 20.20.2:
+3,652/3,652 in all 166 discovered files each, zero failed, pending, todo or omitted tests**.
+Read each `status.env`, the build/typecheck logs and Vitest JSON; compared the file inventory
+with `src/__tests__/**/*.test.ts`, not merely the wrapper's exit. Final report times:
+`20261225-091711` (22) and `20261225-091835` (20). Both strict checks and both package builds
+passed on each version. No lint script exists. `pnpm audit`: no known vulnerabilities.
+
+The same seven controls then passed against **compiled `dist/index.js` on each Node version**,
+with disposable homes and a pretend loopback node/model: `--init`; wallet create/verify/status;
+model proposal without pay authority; wrong repeated facts/key refused; exact pay; loss and retry
+of identical bytes; pending versus final sync and one expense; snapshot/restore with key missing;
+unknown outgoing transfer blocking until final sync; next nonce; signed checkpoint retention;
+and offline reject without another expense. No RPC default, real provider, funds or deployment.
+SQLite durability relies on the filesystem honoring its sync operations; no physical power-cut
+test or chosen production host was performed.
+
+Hosted logs read so far (full suite has no skips; the security step intentionally selects tests):
+
+| Code push | Hosted run | Node 20 / Node 22 full suite | Security and audit |
+|---|---|---|---|
+| `61cbd54` | [51759941861](https://github.com/scapesnovel/AFTERZERO/actions/runs/51759941861) | 3,554/3,554 each, 163 files | 293 selected tests each; no known vulnerabilities |
+| `2d83185` | [51760471315](https://github.com/scapesnovel/AFTERZERO/actions/runs/51760471315) | 3,618/3,618 each, 164 files | 293 selected tests each; no known vulnerabilities |
+| `53873f7` | [51760739575](https://github.com/scapesnovel/AFTERZERO/actions/runs/51760739575) | 3,645/3,645 each, 165 files | 293 selected tests each; no known vulnerabilities |
+
+The recovery-test code push's hosted logs remain due before W1 closes. No agreed test was
+weakened and no workflow changed. Live node/oracle compatibility, real mined fees, funding,
+custody on a real host, deployment, income and E3w's independent real request remain unproven.
+
 **W1.1 (24.12.2026).** `--own-wallet create`, `verify` and `restore` work offline. Schema 17 keeps the public
 record. The sealed key and its backup are equal files of 85 bytes. The address is shown only after a
 separate run has opened the backup, signed with it and compared it with the record.
@@ -4027,6 +4061,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | W1.4b.1 | `feat(wallet): reject requests offline and settle final payments in sync` | Both strict checks; 160/160 in four targeted files, 13 new cases. Hosted logs due next. |
 | 25.12.2026 | W1.4b.2 | `feat(wallet): durably sign and release exact Base USDC payments` | Both strict checks; 77/77 new send/settlement tests. Guides/help explain estimated fee limit and live-use boundary. |
 | 25.12.2026 | W1.4c | `feat(agent): propose payments without signing or spending authority` | Both strict checks; 74/74 across four local-tool files, 27 new cases. Exactly the three agreed existing test expectations changed. |
+| 25.12.2026 | W1.4d/W1.5 | `test(wallet): recover actual pay processes and checkpoints without duplicate transfers` | Seven new process controls; unfiltered 3,652/3,652 in 166 files on Node 20.20.2 and 22.23.5; both strict checks/builds and compiled 7/7 each; audit clean. Hosted logs due next. |
 
 ### Session 1 delta log (historical)
 
@@ -4677,3 +4712,16 @@ prompt and guides. Tests follow the imports to ensure the model cannot reach ope
 commands, signed bytes, key files or a node. Both strict checks and 74 local-tool tests
 passed, including 27 new cases; no agreed test was weakened. W1.4d/W1.5 still require
 integrated Node 20/22 suites, builds, compiled commands, audit and all hosted logs.
+
+**31.7 · Assistant verification**
+
+Added real-process SIGKILL/concurrency/checkpoint controls and the actual local root loop
+with a pretend model. Source and compiled commands passed the same seven cases on Node
+20 and 22. Full suites each passed all 3,652 tests in 166 files with exact discovery
+inventory and stage checks. An initial evidence-copy command selected an older copied
+report, not the just-finished one; corrected the selection and independently read both
+final timestamped reports/JSON (times above). No test result was inferred from that copy
+or from the runner's exit alone. Node 20's archive checksum was verified before its separate
+native SQLite rebuild. Read the W1.4b.2 and W1.4c hosted logs; no timeout, failed full test
+or vulnerability found. Next read this recovery push's hosted logs, then close W1 and
+write E4 as a proposal only.

@@ -13,7 +13,7 @@
 | Last updated | 25.12.2026, session 31, after the 10:38 UTC resume: AP1 review and revised completion plan; records corrected |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1a/b/c (`a4789d2`, `d6f32cd`, `19bdb51`) implemented, default off and outside model tools; hosted Node 20/22 logs of all three read (AP1c: 3,791/3,791 in 170 files each, run 51770392688). A review found nine gaps (G1–G9, §5); AP1 is **not closed** and continues with AP1d.1–AP1d.4 and AP1e. R30/R31 limits unchanged. No verified deployment, real payment or income. E3w blocked. |
-| Where to continue | Read the hosted logs of the AP1d.1 push, then AP1d.2 (never the same bill twice), AP1d.3, AP1d.4 and the AP1e integrated close, then AC1 and E4 (§5). $50/payment; shared $100/$200 rolling 24h interpretation unchanged. Only the five agreed old-test edits are permitted; any additional old-test change stops. No real node/funds/account/source/provider/deployment or daily report. Owner alone controls visibility. |
+| Where to continue | Read the hosted logs of the AP1d.2 push, then AP1d.3 (automatic resumption), AP1d.4 and the AP1e integrated close, then AC1 and E4 (§5). $50/payment; shared $100/$200 rolling 24h interpretation unchanged. Only the five agreed old-test edits are permitted; any additional old-test change stops. No real node/funds/account/source/provider/deployment or daily report. Owner alone controls visibility. |
 
 ---
 
@@ -3368,6 +3368,31 @@ New `automatic-queue.test.ts`: **14/14**. Affected files (all automatic, own-wal
 wallet and local test files): **564/564 in 22 files**; both strict checks passed. No
 existing test was edited. Hosted logs for this push are due next.
 
+**AP1d.1 hosted follow-up.** `3b8645c`, run **51774870321**: actual logs read for **Node
+20.20.2 and 22.24.0**, each **3,805/3,805 in 171 files**; 324 selected security tests each;
+audit: no known vulnerabilities.
+
+**AP1d.2 implementation record (25.12.2026).** Never the same bill twice (G2). Immediately
+before signing, after a fresh sync, the releaser holds a bill for the owner
+(`possible-duplicate`) when a payment by hand to the same recipient for the same whole-cent
+amount is signed and not final, or final within 30 days: from shared signed rows whose
+transaction the protected history did not sign, and, as the authority, from outgoing final
+transfers in the private chain view that no protected release explains. A model-written
+reason that imitates a mirror row hides nothing; a forged row that takes a mirror row's
+identity holds that one bill as a `conflict` (never approvable). Manual `pay`
+(`authorizePayment`) refuses while an automatic payment to the same recipient and amount is
+open, held, under way or confirmed within 30 days; a cancelled bill's unsigned mirror rows are
+closed at the next tick or `sync`. Funds are the private chain balance less the parent's open
+commitments and reserves (`ledger_open_holds`) and less payments by hand under way; the
+model-owned books can only make this stricter. An `AutomaticPaymentError` during one bill
+now holds that bill (`conflict`) unless the owner changed policy during its preflight.
+Known limit: the manual path still trusts the local records W1 always trusted; a model that
+deletes the automatic mirror rows could hide the twin from manual `pay`, which the owner runs
+with exact repeated facts.
+
+New `automatic-duplicates.test.ts`: **11/11**. Affected files: **575/575 in 23 files**; both
+strict checks passed. No existing test was edited. Hosted logs for this push are due next.
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -4616,6 +4641,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AP1c | `feat(wallet): add isolated owner controls and witnessed recovery` | Row added 25.12.2026 after the fact. 61 new tests; local 3,791/3,791 in 170 files; agreed `own-wallet` usage edit. Hosted run 51770392688 read: 3,791/3,791 each on Node 20.20.2/22.24.0, 324 selected security, audit clean. |
 | 25.12.2026 | 31.15 AP1 review | `docs(handoff): record the AP1 review, resume and corrected session records [skip ci]` | Docs only. Clean `19bdb51` matched GitHub; 20 latest subjects checked against this table (three rows were missing, added above). Gaps G1–G9 reproduced with pretend services before the plan. |
 | 25.12.2026 | AP1d.1 | `feat(wallet): hold bills that cannot be paid now and pay the ones behind them` | Both strict checks; 14 new tests; 564/564 in 22 affected files. No existing test edited. Hosted logs due next. |
+| 25.12.2026 | AP1d.2 | `feat(wallet): never pay the same bill twice, by hand and automatically` | Both strict checks; 11 new tests; 575/575 in 23 affected files. No existing test edited. AP1d.1 hosted run 51774870321 read: 3,805/3,805 each on Node 20/22. |
 
 ### Session 1 delta log (historical)
 
@@ -5419,3 +5445,10 @@ AP1d.1 (held-bill queue, owner approve/cancel, schema v1) built and pushed; reco
 evidence in §5. A new fixture first placed an incoming transfer in an already-searched block;
 corrected the new fixture, not the product or an existing test. Next: read its hosted logs,
 then AP1d.2.
+
+**31.17 · 25.12.2026 · Assistant work**
+
+Read the AP1d.1 hosted logs (run 51774870321, both Node versions, all passed). Built AP1d.2:
+duplicate checks in both directions and funds less protected earmarks (§5). The first
+version of one new test used `await` inside a non-async callback (type error) and was
+corrected before any run counted. Next: its hosted logs, then AP1d.3.

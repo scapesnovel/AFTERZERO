@@ -27,7 +27,23 @@ export function authorizePayment(db: Database.Database, id: number, recipient: s
   if (!isAddress(recipient) || getAddress(recipient) !== payment.to || amountCents !== payment.amountCents) {
     refuse("The recipient and the whole-cent USDC amount must match the proposed payment exactly.");
   }
+  requireNoAutomaticTwin(db, payment);
   return payment;
+}
+
+/** Thirty days, as the automatic releaser's duplicate window (auto-releaser.ts). */
+const TWIN_WINDOW_MS = 30 * 86_400_000;
+/** Never the same bill twice: an automatic payment to the same recipient for the same whole-cent
+ * amount that is open, under way, or confirmed within the window may be this very bill. */
+function requireNoAutomaticTwin(db: Database.Database, payment: WalletPayment): void {
+  const twin = db.prepare<[number, string, number, number], number>(`SELECT id FROM wallet_payments WHERE id != ?
+    AND lower(recipient) = lower(?) AND amount_cents = ? AND reason LIKE 'Automatic canonical obligation %'
+    AND (outcome IS NULL OR (outcome = 'confirmed' AND coalesce(decided_ms, signed_ms, created_ms) > ?))`)
+    .pluck().get(payment.id, payment.to, payment.amountCents, Date.now() - TWIN_WINDOW_MS);
+  if (twin !== undefined) {
+    refuse(`Automatic payment ${twin} pays the same recipient the same amount, so this may be the same bill. ` +
+      "Nothing was signed. Check the automatic status first; cancel the automatic bill if this one should be paid by hand.");
+  }
 }
 
 /** An ABI uint256, not a short RPC quantity or a missing result mistaken for zero. */

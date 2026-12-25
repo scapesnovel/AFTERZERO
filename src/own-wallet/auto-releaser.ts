@@ -12,7 +12,7 @@ import { postEntry } from "../ledger/ledger.js";
 import { createDatabase } from "../state/database.js";
 import type { AutomatonDatabase } from "../types.js";
 import { ProposalError } from "../proposals/store.js";
-import { AutomaticPaymentError, automaticRefusal } from "./auto-policy.js";
+import { AutomaticPaymentError, ROLLING_DAY_MS, automaticRefusal, type CanonicalObligation } from "./auto-policy.js";
 import { AutomaticStore, type AutomaticRelease } from "./auto-store.js";
 import { NodeError, readHead, whole, type BaseNode } from "./node.js";
 import { UNITS_PER_CENT, readPayment, type WalletPayment } from "./payments.js";
@@ -21,6 +21,10 @@ import { BASE, readSigned, requirePayment } from "./release.js";
 import { checkSigned, preparePaymentSignature } from "./send.js";
 import { syncWallet } from "./sync.js";
 
+/** A payment by hand to the same recipient for the same whole-cent amount within this window holds an
+ * automatic bill for the owner, and the reverse refuses manual pay (release.ts). A stated choice. */
+export const DUPLICATE_WINDOW_MS = 30 * ROLLING_DAY_MS;
+export const AUTOMATIC_REASON = "Automatic canonical obligation ";
 type Boundary = "reserved" | "before_signing" | "after_signature" | "protected_commit" | "private_projection" | "shared_projection" | "before_broadcast" | "after_broadcast";
 export class AutomaticReleaser {
   readonly #store: AutomaticStore;
@@ -52,7 +56,7 @@ export class AutomaticReleaser {
   /** The mirror-row identity. A later projection number is a fresh row after a void or an owner-approved
    * closed row; the closed row itself is never reopened or rewritten. */
   #reason(release: AutomaticRelease): string {
-    const base = `Automatic canonical obligation ${this.#store.binding().storeRef}:${release.id}`;
+    const base = `${AUTOMATIC_REASON}${this.#store.binding().storeRef}:${release.id}`;
     const projection = this.#store.projectionOf(release.id);
     return projection ? `${base}/${projection}` : base;
   }
@@ -138,6 +142,16 @@ export class AutomaticReleaser {
       } else if (payment.status !== "open") automaticRefusal();
     }).immediate();
   }
+  /** A cancelled bill's unsigned mirror rows are closed, so they stop holding back a payment by hand. */
+  #closeCancelledMirrors(): void {
+    const base = `${AUTOMATIC_REASON}${this.#store.binding().storeRef}:`;
+    for (const release of this.#store.releases()) {
+      if (release.state !== "cancelled") continue;
+      this.#shared.prepare(`UPDATE wallet_payments SET outcome='rejected', decided_ms=max(?, created_ms)
+        WHERE outcome IS NULL AND signed_ms IS NULL AND (reason=? OR reason LIKE ?)`)
+        .run(Date.now(), `${base}${release.id}`, `${base}${release.id}/%`);
+    }
+  }
   async sync(): Promise<void> {
     if (whole(await this.#node.call("eth_chainId")) !== BASE) automaticRefusal();
     for (const release of this.#store.releases()) {
@@ -147,6 +161,7 @@ export class AutomaticReleaser {
       }
     }
     await syncWallet(this.#chain.raw, readOwnWallet(this.#chain.raw)!, this.#node);
+    this.#closeCancelledMirrors();
     for (const release of this.#store.releases()) {
       if (!release.signed || release.paymentId === null) continue;
       const payment = this.#ensure(this.#chain.raw, release);
@@ -185,6 +200,12 @@ export class AutomaticReleaser {
       }
       const privatePayment = this.#ensure(this.#chain.raw, release);
       if (privatePayment.status !== "open" || shared.status !== "open") automaticRefusal();
+      if (!this.#store.approvedFor(release.obligationId, "possible-duplicate") && this.#paidByHand(release.obligation)) {
+        // Checked after a fresh sync, immediately before signing. The node's nonce check excludes a
+        // payment by hand signed in between; once final, the chain view shows it here.
+        this.#store.hold(release.obligationId, "possible-duplicate");
+        automaticRefusal();
+      }
       try {
         const candidate = await preparePaymentSignature(this.#chain.raw, privatePayment, this.#account, this.#node, () => {
           this.#at("before_signing");
@@ -217,10 +238,39 @@ export class AutomaticReleaser {
     this.#at("after_broadcast");
     return release.id;
   }
-  /** USDC the private chain view shows, in whole cents; undefined before the first complete sync. */
+  /** Transaction hashes the protected history signed: only these are automatic payments. A model-written
+   * reason that merely looks automatic never hides a payment by hand. */
+  #automaticHashes(): Set<string> {
+    return new Set(this.#store.releases().flatMap(each => each.signed ? [each.signed.txHash.toLowerCase()] : []));
+  }
+  /** Whether this bill may already have been paid by hand: a signed manual row in the shared records,
+   * or a final outgoing transfer in the private chain view that no protected release explains, to the
+   * same recipient for the same whole-cent amount within the window. The chain view is the authority;
+   * the model-owned rows can only add holds, never remove one. Unclear means held. */
+  #paidByHand(facts: CanonicalObligation): boolean {
+    const since = Date.now() - DUPLICATE_WINDOW_MS, automatic = this.#automaticHashes();
+    const shared = this.#shared.prepare<[string, number, number], { tx: string | null }>(`SELECT lower(tx_hash) AS tx FROM wallet_payments
+      WHERE lower(recipient)=lower(?) AND amount_cents=? AND signed_ms IS NOT NULL
+      AND (outcome IS NULL OR (outcome='confirmed' AND coalesce(decided_ms, signed_ms) > ?))`).all(facts.to, facts.amountCents, since);
+    if (shared.some(each => each.tx === null || !automatic.has(each.tx))) return true;
+    const chain = this.#chain.raw.prepare<[number, string, number, number], { tx: string }>(`SELECT lower(tx_hash) AS tx FROM wallet_transfers
+      WHERE chain_id=? AND direction='out' AND lower(counterparty)=lower(?) AND units=? AND block_ms > ?`)
+      .all(BASE, facts.to, facts.amountCents * UNITS_PER_CENT, since);
+    return chain.some(each => !automatic.has(each.tx));
+  }
+  /** USDC the private chain view shows, less the parent's open commitments and reserves in the books and
+   * less payments by hand under way, in whole cents; undefined before the first complete sync. The
+   * model-owned books can only make this stricter: the chain balance is the ceiling. */
   #usableCents(): number | undefined {
     const units = this.#chain.raw.prepare<[number], number>("SELECT units FROM wallet_balances WHERE chain_id=? AND matches=1").pluck().get(BASE);
-    return units === undefined || units === null ? undefined : Math.floor(units / UNITS_PER_CENT);
+    if (units === undefined || units === null) return undefined;
+    const earmarked = this.#shared.prepare<[], number>(
+      "SELECT coalesce(sum(amount_cents), 0) FROM ledger_open_holds WHERE entity_id='parent'").pluck().get() ?? 0;
+    const automatic = this.#automaticHashes();
+    const underWay = this.#shared.prepare<[], { tx: string | null; cents: number }>(
+      "SELECT lower(tx_hash) AS tx, amount_cents AS cents FROM wallet_payments WHERE signed_ms IS NOT NULL AND outcome IS NULL").all()
+      .filter(each => each.tx === null || !automatic.has(each.tx)).reduce((sum, each) => sum + each.cents, 0);
+    return Math.floor(units / UNITS_PER_CENT) - Math.max(0, earmarked) - underWay;
   }
   /** One trusted service tick. No model is needed to decide eligible canonical payments. Every waiting
    * bill is considered in order; one that cannot be paid now is held with a code and a notice and the
@@ -245,7 +295,13 @@ export class AutomaticReleaser {
         if (!after || after.state === "signed" || after.state === "signing") return [];
         if (after.state === "held") continue;
         if (error instanceof ProposalError) { this.#store.hold(id, "preflight"); continue; }
-        if (error instanceof AutomaticPaymentError) return []; // Policy changed mid-way: re-assessed next tick.
+        if (error instanceof AutomaticPaymentError) {
+          // The owner changed policy during preflight: re-assessed next tick. Anything else (a forged or
+          // colliding mirror row, conflicting records) holds this one bill for the owner, never all.
+          if (after.policyRevision !== this.#store.policy().revision) return [];
+          this.#store.hold(id, "conflict");
+          continue;
+        }
         if (error instanceof NodeError) return []; // Node trouble: nothing signed; tried again next tick.
         throw error;
       }

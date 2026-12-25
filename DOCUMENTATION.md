@@ -1212,6 +1212,17 @@ still counts in the shared total, and the ETH/attempt budget, stop and every pre
 remain. A signed bill can never be cancelled. A void mirror row (the model's checkpoint was
 restored before signing) is replaced by a fresh mirror row; the void row is never reopened.
 
+**Never the same bill twice.** Immediately before signing, after a fresh sync, an automatic
+bill is held for the owner (`possible-duplicate`) when a payment by hand to the same
+recipient for the same whole-cent amount is signed and not final, or became final within
+30 days: from the shared records or, as the authority, from the private chain view
+(an outgoing final transfer that no protected automatic payment explains). Manual `pay`
+refuses while an automatic payment to the same recipient and amount is open, held, under
+way, or was confirmed within 30 days; cancelling the automatic bill closes its mirror row at
+the next service tick or `sync`. Funds for an automatic bill are the private chain balance
+less the parent's open commitments and reserves in the books and less payments by hand under
+way; the books can only make this stricter.
+
 #### Separate identity and private state
 
 The model process must use a **different OS UID** from the releaser. Its tools cannot

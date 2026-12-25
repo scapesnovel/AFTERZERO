@@ -3765,6 +3765,16 @@ surviving individual description for T6, T8, T9, T11, T14, T15 or T16**. Current
 identified by repository file and exact test title above, not presented as recovered T files.
 
 
+**AP1f.6b hosted logs read (25.12.2026, session 32.8).** For code push `a48227b`, read the actual logs of hosted run
+**51820033611**, not only its green conclusion: Node **20.20.2** and **22.24.0** each
+passed **3,908/3,908 in 186 files**, plus **324 selected security tests** each. The
+separate audit log says **“No known vulnerabilities found”** (its command uses `|| true`,
+so the job's green badge alone would not establish this). Logs retain dependency/install
+and action-runtime deprecation warnings; no workflow was changed. These hosted jobs do not
+run the new root-only two-user scripts: their real-minute evidence is from the separate
+worker runs recorded above and the three consecutive paired run still under way.
+AP1 remains open pending all AP1f.6 closing evidence.
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -5182,6 +5192,7 @@ All three deltas reached the repo in the single commit `505fc7c` (see §7, corre
 | 003 | 10.12.2026 | Push commands become a single `&&`-joined line (tool, docs, handoff). No runtime code changes. | `chore(dev): generate single-line push commands` | Never run on its own |
 | 25.12.2026 | AP1f.6b first working scripts | `test(wallet): prove compiled automatic payments across finality and hard kill` | Two-user finality and kill scripts passed once each; three consecutive paired runs and hosted logs still due. |
 | 25.12.2026 | AP1f.6c finding-to-test map and guide correction | `docs(wallet): map automatic payment findings to surviving tests [skip ci]` | F1–F9 map to existing test titles and the new scripts; interrupted-signing and queued-control guide text corrected. |
+| 25.12.2026 | AP1f.6b hosted logs read | `docs(handoff): record hosted two-user proof regression logs [skip ci]` | Run 51820033611 logs read: Node 20.20.2/22.24.0 each 3,908/3,908; 324 selected security each; audit clean. |
 
 The per-delta push lines that used to be listed here are retired with the delta workflow. They
 remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
@@ -6141,3 +6152,8 @@ Two-user finality and kill scripts passed once each; three consecutive paired ru
 **32.7 · 25.12.2026 · Assistant work**
 
 F1–F9 map to existing test titles and the new scripts; interrupted-signing and queued-control guide text corrected. See §5, “AP1f.6c finding-to-test map and guide correction”. No new User exchange. AP1 remains open until all AP1f.6 closing evidence is met.
+
+
+**32.8 · 25.12.2026 · Assistant work**
+
+Run 51820033611 logs read: Node 20.20.2/22.24.0 each 3,908/3,908; 324 selected security each; audit clean. See §5, “AP1f.6b hosted logs read”. No new User exchange. AP1 remains open until all AP1f.6 closing evidence is met.

@@ -12,8 +12,8 @@
 | Owner | wisdom sifa (makey) |
 | Last updated | 25.12.2026, session 31, bounded-autonomy plans revised; no code |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1/W1 closed; shipped W1 remains manual, 3,652/3,652 last observed on Node 20/22 locally/hosted. 31.11 authorizes pretend-only AP1 → AC1 → E4 development; 31.12 agrees to exactly five safety-preserving old-test edits. This plan/log precedes code. Nothing automatic is implemented/enabled yet. No verified deployment, real payment or income. E3w blocked. |
-| Where to continue | Push this revised plan/log first, then AP1 → AC1 → E4. $50/payment, $100 rolling 24h; main-chat reading: $200 shared total only for owner-marked trusted jobs beyond $100. Make only the five agreed old-test edits, each with the code needing it; any additional old-test change stops for agreement. No real node/funds/account/source/provider/deployment or daily report. All W1 code-push logs are read; owner alone controls visibility. |
+| Current phase / step | Phase 2: M1/W1 closed. AP1a protected policy/reservations implemented, not connected to a signer or the model. Local Node 22: 3,691/3,691 in 167 files; hosted results pending this code push. 31.11 authorizes pretend-only AP1 → AC1 → E4 development; 31.12 permits exactly five safety-preserving old-test edits. Automatic mode remains off. No verified deployment, real payment or income. E3w blocked. |
+| Where to continue | Read both hosted Node 20/22 logs for AP1a, then AP1b trusted release, AP1c controls/recovery, AP1d integrated close, AC1 and E4. $50/payment; shared $100/$200 rolling 24h interpretation unchanged. Make only the five agreed old-test edits when needed; any additional old-test change stops. No real node/funds/account/source/provider/deployment or daily report. Owner alone controls visibility. |
 
 ---
 
@@ -3171,7 +3171,34 @@ both later the same day: a cut-off fails, and the limit of the first run is now 
 
 Limits: no real node, model or money was used. How well a real model proposes entries is not known.
 
-### AP1 proposal — bounded automatic payments before E4 (25.12.2026; not implemented)
+### AP1 — bounded automatic payments before E4 (25.12.2026; AP1a only implemented)
+
+**AP1a implementation record (25.12.2026).** The preceding plan was pushed as `a7e2761`
+before code. New `own-wallet/auto-policy.ts` and `auto-store.ts` hold a private SQLite
+policy/trust/whole-invoice/reservation/charge/notice history outside model state. They
+require a different configured model UID, private single-link files, one live writer,
+FULL-sync transactions and a separately kept generation witness. Existing history is
+never implicitly initialized; rolling back the protected DB against its current witness
+withholds operation. A DB/witness interruption fails closed, not a cross-file atomicity
+claim. Rolling back or losing **both** independent histories is not detectable; replacement
+host activation still requires independent latest-state recovery and the owner's decision.
+
+The store defaults off and refuses enablement without an owner-set ETH reservation budget
+and attempt count. The $50/$100/$200 whole-cent policy uses one shared total, reserves
+before asynchronous work and retains unknown/pending charges without aging them away.
+Whole upstream invoice identity, owner-only trust/revocation, revision/stop rechecks,
+conservative clock faulting and durable notices are implemented here. No model or command
+calls this new store yet; there is no automatic signer, broadcast, live host or notice
+destination in AP1a. The owner-facing controls, backup/restore and cross-store signed-byte
+bridge remain AP1b/c work. W1's manual path has not changed.
+
+New `automatic-policy.test.ts`: **39/39** targeted assertions. Local **Node 22.23.5**:
+unfiltered **3,691/3,691 in 167 files**, exact `*.test.ts` inventory checked, no
+failed/skipped/pending/todo or omitted files. Production/test strict type checks and both
+builds passed; `pnpm audit --prod` reported no known vulnerabilities. No existing test or
+workflow was edited. Hosted Node 20/22 logs for this code push are not yet observed and
+must be read before continuing. AP1 is not closed; local Node 20 and compiled enabled-mode
+recovery proof remain due at integrated close. No real node/funds/accounts/services used.
 
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as

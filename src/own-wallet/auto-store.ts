@@ -1,0 +1,392 @@
+/**
+ * Authoritative private releaser state, deliberately NOT the model's SQLite/checkpoint.
+ * A separate OS identity is mandatory. A separately kept witness detects rollback of
+ * this DB. Losing/rolling back BOTH copies cannot be detected by software: do not
+ * enable a replacement host without the owner's independent latest-state recovery.
+ */
+import { randomUUID } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import Database from "better-sqlite3";
+import { getAddress } from "viem";
+import { absolute, external, privateHome } from "../state/private-paths.js";
+import { FEE_LIMIT_WEI } from "./send.js";
+import {
+  AUTOMATIC_LIMITS, CLOCK_GAP_MS, ROLLING_DAY_MS, automaticRefusal, requireAutomaticBudget, safeReference,
+  validateObligation, validatePolicy, type AutomaticPolicy, type CanonicalObligation,
+} from "./auto-policy.js";
+import type { Signed } from "./release.js";
+
+interface Meta {
+  store: string; wallet: string; walletCreatedMs: number; modelUid: number; generation: number;
+  revision: number; enabled: number; stopped: number; lastMs: number; fault: number;
+  paymentCents: number; ordinaryCents: number; trustedCents: number; feeBudgetWei: string | null; attemptLimit: number | null;
+}
+export interface AutomaticRelease {
+  readonly id: number;
+  readonly obligation: CanonicalObligation;
+  readonly policyRevision: number;
+  readonly trusted: boolean;
+  readonly state: "reserved" | "signing" | "signed" | "confirmed" | "failed" | "cancelled";
+  readonly createdMs: number;
+  readonly chargedMs: number | null;
+  readonly paymentId: number | null;
+  readonly signed: Signed | null;
+}
+export interface AutomaticNotice {
+  readonly id: number; readonly releaseId: number; readonly state: string; readonly amountCents: number;
+  readonly job: string; readonly createdMs: number; readonly delivered: boolean;
+}
+interface StoreOptions {
+  readonly modelUid: number;
+  /** Present ONLY for explicit first installation by owner; opening never creates missing history. */
+  readonly initialize?: { readonly wallet: string; readonly walletCreatedMs: number };
+}
+interface StoredRelease {
+  id: number; facts: string; policyRevision: number; trusted: number; state: AutomaticRelease["state"];
+  createdMs: number; chargedMs: number | null; paymentId: number | null; nonce: number | null;
+  txHash: Signed["txHash"] | null; raw: Signed["raw"] | null;
+}
+const schema = `
+  CREATE TABLE meta(
+    id INTEGER PRIMARY KEY CHECK(id=1), store TEXT NOT NULL, wallet TEXT NOT NULL, walletCreatedMs INTEGER NOT NULL,
+    modelUid INTEGER NOT NULL, generation INTEGER NOT NULL, revision INTEGER NOT NULL, enabled INTEGER NOT NULL,
+    stopped INTEGER NOT NULL, lastMs INTEGER NOT NULL, fault INTEGER NOT NULL, paymentCents INTEGER NOT NULL,
+    ordinaryCents INTEGER NOT NULL, trustedCents INTEGER NOT NULL, feeBudgetWei TEXT, attemptLimit INTEGER
+  ) STRICT;
+  CREATE TABLE trusted_jobs(job TEXT PRIMARY KEY, trusted INTEGER NOT NULL) STRICT;
+  CREATE TABLE obligations(
+    id INTEGER PRIMARY KEY, source TEXT NOT NULL, externalRef TEXT NOT NULL, groupRef TEXT NOT NULL,
+    facts TEXT NOT NULL, UNIQUE(source, externalRef), UNIQUE(source, groupRef)
+  ) STRICT;
+  CREATE TABLE releases(
+    id INTEGER PRIMARY KEY, obligationId INTEGER NOT NULL UNIQUE REFERENCES obligations(id), facts TEXT NOT NULL,
+    policyRevision INTEGER NOT NULL, trusted INTEGER NOT NULL, state TEXT NOT NULL, createdMs INTEGER NOT NULL,
+    chargedMs INTEGER, paymentId INTEGER UNIQUE, nonce INTEGER, txHash TEXT, raw TEXT
+  ) STRICT;
+  CREATE TABLE notices(
+    id INTEGER PRIMARY KEY, releaseId INTEGER NOT NULL REFERENCES releases(id), state TEXT NOT NULL,
+    amountCents INTEGER NOT NULL, job TEXT NOT NULL, createdMs INTEGER NOT NULL, delivered INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(releaseId, state)
+  ) STRICT;`;
+
+function directory(dir: string): void {
+  if (!absolute(dir) || fs.realpathSync(dir) !== dir) automaticRefusal();
+  const stat = fs.lstatSync(dir);
+  if (!stat.isDirectory() || stat.uid !== process.getuid?.() || (stat.mode & 0o077)) automaticRefusal();
+}
+function regular(file: string): void {
+  const stat = fs.lstatSync(file);
+  if (!stat.isFile() || stat.uid !== process.getuid?.() || (stat.mode & 0o077) || stat.nlink !== 1) automaticRefusal();
+}
+function syncDir(dir: string): void {
+  const fd = fs.openSync(dir, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+  try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+}
+function privateWrite(file: string, content: string, replace = false): void {
+  const temporary = replace ? path.join(path.dirname(file), `.witness-${randomUUID()}`) : file;
+  const fd = fs.openSync(temporary, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | fs.constants.O_NOFOLLOW, 0o600);
+  try { fs.writeFileSync(fd, content); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  if (replace) fs.renameSync(temporary, file);
+  syncDir(path.dirname(file));
+}
+function readPrivate(file: string): string {
+  regular(file);
+  const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+  try {
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile() || stat.uid !== process.getuid?.() || (stat.mode & 0o077) || stat.nlink !== 1 || stat.size > 4_096) automaticRefusal();
+    return fs.readFileSync(fd, "utf8");
+  } finally { fs.closeSync(fd); }
+}
+/** One live writer, also across distinct processes. A stale lock may be reclaimed only on the same host. */
+function claim(file: string): void {
+  if (fs.existsSync(file)) {
+    const lock = JSON.parse(readPrivate(file)) as { pid: number; host: string };
+    if (!Number.isSafeInteger(lock.pid) || lock.pid <= 0 || lock.host !== os.hostname()) automaticRefusal();
+    try { process.kill(lock.pid, 0); automaticRefusal(); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== "ESRCH") automaticRefusal(); }
+    fs.unlinkSync(file);
+  }
+  privateWrite(file, JSON.stringify({ pid: process.pid, host: os.hostname() }));
+}
+
+export class AutomaticStore {
+  readonly #db: Database.Database;
+  readonly #root: string;
+  readonly #witness: string;
+  #closed = false;
+  #wall: number;
+  #monotonic = performance.now();
+
+  constructor(root: string, witness: string, options: StoreOptions) {
+    const uid = process.getuid?.();
+    if (uid === undefined || !Number.isSafeInteger(options.modelUid) || options.modelUid < 0 || options.modelUid === uid ||
+        !absolute(root) || !absolute(witness) || witness === root || witness.startsWith(root + path.sep)) automaticRefusal();
+    external(root, privateHome()); external(witness, privateHome());
+    directory(path.dirname(root)); directory(path.dirname(witness));
+    this.#root = root; this.#witness = witness; this.#wall = Date.now();
+    if (options.initialize) {
+      if (fs.existsSync(root) || fs.existsSync(witness) || !Number.isSafeInteger(options.initialize.walletCreatedMs) ||
+          options.initialize.walletCreatedMs < 1 || options.initialize.walletCreatedMs > Date.now()) automaticRefusal();
+      getAddress(options.initialize.wallet);
+      fs.mkdirSync(root, { mode: 0o700 });
+      syncDir(path.dirname(root));
+    }
+    directory(root);
+    const file = path.join(root, "releaser.db");
+    if (!options.initialize) { regular(file); readPrivate(witness); }
+    claim(path.join(root, "writer.lock"));
+    let opened: Database.Database | undefined;
+    const oldMask = process.umask(0o077);
+    try {
+      opened = this.#db = new Database(file, { fileMustExist: !options.initialize, timeout: 0 });
+      this.#db.pragma("journal_mode = WAL");
+      this.#db.pragma("synchronous = FULL");
+      this.#db.pragma("foreign_keys = ON");
+      if (options.initialize) {
+        const { wallet, walletCreatedMs } = options.initialize;
+        this.#db.exec(schema);
+        this.#db.prepare("INSERT INTO meta VALUES (1, ?, ?, ?, ?, 0, 1, 0, 1, ?, 0, ?, ?, ?, NULL, NULL)")
+          .run(randomUUID(), getAddress(wallet), walletCreatedMs, options.modelUid, Date.now(),
+            AUTOMATIC_LIMITS.paymentCents, AUTOMATIC_LIMITS.ordinaryCents, AUTOMATIC_LIMITS.trustedCents);
+        privateWrite(witness, this.#head());
+        syncDir(root);
+      }
+      regular(file);
+      this.#fresh();
+      if (this.#meta().modelUid !== options.modelUid) automaticRefusal();
+    } catch {
+      opened?.close();
+      fs.unlinkSync(path.join(root, "writer.lock"));
+      automaticRefusal();
+    } finally { process.umask(oldMask); }
+  }
+  #meta(): Meta {
+    const meta = this.#db.prepare<[], Meta>("SELECT * FROM meta WHERE id=1").get();
+    if (!meta) return automaticRefusal();
+    return meta;
+  }
+  #head(): string {
+    const { store, wallet, walletCreatedMs, generation } = this.#meta();
+    return JSON.stringify({ store, wallet, walletCreatedMs, generation });
+  }
+  #fresh(): void {
+    if (this.#closed || readPrivate(this.#witness) !== this.#head()) automaticRefusal();
+    directory(this.#root);
+    regular(path.join(this.#root, "releaser.db"));
+  }
+  #write<T>(change: () => T): T {
+    this.#fresh();
+    const result = this.#db.transaction(() => {
+      const value = change();
+      this.#db.prepare("UPDATE meta SET generation=generation+1 WHERE id=1").run();
+      return value;
+    }).immediate();
+    // Not a cross-file atomicity claim: a crash here causes a witness mismatch and WITHHOLDS sending.
+    privateWrite(this.#witness, this.#head(), true);
+    return result;
+  }
+  #clock(ownerAcknowledgesGap = false): number {
+    const now = Date.now(), monotonic = performance.now();
+    const meta = this.#meta();
+    const jump = Math.abs((now - this.#wall) - (monotonic - this.#monotonic)) > 60_000;
+    if (!Number.isSafeInteger(now) || now < meta.lastMs || (!ownerAcknowledgesGap && (jump || now - meta.lastMs > CLOCK_GAP_MS))) {
+      this.#db.prepare("UPDATE meta SET enabled=0, stopped=1, fault=1 WHERE id=1").run();
+      return -1;
+    }
+    this.#db.prepare("UPDATE meta SET lastMs=? WHERE id=1").run(now);
+    this.#wall = now; this.#monotonic = monotonic;
+    return now;
+  }
+  policy(): AutomaticPolicy {
+    this.#fresh();
+    const { revision, enabled, stopped, paymentCents, ordinaryCents, trustedCents, feeBudgetWei, attemptLimit } = this.#meta();
+    return { revision, enabled: !!enabled, stopped: !!stopped, paymentCents, ordinaryCents, trustedCents, feeBudgetWei, attemptLimit };
+  }
+  binding(): { wallet: string; walletCreatedMs: number; modelUid: number; generation: number } {
+    this.#fresh();
+    const { wallet, walletCreatedMs, modelUid, generation } = this.#meta();
+    return { wallet, walletCreatedMs, modelUid, generation };
+  }
+  configure(limits: Pick<AutomaticPolicy, "paymentCents" | "ordinaryCents" | "trustedCents">,
+    feeBudgetWei: string, attemptLimit: number): void {
+    validatePolicy(limits);
+    if (!/^[1-9][0-9]{0,29}$/.test(feeBudgetWei) || !Number.isSafeInteger(attemptLimit) || attemptLimit < 1 || attemptLimit > 10_000) automaticRefusal();
+    this.#write(() => this.#db.prepare(`UPDATE meta SET paymentCents=@paymentCents, ordinaryCents=@ordinaryCents,
+      trustedCents=@trustedCents, feeBudgetWei=@feeBudgetWei, attemptLimit=@attemptLimit, revision=revision+1 WHERE id=1`)
+      .run({ ...limits, feeBudgetWei, attemptLimit }));
+  }
+  /** Explicit owner action only. No startup, tool or restored checkpoint calls this. */
+  enable(): void {
+    this.#write(() => {
+      if (this.#meta().feeBudgetWei === null || this.#meta().attemptLimit === null || this.#clock(true) < 0) automaticRefusal();
+      if (this.#db.prepare("SELECT 1 FROM releases WHERE state='signing'").get()) automaticRefusal();
+      this.#db.prepare("UPDATE meta SET enabled=1, stopped=0, fault=0, revision=revision+1 WHERE id=1").run();
+    });
+  }
+  stop(): void {
+    this.#write(() => this.#db.prepare("UPDATE meta SET enabled=0, stopped=1, revision=revision+1 WHERE id=1").run());
+  }
+  heartbeat(): void {
+    const okay = this.#write(() => this.#clock() >= 0);
+    if (!okay) automaticRefusal();
+  }
+  trust(job: string, trusted: boolean): void {
+    if (!safeReference(job) || typeof trusted !== "boolean") automaticRefusal();
+    this.#write(() => {
+      this.#db.prepare("INSERT INTO trusted_jobs VALUES (?, ?) ON CONFLICT(job) DO UPDATE SET trusted=excluded.trusted").run(job, Number(trusted));
+      this.#db.prepare("UPDATE meta SET revision=revision+1 WHERE id=1").run();
+    });
+  }
+  #trusted(job: string): boolean {
+    return this.#db.prepare<[string], number>("SELECT trusted FROM trusted_jobs WHERE job=?").pluck().get(job) === 1;
+  }
+  /** Called only by a reviewed trusted source/coordinator, NEVER on model proposal facts. */
+  register(obligation: CanonicalObligation): number {
+    validateObligation(obligation, this.#meta().wallet);
+    const facts = JSON.stringify(obligation);
+    return this.#write(() => {
+      const same = this.#db.prepare<[string, string, string], { id: number; facts: string }>(
+        "SELECT id, facts FROM obligations WHERE source=? AND (externalRef=? OR groupRef=?)")
+        .all(obligation.source, obligation.externalRef, obligation.groupRef);
+      if (same.length) {
+        if (same.length !== 1 || same[0].facts !== facts) automaticRefusal();
+        return same[0].id;
+      }
+      return Number(this.#db.prepare("INSERT INTO obligations(source, externalRef, groupRef, facts) VALUES (?, ?, ?, ?)")
+        .run(obligation.source, obligation.externalRef, obligation.groupRef, facts).lastInsertRowid);
+    });
+  }
+  #usage(now: number, exclude?: number): { cents: number; wei: bigint; attempts: number } {
+    const rows = this.#db.prepare<[number, number], { amountCents: number; state: string; chargedMs: number | null }>(`
+      SELECT json_extract(facts, '$.amountCents') AS amountCents, state, chargedMs FROM releases
+      WHERE id != ? AND state != 'cancelled' AND (state NOT IN ('confirmed','failed') OR chargedMs > ?)`)
+      .all(exclude ?? 0, now - ROLLING_DAY_MS);
+    return { cents: rows.reduce((sum, row) => sum + row.amountCents, 0), wei: FEE_LIMIT_WEI * BigInt(rows.length), attempts: rows.length };
+  }
+  reserve(obligationId: number): AutomaticRelease {
+    const id = this.#write(() => {
+      const now = this.#clock();
+      if (now < 0) return null;
+      const existing = this.#db.prepare<[number], number>("SELECT id FROM releases WHERE obligationId=?").pluck().get(obligationId);
+      if (existing !== undefined) return existing;
+      const facts = this.#db.prepare<[number], string>("SELECT facts FROM obligations WHERE id=?").pluck().get(obligationId);
+      if (!facts) return automaticRefusal();
+      const obligation = JSON.parse(facts) as CanonicalObligation;
+      const trusted = this.#trusted(obligation.job), usage = this.#usage(now);
+      requireAutomaticBudget(this.policy(), obligation.amountCents, trusted, usage.cents, usage.wei, usage.attempts, FEE_LIMIT_WEI);
+      const id = Number(this.#db.prepare(`INSERT INTO releases(obligationId, facts, policyRevision, trusted, state, createdMs)
+        VALUES (?, ?, ?, ?, 'reserved', ?)`).run(obligationId, facts, this.policy().revision, Number(trusted), now).lastInsertRowid);
+      this.#notice(id, "reserved", now);
+      return id;
+    });
+    if (id === null) return automaticRefusal();
+    return this.release(id);
+  }
+  release(id: number): AutomaticRelease {
+    this.#fresh();
+    const row = this.#db.prepare<[number], StoredRelease>("SELECT * FROM releases WHERE id=?").get(id);
+    if (!row) return automaticRefusal();
+    return { id: row.id, obligation: JSON.parse(row.facts) as CanonicalObligation, policyRevision: row.policyRevision,
+      trusted: !!row.trusted, state: row.state, createdMs: row.createdMs, chargedMs: row.chargedMs, paymentId: row.paymentId,
+      signed: row.nonce !== null && row.txHash !== null && row.raw !== null ? { nonce: row.nonce, txHash: row.txHash, raw: row.raw } : null };
+  }
+  releases(): AutomaticRelease[] {
+    this.#fresh();
+    return this.#db.prepare<[], number>("SELECT id FROM releases ORDER BY id").pluck().all().map(id => this.release(id));
+  }
+  #eligible(release: AutomaticRelease, now: number): void {
+    const policy = this.policy(), usage = this.#usage(now, release.id);
+    if (release.policyRevision !== policy.revision || release.trusted !== this.#trusted(release.obligation.job)) automaticRefusal();
+    requireAutomaticBudget(policy, release.obligation.amountCents, release.trusted, usage.cents, usage.wei, usage.attempts, FEE_LIMIT_WEI);
+  }
+  beginSigning(id: number, paymentId: number): void {
+    const okay = this.#write(() => {
+      const now = this.#clock();
+      if (now < 0) return false;
+      const release = this.release(id);
+      if (release.state !== "reserved" || !Number.isSafeInteger(paymentId) || paymentId < 1 ||
+          this.#db.prepare("SELECT 1 FROM releases WHERE state IN ('signing','signed')").get()) automaticRefusal();
+      this.#eligible(release, now);
+      this.#db.prepare("UPDATE releases SET state='signing', paymentId=? WHERE id=?").run(paymentId, id);
+      return true;
+    });
+    if (!okay) automaticRefusal();
+  }
+  /** The validated kernel candidate is durably charged here before it can be mirrored or broadcast. */
+  commitSigned(id: number, signed: Signed): Signed {
+    const okay = this.#write(() => {
+      const now = this.#clock();
+      if (now < 0) return false;
+      const release = this.release(id);
+      if (release.state !== "signing" || !Number.isSafeInteger(signed.nonce) || signed.nonce < 0 ||
+          !/^0x[0-9a-f]{64}$/.test(signed.txHash) || !/^0x02[0-9a-f]+$/.test(signed.raw)) automaticRefusal();
+      this.#eligible(release, now);
+      this.#db.prepare("UPDATE releases SET state='signed', nonce=?, txHash=?, raw=?, chargedMs=? WHERE id=?")
+        .run(signed.nonce, signed.txHash, signed.raw, now, id);
+      this.#notice(id, "signed", now);
+      return true;
+    });
+    if (!okay) return automaticRefusal();
+    return this.release(id).signed ?? automaticRefusal();
+  }
+  mayBroadcast(id: number): AutomaticRelease {
+    const okay = this.#write(() => this.#clock() >= 0);
+    const release = this.release(id), policy = this.policy();
+    if (!okay || !policy.enabled || policy.stopped || release.state !== "signed" || !release.signed) automaticRefusal();
+    // Trust revocation stops further automatic rebroadcast, but never erases the existing charge.
+    if (release.trusted && !this.#trusted(release.obligation.job)) automaticRefusal();
+    return release;
+  }
+  uncertain(id: number): void {
+    this.#write(() => {
+      const release = this.release(id);
+      if (release.state !== "signed") automaticRefusal();
+      this.#notice(id, "uncertain", Math.max(Date.now(), release.createdMs));
+      this.#db.prepare("UPDATE meta SET enabled=0, stopped=1, revision=revision+1 WHERE id=1").run();
+    });
+  }
+  settled(id: number, outcome: "confirmed" | "failed"): void {
+    this.#write(() => {
+      const release = this.release(id);
+      if (release.state === outcome) return;
+      if (release.state !== "signed") automaticRefusal();
+      const now = Math.max(Date.now(), release.chargedMs ?? release.createdMs);
+      this.#db.prepare("UPDATE releases SET state=?, chargedMs=? WHERE id=?").run(outcome, now, id);
+      this.#notice(id, outcome, now);
+      if (outcome === "failed") this.#db.prepare("UPDATE meta SET enabled=0, stopped=1, revision=revision+1 WHERE id=1").run();
+    });
+  }
+  cancelUnsigned(id: number): void {
+    this.#write(() => {
+      const release = this.release(id);
+      if (release.state !== "reserved") automaticRefusal();
+      this.#db.prepare("UPDATE releases SET state='cancelled' WHERE id=?").run(id);
+      this.#notice(id, "cancelled", Math.max(Date.now(), release.createdMs));
+    });
+  }
+  #notice(id: number, state: string, now: number): void {
+    const release = this.release(id);
+    this.#db.prepare("INSERT OR IGNORE INTO notices(releaseId, state, amountCents, job, createdMs) VALUES (?, ?, ?, ?, ?)")
+      .run(id, state, release.obligation.amountCents, release.obligation.job, now);
+  }
+  notices(): AutomaticNotice[] {
+    this.#fresh();
+    return this.#db.prepare<[], Omit<AutomaticNotice, "delivered"> & { delivered: number }>("SELECT * FROM notices ORDER BY id")
+      .all().map(row => ({ ...row, delivered: !!row.delivered }));
+  }
+  acknowledgeNotice(id: number): void {
+    this.#write(() => {
+      if (!Number.isSafeInteger(id) || id < 1 || !this.#db.prepare("SELECT 1 FROM notices WHERE id=?").get(id)) automaticRefusal();
+      this.#db.prepare("UPDATE notices SET delivered=1 WHERE id=?").run(id);
+    });
+  }
+  close(): void {
+    if (this.#closed) return;
+    this.#db.close(); this.#closed = true;
+    fs.unlinkSync(path.join(this.#root, "writer.lock"));
+    syncDir(this.#root);
+  }
+}

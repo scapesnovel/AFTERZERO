@@ -3711,6 +3711,29 @@ Anything the soak finds gets its own number (F10 onward), its own test and its o
 listed; the soak fails without the repairs; both scripts pass; the hosted logs are read. No existing
 test is to change; if one must, that part stops for the owner's yes. Pretend money and services only.
 
+**AP1f.6b first working scripts (25.12.2026, session 32.6).** Added `scripts/debug/ap1f-two-users-final.sh`, `ap1f-two-users-kill.sh`,
+their shared two-user harness and separate `ap1f-node.ts` process. Both use only compiled
+commands for the service, real one-minute ticks, disposable keys and a loopback lifelike node
+that refuses every repeated send and withholds first mining until a repeat. Ordinary 20.00
+and 10.00 bills need no approval; a held 60.00 bill receives an exact queued owner approval
+and a separate held bill a queued cancellation, without stop/enable. Both assert three final
+transfers once with distinct nonces, three mirrored payments/expenses, no pause/stall,
+second-writer exclusion, model UID isolation, and clean exit on owner stop. The kill case
+SIGKILLs the actual compiled Node process in flight, rewrites both existing informational
+locks to a living PID, and restarts without deleting the SQLite locks or enabling again.
+
+Observed the unedited historical `ap1e-two-users.sh` once: init, small dispatch, big hold
+and status during run pass, then it exits 1 at `FAIL a second writer was allowed`. Its
+approval correctly queues under AP1f.5, so that assertion is obsolete, not a second-writer
+failure. The file is unchanged. A first kill-harness attempt used the wrong informational
+witness-lock filename and failed; corrected to `.writer-lock` before the passing run.
+
+Validation: `pnpm build`, `pnpm typecheck:tests`, standalone strict TypeScript check of
+`ap1f-node.ts`, `bash -n` for all new shell files, and 23/23 tests in the five AP1f.1–AP1f.5
+regression files passed. Both new scripts reached `ALL CHECKS PASSED` once on Node 22.23.5.
+Three consecutive paired passes and this code push's hosted logs remain due. No existing
+test or workflow file changed; no real node, money, account or deployment.
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -5126,6 +5149,7 @@ All three deltas reached the repo in the single commit `505fc7c` (see §7, corre
 | 001 | 10.12.2026 | Colab test bench, living handoff, vision and audit docs, delta tooling. No runtime code changes. | `chore(dev): add Colab test bench, living handoff and Phase 1 docs` | Never run on its own |
 | 002 | 10.12.2026 | AFTERZERO-V1 wrapper layout, auto-generated push commands, wrapper-aware `apply_delta.sh`, notebook and docs updated. No runtime code changes. | `chore(dev): adopt AFTERZERO-V1 delivery layout and per-delta push commands` | Never run on its own |
 | 003 | 10.12.2026 | Push commands become a single `&&`-joined line (tool, docs, handoff). No runtime code changes. | `chore(dev): generate single-line push commands` | Never run on its own |
+| 25.12.2026 | AP1f.6b first working scripts | `test(wallet): prove compiled automatic payments across finality and hard kill` | Two-user finality and kill scripts passed once each; three consecutive paired runs and hosted logs still due. |
 
 The per-delta push lines that used to be listed here are retired with the delta workflow. They
 remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
@@ -6075,3 +6099,8 @@ Recorded the AP1f.5 hosted result (run 51785414779, both Node versions, all pass
 AP1f.6 plan (§5) before any code: the soak, its trouble list, what is checked at every tick, the proof
 that it bites, the two two-user scripts and the new closing condition. Corrected the header, §9 item 1
 and the AC1 heading, which still described an earlier state. Next: AP1f.6a and AP1f.6b.
+
+
+**32.6 · 25.12.2026 · Assistant work**
+
+Two-user finality and kill scripts passed once each; three consecutive paired runs and hosted logs still due. See §5, “AP1f.6b first working scripts”. No new User exchange. AP1 remains open until all AP1f.6 closing evidence is met.

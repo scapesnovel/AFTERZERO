@@ -273,7 +273,10 @@ it("parses a closed grammar and never repeats what was typed", () => {
     "create /b --key-file /k --run", "delete /b --key-file /k", "--run", "/b --key-file /k create"]) {
     expect(() => parseRuntimeCommand([flag, ...line.split(" ")])).toThrow(
       "Invalid wallet command. Use afterzero --own-wallet alone or " +
-      "afterzero --own-wallet create|verify|restore /absolute/backup --key-file /absolute/key");
+      "afterzero --own-wallet create|verify|restore /absolute/backup --key-file /absolute/key, " +
+      "or afterzero --own-wallet sync, afterzero --own-wallet reject NUMBER, " +
+      "or afterzero --own-wallet pay NUMBER RECIPIENT AMOUNT --key-file /absolute/key, " +
+      "or afterzero --own-wallet auto OP /absolute/private-config");
   }
 });
 

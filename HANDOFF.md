@@ -12,8 +12,8 @@
 | Owner | wisdom sifa (makey) |
 | Last updated | 25.12.2026, session 31, bounded-autonomy plans revised; no code |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1/W1 closed. AP1a/b protected policy and real Base signing service implemented, default off and outside model tools; owner CLI/recovery/compiled proof still due. Local Node 22: 3,730/3,730 in 168 files; AP1a hosted 3,691/3,691 each Node 20/22, logs read; AP1b hosted pending this push. R30/R31 development/test limits unchanged. No verified deployment, real payment or income. E3w blocked. |
-| Where to continue | Read both hosted logs for AP1b; implement AP1c owner controls/recovery and AP1d integrated close, then AC1 and E4. $50/payment; shared $100/$200 rolling 24h interpretation unchanged. Make only the five agreed old-test edits when needed; any additional old-test change stops. No real node/funds/account/source/provider/deployment or daily report. Owner alone controls visibility. |
+| Current phase / step | Phase 2: M1/W1 closed. AP1a/b/c protected real signer, owner controls and independent recovery implemented, default off and outside model tools. Local Node 22: 3,791/3,791 in 170 files. AP1b hosted 3,730/3,730 each Node 20/22, logs read; AP1c hosted pending this push. AP1d compiled/UID/SIGKILL/local-20 proof still due. R30/R31 limits unchanged. No verified deployment, real payment or income. E3w blocked. |
+| Where to continue | Read both hosted logs for AP1c; finish AP1d integrated close, then AC1 and E4. $50/payment; shared $100/$200 rolling 24h interpretation unchanged. Only the five agreed old-test edits are permitted; any additional old-test change stops. No real node/funds/account/source/provider/deployment or daily report. Owner alone controls visibility. |
 
 ---
 
@@ -3171,7 +3171,7 @@ both later the same day: a cut-off fails, and the limit of the first run is now 
 
 Limits: no real node, model or money was used. How well a real model proposes entries is not known.
 
-### AP1 — bounded automatic payments before E4 (25.12.2026; AP1a/b implemented, not closed)
+### AP1 — bounded automatic payments before E4 (25.12.2026; AP1a/b/c implemented, not closed)
 
 **AP1a implementation record (25.12.2026).** The preceding plan was pushed as `a7e2761`
 before code. New `own-wallet/auto-policy.ts` and `auto-store.ts` hold a private SQLite
@@ -3236,6 +3236,42 @@ forged public finality, cap/stop/trust races, ordered-persistence interruptions,
 checkpoint, lost derived chain view, exact retries and final-only expense. Real process
 SIGKILL/UID checks and compiled owner commands remain AP1c/d, not claimed here. Hosted
 AP1b logs remain pending this push. No live node, funds, accounts or services used.
+
+**AP1b hosted follow-up.** `d6f32cd`, run **51768878612** actual logs read:
+**Node 20.20.2 and 22.24.0**, each **3,730/3,730 in 168 files**, including all 39 new
+releaser tests; separate filtered security passes selected 323 each. Audit clean.
+
+**AP1c implementation record (25.12.2026).** `auto-owner.ts` and `--own-wallet auto`
+add closed-grammar owner/service status, initialization, bounded limits, trust/revocation,
+enable, busy-service stop, single tick/service loop, independent sync, notice read/ack and
+protected backup/restore. Config/key paths and all failures are redacted at the command
+boundary. The public DB must be an initialized installation owned by the configured
+different model UID; private config/key/history belong to the service UID. Default-off
+`once/run` does not open a key or node. No model signing tool was added.
+
+Stopped backup uses SQLite's snapshot API, FULL sync, private files and an integrity
+manifest. Restore targets only a new private directory, requires the independently current
+witness and an explicit latest/exclusive-state acknowledgement, and starts stopped. A
+second live writer through another restored directory is also refused by the independent
+witness lock. Lost/rolled-back **both** histories or copies forked onto isolated hosts remain
+undetectable; this software does not claim global single-writer enforcement against a
+host/admin who copies all state. Keys are backed up/restored separately.
+
+New `automatic-owner.test.ts` **46/46** and `automatic-recovery.test.ts` **15/15**; the
+combined preceding target was **171/171**, followed by **61/61** current controls/recovery
+tests after adding the busy-stop snapshot case. Local **Node 22.23.5**, unfiltered:
+**3,791/3,791 in 170 files**, no skips/pending/todo or omitted files; both strict checks,
+both builds and production audit passed. Existing-test changes remain only the agreed
+`own-wallet.test.ts` usage expectation (all invalid-input refusals retained) and stricter
+`local-books.test.ts` AP1 import exclusions. Help/guide now state the exact limits, stop
+boundary, independent recovery preconditions, undelivered-notice versus delivered-message
+distinction, active hot-key/host-admin risk and non-guaranteed mined ETH fee ceiling.
+
+AP1c hosted logs are pending this code push. AP1d must still exercise actual compiled
+commands, separate OS identities, process death and recovery, and unfiltered local Node
+20/22 before AP1 closes. An unpersisted signing candidate deliberately stays fail-closed;
+no command erases it or infers from chain silence that no unbroadcast signature exists.
+No real RPC, funds, account, service, model/provider, host deployment or notice channel used.
 
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as

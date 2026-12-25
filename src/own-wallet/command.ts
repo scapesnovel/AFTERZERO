@@ -19,10 +19,12 @@ import { ProposalError } from "../proposals/store.js";
 import { readOwnWallet, recordBackupTest, recordOwnWallet, type OwnWallet } from "./record.js";
 import { newSealedWallet, openSealed, readSealed, writeSealed, type OpenedWallet } from "./sealed-key.js";
 import { syncWallet } from "./sync.js";
+import { parseAutomaticControl, runAutomaticOwner, type AutomaticControl } from "./auto-owner.js";
 
 export class OwnWalletError extends Error {}
 export type OwnWalletCommand = { action: "--own-wallet" } & (
   | { operation: "status" }
+  | { operation: "auto"; control: AutomaticControl }
   | { operation: "sync" }
   | { operation: "reject"; id: number }
   | { operation: "pay"; id: number; recipient: string; amountCents: number; keyFile: string }
@@ -38,6 +40,10 @@ function usage(operation: string): string {
 export function parseOwnWalletCommand(options: readonly string[]): OwnWalletCommand {
   const action = "--own-wallet";
   if (!options.length) return { action, operation: "status" };
+  if (options[0] === "auto") {
+    const control = parseAutomaticControl(options.slice(1));
+    if (control) return { action, operation: "auto", control };
+  }
   if (options.length === 1 && options[0] === "sync") return { action, operation: "sync" };
   if (options[0] === "reject" && options.length === 2 && /^[1-9][0-9]{0,15}$/.test(options[1]) &&
       Number.isSafeInteger(Number(options[1]))) return { action, operation: "reject", id: Number(options[1]) };
@@ -58,7 +64,8 @@ export function parseOwnWalletCommand(options: readonly string[]): OwnWalletComm
       flag !== "--key-file" || !absolute(backup) || !absolute(keyFile) || backup === keyFile) {
     refuse(`Invalid wallet command. Use ${commandHint(action)} alone or ${usage("create|verify|restore")}, ` +
       `or ${commandHint("--own-wallet sync")}, ${commandHint("--own-wallet reject NUMBER")}, ` +
-      `or ${commandHint("--own-wallet pay NUMBER RECIPIENT AMOUNT --key-file /absolute/key")}`);
+      `or ${commandHint("--own-wallet pay NUMBER RECIPIENT AMOUNT --key-file /absolute/key")}, ` +
+      `or ${commandHint("--own-wallet auto OP /absolute/private-config")}`);
   }
   return { action, operation, backup, keyFile };
 }
@@ -189,6 +196,10 @@ function confirm(db: Database.Database, sealedKey: string, opened: OpenedWallet,
 
 /** Every refusal is a fixed text. No path, key, SQL or system message crosses this boundary. */
 export async function runOwnWalletCommand(command: OwnWalletCommand) {
+  if (command.operation === "auto") {
+    try { return await runAutomaticOwner(command.control); }
+    catch { throw new OwnWalletError("Automatic wallet control stopped. See DOCUMENTATION.md, Automatic payments. No replacement was sent."); }
+  }
   let step = "opening the local installation";
   let operator: Buffer | undefined;
   let state: AutomatonDatabase | undefined;

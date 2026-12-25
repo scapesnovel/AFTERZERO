@@ -4,7 +4,7 @@
  * this DB. Losing/rolling back BOTH copies cannot be detected by software: do not
  * enable a replacement host without the owner's independent latest-state recovery.
  */
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -125,6 +125,7 @@ export class AutomaticStore {
   readonly #root: string;
   readonly #witness: string;
   #closed = false;
+  #backingUp = false;
   #wall: number;
   #monotonic = performance.now();
 
@@ -146,6 +147,8 @@ export class AutomaticStore {
     const file = path.join(root, "releaser.db");
     if (!options.initialize) { regular(file); readPrivate(witness); }
     claim(path.join(root, "writer.lock"));
+    try { claim(witness + ".writer-lock"); }
+    catch { fs.unlinkSync(path.join(root, "writer.lock")); automaticRefusal(); }
     let opened: Database.Database | undefined;
     const oldMask = process.umask(0o077);
     try {
@@ -168,6 +171,7 @@ export class AutomaticStore {
     } catch {
       opened?.close();
       fs.unlinkSync(path.join(root, "writer.lock"));
+      fs.unlinkSync(witness + ".writer-lock");
       automaticRefusal();
     } finally { process.umask(oldMask); }
   }
@@ -186,6 +190,7 @@ export class AutomaticStore {
     regular(path.join(this.#root, "releaser.db"));
   }
   #write<T>(change: () => T): T {
+    if (this.#backingUp) automaticRefusal();
     this.#fresh();
     const result = this.#db.transaction(() => {
       const value = change();
@@ -422,10 +427,66 @@ export class AutomaticStore {
       this.#db.prepare("UPDATE notices SET delivered=1 WHERE id=?").run(id);
     });
   }
+  /** Independent protected history only. Keys and derived chain/model state are NOT this backup.
+   * Keep the current witness separately; a backup plus its own old witness cannot prove freshness. */
+  async backup(file: string): Promise<void> {
+    this.#fresh();
+    if (this.#backingUp || this.policy().enabled || !this.policy().stopped || !absolute(file) ||
+        file.startsWith(this.#root + path.sep) || file === this.#witness || file === this.#witness + ".writer-lock") automaticRefusal();
+    external(file, privateHome()); directory(path.dirname(file));
+    const fd = fs.openSync(file, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | fs.constants.O_NOFOLLOW, 0o600);
+    fs.closeSync(fd);
+    // A busy-service stop may have been a latch only. Persist that stopped policy
+    // into the snapshot itself before taking its independently witnessed head.
+    this.stop();
+    this.#backingUp = true;
+    try {
+      await this.#db.backup(file);
+      regular(file);
+      const copied = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+      try { fs.fsyncSync(copied); } finally { fs.closeSync(copied); }
+      this.#fresh();
+      const sha256 = createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+      privateWrite(file + ".manifest", JSON.stringify({ format: 1, head: this.#head(), sha256 }));
+      syncDir(path.dirname(file));
+    } finally { this.#backingUp = false; }
+  }
   close(): void {
     if (this.#closed) return;
+    if (this.#backingUp) automaticRefusal();
     this.#db.close(); this.#closed = true;
     fs.unlinkSync(path.join(this.#root, "writer.lock"));
+    fs.unlinkSync(this.#witness + ".writer-lock");
     syncDir(this.#root);
   }
+}
+
+/** Explicit owner recovery to a NEW private directory; never replaces a running history.
+ * The independently retained current witness is mandatory. Starts stopped even when
+ * the backup's policy says otherwise; the signing key is restored separately. */
+export function restoreAutomaticStore(root: string, witness: string, backup: string, modelUid: number): AutomaticStore {
+  if (!absolute(root) || !absolute(witness) || !absolute(backup) || fs.existsSync(root) ||
+      witness.startsWith(root + path.sep) || backup.startsWith(root + path.sep)) automaticRefusal();
+  external(root, privateHome()); external(backup, privateHome()); external(witness, privateHome());
+  directory(path.dirname(root)); directory(path.dirname(backup)); directory(path.dirname(witness));
+  regular(backup);
+  const manifest = JSON.parse(readPrivate(backup + ".manifest")) as { format: number; head: string; sha256: string };
+  if (manifest.format !== 1 || manifest.head !== readPrivate(witness) ||
+      manifest.sha256 !== createHash("sha256").update(fs.readFileSync(backup)).digest("hex")) automaticRefusal();
+  const probe = new Database(backup, { readonly: true, fileMustExist: true });
+  try {
+    if (probe.pragma("integrity_check", { simple: true }) !== "ok") automaticRefusal();
+    const meta = probe.prepare<[], Meta>("SELECT * FROM meta WHERE id=1").get();
+    if (!meta || meta.modelUid !== modelUid || meta.enabled || !meta.stopped ||
+        JSON.stringify({ store: meta.store, wallet: meta.wallet, walletCreatedMs: meta.walletCreatedMs, generation: meta.generation }) !== manifest.head) automaticRefusal();
+  } finally { probe.close(); }
+  fs.mkdirSync(root, { mode: 0o700 });
+  const file = path.join(root, "releaser.db");
+  fs.copyFileSync(backup, file, fs.constants.COPYFILE_EXCL);
+  fs.chmodSync(file, 0o600);
+  const copied = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+  try { fs.fsyncSync(copied); } finally { fs.closeSync(copied); }
+  requestAutomaticStop(root);
+  syncDir(root); syncDir(path.dirname(root));
+  return new AutomaticStore(root, witness, { modelUid });
 }

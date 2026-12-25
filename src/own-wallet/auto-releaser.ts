@@ -210,7 +210,8 @@ export class AutomaticReleaser {
     await this.sync();
     if (!this.#store.policy().enabled || this.#store.policy().stopped) return [];
     const released: number[] = [];
-    for (const id of this.#store.pendingObligations()) released.push(await this.release(id));
+    const [id] = this.#store.pendingObligations();
+    if (id !== undefined) released.push(await this.release(id));
     return released;
   }
   close(): void { this.#chain.close(); }

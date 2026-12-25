@@ -1176,6 +1176,148 @@ AFTERZERO_RPC_URL='https://…' node dist/index.js --own-wallet pay NUMBER RECIP
   custody/independent recovery with one active installation. Models, hosts, accounts, deployment,
   live job sources and spending beyond that payment each need their own authorization.
 
+### Automatic payments
+
+Automatic payment is **off by default**. Development approval and passing pretend-service
+tests are not permission to connect a real node, fund a wallet, enable a real signer or
+deploy. Manual `pay` above still needs the independently checked repeated facts and key.
+
+The separate trusted releaser can pay a reviewed **whole canonical invoice** without a
+per-payment click, up to **50.00 USDC/payment**. An ordinary new payment must keep the
+shared rolling 24-hour total at or below **100.00 USDC**. Only an owner-marked trusted job
+may use additional headroom up to **200.00 USDC total**; this is not another bucket.
+The $50/payment cap still applies to trusted jobs. Only the owner can mark/revoke trust
+or lower these policy settings. Job prose and the model's payment proposal are not
+canonical invoice evidence or authority. A $60 whole invoice cannot become two $30
+automatic payments by renaming/splitting it.
+
+Reserved, signed, pending and uncertain amounts count before asynchronous preflight.
+Unknown/pending charges do not expire on a timer. Final observations use a conservative
+rolling day, not midnight; restarts and old agent checkpoints do not reset spending.
+Trust revocation does not erase prior charges. A separate **owner-chosen ETH reservation
+budget and attempt count** is mandatory before enabling. These are pre-sign reservations,
+**not a guaranteed ceiling on mined ETH fees**. USDC limits do not bound ETH loss.
+Failed final attempts and uncertain send replies pause automatic operation.
+
+#### Separate identity and private state
+
+The model process must use a **different OS UID** from the releaser. Its tools cannot
+import the signer, protected policy/store/controls or the secret broker. Private config,
+key, sealed wallet, protected SQLite history and independent witness are owner/service
+files, never model-readable files, prompts, reports, logs or repository content.
+
+The model-owned SQLite database is only a public projection. The releaser derives a
+separate private chain view from the owner's approved node and never trusts a model-written
+nonce, finality claim or reset budget. Host setup must give the service narrowly scoped
+access to that public projection without granting the model access to private service
+files. No host, permissions/ACL layout, process supervisor or notice destination has
+been deployed or approved by this software work.
+
+Use one active writer on a local filesystem. A private config file (mode `0600`, owned by
+the service UID, outside Git and agent checkpoints) has these **path-only** fields.
+Replace every example path and `12345` with the actual separately configured model UID:
+
+```json
+{
+  "version": 1,
+  "modelUid": 12345,
+  "protectedRoot": "/private/service/protected",
+  "witness": "/private/independent/current-witness",
+  "stateDb": "/private/model/.afterzero/state.db",
+  "sealedWallet": "/private/service/wallet.sealed",
+  "keyFile": "/private/service/operator.key"
+}
+```
+
+Parent directories for protected history and witness must already exist, be private
+`0700`, real (not symlinked) and owned by the service UID. `protectedRoot` is a new
+directory created by explicit `init`, not part of model state/checkpoint/checkout.
+`witness` must be kept **outside** that protected directory and retained independently
+from its backups. The public `stateDb` must be an existing initialized local installation
+owned by `modelUid`; it is not silently created. The sealed wallet must match its tested
+wallet record, and the separate operator key must be a private owned 32-byte file.
+Never paste any secret value into chat or JSON.
+
+Commands below use `CONFIG` to mean the absolute private config path. `FEE_WEI` and
+`ATTEMPTS` are deliberately unchosen placeholders, not live defaults:
+
+```text
+afterzero --own-wallet auto init CONFIG
+afterzero --own-wallet auto status CONFIG
+afterzero --own-wallet auto limits CONFIG 5000 10000 20000 FEE_WEI ATTEMPTS
+afterzero --own-wallet auto trust CONFIG JOB
+afterzero --own-wallet auto untrust CONFIG JOB
+afterzero --own-wallet auto enable CONFIG
+afterzero --own-wallet auto once CONFIG
+afterzero --own-wallet auto run CONFIG
+afterzero --own-wallet auto stop CONFIG
+afterzero --own-wallet auto sync CONFIG
+afterzero --own-wallet auto notices CONFIG
+afterzero --own-wallet auto notice-ack CONFIG ID
+```
+
+Only `once`, `run` and `sync` use the explicitly named Base node in `AFTERZERO_RPC_URL`.
+`once` runs one service tick; `run` remains a separate trusted service, observing the
+clock and node between ticks. It handles only protected canonical obligations supplied by
+reviewed trusted source/coordinator code, not the model's arbitrary suggestions or a
+generic shell command. No live source adapter is authorized by these commands.
+
+`stop` writes a private durable latch without opening the busy writer's database. The
+service withholds at its next signing/dispatch boundary; a dispatch already begun cannot
+be recalled and may still settle. It can sync and retain notices while stopped. Stop and
+exit the running service before changing trust/limits or restoring; resumption requires
+the owner's explicit `enable`, never a model suggestion.
+
+#### Durability, notice and recovery
+
+The protected signature/charge/notice commits with `synchronous=FULL` first. Identical
+bytes then reach private and public durable projections **before** broadcast. This is an
+ordered recovery protocol, not an atomic transaction across several SQLite databases.
+A projection collision, stale witness, missing history or interrupted signing boundary
+withholds sending rather than authorizing a replacement. After a signature is protected,
+retries send those same bytes; no fee bump/replacement is made. A candidate lost before
+protected persistence stays fail-closed in `signing`; do not erase it or reset history
+to force an automated retry. This requires owner investigation, not a chain-only guess
+that no unbroadcast signature exists.
+
+Each reservation/signature/uncertain/final outcome has a durable **redacted notice
+outbox** entry before it could be broadcast. `notices` reads these; `notice-ack` marks
+delivery idempotently. No notification channel is activated here, and an outbox entry is
+not a claim the owner received a message. A separately approved owner-visible channel is
+still required for real unattended use. Acknowledging a notice is not payment approval.
+Only independently final chain evidence books a USDC expense once; the model's claims,
+pending acceptance and uncertain replies do not.
+
+While stopped and after the service has exited:
+
+```text
+afterzero --own-wallet auto backup CONFIG /absolute/private-backup.db
+afterzero --own-wallet auto restore NEW_CONFIG /absolute/private-backup.db --latest-exclusive
+```
+
+The backup has a private `.manifest`; it contains protected policy/history/outbox, **not
+the wallet key or the derived chain/model databases**. Keep key custody/backup separately.
+Restore targets a **new** private directory and requires the independently retained
+current witness, matching manifest/hash and the same configured model UID. It starts
+stopped. An older backup against a newer witness is refused, as is a second writer using
+that witness. The owner must confirm latest exclusive state before `--latest-exclusive`:
+copying an old backup **and its own old witness** cannot prove freshness. Losing/rolling
+back both histories, duplicating them onto isolated hosts, or a host/root/admin takeover
+is not detected/prevented by software counters. Never fork an active wallet installation.
+
+The service has a **hot signing key in memory** while running. Sealing files and separating
+UIDs protects against the model process and ordinary local users, not a full host/admin
+or releaser takeover. An attacker with that control can steal the key and bypass software
+dollar limits. Keep only small funds or choose a separately approved external policy
+signer/custody design before stronger guarantees are claimed.
+
+**Before real automatic use**, the owner must separately approve live activation and
+choose the trusted Base node/fee-oracle compatibility, verified canonical source/standing
+scope and payee/whole amount/purpose facts, trusted jobs, limits, a small USDC/ETH starting
+balance, ETH reservation/attempt budgets and mined-fee risk, service identity/host/key
+custody, independent latest/exclusive backup recovery and a notice channel. Source/model/
+account/provider/host deployment choices are not granted by a pretend-service test.
+
 ### Proposed entries
 
 The books stay with the operator. What the agent wants to have in the parent book waits in a list of

@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 25.12.2026, session 31: AP1 closed; AC1a built (account policy and registry) |
+| Last updated | 25.12.2026, session 31: AP1 closed; AC1a–b built (policy, registry, vault, bounded protocol) |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 **closed** 25.12.2026 with pretend money only: AP1a–c, AP1d.1–4 and AP1e (`671d57b`, hosted run 51778664844: 3,840/3,840 in 175 files on Node 20.20.2 and 22.24.0); gaps G1–G9 covered by tests (§5). Automatic mode stays off until separately enabled after live checks. AC1 next. R30/R31 limits unchanged. No verified deployment, real payment or income. E3w blocked. |
-| Where to continue | AC1b per the AC1 design in §5 once the AC1a hosted logs are read; then AC1c, AC1d and E4. |
+| Where to continue | AC1c per the AC1 design in §5 once the AC1b hosted logs are read; then AC1d and E4. |
 
 ---
 
@@ -3800,6 +3800,27 @@ stopped). No command, adapter, vault or model path uses it yet. New tests:
 `accounts-policy.test.ts` (11) and `accounts-registry.test.ts` (16), **27/27** on Node 22.23.5;
 both strict checks passed. No existing test or workflow was edited. Hosted logs are due next.
 
+
+**AC1a hosted follow-up.** `b638ae2`, run **51780473032**: actual logs read for **Node 20.20.2
+and 22.24.0**, each **3,867/3,867 in 177 files**; 324 selected security tests each; audit: no
+known vulnerabilities.
+
+**AC1b implementation record (25.12.2026).** New `src/accounts/secrets.ts`: one 0600 file per
+opaque handle in a 0700 vault, AES-256-GCM under a separate private 32-byte key file with handle
+and kind as associated data; exclusive writes, overwrite-and-delete shredding, fixed-text errors,
+random generated passwords. New `src/accounts/http.ts` (`account-http-v1`): fixed paths, exact
+origin, no redirect/proxy/keep-alive, 16 KB answers, 10 s, one call per second per adapter
+instance; https names are resolved once, every answer checked against private, loopback,
+link-local, multicast, documentation, mapped and translated ranges, and the connection goes to the
+checked address (no second lookup); outcomes are `created`, `refused` (checked code or
+`http-N`), `rate-limited`, `not-sent` (no connection was ever made) and `uncertain`. The spacing
+is per process, not durable across restarts (noted limit). New tests: `accounts-secrets.test.ts`
+(4), `accounts-http.test.ts` (10, loopback pretend service), `accounts-boundary.test.ts` (2: no
+accounts module or protected-file helper is reachable from the model's tool catalog). The agreed
+`local-books.test.ts` edit waits for `accounts/create.ts` (AC1c), because that test checks the
+files exist. AC1 tests now **43/43** on Node 22.23.5; both strict checks passed. No existing test
+or workflow edited. Hosted logs are due next.
+
 ### E4 plan — a bounded autonomous paid-work loop (revised 25.12.2026; not implemented)
 
 **Status and goal.** W1 is closed; AP1 and AC1 precede E4. Revised after 31.10/31.11: AFTERZERO
@@ -4856,6 +4877,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AP1 close | `docs(handoff): close AP1 on hosted Node 20 and 22 logs [skip ci]` | Docs only. AP1e hosted run 51778664844 read: 3,840/3,840 in 175 files each on Node 20.20.2/22.24.0; audit clean. |
 | 25.12.2026 | AC1 design | `docs(handoff): concrete AC1 account design before code [skip ci]` | Docs only. |
 | 25.12.2026 | AC1a | `feat(accounts): account request policy and protected registry` | Both strict checks; 27 new tests (2 files). No existing test edited. |
+| 25.12.2026 | AC1b | `feat(accounts): sealed account vault and bounded account protocol` | Both strict checks; 16 new tests (3 files), AC1 43/43. No existing test edited. AC1a hosted run 51780473032 read: 3,867/3,867 each on Node 20/22. |
 
 ### Session 1 delta log (historical)
 
@@ -5709,3 +5731,11 @@ Next: AC1a.
 
 Built AC1a (§5, AC1 plan): request/scope policy and the protected account registry, with 27 new
 tests passing on Node 22 and both strict checks. Next: its hosted logs, then AC1b.
+
+**31.24 · 25.12.2026 · Assistant work**
+
+Read the AC1a hosted logs (run 51780473032, both Node versions, all passed). Built AC1b (§5):
+sealed account vault, the bounded account protocol and the tool-boundary test. One test first
+used an all-digit handle as its "wrong case" example (no letters to change), and the address list
+first matched every IPv4 address through Node's IPv4-mapped rule; both were corrected before the
+counted run. Next: hosted logs, then AC1c.

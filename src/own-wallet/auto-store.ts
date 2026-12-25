@@ -193,6 +193,33 @@ export function submitObligation(root: string, obligation: CanonicalObligation):
   syncDir(inbox);
   return name;
 }
+/** AP1f.5: an owner answer queued while the service runs. */
+export type OwnerAnswer =
+  | { readonly kind: "approve" | "pay-now"; readonly id: number; readonly recipient: string; readonly amountCents: number }
+  | { readonly kind: "cancel"; readonly id: number };
+function validateOwnerAnswer(value: OwnerAnswer): void {
+  const id = (n: unknown) => typeof n === "number" && Number.isSafeInteger(n) && n >= 1;
+  if (!value || typeof value !== "object" || Array.isArray(value)) automaticRefusal();
+  const keys = Object.keys(value).sort().join(",");
+  if (value.kind === "cancel" ? keys !== "id,kind" || !id(value.id)
+    : (value.kind !== "approve" && value.kind !== "pay-now") || keys !== "amountCents,id,kind,recipient" || !id(value.id) ||
+      !id(value.amountCents) || typeof value.recipient !== "string" || !/^0x[0-9a-fA-F]{40}$/.test(value.recipient)) automaticRefusal();
+}
+/** Queue one owner answer for the running service; needs no writer lock. The model's identity cannot write here. */
+export function submitOwnerAnswer(root: string, answer: OwnerAnswer): string {
+  directory(root);
+  validateOwnerAnswer(answer);
+  const queue = path.join(root, "owner-answers");
+  privateDirectory(queue, root);
+  const last = fs.readdirSync(queue).filter(each => INBOX_FILE.test(each)).reduce((most, each) => Math.max(most, Number(each.slice(0, 15))), 0);
+  const name = `${String(Math.max(Date.now(), last + 1)).padStart(15, "0")}-${randomUUID()}.json`;
+  const temporary = path.join(queue, `.incoming-${randomUUID()}`);
+  const fd = fs.openSync(temporary, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | fs.constants.O_NOFOLLOW, 0o600);
+  try { fs.writeFileSync(fd, JSON.stringify(answer)); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  fs.renameSync(temporary, path.join(queue, name));
+  syncDir(queue);
+  return name;
+}
 const STOP_REQUEST = /^owner-stop(\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/;
 /** The owner's pending stop requests (the legacy single latch file included). */
 function stopRequests(root: string): string[] {
@@ -511,7 +538,7 @@ export class AutomaticStore {
       if (owner) return owner;
       const usage = this.#usage(now, release?.id), policy = this.policy();
       const code = automaticBudgetHold(policy, facts.amountCents, this.#trusted(facts.job), usage.cents, usage.wei, usage.attempts,
-        FEE_LIMIT_WEI, this.#approved(obligationId, "above-payment-limit"));
+        FEE_LIMIT_WEI, this.#approved(obligationId, "above-payment-limit"), this.#approved(obligationId, "daily-total"));
       if (code === "off") return "off";
       if (code) { this.#hold(obligationId, code, now); return code; }
       return "ready";
@@ -537,6 +564,57 @@ export class AutomaticStore {
       this.#db.prepare("INSERT OR IGNORE INTO notices(releaseId, obligationId, state, amountCents, job, createdMs) VALUES ((SELECT id FROM releases WHERE obligationId=?), ?, ?, ?, ?, ?)")
         .run(obligationId, obligationId, `approved:${code}`, facts.amountCents, facts.job, now);
     });
+  }
+  /** AP1f.5, owner only: pay exactly this bill sooner although the day's total is reached, repeating its
+   * recipient and whole-cent amount. Only for a bill held by the day's total; lifts that total for this bill
+   * only, never the per-payment limit, the fee budget or a stop. Plain `approve` keeps refusing such a bill. */
+  payNow(obligationId: number, to: string, amountCents: number): void {
+    this.#write(() => {
+      const facts = this.#facts(obligationId);
+      const hold = this.#db.prepare<[number], string>("SELECT code FROM holds WHERE obligationId=?").pluck().get(obligationId);
+      const release = this.#db.prepare<[number], string>("SELECT state FROM releases WHERE obligationId=?").pluck().get(obligationId);
+      if (hold !== "daily-total" || typeof to !== "string" || !isAddress(to) || getAddress(to) !== facts.to || amountCents !== facts.amountCents ||
+          amountCents > this.#meta().paymentCents || (release !== undefined && release !== "reserved" && release !== "held")) automaticRefusal();
+      const now = Math.max(Date.now(), this.#meta().lastMs);
+      this.#db.prepare("INSERT OR REPLACE INTO approvals(obligationId, code, facts, approvedMs) VALUES (?, 'daily-total', ?, ?)")
+        .run(obligationId, JSON.stringify(facts), now);
+      this.#db.prepare("DELETE FROM holds WHERE obligationId=?").run(obligationId);
+      this.#db.prepare("INSERT OR IGNORE INTO notices(releaseId, obligationId, state, amountCents, job, createdMs) VALUES ((SELECT id FROM releases WHERE obligationId=?), ?, 'approved:pay-now', ?, ?, ?)")
+        .run(obligationId, obligationId, facts.amountCents, facts.job, now);
+    });
+  }
+  /** AP1f.5: the owner's answers queued while the service held the writer lock, applied in queued order with
+   * the same exact checks as at the command line. A refused one leaves one service notice naming its file. */
+  applyOwnerAnswers(): number {
+    this.#fresh();
+    if (this.#readOnly) automaticRefusal();
+    const queue = path.join(this.#root, "owner-answers");
+    if (!fs.existsSync(queue)) return 0;
+    directory(queue);
+    const names = fs.readdirSync(queue).filter(name => INBOX_FILE.test(name)).sort();
+    if (!names.length) return 0;
+    const applied = path.join(queue, "applied"), refused = path.join(queue, "refused");
+    privateDirectory(applied, queue); privateDirectory(refused, queue);
+    let count = 0;
+    for (const name of names) {
+      const file = path.join(queue, name);
+      let target = refused;
+      try {
+        const answer = JSON.parse(readPrivate(file)) as OwnerAnswer;
+        validateOwnerAnswer(answer);
+        if (answer.kind === "approve") this.approve(answer.id, answer.recipient, answer.amountCents);
+        else if (answer.kind === "pay-now") this.payNow(answer.id, answer.recipient, answer.amountCents);
+        else this.cancel(answer.id);
+        target = applied; count++;
+      } catch (error) {
+        if (!(error instanceof AutomaticPaymentError) && !(error instanceof SyntaxError)) throw error;
+        this.#write(() => this.#db.prepare(`INSERT INTO notices(releaseId, obligationId, state, amountCents, job, createdMs)
+          VALUES (NULL, NULL, 'owner-answer-refused', NULL, ?, ?)`).run(name, Math.max(Date.now(), this.#meta().lastMs)));
+      }
+      fs.renameSync(file, path.join(target, name));
+      syncDir(queue); syncDir(target);
+    }
+    return count;
   }
   /** Owner only: cancel a bill that has not been signed. A signed bill can never be cancelled. */
   cancel(obligationId: number): void {
@@ -724,13 +802,13 @@ export class AutomaticStore {
       const now = this.#clock();
       if (now < 0) return null;
       const existing = this.#db.prepare<[number], number>("SELECT id FROM releases WHERE obligationId=?").pluck().get(obligationId);
-      const approved = this.#approved(obligationId, "above-payment-limit");
+      const approved = this.#approved(obligationId, "above-payment-limit"), paidNow = this.#approved(obligationId, "daily-total");
       if (existing !== undefined) {
         const release = this.release(existing);
         if (release.state === "reserved" || release.state === "held") {
           if (this.#ownerHold(obligationId)) automaticRefusal();
           const policy = this.policy(), usage = this.#usage(now, existing), trusted = this.#trusted(release.obligation.job);
-          requireAutomaticBudget(policy, release.obligation.amountCents, trusted, usage.cents, usage.wei, usage.attempts, FEE_LIMIT_WEI, approved);
+          requireAutomaticBudget(policy, release.obligation.amountCents, trusted, usage.cents, usage.wei, usage.attempts, FEE_LIMIT_WEI, approved, paidNow);
           this.#db.prepare("UPDATE releases SET policyRevision=?,trusted=?,state='reserved' WHERE id=?").run(policy.revision, Number(trusted), existing);
           this.#db.prepare("DELETE FROM holds WHERE obligationId=?").run(obligationId);
         }
@@ -740,7 +818,7 @@ export class AutomaticStore {
       if (!facts || this.#ownerHold(obligationId)) return automaticRefusal();
       const obligation = JSON.parse(facts) as CanonicalObligation;
       const trusted = this.#trusted(obligation.job), usage = this.#usage(now);
-      requireAutomaticBudget(this.policy(), obligation.amountCents, trusted, usage.cents, usage.wei, usage.attempts, FEE_LIMIT_WEI, approved);
+      requireAutomaticBudget(this.policy(), obligation.amountCents, trusted, usage.cents, usage.wei, usage.attempts, FEE_LIMIT_WEI, approved, paidNow);
       this.#db.prepare("DELETE FROM holds WHERE obligationId=?").run(obligationId);
       const id = Number(this.#db.prepare(`INSERT INTO releases(obligationId, facts, policyRevision, trusted, state, createdMs)
         VALUES (?, ?, ?, ?, 'reserved', ?)`).run(obligationId, facts, this.policy().revision, Number(trusted), now).lastInsertRowid);
@@ -767,7 +845,7 @@ export class AutomaticStore {
     const policy = this.policy(), usage = this.#usage(now, release.id);
     if (release.policyRevision !== policy.revision || release.trusted !== this.#trusted(release.obligation.job)) automaticRefusal();
     requireAutomaticBudget(policy, release.obligation.amountCents, release.trusted, usage.cents, usage.wei, usage.attempts, FEE_LIMIT_WEI,
-      this.#approved(release.obligationId, "above-payment-limit"));
+      this.#approved(release.obligationId, "above-payment-limit"), this.#approved(release.obligationId, "daily-total"));
   }
   beginSigning(id: number, paymentId: number, nonce?: number): void {
     const okay = this.#write(() => {

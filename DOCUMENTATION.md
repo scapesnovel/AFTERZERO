@@ -1199,6 +1199,20 @@ budget and attempt count** is mandatory before enabling. These are pre-sign rese
 **not a guaranteed ceiling on mined ETH fees**. USDC limits do not bound ETH loss.
 Failed final attempts and uncertain send replies pause automatic operation.
 
+**Until final, and quietly (AP1f).** While a payment is signed and not final, every tick sends
+the identical stored bytes again (its own `uncertain` pause does not stop that; the owner's stop,
+another pause or a revoked trust does). Whatever the node answers to a repeat (“already known”,
+“nonce too low”, a rate limit, no answer) is not a doubt: no pause, no notice. Nothing else is
+signed meanwhile. The agent's own records are only a mirror: a busy database waits for the next
+tick, a mirror row that is void, closed or taken gets a fresh one under the next free id, an
+expense is booked once per transaction, and anything else leaves one `mirror-trouble` notice.
+The node unreachable, or a balance the known transfers do not explain, for 30 minutes gives one
+service notice `stalled:node` or `stalled:balance` (status shows `stalled`), and
+`recovered:…` when it ends. The writer lock is an SQLite lock on `writer.lock.db` that the
+kernel drops when its process dies, so a restart after a hard kill works also where process
+numbers repeat; keep the protected files on a local file system and stop an older service
+version before starting this one. Queued bills register in the order queued.
+
 **Automatic pauses and the owner's stop.** A pause the service sets itself is stored apart
 from the owner's stop; status shows `stopped` (not running, for any reason), `ownerStop`
 and `pauses`. A pause never shows as the owner's stop and never clears it. Pauses lift by
@@ -1320,6 +1334,7 @@ afterzero --own-wallet auto sync CONFIG
 afterzero --own-wallet auto notices CONFIG
 afterzero --own-wallet auto notice-ack CONFIG ID
 afterzero --own-wallet auto approve CONFIG BILL RECIPIENT AMOUNT_CENTS
+afterzero --own-wallet auto pay-now CONFIG BILL RECIPIENT AMOUNT_CENTS
 afterzero --own-wallet auto cancel CONFIG BILL
 afterzero --own-wallet auto add CONFIG /absolute/bill.json
 ```
@@ -1329,6 +1344,12 @@ Only `once`, `run` and `sync` use the explicitly named Base node in `AFTERZERO_R
 clock and node between ticks. It handles only protected canonical obligations supplied by
 reviewed trusted source/coordinator code, not the model's arbitrary suggestions or a
 generic shell command. No live source adapter is authorized by these commands.
+
+`pay-now` answers only a bill held by the day's total (`daily-total`): it pays exactly that bill
+sooner by lifting the day's total for it alone, never the per-payment cap; `approve` keeps refusing
+such a bill. While `run` holds the writer lock, `approve`, `pay-now` and `cancel` are queued in
+the private `owner-answers/` folder and applied at the next tick with the same exact checks; a
+refused one leaves an `owner-answer-refused` service notice naming its file.
 
 `stop` writes a private durable latch without opening the busy writer's database. The
 service withholds at its next signing/dispatch boundary; a dispatch already begun cannot

@@ -3620,6 +3620,21 @@ stated choice) one durable service notice `stalled:<code>`, and `recovered:<code
 pause, never the owner's stop. Owner status shows `stalled`. New `automatic-stall.test.ts` (3: six hours
 without the node, an unexplained balance, a short outage without notice).
 
+**AP1f.4 hosted follow-up.** `3892e89`, run **51784796966**: actual logs read for **Node 20.20.2 and
+22.24.0**, each **3,904/3,904 in 185 files**; 324 selected security tests each; audit: no known
+vulnerabilities.
+
+**AP1f.5 record (25.12.2026).** New owner-only `pay-now CONFIG ID RECIPIENT AMOUNT_CENTS`
+(`AutomaticStore.payNow`): only for a bill held by the day's total, exact recipient and amount, never
+above the per-payment cap; it lifts the shared total for that bill only (`automaticBudgetHold` gained
+an optional `paidNow` flag after `approved`). Plain `approve` still refuses such a bill. While the
+service holds the writer lock (`lockHeld` on `writer.lock.db`), `approve`, `pay-now` and `cancel` are
+queued in `protectedRoot/owner-answers/` (`submitOwnerAnswer`) and applied at the next tick
+(`applyOwnerAnswers`) with the same checks; a refused answer moves to `refused/` with one
+`owner-answer-refused` service notice naming its file. Help text and DOCUMENTATION (Automatic
+payments) describe AP1f.1–AP1f.5. New `automatic-answers.test.ts` (4). Unfiltered Node 22.23.5:
+3,908/3,908 in 186 files; both strict checks. No existing test edited.
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -5020,6 +5035,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AP1f.2 | `fix(wallet): writer locks that survive reused process numbers` | Both strict checks; 6 new tests; 551/551 in 27 affected files. No existing test edited. AP1f.1 hosted run 51781922845 read: 3,888/3,888 each on Node 20/22. |
 | 25.12.2026 | AP1f.3 | `fix(wallet): the agent's records stay a mirror and never end the service` | Both strict checks; 5 new tests; 556/556 in 28 affected files. No existing test edited. AP1f.2 hosted run 51782589015 read: 3,894/3,894 each on Node 20/22. |
 | 25.12.2026 | AP1f.4 | `fix(wallet): one notice for a stalled node or balance, and bills in queued order` | Unfiltered Node 22.23.5: 3,904/3,904 in 185 files; both strict checks; 5 new tests. No existing test edited. AP1f.3 hosted run 51783540091 read: **failed** (inbox order flake in an AP1e test), fixed here. |
+| 25.12.2026 | AP1f.5 | `feat(wallet): pay-now for a day's-total hold and owner answers while running` | Unfiltered Node 22.23.5: 3,908/3,908 in 186 files; both strict checks; 4 new tests. No existing test edited. AP1f.4 hosted run 51784796966 read: 3,904/3,904 each on Node 20/22. |
 
 ### Session 1 delta log (historical)
 
@@ -5912,3 +5928,9 @@ Read the AP1f.3 hosted logs (run 51783540091): **failed** on Node 22 in the AP1e
 cancelled; cause and fix in §5 (inbox order within one millisecond). Built AP1f.4 (stall notices) with
 that fix. Local unfiltered Node 22.23.5 suite: 3,904/3,904 in 185 files; both strict checks passed.
 Next: hosted logs, then AP1f.5.
+
+**31.30 · 25.12.2026 · Assistant work**
+
+Read the AP1f.4 hosted logs (run 51784796966, all passed). Built AP1f.5 (§5): owner-only `pay-now`
+and owner answers queued while the service runs; documentation updated for AP1f. Next: hosted logs,
+then AP1f.6 (seeded lifelike soak, two-user scripts, closure evidence).

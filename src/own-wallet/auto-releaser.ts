@@ -355,6 +355,7 @@ export class AutomaticReleaser {
     try {
       this.#store.clockCheck(); // First: a gap is recorded even when the node cannot be reached.
       this.#store.ingest(); // Bills queued by trusted components in the private inbox.
+      this.#store.applyOwnerAnswers(); // Approvals and cancellations the owner queued while this service ran.
       await this.#sync(true);
       await this.#resumeOnEvidence();
     } catch (error) {

@@ -7,7 +7,8 @@ import { readCheckpointKey } from "../state/checkpoint-archive.js";
 import { createDatabase } from "../state/database.js";
 import type { AutomatonDatabase } from "../types.js";
 import { AutomaticReleaser } from "./auto-releaser.js";
-import { AutomaticStore, requestAutomaticStop, restoreAutomaticStore, submitObligation } from "./auto-store.js";
+import { AutomaticStore, requestAutomaticStop, restoreAutomaticStore, submitObligation, submitOwnerAnswer } from "./auto-store.js";
+import { lockHeld } from "../state/writer-lock.js";
 import { AutomaticPaymentError, automaticRefusal, safeReference, type CanonicalObligation } from "./auto-policy.js";
 import { connectNode, nodeUrl } from "./node.js";
 import { readOwnWallet } from "./record.js";
@@ -17,7 +18,7 @@ export type AutomaticControl = { readonly config: string } & (
   | { readonly kind: "status" | "init" | "enable" | "stop" | "run" | "once" | "sync" | "notices" }
   | { readonly kind: "trust" | "untrust"; readonly job: string }
   | { readonly kind: "notice-ack" | "cancel"; readonly id: number }
-  | { readonly kind: "approve"; readonly id: number; readonly recipient: string; readonly amountCents: number }
+  | { readonly kind: "approve" | "pay-now"; readonly id: number; readonly recipient: string; readonly amountCents: number }
   | { readonly kind: "backup" | "restore" | "add"; readonly file: string }
   | { readonly kind: "limits"; readonly paymentCents: number; readonly ordinaryCents: number;
       readonly trustedCents: number; readonly feeBudgetWei: string; readonly attemptLimit: number }
@@ -35,7 +36,7 @@ export function parseAutomaticControl(options: readonly string[]): AutomaticCont
   }
   if ((kind === "trust" || kind === "untrust") && options.length === 3 && safeReference(a)) return { kind, config, job: a };
   if ((kind === "notice-ack" || kind === "cancel") && options.length === 3 && count(a)) return { kind, config, id: Number(a) };
-  if (kind === "approve" && options.length === 5 && count(a) && /^0x[0-9a-fA-F]{40}$/.test(b ?? "") && count(c)) {
+  if ((kind === "approve" || kind === "pay-now") && options.length === 5 && count(a) && /^0x[0-9a-fA-F]{40}$/.test(b ?? "") && count(c)) {
     return { kind, config, id: Number(a), recipient: b, amountCents: Number(c) };
   }
   if ((kind === "backup" || kind === "add") && options.length === 3 && absolute(a)) return { kind, config, file: a };
@@ -122,12 +123,20 @@ export async function runAutomaticOwner(control: AutomaticControl): Promise<unkn
         initialize: { wallet: wallet.address, walletCreatedMs: wallet.createdMs } });
       return { action: "init", ...ownerView(store), next: "Default off. Choose ETH/attempt budgets, verify custody/node/independent recovery and explicitly enable only with live authority." };
     }
+    // AP1f.5: while the service runs, an approval or cancellation is queued for its next tick, not refused.
+    if ((control.kind === "approve" || control.kind === "pay-now" || control.kind === "cancel") &&
+        lockHeld(path.join(config.protectedRoot, "writer.lock.db"))) {
+      const queued = submitOwnerAnswer(config.protectedRoot, control.kind === "approve" || control.kind === "pay-now"
+        ? { kind: control.kind, id: control.id, recipient: control.recipient, amountCents: control.amountCents } : { kind: "cancel", id: control.id });
+      return { action: control.kind, queued, next: "The running service applies it at its next tick with the same exact checks; its notices show the result." };
+    }
     // Owner controls and the service repair a witness left exactly one generation behind (AP1d.3).
     store = new AutomaticStore(config.protectedRoot, config.witness, { modelUid: config.modelUid, repairWitness: true });
     switch (control.kind) {
       case "notice-ack": store.acknowledgeNotice(control.id); return { action: "notice-ack", id: control.id };
       case "trust": case "untrust": store.trust(control.job, control.kind === "trust"); return ownerView(store);
       case "approve": store.approve(control.id, control.recipient, control.amountCents); return ownerView(store);
+      case "pay-now": store.payNow(control.id, control.recipient, control.amountCents); return ownerView(store);
       case "cancel": store.cancel(control.id); return ownerView(store);
       case "limits": {
         const { paymentCents, ordinaryCents, trustedCents, feeBudgetWei, attemptLimit } = control;

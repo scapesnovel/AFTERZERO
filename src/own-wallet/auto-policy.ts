@@ -73,16 +73,17 @@ export function validatePolicy(limits: Pick<AutomaticPolicy, "paymentCents" | "o
 /** `off` = not running or invalid input; a hold code = this bill waits; null = within every limit.
  * `approved` is the owner's approval of exactly this bill above the per-payment limit: it lifts the
  * per-payment and shared-total checks for that bill only, never the ETH/attempt budget or stop. */
+/** `paidNow` (AP1f.5) is the owner's `pay-now` of exactly this bill: it lifts the shared total only. */
 export function automaticBudgetHold(policy: AutomaticPolicy, amountCents: number, trusted: boolean, totalCents: number,
-  feeReservedWei: bigint, attempts: number, reservationWei: bigint, approved = false): "off" | "above-payment-limit" | "daily-total" | "fee-budget" | null {
+  feeReservedWei: bigint, attempts: number, reservationWei: bigint, approved = false, paidNow = false): "off" | "above-payment-limit" | "daily-total" | "fee-budget" | null {
   if (!policy.enabled || policy.stopped || !billCents(amountCents) || !Number.isSafeInteger(totalCents) || totalCents < 0 ||
       policy.feeBudgetWei === null || policy.attemptLimit === null) return "off";
   if (!approved && amountCents > policy.paymentCents) return "above-payment-limit";
-  if (!approved && totalCents + amountCents > (trusted ? policy.trustedCents : policy.ordinaryCents)) return "daily-total";
+  if (!approved && !paidNow && totalCents + amountCents > (trusted ? policy.trustedCents : policy.ordinaryCents)) return "daily-total";
   if (feeReservedWei + reservationWei > BigInt(policy.feeBudgetWei) || attempts + 1 > policy.attemptLimit) return "fee-budget";
   return null;
 }
 export function requireAutomaticBudget(policy: AutomaticPolicy, amountCents: number, trusted: boolean, totalCents: number,
-  feeReservedWei: bigint, attempts: number, reservationWei: bigint, approved = false): void {
-  if (automaticBudgetHold(policy, amountCents, trusted, totalCents, feeReservedWei, attempts, reservationWei, approved) !== null) automaticRefusal();
+  feeReservedWei: bigint, attempts: number, reservationWei: bigint, approved = false, paidNow = false): void {
+  if (automaticBudgetHold(policy, amountCents, trusted, totalCents, feeReservedWei, attempts, reservationWei, approved, paidNow) !== null) automaticRefusal();
 }

@@ -7,6 +7,11 @@
 import fs from "node:fs";
 import Database from "better-sqlite3";
 
+/** Whether a live process holds this lock now (an owner command then queues its answer instead). */
+export function lockHeld(file: string): boolean {
+  if (!fs.existsSync(file)) return false;
+  try { takeWriterLock(file, () => { throw new Error(); }).close(); return false; } catch { return true; }
+}
 export function takeWriterLock(file: string, fail: () => never): Database.Database {
   const mask = process.umask(0o077);
   let db: Database.Database | undefined;

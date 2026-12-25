@@ -3583,6 +3583,28 @@ file that is not private is refused. Stated limits: protected files on a local f
 older service version before starting this one (it does not take the new lock). Both strict checks;
 551/551 in 27 wallet, automatic, account and local-books test files. No existing test edited.
 
+**AP1f.2 hosted follow-up.** `562a324`, run **51782589015**: actual logs read for **Node 20.20.2 and
+22.24.0**, each **3,894/3,894 in 182 files**; 324 selected security tests each; audit: no known
+vulnerabilities. Correction found afterwards: the holder process of the new lock test did not keep
+its store referenced, so garbage collection could close its lock and the "live holder" test could
+fail intermittently (seen once locally, never in the hosted runs). The helper now keeps the store;
+the product holds its locks for the store's life. Fixed in AP1f.3.
+
+**AP1f.3 record (25.12.2026).** The service tick (`runOnce`) now uses a resilient sync; the public
+`sync()` and `release()` stay strict as before. In the tick: a busy agent database is skipped until
+the next tick; a signed payment whose mirror row is void, closed, taken by another row, or lost and not
+the next free number gets a fresh mirror row under the next free id (`AutomaticStore.remapMirror`, same
+identity text so the private chain view keeps its row); otherwise the mirror is left alone with one
+`mirror-trouble` notice naming the payment. An expense is booked only if no other mirror row of the
+same transaction already has one. Any other agent-database error for a bill nothing was signed for
+holds that bill as `conflict`; the service carries on. Interrupted-signing recovery reads only the
+private chain view, never the agent's file. The suggestion tool (`parsePayment`) refuses the reserved
+text "Automatic canonical obligation" in any case or spacing. A first try that kept new mirror ids above
+every protected id broke recovery (the agent's records allow no id gap) and was undone before the
+counted run. New `automatic-mirror.test.ts` (5: void mirror after a restore, mirror id taken by a new
+suggestion, busy database, forged signed row plus interrupted signing, reserved text). Both strict
+checks; 556/556 in 28 affected files. No existing test edited.
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -4981,6 +5003,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AP1 reopened | `docs(handoff): reopen AP1 with the AP1f plan [skip ci]` | Docs only. |
 | 25.12.2026 | AP1f.1 | `fix(wallet): re-send the signed payment until final without a doubt` | Both strict checks; 5 new tests; 502/502 in 21 affected files. No existing test edited. |
 | 25.12.2026 | AP1f.2 | `fix(wallet): writer locks that survive reused process numbers` | Both strict checks; 6 new tests; 551/551 in 27 affected files. No existing test edited. AP1f.1 hosted run 51781922845 read: 3,888/3,888 each on Node 20/22. |
+| 25.12.2026 | AP1f.3 | `fix(wallet): the agent's records stay a mirror and never end the service` | Both strict checks; 5 new tests; 556/556 in 28 affected files. No existing test edited. AP1f.2 hosted run 51782589015 read: 3,894/3,894 each on Node 20/22. |
 
 ### Session 1 delta log (historical)
 
@@ -5860,3 +5883,9 @@ lifelike pretend node. Next: its hosted logs, then AP1f.2.
 
 Read the AP1f.1 hosted logs (run 51781922845, both Node versions, all passed). Built AP1f.2
 (§5): kernel-dropped writer locks for both protected stores. Next: hosted logs, then AP1f.3.
+
+**31.28 · 25.12.2026 · Assistant work**
+
+Read the AP1f.2 hosted logs (run 51782589015, all passed). Found and fixed an intermittent fault in
+the new lock test's holder process (it let its store be garbage-collected). Built AP1f.3 (§5): the
+agent's records are handled as a mirror in the service tick. Next: hosted logs, then AP1f.4.

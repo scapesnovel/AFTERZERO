@@ -527,6 +527,23 @@ export class AutomaticStore {
     });
     return this.release(releaseId);
   }
+  /** AP1f.3: the agent's mirror row of a signed payment is void, closed or taken by another row: the
+   * payment gets a fresh mirror row under the free id the caller found, with the same identity text (the
+   * private chain view keeps its row). Protected facts (bytes, charge, outcome) are untouched; only the
+   * mirror pointer moves. */
+  remapMirror(releaseId: number, paymentId: number): AutomaticRelease {
+    this.#write(() => {
+      const release = this.release(releaseId);
+      if (!release.signed || !["signed", "confirmed", "failed"].includes(release.state) || !Number.isSafeInteger(paymentId) || paymentId < 1 ||
+          this.#db.prepare("SELECT 1 FROM releases WHERE paymentId=?").get(paymentId)) automaticRefusal();
+      this.#db.prepare("UPDATE releases SET paymentId=? WHERE id=?").run(paymentId, releaseId);
+    });
+    return this.release(releaseId);
+  }
+  /** AP1f.3: the agent's records could not mirror this payment; one notice naming it, nothing else stops. */
+  mirrorTrouble(releaseId: number): void {
+    this.#write(() => this.#notice(releaseId, "mirror-trouble", Math.max(Date.now(), this.#meta().lastMs)));
+  }
   configure(limits: Pick<AutomaticPolicy, "paymentCents" | "ordinaryCents" | "trustedCents">,
     feeBudgetWei: string, attemptLimit: number): void {
     validatePolicy(limits);

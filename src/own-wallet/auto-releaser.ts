@@ -15,7 +15,7 @@ import { ProposalError } from "../proposals/store.js";
 import { AutomaticPaymentError, ROLLING_DAY_MS, automaticRefusal, type CanonicalObligation } from "./auto-policy.js";
 import { AutomaticStore, type AutomaticRelease } from "./auto-store.js";
 import { NodeError, readBlock, readHead, whole, type BaseNode } from "./node.js";
-import { UNITS_PER_CENT, readPayment, type WalletPayment } from "./payments.js";
+import { RESERVED_REASON, UNITS_PER_CENT, readPayment, type WalletPayment } from "./payments.js";
 import { readOwnWallet, recordOwnWallet } from "./record.js";
 import { BASE, readSigned, requirePayment } from "./release.js";
 import { checkSigned, preparePaymentSignature } from "./send.js";
@@ -24,7 +24,11 @@ import { syncWallet } from "./sync.js";
 /** A payment by hand to the same recipient for the same whole-cent amount within this window holds an
  * automatic bill for the owner, and the reverse refuses manual pay (release.ts). A stated choice. */
 export const DUPLICATE_WINDOW_MS = 30 * ROLLING_DAY_MS;
-export const AUTOMATIC_REASON = "Automatic canonical obligation ";
+export const AUTOMATIC_REASON = `${RESERVED_REASON} `;
+/** The agent's database is held by another writer just now. */
+function busy(error: unknown): boolean {
+  return String((error as { code?: unknown } | null)?.code ?? "").startsWith("SQLITE_BUSY");
+}
 type Boundary = "reserved" | "before_signing" | "after_signature" | "protected_commit" | "private_projection" | "shared_projection" | "before_broadcast" | "after_broadcast";
 export class AutomaticReleaser {
   readonly #store: AutomaticStore;
@@ -132,6 +136,9 @@ export class AutomaticReleaser {
               (chain_id,tx_hash,log_index,block,block_ms,direction,counterparty,units)
               VALUES (@chain_id,@tx_hash,@log_index,@block,@block_ms,@direction,@counterparty,@units)`).run(transfer);
           }
+          // Never a second expense for one payment: another mirror row of the same transaction already booked.
+          if (this.#shared.prepare<[string, number], number>(`SELECT count(*) FROM wallet_payments p JOIN ledger_entries e
+              ON e.entity_id='parent' AND e.reference='payment:' || p.id WHERE lower(p.tx_hash)=lower(?) AND p.id<>?`).pluck().get(txHash, payment.id)) automaticRefusal();
           postEntry(this.#shared, { kind: "expense", entityId: "parent", reference: `payment:${payment.id}`,
             amountCents: release.obligation.amountCents, category: release.obligation.category });
         }
@@ -152,7 +159,38 @@ export class AutomaticReleaser {
         .run(Date.now(), `${base}${release.id}`, `${base}${release.id}/%`);
     }
   }
-  async sync(): Promise<void> {
+  /** Strict: any mirror conflict throws. The service tick uses the resilient form (AP1f.3). */
+  async sync(): Promise<void> { return this.#sync(false); }
+  /** Whether the agent's mirror row of this signed payment can still be its mirror: absent (it is written
+   * again), or the same identity, not void or closed, and the same signed bytes if any. */
+  #mirrorUsable(release: AutomaticRelease): boolean {
+    if (release.paymentId === null || !release.signed) return true;
+    try {
+      const row = readPayment(this.#shared, release.paymentId);
+      // A lost row comes back under its own id only as the next number; the agent's records allow no gap.
+      if (!row) return release.paymentId === (this.#shared.prepare<[], number>("SELECT coalesce(max(id), 0) + 1 FROM wallet_payments").pluck().get() ?? 1);
+      if (!this.#matches(row, release) || row.status === "void" || row.status === "rejected") return false;
+      if (row.status === "open") return true;
+      const known = readSigned(this.#shared, row.id);
+      return known.raw === release.signed.raw && known.txHash === release.signed.txHash && known.nonce === release.signed.nonce;
+    } catch { return false; }
+  }
+  /** One payment's mirror in the agent's records, for the service tick: a busy database waits for the next
+   * tick; an unusable mirror row is replaced by a fresh one; anything else leaves the mirror alone with
+   * one notice naming the payment. Never ends the tick, never holds another bill. */
+  #mirror(release: AutomaticRelease): void {
+    try { this.#sharedProjection(release); return; }
+    catch (error) { if (busy(error)) return; }
+    try {
+      if (!this.#mirrorUsable(release)) {
+        const free = (this.#shared.prepare<[], number>("SELECT coalesce(max(id), 0) FROM wallet_payments").pluck().get() ?? 0) + 1;
+        this.#sharedProjection(this.#store.remapMirror(release.id, free));
+        return;
+      }
+    } catch (error) { if (busy(error)) return; }
+    this.#store.mirrorTrouble(release.id);
+  }
+  async #sync(resilient: boolean): Promise<void> {
     if (whole(await this.#node.call("eth_chainId")) !== BASE) automaticRefusal();
     for (const release of this.#store.releases()) {
       if (release.signed) {
@@ -161,14 +199,16 @@ export class AutomaticReleaser {
       }
     }
     await syncWallet(this.#chain.raw, readOwnWallet(this.#chain.raw)!, this.#node);
-    this.#closeCancelledMirrors();
+    if (!resilient) this.#closeCancelledMirrors();
+    else try { this.#closeCancelledMirrors(); } catch (error) { if (!busy(error)) throw error; }
     for (const release of this.#store.releases()) {
       if (!release.signed || release.paymentId === null) continue;
       const payment = this.#ensure(this.#chain.raw, release);
       if (release.state === "signed" && (payment.status === "confirmed" || payment.status === "failed")) {
         this.#store.settled(release.id, payment.status);
       }
-      this.#sharedProjection(this.#store.release(release.id));
+      if (resilient) this.#mirror(this.#store.release(release.id));
+      else this.#sharedProjection(this.#store.release(release.id));
     }
   }
   #asPayment(release: AutomaticRelease): WalletPayment {
@@ -177,7 +217,9 @@ export class AutomaticReleaser {
       status: release.signed ? "under_way" : "open", signedMs: release.chargedMs, txHash: release.signed?.txHash ?? null, decidedMs: null };
   }
   /** Autonomous trusted-source operation, not an LLM tool or an operator CLI subprocess. */
-  async release(obligationId: number): Promise<number> {
+  async release(obligationId: number): Promise<number> { return this.#release(obligationId, false); }
+  /** `resilient` (the service tick): mirror trouble in the sync before signing never refuses this bill. */
+  async #release(obligationId: number, resilient: boolean): Promise<number> {
     let release = this.#store.reserve(obligationId);
     this.#at("reserved");
     if (release.state === "confirmed" || release.state === "failed" || release.state === "cancelled") return release.id;
@@ -185,7 +227,7 @@ export class AutomaticReleaser {
     if (whole(await this.#node.call("eth_chainId")) !== BASE) automaticRefusal();
     await readHead(this.#node);
     if (release.state === "reserved") {
-      await this.sync();
+      await this.#sync(resilient);
       release = this.#store.release(release.id);
       let shared = this.#ensure(this.#shared, release);
       if (shared.status === "void") {
@@ -289,11 +331,10 @@ export class AutomaticReleaser {
     // could pause (the single-writer lock proves that process is gone).
     for (const release of this.#store.releases()) {
       if (release.state !== "signing" || release.signed || release.signingNonce === null) continue;
-      // Belt and braces: the mirrors are written only after the protected commit, so neither may hold bytes.
+      // Belt and braces: the private chain view is written only after the protected commit, so it may not hold
+      // bytes. The agent's records are not evidence either way (AP1f.3): a forged row there must not block this.
       const reason = this.#reason(release);
-      for (const db of [this.#chain.raw, this.#shared]) {
-        if (db.prepare<[string], number>("SELECT count(*) FROM wallet_payments WHERE reason=? AND signed_ms IS NOT NULL").pluck().get(reason)) return;
-      }
+      if (this.#chain.raw.prepare<[string], number>("SELECT count(*) FROM wallet_payments WHERE reason=? AND signed_ms IS NOT NULL").pluck().get(reason)) return;
       const head = await readHead(this.#node), address = this.#account.address;
       const latest = whole(await this.#node.call("eth_getTransactionCount", address, `0x${head.number.toString(16)}`));
       const pending = whole(await this.#node.call("eth_getTransactionCount", address, "pending"));
@@ -314,7 +355,7 @@ export class AutomaticReleaser {
     try {
       this.#store.clockCheck(); // First: a gap is recorded even when the node cannot be reached.
       this.#store.ingest(); // Bills queued by trusted components in the private inbox.
-      await this.sync();
+      await this.#sync(true);
       await this.#resumeOnEvidence();
     } catch (error) {
       if (error instanceof NodeError) return []; // Node outage: the service keeps running, nothing signed.
@@ -334,7 +375,7 @@ export class AutomaticReleaser {
       const usable = this.#usableCents();
       if (usable === undefined) return [];
       if (usable < this.#store.facts(id).amountCents) { this.#store.hold(id, "funds"); continue; }
-      try { return [await this.release(id)]; }
+      try { return [await this.#release(id, true)]; }
       catch (error) {
         const after = this.#store.releaseFor(id);
         // Signed or signing: already paused/recorded by release(); nothing else may be signed now.
@@ -349,7 +390,12 @@ export class AutomaticReleaser {
           continue;
         }
         if (error instanceof NodeError) return []; // Node trouble: nothing signed; tried again next tick.
-        throw error;
+        if (busy(error)) return []; // The agent's records are busy: tried again next tick (AP1f.3).
+        // Anything else for a bill nothing was signed for (a mirror id the agent's records cannot give, for
+        // example) holds that one bill for the owner; the service carries on (AP1f.3).
+        if (!(error instanceof Error) || !/^Sqlite/.test(error.constructor.name)) throw error;
+        this.#store.hold(id, "conflict");
+        continue;
       }
     }
     return [];

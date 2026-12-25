@@ -39,12 +39,15 @@ const PAYMENT = `SELECT id, coalesce(outcome, iif(signed_ms IS NULL, 'open', 'un
   signed_ms AS signedMs, decided_ms AS decidedMs FROM wallet_payments`;
 
 const FIELDS = ["to", "amount_cents", "category", "reason", "settles"];
+/** The automatic service's mirror rows begin with this text; the agent's suggestions may not carry it (AP1f.3). */
+export const RESERVED_REASON = "Automatic canonical obligation";
 
 /** The exact fields and nothing else, or undefined. */
 export function parsePayment(args: Record<string, unknown>): PaymentDraft | undefined {
   const { to, amount_cents: amountCents, category: named, settles, reason } = args;
   const category = EXPENSE_CATEGORIES.find(each => each === named);
   if (Object.keys(args).some(key => !FIELDS.includes(key)) || !category || !isReason(reason)) return undefined;
+  if (typeof reason !== "string" || reason.toLowerCase().replace(/\s+/g, " ").includes(RESERVED_REASON.toLowerCase())) return undefined;
   if (typeof to !== "string" || !/^0x[0-9a-fA-F]{40}$/.test(to)) return undefined;
   if (typeof amountCents !== "number" || !Number.isInteger(amountCents) || amountCents < 1 || amountCents > MAX_CENTS) return undefined;
   if (settles === undefined) return { to, amountCents, category, reason };

@@ -13,7 +13,7 @@ import { getAddress, isAddress } from "viem";
 import { absolute, external, privateHome } from "../state/private-paths.js";
 import { FEE_LIMIT_WEI } from "./send.js";
 import {
-  APPROVABLE, AUTOMATIC_LIMITS, CLOCK_GAP_MS, HOLD_CODES, ROLLING_DAY_MS, automaticBudgetHold, automaticRefusal,
+  APPROVABLE, AUTOMATIC_LIMITS, AutomaticPaymentError, CLOCK_GAP_MS, HOLD_CODES, ROLLING_DAY_MS, automaticBudgetHold, automaticRefusal,
   requireAutomaticBudget, safeReference, validateObligation, validatePolicy, type AutomaticPolicy, type CanonicalObligation,
   type HoldCode,
 } from "./auto-policy.js";
@@ -51,6 +51,9 @@ export interface AutomaticBill {
 }
 interface StoreOptions {
   readonly modelUid: number;
+  /** Owner status while the service runs: no writer lock, no write, no migration. A witness one
+   * generation behind is read as a write in progress. */
+  readonly readOnly?: boolean;
   /** Service start-up only: a witness exactly one generation behind an otherwise identical history is
    * the interruption between the protected commit and the witness write, and is repaired. */
   readonly repairWitness?: boolean;
@@ -152,6 +155,38 @@ export function requestAutomaticStop(root: string): void {
   // made at the same moment.
   privateWrite(path.join(root, `owner-stop.${randomUUID()}`), "stop\n");
 }
+/** Same history, witness exactly one generation behind its head. */
+function oneBehind(witness: string, head: string): boolean {
+  try {
+    const old = JSON.parse(witness) as Record<string, unknown>, now = JSON.parse(head) as Record<string, unknown>;
+    return Object.keys(old).sort().join(",") === "generation,store,wallet,walletCreatedMs" && old.store === now.store &&
+      old.wallet === now.wallet && old.walletCreatedMs === now.walletCreatedMs &&
+      typeof now.generation === "number" && old.generation === now.generation - 1;
+  } catch { return false; }
+}
+const INBOX_FILE = /^[0-9]{15}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.json$/;
+function privateDirectory(dir: string, parent: string): void {
+  if (!fs.existsSync(dir)) { fs.mkdirSync(dir, { mode: 0o700 }); syncDir(parent); }
+  directory(dir);
+}
+/** Trusted components (the owner, later the reviewed work/account coordinators running as the service
+ * identity) queue one canonical bill in the private inbox; the service registers it at its next tick.
+ * Needs no writer lock, so it works while the service runs. The model's identity cannot write here. */
+export function submitObligation(root: string, obligation: CanonicalObligation): string {
+  directory(root);
+  validateObligation(obligation);
+  const text = JSON.stringify(obligation);
+  if (Buffer.byteLength(text) > 4_096) automaticRefusal();
+  const inbox = path.join(root, "inbox");
+  privateDirectory(inbox, root);
+  const name = `${String(Date.now()).padStart(15, "0")}-${randomUUID()}.json`;
+  const temporary = path.join(inbox, `.incoming-${randomUUID()}`);
+  const fd = fs.openSync(temporary, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | fs.constants.O_NOFOLLOW, 0o600);
+  try { fs.writeFileSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  fs.renameSync(temporary, path.join(inbox, name));
+  syncDir(inbox);
+  return name;
+}
 const STOP_REQUEST = /^owner-stop(\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/;
 /** The owner's pending stop requests (the legacy single latch file included). */
 function stopRequests(root: string): string[] {
@@ -176,6 +211,7 @@ export class AutomaticStore {
   readonly #root: string;
   readonly #witness: string;
   #closed = false;
+  #readOnly = false;
   #backingUp = false;
   #repairedWitness = false;
   #wall: number;
@@ -188,6 +224,25 @@ export class AutomaticStore {
     external(root, privateHome()); external(witness, privateHome());
     directory(path.dirname(root)); directory(path.dirname(witness));
     this.#root = root; this.#witness = witness; this.#wall = Date.now();
+    if (options.readOnly) {
+      if (options.initialize || options.repairWitness) automaticRefusal();
+      directory(root);
+      const file = path.join(root, "releaser.db");
+      regular(file); readPrivate(witness);
+      this.#readOnly = true;
+      let opened: Database.Database | undefined;
+      const oldMask = process.umask(0o077);
+      try {
+        opened = this.#db = new Database(file, { readonly: true, fileMustExist: true, timeout: 1_000 });
+        if (this.#db.pragma("user_version", { simple: true }) !== migrations.length) automaticRefusal();
+        this.#fresh();
+        if (this.#meta().modelUid !== options.modelUid) automaticRefusal();
+      } catch {
+        opened?.close();
+        automaticRefusal();
+      } finally { process.umask(oldMask); }
+      return;
+    }
     if (options.initialize) {
       if (fs.existsSync(root) || fs.existsSync(witness) || !Number.isSafeInteger(options.initialize.walletCreatedMs) ||
           options.initialize.walletCreatedMs < 1 || options.initialize.walletCreatedMs > Date.now()) automaticRefusal();
@@ -260,13 +315,19 @@ export class AutomaticStore {
     const { store, wallet, walletCreatedMs, generation } = this.#meta();
     return JSON.stringify({ store, wallet, walletCreatedMs, generation });
   }
+  /** Status for the owner while the service may be writing; nothing else uses this opening. */
+  static readOnly(root: string, witness: string, modelUid: number): AutomaticStore {
+    return new AutomaticStore(root, witness, { modelUid, readOnly: true });
+  }
   #fresh(): void {
-    if (this.#closed || readPrivate(this.#witness) !== this.#head()) automaticRefusal();
+    if (this.#closed) automaticRefusal();
+    const current = readPrivate(this.#witness), head = this.#head();
+    if (current !== head && !(this.#readOnly && oneBehind(current, head))) automaticRefusal();
     directory(this.#root);
     regular(path.join(this.#root, "releaser.db"));
   }
   #write<T>(change: () => T): T {
-    if (this.#backingUp) automaticRefusal();
+    if (this.#backingUp || this.#readOnly) automaticRefusal();
     this.#fresh();
     const result = this.#db.transaction(() => {
       const value = change();
@@ -564,6 +625,36 @@ export class AutomaticStore {
         .run(obligation.source, obligation.externalRef, obligation.groupRef, facts).lastInsertRowid);
     });
   }
+  /** Register every queued bill in the private inbox, oldest first. Each file moves to `registered/` or,
+   * when it is malformed, linked, foreign-owned or conflicts with a known bill, to `refused/` with a
+   * service notice naming the file. A crash before the move re-registers the same facts idempotently. */
+  ingest(): number {
+    this.#fresh();
+    if (this.#readOnly) automaticRefusal();
+    const inbox = path.join(this.#root, "inbox");
+    if (!fs.existsSync(inbox)) return 0;
+    directory(inbox);
+    const names = fs.readdirSync(inbox).filter(name => INBOX_FILE.test(name)).sort();
+    if (!names.length) return 0;
+    const registered = path.join(inbox, "registered"), refused = path.join(inbox, "refused");
+    privateDirectory(registered, inbox); privateDirectory(refused, inbox);
+    let count = 0;
+    for (const name of names) {
+      const file = path.join(inbox, name);
+      let target = refused;
+      try {
+        this.register(JSON.parse(readPrivate(file)) as CanonicalObligation);
+        target = registered; count++;
+      } catch (error) {
+        if (!(error instanceof AutomaticPaymentError) && !(error instanceof SyntaxError)) throw error;
+        this.#write(() => this.#db.prepare(`INSERT INTO notices(releaseId, obligationId, state, amountCents, job, createdMs)
+          VALUES (NULL, NULL, 'intake-refused', NULL, ?, ?)`).run(name, Math.max(Date.now(), this.#meta().lastMs)));
+      }
+      fs.renameSync(file, path.join(target, name));
+      syncDir(inbox); syncDir(target);
+    }
+    return count;
+  }
   #usage(now: number, exclude?: number): { cents: number; wei: bigint; attempts: number } {
     const rows = this.#db.prepare<[number, number], { amountCents: number; state: string; chargedMs: number | null }>(`
       SELECT json_extract(facts, '$.amountCents') AS amountCents, state, chargedMs FROM releases
@@ -753,6 +844,7 @@ export class AutomaticStore {
     if (this.#closed) return;
     if (this.#backingUp) automaticRefusal();
     this.#db.close(); this.#closed = true;
+    if (this.#readOnly) return;
     fs.unlinkSync(path.join(this.#root, "writer.lock"));
     fs.unlinkSync(this.#witness + ".writer-lock");
     syncDir(this.#root);

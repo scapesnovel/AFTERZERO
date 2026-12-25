@@ -7,8 +7,8 @@ import { readCheckpointKey } from "../state/checkpoint-archive.js";
 import { createDatabase } from "../state/database.js";
 import type { AutomatonDatabase } from "../types.js";
 import { AutomaticReleaser } from "./auto-releaser.js";
-import { AutomaticStore, requestAutomaticStop, restoreAutomaticStore } from "./auto-store.js";
-import { AutomaticPaymentError, automaticRefusal, safeReference } from "./auto-policy.js";
+import { AutomaticStore, requestAutomaticStop, restoreAutomaticStore, submitObligation } from "./auto-store.js";
+import { AutomaticPaymentError, automaticRefusal, safeReference, type CanonicalObligation } from "./auto-policy.js";
 import { connectNode, nodeUrl } from "./node.js";
 import { readOwnWallet } from "./record.js";
 import { openSealed, readSealed } from "./sealed-key.js";
@@ -18,7 +18,7 @@ export type AutomaticControl = { readonly config: string } & (
   | { readonly kind: "trust" | "untrust"; readonly job: string }
   | { readonly kind: "notice-ack" | "cancel"; readonly id: number }
   | { readonly kind: "approve"; readonly id: number; readonly recipient: string; readonly amountCents: number }
-  | { readonly kind: "backup" | "restore"; readonly file: string }
+  | { readonly kind: "backup" | "restore" | "add"; readonly file: string }
   | { readonly kind: "limits"; readonly paymentCents: number; readonly ordinaryCents: number;
       readonly trustedCents: number; readonly feeBudgetWei: string; readonly attemptLimit: number }
 );
@@ -38,7 +38,7 @@ export function parseAutomaticControl(options: readonly string[]): AutomaticCont
   if (kind === "approve" && options.length === 5 && count(a) && /^0x[0-9a-fA-F]{40}$/.test(b ?? "") && count(c)) {
     return { kind, config, id: Number(a), recipient: b, amountCents: Number(c) };
   }
-  if (kind === "backup" && options.length === 3 && absolute(a)) return { kind, config, file: a };
+  if ((kind === "backup" || kind === "add") && options.length === 3 && absolute(a)) return { kind, config, file: a };
   if (kind === "restore" && options.length === 4 && absolute(a) && b === "--latest-exclusive") return { kind, config, file: a };
   if (kind === "limits" && options.length === 7 && [a,b,c,e].every(count) && /^[1-9][0-9]{0,29}$/.test(d)) {
     return { kind, config, paymentCents: Number(a), ordinaryCents: Number(b), trustedCents: Number(c),
@@ -94,6 +94,19 @@ export async function runAutomaticOwner(control: AutomaticControl): Promise<unkn
       requestAutomaticStop(config.protectedRoot);
       return { automatic: "stop_requested", next: "The next signing/dispatch boundary is withheld. Already-dispatched transactions may settle. Stop the service before changing policy." };
     }
+    if (control.kind === "add") {
+      // A private owner file with one canonical bill; queued without the writer lock.
+      const stat = fs.lstatSync(control.file);
+      if (!stat.isFile() || stat.nlink !== 1 || stat.uid !== process.getuid?.() || stat.size > 4_096) automaticRefusal();
+      const bill = JSON.parse(fs.readFileSync(control.file, "utf8")) as CanonicalObligation;
+      return { action: "add", queued: submitObligation(config.protectedRoot, bill),
+        next: "The service registers it at its next tick; status then shows it as a bill." };
+    }
+    if (control.kind === "status" || control.kind === "notices") {
+      // Read-only: works while the service holds the writer lock, and writes nothing.
+      store = AutomaticStore.readOnly(config.protectedRoot, config.witness, config.modelUid);
+      return control.kind === "status" ? ownerView(store) : { notices: store.notices(), serviceNotices: store.serviceNotices() };
+    }
     if (control.kind === "restore") {
       store = restoreAutomaticStore(config.protectedRoot, config.witness, control.file, config.modelUid);
       return { action: "restore", ...ownerView(store), next: "Stopped. Restore the separate key and verify exclusive latest history/node/custody before explicit enablement." };
@@ -111,8 +124,6 @@ export async function runAutomaticOwner(control: AutomaticControl): Promise<unkn
     // Owner controls and the service repair a witness left exactly one generation behind (AP1d.3).
     store = new AutomaticStore(config.protectedRoot, config.witness, { modelUid: config.modelUid, repairWitness: true });
     switch (control.kind) {
-      case "status": return ownerView(store);
-      case "notices": return { notices: store.notices(), serviceNotices: store.serviceNotices() };
       case "notice-ack": store.acknowledgeNotice(control.id); return { action: "notice-ack", id: control.id };
       case "trust": case "untrust": store.trust(control.job, control.kind === "trust"); return ownerView(store);
       case "approve": store.approve(control.id, control.recipient, control.amountCents); return ownerView(store);

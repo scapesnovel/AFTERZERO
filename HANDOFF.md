@@ -13,7 +13,7 @@
 | Last updated | 25.12.2026, session 31, after the 10:38 UTC resume: AP1 review and revised completion plan; records corrected |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1a/b/c (`a4789d2`, `d6f32cd`, `19bdb51`) implemented, default off and outside model tools; hosted Node 20/22 logs of all three read (AP1c: 3,791/3,791 in 170 files each, run 51770392688). A review found nine gaps (G1–G9, §5); AP1 is **not closed** and continues with AP1d.1–AP1d.4 and AP1e. R30/R31 limits unchanged. No verified deployment, real payment or income. E3w blocked. |
-| Where to continue | Read the hosted logs of the AP1d.3 push, then AP1d.4 (intake and visibility) and the AP1e integrated close, then AC1 and E4 (§5). $50/payment; shared $100/$200 rolling 24h interpretation unchanged. Only the five agreed old-test edits are permitted; any additional old-test change stops. No real node/funds/account/source/provider/deployment or daily report. Owner alone controls visibility. |
+| Where to continue | Read the hosted logs of the AP1d.4 push, then the AP1e integrated close (compiled commands, process death, two OS users, Node 20/22), then AC1 and E4 (§5). $50/payment; shared $100/$200 rolling 24h interpretation unchanged. Only the five agreed old-test edits are permitted; any additional old-test change stops. No real node/funds/account/source/provider/deployment or daily report. Owner alone controls visibility. |
 
 ---
 
@@ -3421,6 +3421,26 @@ manual `pay` ignores it.
 New `automatic-resume.test.ts`: **12/12**. Affected files: **587/587 in 24 files**; both
 strict checks passed. No existing test was edited. Hosted logs for this push are due next.
 
+**AP1d.3 hosted follow-up.** `d369734`, run **51776558806**: actual logs read for **Node
+20.20.2 and 22.24.0**, each **3,828/3,828 in 173 files**; 324 selected security tests each;
+audit: no known vulnerabilities.
+
+**AP1d.4 implementation record (25.12.2026).** Intake and visibility (G7, G8). A private
+inbox (`protectedRoot/inbox`, `0700`, service identity) receives one-bill JSON files from
+trusted components through `submitObligation` (shape-checked, `0600`, fsynced, renamed into
+place) or from the owner's `add CONFIG FILE`; neither needs the writer lock. Every service
+tick registers queued files oldest first and moves each to `registered/`, or to `refused/`
+with a service notice naming it (malformed, oversized, linked, not private, foreign-owned or
+conflicting). A crash before the move re-registers the same facts idempotently. `status` and
+`notices` open the history read-only (no lock, no write, no migration; a witness exactly one
+generation behind reads as a write in progress; anything else still withholds), so the owner
+can read holds and notices while the service runs. The model's import graph is unchanged.
+
+New `automatic-intake.test.ts`: **7/7**. Affected files: **594/594 in 25 files**; both
+strict checks passed. No existing test was edited. Hosted logs for this push are due next.
+G1–G8 and the first part of G9 are now covered by new tests; the two-OS-user part of G9,
+compiled commands and process-death checks belong to AP1e.
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -4671,6 +4691,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AP1d.1 | `feat(wallet): hold bills that cannot be paid now and pay the ones behind them` | Both strict checks; 14 new tests; 564/564 in 22 affected files. No existing test edited. Hosted logs due next. |
 | 25.12.2026 | AP1d.2 | `feat(wallet): never pay the same bill twice, by hand and automatically` | Both strict checks; 11 new tests; 575/575 in 23 affected files. No existing test edited. AP1d.1 hosted run 51774870321 read: 3,805/3,805 each on Node 20/22. |
 | 25.12.2026 | AP1d.3 | `feat(wallet): resume automatic payments only on independent evidence` | Both strict checks; 12 new tests; 587/587 in 24 affected files. No existing test edited. AP1d.2 hosted run 51775708141 read: 3,816/3,816 each on Node 20/22. |
+| 25.12.2026 | AP1d.4 | `feat(wallet): queue canonical bills privately and read status while the service runs` | Both strict checks; 7 new tests; 594/594 in 25 affected files. No existing test edited. AP1d.3 hosted run 51776558806 read: 3,828/3,828 each on Node 20/22. |
 
 ### Session 1 delta log (historical)
 
@@ -5489,3 +5510,9 @@ Read the AP1d.2 hosted logs (run 51775708141, all passed on both versions). Buil
 durably after node acceptance with a lost reply, then reuses the same bytes") because a new
 service notice joined the bill notices; the product was changed to list service notices
 separately, and the existing test was not touched. Next: hosted logs, then AP1d.4.
+
+**31.19 · 25.12.2026 · Assistant work**
+
+Read the AP1d.3 hosted logs (run 51776558806, all passed on both versions). Built AP1d.4
+(§5). A first type check found two now-unreachable `switch` cases for the read-only
+commands; they were removed before any test run counted. Next: hosted logs, then AP1e.

@@ -303,6 +303,7 @@ export class AutomaticReleaser {
   async runOnce(): Promise<number[]> {
     try {
       this.#store.clockCheck(); // First: a gap is recorded even when the node cannot be reached.
+      this.#store.ingest(); // Bills queued by trusted components in the private inbox.
       await this.sync();
       await this.#resumeOnEvidence();
     } catch (error) {

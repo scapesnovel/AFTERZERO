@@ -53,12 +53,13 @@ export interface CanonicalObligation {
   readonly category: typeof EXPENSE_CATEGORIES[number];
   readonly purpose: string;
 }
-export function validateObligation(value: CanonicalObligation, own: string): void {
-  if (Object.keys(value).sort().join(",") !== "amountCents,category,externalRef,groupRef,job,purpose,source,to" ||
+/** `own` is the wallet itself; omitted only for the shape check before a bill enters the private inbox. */
+export function validateObligation(value: CanonicalObligation, own?: string): void {
+  if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).sort().join(",") !== "amountCents,category,externalRef,groupRef,job,purpose,source,to" ||
       ![value.source, value.externalRef, value.groupRef, value.job, value.purpose].every(safeReference) ||
       !billCents(value.amountCents) || !EXPENSE_CATEGORIES.some(each => each === value.category) ||
       !isAddress(value.to) || getAddress(value.to) !== value.to ||
-      value.to === zeroAddress || value.to === getAddress(own) ||
+      value.to === zeroAddress || (own !== undefined && value.to === getAddress(own)) ||
       NETWORKS.some(each => getAddress(each.usdc) === value.to)) automaticRefusal();
 }
 export function validatePolicy(limits: Pick<AutomaticPolicy, "paymentCents" | "ordinaryCents" | "trustedCents">): void {

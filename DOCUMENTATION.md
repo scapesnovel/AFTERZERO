@@ -1230,6 +1230,18 @@ still counts in the shared total, and the ETH/attempt budget, stop and every pre
 remain. A signed bill can never be cancelled. A void mirror row (the model's checkpoint was
 restored before signing) is replaced by a fresh mirror row; the void row is never reopened.
 
+**Where bills come from.** Canonical bills enter only through the private inbox inside
+`protectedRoot` (`inbox/`, `0700`, owned by the service identity; the model's identity
+cannot write there). Trusted components running as the service identity queue a bill with
+`submitObligation`; the owner queues one with `add` and a private JSON file holding exactly
+the bill fields (`source`, `externalRef`, `groupRef`, `job`, `to`, `amountCents`, `category`,
+`purpose`). Queuing needs no writer lock. Each service tick registers queued files oldest
+first and moves each to `inbox/registered/`, or to `inbox/refused/` with a service notice
+naming the file when it is malformed, oversized, linked, not private, foreign-owned or
+conflicts with a known bill. `status` and `notices` open the protected history read-only,
+so they work while the service runs and write nothing; every other control still needs the
+single writer.
+
 **Never the same bill twice.** Immediately before signing, after a fresh sync, an automatic
 bill is held for the owner (`possible-duplicate`) when a payment by hand to the same
 recipient for the same whole-cent amount is signed and not final, or became final within
@@ -1298,6 +1310,7 @@ afterzero --own-wallet auto notices CONFIG
 afterzero --own-wallet auto notice-ack CONFIG ID
 afterzero --own-wallet auto approve CONFIG BILL RECIPIENT AMOUNT_CENTS
 afterzero --own-wallet auto cancel CONFIG BILL
+afterzero --own-wallet auto add CONFIG /absolute/bill.json
 ```
 
 Only `once`, `run` and `sync` use the explicitly named Base node in `AFTERZERO_RPC_URL`.

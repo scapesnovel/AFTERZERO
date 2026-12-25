@@ -3970,6 +3970,43 @@ violation now names the unbooked payment. Seeds 1-30 clean; F5 and F11 cuts each
 nonce 7; the hand payment was mined but stayed unbooked in the agent's records (the manual path's books, in the window the guide
 warns about); recorded for the main chat, not an automatic-service fault as far as traced.
 
+**AP1f.6a closing evidence on `39c7cb9` (25.12.2026, session 32.23).** **Long run:** seeds **1 to 200**, defaults, 8 at a
+time on a separate workbench: **0 violations, 0 crashes**. Earlier: seeds 201-260 with `--steady` on `28c03bc` gave one false
+alarm (a payment by hand racing a recovered payment for a nonce right after a restore, now outside the service's own checks)
+and one unbooked payment by hand in that window (recorded in the previous entry). **Proof that it bites**
+(`python3 scripts/debug/ap1f-bite.py`, suite seeds 1 to 6 on one scratch copy per line; no crashes anywhere, every failure is a
+violation of the soak's checks):
+
+| Copy | Seeds failing (of 6) | First violation |
+|---|---|---|
+| `0c28f8f` (before AP1f) | 6 | the service could not start after a kill; reserved text taken; owner could not open the store |
+| F1 refused repeat throws | 6 | the service tick threw (node refused the repeat) |
+| F2 never sent again | 6 | bill never paid, still signed at the end |
+| F3 lock by process number | 6 | the service could not start after a kill |
+| F4 strict mirror in the tick | 6 | the service tick threw: database is locked |
+| F4 busy database not recognised | 6 | the service tick threw: database is locked |
+| F5 recovery reads the agent's records | 2 | interrupted signing never settled (owner could not open the store) |
+| F6 node outage silent | 4 | 0 stalled:node notices for a long outage |
+| F6 unexplained balance silent | 2 | 0 stalled:balance notices for a long stretch |
+| F7 reserved text accepted | 6 | the suggestion tool took the reserved text |
+| re-send under the owner's stop | 6 | a payment left after the owner's stop |
+| re-send after a withdrawn trust | 5 | a trusted payment left after the trust was withdrawn |
+| F11 recovered nonce kept | 2 | a bill waits for the owner (conflict) without a cause |
+| F12 schema 21 taken out | 2 | books differ from the chain (automatic payments unbooked) |
+| no day's total | 1 | over $100 automatic in 24 hours |
+| no per-payment cap | 3 | above $50 without the owner's approval |
+| 12-hour window | 5 | over $100 automatic in 24 hours |
+| no attempt or fee budget | 5 | 5 automatic payments in 24 hours, above the attempt budget |
+| every job trusted | 6 | a trusted payment left after a withdrawn trust; over $100 in 24 hours |
+| F10 mirrors in release order | 0 | not reached by the soak with schema 21 (late rows are accepted); caught by `automatic-restore-order.test.ts` (swapped ids) |
+| F10 mirror id not handed over | 0 | not reached in seeds 1-6; caught by `automatic-restore-order.test.ts` (swapped ids) |
+| mirror round stops at a refusal | 0 | refusals are rare with schema 21; caught by `automatic-schema21.test.ts` (schema 20 database) |
+
+**Hosted logs read:** `ab627e5` 51825289786 (3,917/3,917), `6a5e1cc` 51825432592, `6011187` 51826030923, `455e10c`
+51827915080 (3,920/3,920 each), `321b5b8` 51829292293, `28c03bc` 51829837455, `9a39706` 51830895800 (3,929/3,929 in 189 files
+each): Node 20.20.2 and 22.24.0 all passed, 324 selected security tests each, audit no known vulnerabilities; the soak takes
+34-71 s hosted. `39c7cb9` run 51831486896 was still running at this record. AP1 stays open for the main chat's closure.
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -5391,6 +5428,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AP1f.6a soak after F12 | `test(wallet): owner sync and hand payment right after a restore in the payment soak` | Strict test typecheck; soak suite 6/6; script seeds 1-24 and 90 clean. No existing test edited. |
 | 25.12.2026 | AP1f.6a F11 reach | `test(wallet): let the next payment take a recovered nonce in the payment soak` | Strict test typecheck; soak suite 6/6; seeds 1-24 and 90 clean; F11 cut caught (1/6). Long run seeds 1-200 on 28c03bc clean. No existing test edited. |
 | 25.12.2026 | AP1f.6a interrupted signings in turn | `test(wallet): interrupted signings in turn per seed, and the plain case checked` | Strict test typecheck; soak suite 6/6; seeds 1-30 clean; F5 and F11 cuts caught. No existing test edited. |
+| 25.12.2026 | AP1f.6a closing evidence | `docs(handoff): record the soak's long run, bite proof and hosted logs [skip ci]` | Docs only. Seeds 1-200 on 39c7cb9 clean; bite table recorded; hosted runs through 9a39706 read (all passed). |
 
 ### Session 1 delta log (historical)
 
@@ -6432,3 +6470,8 @@ Soak reaches F11 within seeds 1 to 6; seeds 1-200 clean on `28c03bc`. See §5. N
 
 Interrupted signings handled in turn per seed with a check for the plain case (main chat's change). See §5. No new User
 exchange. AP1 remains open.
+
+**32.23 · 25.12.2026 · Assistant work**
+
+AP1f.6a evidence on `39c7cb9`: seeds 1-200 clean, bite proof table, hosted logs read. See §5. No new User exchange.
+AP1 remains open for the main chat's closure.

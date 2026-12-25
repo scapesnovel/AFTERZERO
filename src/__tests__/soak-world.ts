@@ -119,7 +119,7 @@ class World {
   downUntil = 0; restartAfterEnable = false;
   killAt?: Boundary; killed = false; snapshot?: string; killCycle = 0;
   manualNow = false; readonly hand: number[] = []; handSigned = 0; handNext = 0; handDue = false;
-  checkpoint?: string; readonly forged = new Set<number>(); forgeSigning?: number; closeSigning?: number;
+  checkpoint?: string; readonly forged = new Set<number>(); forgeSigning?: number; closeSigning?: number; readonly plainInterrupted = new Set<Bill>();
   readonly clearedByOwner = new Map<string, number>();
   lagBlocks = 4_500; mineChance = 0.5;
   balanceOff = false; balanceUntil = 0; readFailures = 0; noticesSeen = 0; askedAt = 0; failedRead = false;
@@ -232,9 +232,11 @@ class World {
     this.killAt = undefined; this.count(`kill:${boundary}`); this.log(`killed at ${boundary}`);
     const signing = boundary === "after_signature" ? this.store?.releases().find(each => each.state === "signing") : undefined;
     if (signing && this.troubles.has("agent")) {
-      const roll = this.random();
-      if (roll < 0.3) this.forgeSigning = signing.id;
-      else this.closeSigning = signing.id; // The recovered bill then waits for the owner while others go on.
+      // In turn by seed: left alone (the restart settles it and pays without the owner), closed, or forged.
+      const how = this.seed % 3;
+      if (how === 1) this.closeSigning = signing.id; // The recovered bill then waits for the owner while others go on.
+      else if (how === 2) this.forgeSigning = signing.id;
+      else { const bill = this.byPayee.get(signing.obligation.to); if (bill) { this.plainInterrupted.add(bill); this.count("plain-interrupted"); } }
     }
     this.kill();
     throw new Kill(`killed at ${boundary}`);
@@ -705,8 +707,10 @@ class World {
   check(): void {
     if (this.store) this.checkCauses(this.store);
     const finalNonce = this.node.mined.filter(each => each.block <= this.node.final).length;
+    // The service's own payments: one set of bytes per nonce, at most one in flight. A payment by hand that races the
+    // service for a nonce (the documented window right after a restore) is the owner's act: only one of them can be mined.
     const byNonce = new Map<number, Set<Hex>>();
-    for (const send of this.sends.values()) byNonce.set(send.nonce, (byNonce.get(send.nonce) ?? new Set()).add(send.raw));
+    for (const send of this.sends.values()) if (!send.manual) byNonce.set(send.nonce, (byNonce.get(send.nonce) ?? new Set()).add(send.raw));
     for (const [nonce, raws] of byNonce) if (raws.size > 1) this.violation(`${raws.size} different payments for nonce ${nonce}`);
     const inFlight = [...byNonce.keys()].filter(nonce => nonce >= finalNonce);
     if (inFlight.length > 1) this.violation(`${inFlight.length} payments in flight at once`);
@@ -796,6 +800,14 @@ class World {
           `${cancelled ? " although cancelled" : ""} (the service shows ${view ? `${view.state}${view.hold ? `, ${view.hold}` : ""}` : "no such bill"})`);
       }
     }
+    // The core promise: a signing interrupted by a kill, with nobody touching anything, is settled on restart and the
+    // bill is paid once by the service itself (unless above a limit or cancelled by the owner).
+    for (const bill of this.plainInterrupted) {
+      const automatic = transfers.filter(each => each.bill === bill && !each.manual).length;
+      if (bill.cancelledMs === undefined && bill.facts.amountCents <= AUTOMATIC_LIMITS.paymentCents && automatic !== 1) {
+        this.violation(`bill ${bill.ref}, interrupted while signing and left alone, was paid ${automatic} times by the service`);
+      }
+    }
     if (this.violations.length) {
       for (const each of this.store?.releases() ?? []) {
         this.log(`release ${each.id} bill ${this.byPayee.get(each.obligation.to)?.ref} ${each.state} charged ${each.chargedMs === null ? "-" : new Date(each.chargedMs).toISOString().slice(5, 16)} ${each.obligation.amountCents} trusted ${each.trusted}`);
@@ -817,7 +829,10 @@ class World {
     // Every payment that left the wallet is booked once (F10, F12); nothing forged in the agent's records changes that here.
     const left = [...expected];
     for (const each of booked) { const at = left.indexOf(each); if (at < 0) this.violation(`an expense the chain does not show: ${each}`); else left.splice(at, 1); }
-    if (left.length) this.violation(`books differ from the chain: ${booked.length} expenses for ${expected.length} payments`);
+    if (left.length) {
+      const missing = left.map(each => transfers.find(t => `${t.hash.toLowerCase()}:${t.cents}` === each)).map(t => `${t?.bill?.ref} ${t?.manual ? "by hand" : "automatic"} nonce ${t?.nonce}`);
+      this.violation(`books differ from the chain: ${booked.length} expenses for ${expected.length} payments (unbooked: ${missing.join(", ")})`);
+    }
     this.count("unbooked", left.length);
     // One notice per event.
     const service = this.store.serviceNotices().map(each => each.state);

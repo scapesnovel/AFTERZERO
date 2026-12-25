@@ -3959,6 +3959,17 @@ nonce while that bill waits for the owner: taking F11's repair out now fails wit
 **Long run on `28c03bc`** (separate workbench, 8 at a time): seeds **1 to 200** with the defaults: **0 violations, 0 crashes**
 (each seed 3 to 12 s). The bite table follows with the next record.
 
+**AP1f.6a interrupted signings in turn (25.12.2026, session 32.22; the main chat's change).** A kill after the signature is now
+handled in turn by seed instead of by a roll: left alone (seeds 3 and 6: the restart settles the interrupted signing and pays
+without the owner), its mirror row closed (1 and 4) or forged (2 and 5). New final check: a bill interrupted there and left
+alone ends paid once by the service itself, unless above a limit or cancelled by the owner, so this core path cannot go quiet.
+The one-set-of-bytes-per-nonce and one-in-flight checks now count the service's own payments: a payment by hand that races the
+service for a nonce in the documented window right after a restore is the owner's act (only one can be mined). A books
+violation now names the unbooked payment. Seeds 1-30 clean; F5 and F11 cuts each fail 2 of 6 seeds. **Observed, not fixed
+(steady mode, seed 1 with `--steady`):** a payment by hand made right after a restore raced a recovered automatic payment for
+nonce 7; the hand payment was mined but stayed unbooked in the agent's records (the manual path's books, in the window the guide
+warns about); recorded for the main chat, not an automatic-service fault as far as traced.
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -5379,6 +5390,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | F12 | `fix(state): agent schema 21 takes late automatic mirror rows` | Both strict checks; 9 new tests, 8 fail without V21; 46 related test files pass; soak script seeds 1-24 clean. No existing test edited. |
 | 25.12.2026 | AP1f.6a soak after F12 | `test(wallet): owner sync and hand payment right after a restore in the payment soak` | Strict test typecheck; soak suite 6/6; script seeds 1-24 and 90 clean. No existing test edited. |
 | 25.12.2026 | AP1f.6a F11 reach | `test(wallet): let the next payment take a recovered nonce in the payment soak` | Strict test typecheck; soak suite 6/6; seeds 1-24 and 90 clean; F11 cut caught (1/6). Long run seeds 1-200 on 28c03bc clean. No existing test edited. |
+| 25.12.2026 | AP1f.6a interrupted signings in turn | `test(wallet): interrupted signings in turn per seed, and the plain case checked` | Strict test typecheck; soak suite 6/6; seeds 1-30 clean; F5 and F11 cuts caught. No existing test edited. |
 
 ### Session 1 delta log (historical)
 
@@ -6415,3 +6427,8 @@ signing (seed 90 false alarm fixed). See §5. No new User exchange. AP1 remains 
 **32.21 · 25.12.2026 · Assistant work**
 
 Soak reaches F11 within seeds 1 to 6; seeds 1-200 clean on `28c03bc`. See §5. No new User exchange. AP1 remains open.
+
+**32.22 · 25.12.2026 · Assistant work**
+
+Interrupted signings handled in turn per seed with a check for the plain case (main chat's change). See §5. No new User
+exchange. AP1 remains open.

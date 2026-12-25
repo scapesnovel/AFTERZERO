@@ -5233,6 +5233,10 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AP1f.5 | `feat(wallet): pay-now for a day's-total hold and owner answers while running` | Unfiltered Node 22.23.5: 3,908/3,908 in 186 files; both strict checks; 4 new tests. No existing test edited. AP1f.4 hosted run 51784796966 read: 3,904/3,904 each on Node 20/22. |
 | 25.12.2026 | R34 | `docs: make pushing every small change the first rule [skip ci]` | Docs only. Session 32 opened with the User's messages. First push through this workspace's connection; author and committer as in R14's exception. |
 | 25.12.2026 | AP1f.6 plan | `docs(handoff): plan the replacement payment soak and record hosted logs [skip ci]` | Docs only. AP1f.5 hosted run 51785414779 read: 3,908/3,908 in 186 files each on Node 20.20.2/22.24.0, 324 selected security, audit clean. |
+| 25.12.2026 | AP1f.6b first working scripts | `test(wallet): prove compiled automatic payments across finality and hard kill` | Two-user finality and kill scripts passed once each; three consecutive paired runs and hosted logs still due. |
+| 25.12.2026 | AP1f.6c finding-to-test map and guide correction | `docs(wallet): map automatic payment findings to surviving tests [skip ci]` | F1–F9 map to existing test titles and the new scripts; interrupted-signing and queued-control guide text corrected. |
+| 25.12.2026 | AP1f.6b hosted logs read | `docs(handoff): record hosted two-user proof regression logs [skip ci]` | Run 51820033611 logs read: Node 20.20.2/22.24.0 each 3,908/3,908; 324 selected security each; audit clean. |
+| 25.12.2026 | AP1f.6b three consecutive paired passes | `docs(handoff): record three consecutive two-user payment proofs [skip ci]` | Both two-user scripts passed three times in a row, six exits 0; compiled Node 22.23.5, real minute ticks. |
 | 25.12.2026 | AP1f.6a first soak world | `test(wallet): seeded soak world for the automatic payment service` | Strict test typecheck; `automatic-soak.test.ts` 6/6 in 25 s; script seeds 1-6 side by side clean. No existing test edited. Troubles and bite proof still due. |
 | 25.12.2026 | AP1f.6a node troubles | `test(wallet): node troubles in the payment soak` | Strict test typecheck; soak suite 6/6; script seeds 1-24 clean. No existing test edited. |
 
@@ -5245,10 +5249,6 @@ All three deltas reached the repo in the single commit `505fc7c` (see §7, corre
 | 001 | 10.12.2026 | Colab test bench, living handoff, vision and audit docs, delta tooling. No runtime code changes. | `chore(dev): add Colab test bench, living handoff and Phase 1 docs` | Never run on its own |
 | 002 | 10.12.2026 | AFTERZERO-V1 wrapper layout, auto-generated push commands, wrapper-aware `apply_delta.sh`, notebook and docs updated. No runtime code changes. | `chore(dev): adopt AFTERZERO-V1 delivery layout and per-delta push commands` | Never run on its own |
 | 003 | 10.12.2026 | Push commands become a single `&&`-joined line (tool, docs, handoff). No runtime code changes. | `chore(dev): generate single-line push commands` | Never run on its own |
-| 25.12.2026 | AP1f.6b first working scripts | `test(wallet): prove compiled automatic payments across finality and hard kill` | Two-user finality and kill scripts passed once each; three consecutive paired runs and hosted logs still due. |
-| 25.12.2026 | AP1f.6c finding-to-test map and guide correction | `docs(wallet): map automatic payment findings to surviving tests [skip ci]` | F1–F9 map to existing test titles and the new scripts; interrupted-signing and queued-control guide text corrected. |
-| 25.12.2026 | AP1f.6b hosted logs read | `docs(handoff): record hosted two-user proof regression logs [skip ci]` | Run 51820033611 logs read: Node 20.20.2/22.24.0 each 3,908/3,908; 324 selected security each; audit clean. |
-| 25.12.2026 | AP1f.6b three consecutive paired passes | `docs(handoff): record three consecutive two-user payment proofs [skip ci]` | Both two-user scripts passed three times in a row, six exits 0; compiled Node 22.23.5, real minute ticks. |
 
 The per-delta push lines that used to be listed here are retired with the delta workflow. They
 remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).

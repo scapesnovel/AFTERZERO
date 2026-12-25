@@ -25,10 +25,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 25.12.2026, session 31: AP1 reopened for AP1f (lifelike node findings); AC1 paused after AC1b |
+| Last updated | 25.12.2026, session 32: push rule highlighted (R34); AP1f.5 hosted logs read; AP1f.6 planned |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1/W1 closed. AP1 closed on `671d57b` and **reopened** 25.12.2026: with a lifelike pretend node the service does not survive its first payment (F1–F9, §5); AP1f under way. AC1a/b built (`b638ae2`, `2dbd28f`); AC1c waits for AP1. Automatic mode stays off until separately enabled after live checks. R30/R31 limits unchanged. No verified deployment, real payment or income. E3w blocked. |
-| Where to continue | AP1f.1–AP1f.6 (§5), each code push's hosted logs read; close AP1 again only on the stated evidence; then AC1c–AC1d and E4. |
+| Current phase / step | Phase 2: M1/W1 closed. AP1 closed on `671d57b` and **reopened** 25.12.2026: with a lifelike pretend node the service did not survive its first payment (F1–F9, §5); AP1f.1 to AP1f.5 are done, AP1f.6 is under way. AC1a/b built (`b638ae2`, `2dbd28f`); AC1c waits for AP1. Automatic mode stays off until separately enabled after live checks. R30/R31 limits unchanged. No verified deployment, real payment or income. E3w blocked. |
+| Where to continue | AP1f.6 (§5, "AP1f.6 plan"), each code push's hosted logs read; close AP1 again only on the stated evidence; then AC1c–AC1d and E4. |
 
 ---
 
@@ -3656,6 +3656,61 @@ queued in `protectedRoot/owner-answers/` (`submitOwnerAnswer`) and applied at th
 payments) describe AP1f.1–AP1f.5. New `automatic-answers.test.ts` (4). Unfiltered Node 22.23.5:
 3,908/3,908 in 186 files; both strict checks. No existing test edited.
 
+**AP1f.5 hosted follow-up.** `4a1a02d`, run **51785414779**: actual logs read for **Node 20.20.2 and
+22.24.0**, each **3,908/3,908 in 186 files**; 324 selected security tests each; audit: no known
+vulnerabilities.
+
+**AP1f.6 plan (25.12.2026, session 32, before code).** The review soak, the reproductions T1–T18 and
+the two two-user scripts named in the closing condition were never pushed and are lost (32.4). The
+ones below replace them and live in the repo from their first working version (rule 3). They count as
+at least as strict only if the new soak also **fails on the code it is meant to catch**.
+
+*The soak.* `src/__tests__/soak-world.ts` is a seeded world: the real protected store and releaser, a
+separate agent database, the lifelike node and one simulated clock for all of them.
+`automatic-soak.test.ts` runs seeds 1 to 6 with the defaults in the suite;
+`scripts/debug/ap1f-soak.ts` runs any seeds for any length on a workbench. A seed covers several
+simulated days, so the 24-hour total fills and empties more than once, with bills that are ordinary,
+trusted, above $50, sent twice, queued in the same millisecond, or equal to a payment made by hand.
+
+| Seeded trouble | What happens |
+|---|---|
+| Node | First send lost; reply lost; payment dropped before mining; every repeat refused; slow mining; finality 15 minutes to 2 hours behind; single reads failing; the node gone for minutes and for more than half an hour |
+| Service | Killed at every boundary of a release and between ticks (the files exactly as the kill leaves them, the old lock file still there), then restarted; down for hours |
+| Agent's records | Database busy; an older checkpoint restored; rows voided, closed or forged; suggestions with the reserved text |
+| Owner | Approve, pay-now and cancel while it runs; stop and enable; trust given and withdrawn |
+
+Checked at **every tick against the test's own books**, never against the service's own totals:
+(1) nothing throws; (2) at most one payment in flight and one set of bytes for a nonce; (3) at most one
+transfer per bill, to its payee, for its exact amount; (4) never above $50 unless the owner approved
+exactly that bill, never above $100, or $200 for trusted jobs, in any rolling 24 hours unless the owner
+said so for exactly that bill; (5) fee and attempt budgets hold; (6) nothing leaves after the owner's
+stop, a withdrawn trust or a cancellation; (7) no pause that needs the owner without a cause that does.
+At the end, after a calm stretch: every bill paid once or cancelled, no pause, no stall, nothing in
+flight, one expense per payment and books equal to the chain, one notice per event.
+
+*Proof that it bites.* The same soak on `0c28f8f` (before AP1f) must fail, and so must a scratch copy
+with each of the repairs for F1 to F6 taken out. The result is recorded here.
+
+*Two-user scripts*, compiled commands, two real OS users, the lifelike node as its own process:
+`scripts/debug/ap1f-two-users-final.sh` keeps `run` alive past the first payment's finality while the
+node refuses every repeat, pays the next bill with no owner action, applies an owner answer given while
+it runs and ends only on the owner's stop. `scripts/debug/ap1f-two-users-kill.sh` kills `run` with -9
+while a payment is in flight, lets the old lock name a live process, restarts, pays nothing twice and
+carries on; a second writer stays refused. Both keep the AP1e checks that the agent's user can neither
+read nor drive the service.
+
+| Push | Content |
+|---|---|
+| AP1f.6a | Soak world and suite test, first the smallest that runs, then one kind of trouble at a time |
+| AP1f.6b | The two two-user scripts |
+| AP1f.6c | F1 to F9 each mapped to its test in this repo; stale guide text corrected (`DOCUMENTATION.md`, interrupted signing) |
+| AP1f.6d | Closure: both strict checks, both builds, whole suite on Node 20 and 22, audit, hosted logs |
+
+Anything the soak finds gets its own number (F10 onward), its own test and its own small push.
+**Closing condition, replacing the one in the table above:** seeds 1 to 6 with the defaults end as
+listed; the soak fails without the repairs; both scripts pass; the hosted logs are read. No existing
+test is to change; if one must, that part stops for the owner's yes. Pretend money and services only.
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -3812,7 +3867,7 @@ or disguise a required additional agreed-test change. E4's proposed operator roo
 `--work` status/control grammar with its own new tests; current dynamic help/parser consistency
 checks must keep passing, not be relaxed.
 
-### AC1 plan — eligible autonomous accounts after AP1 (25.12.2026; concrete design pushed, code not started)
+### AC1 plan — eligible autonomous accounts after AP1 (25.12.2026; AC1a and AC1b built, AC1c and AC1d wait for AP1)
 
 **Owner direction, not a real signup grant.** In 31.11 the owner says accounts AFTERZERO
 can fully create should be opened on its own, with a heads-up recorded for a daily report
@@ -4763,7 +4818,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. W1 is closed; AP1 is reopened (§5, AP1f). Next AP1f.1–AP1f.6, then AC1c–AC1d per its pushed design, then E4, in small steps under R30's pretend-only code go. R31 permits only the five named old-test edits with the code that needs them. Before live activation, host fit, key-risk acceptance and independent protected-store restore are required. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w real-request gate. No real signup, source/node/provider/funds, deployment or daily report.
+1. W1 is closed; AP1 is reopened (§5, AP1f; AP1f.1–AP1f.5 done). Next AP1f.6, then AC1c–AC1d per its pushed design, then E4, in small steps under R30's pretend-only code go. R31 permits only the five named old-test edits with the code that needs them. Before live activation, host fit, key-risk acceptance and independent protected-store restore are required. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w real-request gate. No real signup, source/node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -5060,6 +5115,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AP1f.4 | `fix(wallet): one notice for a stalled node or balance, and bills in queued order` | Unfiltered Node 22.23.5: 3,904/3,904 in 185 files; both strict checks; 5 new tests. No existing test edited. AP1f.3 hosted run 51783540091 read: **failed** (inbox order flake in an AP1e test), fixed here. |
 | 25.12.2026 | AP1f.5 | `feat(wallet): pay-now for a day's-total hold and owner answers while running` | Unfiltered Node 22.23.5: 3,908/3,908 in 186 files; both strict checks; 4 new tests. No existing test edited. AP1f.4 hosted run 51784796966 read: 3,904/3,904 each on Node 20/22. |
 | 25.12.2026 | R34 | `docs: make pushing every small change the first rule [skip ci]` | Docs only. Session 32 opened with the User's messages. First push through this workspace's connection; author and committer as in R14's exception. |
+| 25.12.2026 | AP1f.6 plan | `docs(handoff): plan the replacement payment soak and record hosted logs [skip ci]` | Docs only. AP1f.5 hosted run 51785414779 read: 3,908/3,908 in 186 files each on Node 20.20.2/22.24.0, 324 selected security, audit clean. |
 
 ### Session 1 delta log (historical)
 
@@ -6012,3 +6068,10 @@ highlighted in this commit, before any code: at the top of this file, in §1 rul
 scripts are replaced by new ones at least as strict; what that means is written into §5 before they
 are built. Pretend money and services only, as before. Next: the AP1f.5 hosted result and the AP1f.6
 plan in §5, then code.
+
+**32.5 · 25.12.2026 · Assistant work**
+
+Recorded the AP1f.5 hosted result (run 51785414779, both Node versions, all passed) and wrote the
+AP1f.6 plan (§5) before any code: the soak, its trouble list, what is checked at every tick, the proof
+that it bites, the two two-user scripts and the new closing condition. Corrected the header, §9 item 1
+and the AC1 heading, which still described an earlier state. Next: AP1f.6a and AP1f.6b.

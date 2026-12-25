@@ -153,7 +153,8 @@ export async function runAutomaticOwner(control: AutomaticControl): Promise<unkn
       // integrity checks (which throw) do.
       dispatched += (await releaser.runOnce()).length;
       if (control.kind !== "run" || store.policy().ownerStop) break;
-      await pause(60_000);
+      // One tick a minute; the owner's stop is noticed within a second, not at the next tick.
+      for (let second = 0; second < 60 && !store.policy().ownerStop; second++) await pause(1_000);
       store.clockCheck();
     } while (true);
     return { ...ownerView(store), dispatched };

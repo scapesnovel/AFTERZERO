@@ -13,7 +13,7 @@
 | Last updated | 25.12.2026, session 31, after the 10:38 UTC resume: AP1 review and revised completion plan; records corrected |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1a/b/c (`a4789d2`, `d6f32cd`, `19bdb51`) implemented, default off and outside model tools; hosted Node 20/22 logs of all three read (AP1c: 3,791/3,791 in 170 files each, run 51770392688). A review found nine gaps (G1–G9, §5); AP1 is **not closed** and continues with AP1d.1–AP1d.4 and AP1e. R30/R31 limits unchanged. No verified deployment, real payment or income. E3w blocked. |
-| Where to continue | Read the hosted logs of the AP1d.4 push, then the AP1e integrated close (compiled commands, process death, two OS users, Node 20/22), then AC1 and E4 (§5). $50/payment; shared $100/$200 rolling 24h interpretation unchanged. Only the five agreed old-test edits are permitted; any additional old-test change stops. No real node/funds/account/source/provider/deployment or daily report. Owner alone controls visibility. |
+| Where to continue | Read the hosted logs of the AP1e push and close AP1 only if they pass, then AC1 and E4 (§5). $50/payment; shared $100/$200 rolling 24h interpretation unchanged. Only the five agreed old-test edits are permitted; any additional old-test change stops. No real node/funds/account/source/provider/deployment or daily report. Owner alone controls visibility. |
 
 ---
 
@@ -3441,6 +3441,39 @@ strict checks passed. No existing test was edited. Hosted logs for this push are
 G1–G8 and the first part of G9 are now covered by new tests; the two-OS-user part of G9,
 compiled commands and process-death checks belong to AP1e.
 
+**AP1d.4 hosted follow-up.** `820d1af`, run **51777142064**: actual logs read for **Node
+20.20.2 and 22.24.0**, each **3,835/3,835 in 174 files**; 324 selected security tests each;
+audit: no known vulnerabilities.
+
+**AP1e integrated-close record (25.12.2026).** New `automatic-process.test.ts` (5) runs the
+actual store and releaser as a real child process (`automatic-child.ts`; disposable key,
+loopback node): the service keeps running through a held bill and a refused-everything node
+outage, the owner reads status from another process while it holds the writer lock, a second
+writer is refused, and it ends on the owner's stop; SIGKILL before signing and after the
+signed bytes are stored never yields a second transfer; SIGKILL right after signing (before
+its own pause) is settled by nonce evidence at the next start and signed once with nonce 0;
+a witness left one generation behind is repaired at start-up. A service killed while signing
+leaves no pause, so recovery now looks at every `signing` row (the writer lock proves the
+old process is gone). `run` notices the owner's stop within about a second.
+`scripts/debug/ap1e-two-users.sh` (with `ap1e-node.ts`) runs the **compiled** commands as two
+real throwaway OS users on the workbench: model owns the state DB; service owns config,
+sealed wallet, key, protected history and witness; access to the state DB only through ACL
+entries. 13 checks, all passed in **three consecutive runs**: init/limits/enable/add as the
+service, a tick pays the small bill and holds the 60.00 bill, status read while `run` holds
+the lock, writes refused, `run` ends on stop, exact approval, the approved bill paid, both
+final and confirmed, the model's own records show both payments and two expenses once, and
+the model cannot read config/keys/history/witness, write to the inbox or run owner controls.
+A tick that finds the chain view mid-update (the node mines every 500 ms) signs nothing and
+the next tick pays; the script allows up to five ticks. The script stays as the repeatable
+two-user proof for a future host review; its removal would be recorded here.
+
+Local evidence at this commit: unfiltered **Node 22.23.5: 3,840/3,840 in 175 files** and
+**Node 20.20.2 (checksum-verified download, separate native SQLite rebuild): 3,840/3,840 in
+175 files**, no skipped/todo; both strict checks; both builds on Node 22 and on Node 20;
+compiled `automatic-process` 5/5 on both versions and compiled `wallet-recovery` 7/7 on Node
+22; `pnpm audit --prod`: no known vulnerabilities. Since `19bdb51` only new test files were
+added; no existing test changed. Hosted logs for this push are due before AP1 is closed.
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -4692,6 +4725,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AP1d.2 | `feat(wallet): never pay the same bill twice, by hand and automatically` | Both strict checks; 11 new tests; 575/575 in 23 affected files. No existing test edited. AP1d.1 hosted run 51774870321 read: 3,805/3,805 each on Node 20/22. |
 | 25.12.2026 | AP1d.3 | `feat(wallet): resume automatic payments only on independent evidence` | Both strict checks; 12 new tests; 587/587 in 24 affected files. No existing test edited. AP1d.2 hosted run 51775708141 read: 3,816/3,816 each on Node 20/22. |
 | 25.12.2026 | AP1d.4 | `feat(wallet): queue canonical bills privately and read status while the service runs` | Both strict checks; 7 new tests; 594/594 in 25 affected files. No existing test edited. AP1d.3 hosted run 51776558806 read: 3,828/3,828 each on Node 20/22. |
+| 25.12.2026 | AP1e | `test(wallet): prove the automatic service as real processes and two OS users` | Unfiltered 3,840/3,840 in 175 files on Node 22.23.5 and 20.20.2; both strict checks/builds; compiled process 5/5 both versions; two-user script 13/13 three runs; audit clean. AP1d.4 hosted run 51777142064 read. |
 
 ### Session 1 delta log (historical)
 
@@ -5516,3 +5550,13 @@ separately, and the existing test was not touched. Next: hosted logs, then AP1d.
 Read the AP1d.3 hosted logs (run 51776558806, all passed on both versions). Built AP1d.4
 (§5). A first type check found two now-unreachable `switch` cases for the read-only
 commands; they were removed before any test run counted. Next: hosted logs, then AP1e.
+
+**31.20 · 25.12.2026 · Assistant work**
+
+Read the AP1d.4 hosted logs (run 51777142064). Built AP1e (§5). First attempts found three
+things, all fixed before the counted runs: the child harness opened the state database in
+the installation-only mode (fixture fix); recovery missed a `signing` row left by a killed
+process with no pause (product fix: every `signing` row is checked); and `run` noticed the
+owner's stop only at the next minute tick (product fix: within a second). One full-suite
+attempt was cut by my own `pkill` pattern on the workbench and was discarded; the counted
+runs are the clean ones above. Next: this push's hosted logs, then the AP1 closure.

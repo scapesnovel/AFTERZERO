@@ -1214,8 +1214,19 @@ after the owner's stop, a final failed payment, a clock going backwards, rolled-
 or conflicting records (an interrupted signing whose nonce was used meanwhile holds that bill
 as a `conflict`), until the owner enables it again. Each stop request is its own file, so an
 `enable` clears only the requests it saw and never one made at the same moment. `run` keeps
-going through held bills, node outages and automatic pauses; it ends on the owner's stop or a
-failed integrity check of protected history.
+going through held bills, node outages and automatic pauses, ticks once a minute, and ends
+within about a second of the owner's stop, or on a failed integrity check of protected
+history. A service process killed while signing leaves the bill in `signing`; the next service
+start settles it by the same nonce evidence.
+
+**Host layout proven on a workbench (not a deployment).** `scripts/debug/ap1e-two-users.sh`
+creates two throwaway OS users: the model identity owns the state database; the service
+identity owns config, sealed wallet, key, protected history and witness (all `0700`/`0600`).
+The service gets access to the model's state directory and database files through POSIX ACL
+entries only (`setfacl -m u:SERVICE:rwx` on the directory, a default ACL for new `-wal`/`-shm`
+files, `rw` on the database files, `x` on the model's home). The model cannot read the
+service's files, write into its inbox or run its controls. Any real host still needs its own
+review, key-risk acceptance and the owner's separate approval.
 
 **Held bills.** Each service tick goes through every waiting canonical bill in order. A bill
 that cannot be paid now is **held** with a fixed reason code and one durable notice, and the

@@ -285,9 +285,9 @@ export class AutomaticReleaser {
       await readHead(this.#node); // Also refuses a head from the future or more than ten minutes old.
       this.#store.confirmClock((await readBlock(this.#node, "finalized")).ms);
     }
-    for (const code of pauses) {
-      if (!code.startsWith("signing:")) continue;
-      const release = this.#store.release(Number(code.slice("signing:".length)));
+    // Every interrupted signing: paused after an exception, or left by a process that died before it
+    // could pause (the single-writer lock proves that process is gone).
+    for (const release of this.#store.releases()) {
       if (release.state !== "signing" || release.signed || release.signingNonce === null) continue;
       // Belt and braces: the mirrors are written only after the protected commit, so neither may hold bytes.
       const reason = this.#reason(release);

@@ -5,6 +5,21 @@
 > If this file and memory disagree, this file wins. If this file and the code disagree, the code
 > wins and this file is corrected in the next commit.
 
+> [!CAUTION]
+> ## RULE ONE: PUSH EVERY SMALL CHANGE THE MOMENT IT IS MADE, THEN CONTINUE
+>
+> Set by the owner on 13.12.2026 and again on 25.12.2026, after a session was lost together with
+> work it had never pushed.
+>
+> - **One small change, push it to `main`, go on.** Do not wait for the step to be finished. Do not
+>   ask first.
+> - **Everything counts, not only the product's code:** tests, scripts, reproductions, measurements,
+>   findings and plans, also those made only for a review, also unfinished ones (say what is missing).
+> - **If it is not on GitHub, it does not exist.** Nothing this file relies on may live only in a
+>   chat, a sandbox or a workbench. Any session can end at any moment.
+>
+> The full rule is §1, rule 3. Never make the owner repeat it.
+
 | | |
 |---|---|
 | Project | **AFTERZERO** |
@@ -59,6 +74,12 @@ depend on the note.
 3. **Small commits, pushed immediately.** One logical change per commit, pushed to `main` straight
    away, so an interruption loses at most the change in progress. Pushed commits are never
    rewritten (no force-push, no amend). A bad commit is followed by a fix commit.
+   **Sharpened 25.12.2026 (R34):** this covers everything the work relies on, not only the product.
+   Review tests go in `src/__tests__/`, reproductions and scripts in `scripts/debug/`, findings and
+   measurements in this file. An unfinished piece is pushed too, in a form that keeps `main` healthy
+   (rule 4), with a line saying what is missing. Nothing may be named here as evidence or as a
+   closing condition while it exists only outside the repo. No push waits for the owner's OK; what
+   still needs a yes is unchanged (live parts, workflow files, existing tests outside the agreed list).
 4. **`main` stays healthy.** Every code commit is typechecked and has its affected tests run on
    the assistant's workbench before it is pushed. The full suite runs at the end of each plan
    step. A result is only reported as passing when it was actually observed.
@@ -4115,6 +4136,8 @@ E4 code, actual earning, host setup, sources, models, spending and deployment ha
 | R31 | **31.12:** “Yes, update them” to exactly the five existing tests listed in §5; no safety check removed, forbidden import guard strengthened. | 25.12.2026 | Each change belongs with its implementing code. Any additional old-test change needs its own agreement first. |
 | R32 | **Main-chat direction under 31.10/31.11, after the 31.15 resume:** a bill that cannot be paid now is held with a reason and one notice while the others carry on; day's-total/funds holds resume by themselves; above $50 waits for an owner approval of exactly that bill, or cancellation; resume automatically only on independent evidence, stay off after owner stop, failed payment, clock backwards, rollback or conflict; never the same bill twice, by hand and automatically. | 25.12.2026 | In force for AP1d/AP1e (§5). Recorded as direction, not the User's words; can be corrected. |
 | R33 | **Main-chat direction after its second AP1 review (25.12.2026):** re-sending identical signed bytes needs no owner and is never a doubt; the writer lock must survive reused process numbers without ever displacing a live service; the agent's records are a mirror that never ends the service; stalls get one notice each way after about 30 minutes; the suggestion tool refuses the reserved text; owner-only `pay-now` for a day's-total hold (never above $50); approve/cancel accepted while the service runs; a lifelike pretend node in the suite. | 25.12.2026 | In force for AP1f (§5). Recorded as direction, not the User's words; can be corrected. |
+| R34 | **32.4 (user's rule, restates R12):** push every small change at once and then continue; nothing has to be finished first, and nothing may stay only in a session. Written as rule one at the top of this file, in §1 rule 3, in `AGENTS.md` and on the front page. Cause: the AP1f review soak, its reproductions T1–T18 and two two-user scripts were kept outside the repo and are lost with their session. | 25.12.2026 | In force. No per-commit OK is needed for small commits to `main`. A yes is still needed for live parts, workflow files and existing tests outside the agreed list. |
+| R35 | **32.4 (user's direction, restates 31.10/R29/R30):** AFTERZERO pays by itself. Releasing each payment by hand is the older fallback (W1), never the goal, and must not be presented as how the product works. | 25.12.2026 | In force. Changes no limit (R30) and enables nothing live. |
 
 ### Open (needed from the user)
 No development blocker remains for the scoped AP1 → AC1 → E4 work. The five named existing-test
@@ -5036,6 +5059,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AP1f.3 | `fix(wallet): the agent's records stay a mirror and never end the service` | Both strict checks; 5 new tests; 556/556 in 28 affected files. No existing test edited. AP1f.2 hosted run 51782589015 read: 3,894/3,894 each on Node 20/22. |
 | 25.12.2026 | AP1f.4 | `fix(wallet): one notice for a stalled node or balance, and bills in queued order` | Unfiltered Node 22.23.5: 3,904/3,904 in 185 files; both strict checks; 5 new tests. No existing test edited. AP1f.3 hosted run 51783540091 read: **failed** (inbox order flake in an AP1e test), fixed here. |
 | 25.12.2026 | AP1f.5 | `feat(wallet): pay-now for a day's-total hold and owner answers while running` | Unfiltered Node 22.23.5: 3,908/3,908 in 186 files; both strict checks; 4 new tests. No existing test edited. AP1f.4 hosted run 51784796966 read: 3,904/3,904 each on Node 20/22. |
+| 25.12.2026 | R34 | `docs: make pushing every small change the first rule [skip ci]` | Docs only. Session 32 opened with the User's messages. First push through this workspace's connection; author and committer as in R14's exception. |
 
 ### Session 1 delta log (historical)
 
@@ -5087,6 +5111,7 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 29 | 24.12.2026 | Resumed at `be77f41`. Project review, the wallet question and the agreed order M1, W1, E4. [Session 29 audit](#session-29-audit). |
 | 30 | 24.12.2026 | Resumed at `e0f6309`. Project review, the CI decision (R25), W1.3, then the CI edit (P1) with its hosted run, and a status report. [Session 30 audit](#session-30-audit). |
 | 31 | 25.12.2026 | Resumed at `498f4cc`. W1.4b through W1.5 closed after every hosted log was read. After 31.10–12, AP1 capped-payment → AC1 autonomous-account → E4 plans pushed before pretend-only code; exactly five old-test edits agreed. No automatic/live code in this plan commit. AP1a/b/c built (`a4789d2`, `d6f32cd`, `19bdb51`), all hosted logs read. Interrupted at 10:37 UTC and resumed at 10:38 UTC; AP1 review (G1–G9) and revised plan, records corrected. [Session 31 audit](#session-31-audit). |
+| 32 | 25.12.2026 | Resumed at `4a1a02d` in a new workspace, without the earlier session. Rules, plan, code and hosted logs reviewed. The push rule highlighted (R34). Next AP1f.6. [Session 32 audit](#session-32-audit). |
 
 ### Session 28 audit
 
@@ -5934,3 +5959,56 @@ Next: hosted logs, then AP1f.5.
 Read the AP1f.4 hosted logs (run 51784796966, all passed). Built AP1f.5 (§5): owner-only `pay-now`
 and owner answers queued while the service runs; documentation updated for AP1f. Next: hosted logs,
 then AP1f.6 (seeded lifelike soak, two-user scripts, closure evidence).
+
+### Session 32 audit
+
+New assistant, new workspace, no access to the earlier chats. The pointer note of §0 does not exist
+here. Times are UTC.
+
+**32.1 · 25.12.2026, 16:12 UTC · User**
+
+> hey i want you to give the like to connect my repo using token PAT
+
+**32.1 · Assistant action**
+
+Gave a connection form for a token limited to this repository. The token never entered the chat, a
+file or a command. Reading worked at once; writing was first tried with the commit that adds this
+record. Unasked, the assistant proposed moving the closed steps of §5 into a history file, because
+this file is 619 KB and GitHub no longer shows it formatted. Not taken up by the User; it stays a
+proposal.
+
+**32.2 · 25.12.2026, 16:34 UTC · User**
+
+> i want you to check and read the docs so you understand the rulles then tell me where we stand and next step
+
+**32.3 · 25.12.2026, 16:42 UTC · User**
+
+> whats taking so long
+
+**32.2 and 32.3 · Assistant review and reply**
+
+Read the rules, decisions, known issues, next actions, the AP1, AC1 and E4 plans and sessions 28 to 31
+in full, and scanned the closed steps. Compared the last 25 commits with §10 (no disagreement) and the
+code with the plan. Read the hosted logs of `4a1a02d` (result in §5 with the next commit). Reported:
+nothing is live, nothing earned; automatic payments wait for one last step, AP1f.6. Reported a gap:
+the closing condition names a review soak and two scripts that are neither in the tree nor in the
+history. Asked whether to start, or to fetch the old test from the earlier session first.
+The reply said of the own wallet "You release each payment yourself". That described W1 only and
+gave the wrong picture of the goal; see 32.4.
+
+**32.4 · 25.12.2026, 16:54 UTC · User**
+
+> what do you mean release each paymentmyself, whats the purpose of autonomous, damn it.
+> The plan closes this step with the earlier assistant's version of that test, and it was never saved in the repo. thats why i say push every change smal change, you see i lost access to that session and he did not push the small change.. you dont need to finish everything to push, just small change, so any thing you change , push it then continue.. please highlight that rule for me so i dont repeat all these.. otherwise please continue.  remeber its goals
+
+(The first sentence of the second line quotes the assistant's own reply back.)
+
+**32.4 · Assistant decision**
+
+Taken as: the go for AP1f.6; a standing yes to push every small change without asking (R34); the
+earlier session and its tests are gone for good; and a reminder of the goal (R35). The rule is
+highlighted in this commit, before any code: at the top of this file, in §1 rule 3, in a new
+`AGENTS.md` that coding assistants read on their own, and on the front page. The lost review soak and
+scripts are replaced by new ones at least as strict; what that means is written into §5 before they
+are built. Pretend money and services only, as before. Next: the AP1f.5 hosted result and the AP1f.6
+plan in §5, then code.

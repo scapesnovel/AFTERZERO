@@ -3801,6 +3801,24 @@ production version; AP1 itself still waits for the separate soak, negative contr
 final AP1f.6d checks. A later production fix requires the applicable proofs to be rerun.
 No existing tests or workflow files changed. Nothing live was enabled.
 
+**AP1f.6a first soak world (25.12.2026, session 32.10).** New `src/__tests__/soak-world.ts` (the seeded world), `automatic-soak.test.ts`
+(seeds 1 to 6, defaults) and `scripts/debug/ap1f-soak.ts` (any seeds, any length, several side by side). The world runs the
+real protected store and releaser, a separate agent database and the lifelike node on one simulated clock (`Date.now` and
+`performance.now` moved together; the chain grows five blocks a second). Bills arrive at seeded times over two simulated
+days: ordinary and trusted, some above $50, some queued twice, some two in the same millisecond. The owner answers what waits
+for her while the service runs (approve, cancel, now and then pay-now, all queued). Checked at every tick against the world's
+own books (bills queued, owner answers taken, what reached the node), never the service's totals: no throw, one set of bytes
+per nonce and at most one payment in flight, at most one transfer per bill to its payee for its amount, $50 / $100 / $200 in
+any rolling 24 hours unless the owner answered for exactly that bill, attempt and fee budgets, nothing leaving after a stop or
+cancellation, nothing waiting for the owner without a cause. At the end, after a calm stretch: every bill paid once or
+cancelled, nothing in flight, automatic on without a pause or stall, one expense per payment equal to the chain, notices in
+pairs. To keep the suite quick the service goes down while it has nothing to do (nothing in flight, every open bill waiting
+for room or for the owner) until the next bill, owner look or likely room; each restart then passes the clock-gap resume on
+the node's final block. `rests: false` (script `--steady`, still to add) ticks through every quiet hour. Seeds 1 to 6 pass
+in 25 s on one core (Node 22.23.5). **Missing in this push:** the seeded troubles (kills, node, agent's records, owner stop
+and trust, payments by hand) and the proof that the soak fails on `0c28f8f` and without each repair. Next pushes add them one
+kind at a time.
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -5206,6 +5224,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AP1f.5 | `feat(wallet): pay-now for a day's-total hold and owner answers while running` | Unfiltered Node 22.23.5: 3,908/3,908 in 186 files; both strict checks; 4 new tests. No existing test edited. AP1f.4 hosted run 51784796966 read: 3,904/3,904 each on Node 20/22. |
 | 25.12.2026 | R34 | `docs: make pushing every small change the first rule [skip ci]` | Docs only. Session 32 opened with the User's messages. First push through this workspace's connection; author and committer as in R14's exception. |
 | 25.12.2026 | AP1f.6 plan | `docs(handoff): plan the replacement payment soak and record hosted logs [skip ci]` | Docs only. AP1f.5 hosted run 51785414779 read: 3,908/3,908 in 186 files each on Node 20.20.2/22.24.0, 324 selected security, audit clean. |
+| 25.12.2026 | AP1f.6a first soak world | `test(wallet): seeded soak world for the automatic payment service` | Strict test typecheck; `automatic-soak.test.ts` 6/6 in 25 s; script seeds 1-6 side by side clean. No existing test edited. Troubles and bite proof still due. |
 
 ### Session 1 delta log (historical)
 
@@ -6189,3 +6208,8 @@ Run 51820033611 logs read: Node 20.20.2/22.24.0 each 3,908/3,908; 324 selected s
 **32.9 · 25.12.2026 · Assistant work**
 
 Both two-user scripts passed three times in a row, six exits 0; compiled Node 22.23.5, real minute ticks. See §5, “AP1f.6b three consecutive paired passes”. No new User exchange. AP1 remains open until all AP1f.6 closing evidence is met.
+
+**32.10 · 25.12.2026 · Assistant work**
+
+AP1f.6a started: first working soak world, suite test and workbench script, without seeded troubles yet. See §5, “AP1f.6a
+first soak world”. No new User exchange. AP1 remains open until all AP1f.6 closing evidence is met.

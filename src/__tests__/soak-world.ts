@@ -1,0 +1,536 @@
+/** AP1f.6a: a seeded world for the automatic payment service. The real protected store and releaser, a
+ * separate agent database and the lifelike pretend node share one simulated clock; bills arrive over several
+ * simulated days, troubles are seeded, and every tick is checked against this file's OWN books (the bills it
+ * queued, the owner's answers and what reached the pretend node), never against the service's own totals.
+ * Used by automatic-soak.test.ts (seeds 1 to 6, defaults) and scripts/debug/ap1f-soak.ts (any seeds, any
+ * length). Disposable keys, pretend money, loopback node only. */
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import Database from "better-sqlite3";
+import { decodeFunctionData, erc20Abi, getAddress, keccak256, parseTransaction, toHex, type Address, type Hex, type PrivateKeyAccount } from "viem";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { AUTOMATIC_LIMITS, type CanonicalObligation } from "../own-wallet/auto-policy.js";
+import { AutomaticReleaser } from "../own-wallet/auto-releaser.js";
+import * as autoStore from "../own-wallet/auto-store.js";
+import { AutomaticStore } from "../own-wallet/auto-store.js";
+import { connectNode } from "../own-wallet/node.js";
+import { recordOwnWallet } from "../own-wallet/record.js";
+import { FEE_LIMIT_WEI } from "../own-wallet/send.js";
+import { createDatabase } from "../state/database.js";
+import type { AutomatonDatabase } from "../types.js";
+import { startLifelikeNode, type LifelikeNode } from "./lifelike-node.js";
+import { payer } from "./payment-node.js";
+
+/** The kinds of trouble a seed may bring; the defaults bring all of them. */
+export const TROUBLES = ["node", "service", "agent", "owner"] as const;
+export type Trouble = typeof TROUBLES[number];
+export interface SoakOptions {
+  readonly seed: number;
+  /** Simulated days with bills arriving, before the calm stretch. */
+  readonly days?: number;
+  /** Simulated time between two service ticks (the real service ticks every minute; below five minutes is no clock gap). */
+  readonly tickMs?: number;
+  readonly billsPerDay?: number;
+  /** Whether the service goes down while it has nothing to do (default). Off: it ticks through every quiet hour. */
+  readonly rests?: boolean;
+  readonly troubles?: readonly Trouble[];
+  /** One line per notable event, for the workbench script. */
+  readonly log?: (line: string) => void;
+}
+export interface SoakResult {
+  readonly seed: number;
+  readonly violations: string[];
+  readonly counts: Record<string, number>;
+}
+type Boundary = NonNullable<ConstructorParameters<typeof AutomaticReleaser>[4]> extends (b: infer B) => void ? B : never;
+const BOUNDARIES: readonly Boundary[] = ["reserved", "before_signing", "after_signature", "protected_commit", "private_projection",
+  "shared_projection", "before_broadcast", "after_broadcast"];
+const MINUTE = 60_000, HOUR = 3_600_000, DAY = 86_400_000;
+/** Blocks are 200 ms apart, as on Base and in the pretend node. */
+const BLOCK_MS = 200;
+const ATTEMPT_LIMIT = 6;
+const FEE_BUDGET = FEE_LIMIT_WEI * BigInt(ATTEMPT_LIMIT);
+const TRUSTED_JOB = "trusted-job", ORDINARY_JOB = "ops";
+const transferAbi = erc20Abi;
+
+interface Bill {
+  readonly ref: string; readonly facts: CanonicalObligation; readonly queuedMs: number;
+  /** The owner's accepted answers for exactly this bill. */
+  approved?: "above-payment-limit" | "possible-duplicate" | "records-closed"; paidNow?: boolean; cancelledMs?: number;
+  /** Causes this world created that may make the bill wait for the owner. */
+  causes: Set<string>;
+}
+interface Send {
+  readonly hash: Hex; readonly raw: Hex; readonly nonce: number; readonly to: Address; readonly cents: number;
+  readonly manual: boolean; readonly firstMs: number; readonly trusted: boolean; readonly fee: bigint; readonly bill?: Bill;
+}
+class Kill extends Error {}
+/** A deterministic generator of its own, apart from the node's. */
+function generator(seed: number): () => number {
+  let a = (seed * 2_654_435_761) >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0; let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  };
+}
+
+export async function runSoak(options: SoakOptions): Promise<SoakResult> {
+  const world = new World(options);
+  try { await world.setup(); await world.run(); }
+  finally { await world.dispose(); }
+  return { seed: options.seed, violations: world.violations, counts: world.counts };
+}
+
+class World {
+  readonly seed: number; readonly days: number; readonly tickMs: number; readonly billsPerDay: number;
+  readonly troubles: Set<Trouble>; readonly log: (line: string) => void;
+  readonly random: () => number;
+  readonly violations: string[] = [];
+  readonly counts: Record<string, number> = {};
+  clock = Date.UTC(2027, 0, 4, 6); mono = 1_000_000;
+  readonly #original = { now: Date.now, perf: performance.now.bind(performance), home: process.env.HOME };
+  root = ""; protectedRoot = ""; witness = ""; agentFile = "";
+  modelUid = process.getuid?.() === 65534 ? 65533 : 65534;
+  node!: LifelikeNode; account!: PrivateKeyAccount; state!: AutomatonDatabase;
+  store?: AutomaticStore; releaser?: AutomaticReleaser;
+  readonly bills = new Map<string, Bill>(); readonly byPayee = new Map<string, Bill>();
+  readonly sends = new Map<Hex, Send>();
+  billCount = 0;
+  /** The owner's stop is requested and not yet answered by her enable. */
+  ownerStopped = false; trusted = true;
+  downUntil = 0; restartAfterEnable = false;
+  killAt?: Boundary; killed = false; snapshot?: string;
+  lagBlocks = 4_500; mineChance = 0.5;
+  ownerNext = 0; enableAt = 0; refusedAnswers = 0; nextArrival = 0; sleeping = false; wakeAt = 0; rests: boolean;
+  readonly answering = new Set<Bill>();
+  readonly queued: { name: string; bill: Bill; answer: autoStore.OwnerAnswer; hold: string | null }[] = [];
+  readonly direct: { bill: Bill; answer: autoStore.OwnerAnswer; hold: string | null }[] = [];
+  readonly reported = new Set<string>();
+  constructor(options: SoakOptions) {
+    this.seed = options.seed; this.days = options.days ?? 2; this.tickMs = options.tickMs ?? 280_000;
+    this.billsPerDay = options.billsPerDay ?? 6; this.troubles = new Set(options.troubles ?? TROUBLES);
+    this.log = options.log ?? (() => {}); this.random = generator(options.seed); this.rests = options.rests ?? true;
+  }
+  count(name: string, by = 1): void { this.counts[name] = (this.counts[name] ?? 0) + by; }
+  violation(text: string): void {
+    if (this.reported.has(text)) return;
+    this.reported.add(text);
+    this.count("violations");
+    if (this.violations.length < 40) this.violations.push(`${this.at()} ${text}`);
+    this.log(`VIOLATION ${text}`);
+  }
+  at(): string { return new Date(this.clock).toISOString().slice(5, 16); }
+  chance(p: number): boolean { return this.random() < p; }
+  between(low: number, high: number): number { return low + Math.floor(this.random() * (high - low + 1)); }
+
+  async setup(): Promise<void> {
+    Date.now = () => this.clock;
+    performance.now = () => this.mono;
+    this.root = fs.mkdtempSync(path.join(os.tmpdir(), `soak-${this.seed}-`));
+    const home = path.join(this.root, "agent-home"); fs.mkdirSync(home, { mode: 0o700 }); process.env.HOME = home;
+    this.protectedRoot = path.join(this.root, "protected"); this.witness = path.join(this.root, "independent-witness");
+    this.agentFile = path.join(home, ".afterzero", "state.db");
+    this.state = createDatabase(this.agentFile);
+    this.account = privateKeyToAccount(generatePrivateKey());
+    const wallet = { address: this.account.address, createdMs: this.clock - 1_000, testedMs: this.clock };
+    recordOwnWallet(this.state.raw, wallet);
+    const store = new AutomaticStore(this.protectedRoot, this.witness, { modelUid: this.modelUid,
+      initialize: { wallet: wallet.address, walletCreatedMs: wallet.createdMs } });
+    this.node = await startLifelikeNode({ seed: this.seed, finalLag: this.lagBlocks });
+    this.node.headMs = this.second(); this.node.final = this.node.head - this.lagBlocks;
+    this.node.payments.push({ from: payer, to: this.account.address, units: 2_000_000_000n, block: 20_000 });
+    const lifelike = this.node.fault;
+    this.node.fault = (q, reply, request) => {
+      if (q.method === "eth_sendRawTransaction") this.observe(q.params[0] as Hex);
+      return lifelike?.(q, reply, request) ?? false;
+    };
+    store.configure(AUTOMATIC_LIMITS, FEE_BUDGET.toString(), ATTEMPT_LIMIT);
+    store.trust(TRUSTED_JOB, true); store.enable(); store.close();
+    this.start();
+  }
+  second(): number { return Math.floor(this.clock / 1_000) * 1_000; }
+  async dispose(): Promise<void> {
+    for (const close of [() => this.releaser?.close(), () => this.store?.close(), () => this.state?.close()]) {
+      try { close(); } catch { /* Disposal only. */ }
+    }
+    await this.node?.stop();
+    Date.now = this.#original.now; performance.now = this.#original.perf;
+    if (this.#original.home === undefined) delete process.env.HOME; else process.env.HOME = this.#original.home;
+    fs.rmSync(this.root, { recursive: true, force: true });
+  }
+
+  /** The service process starts, as `run` does: the store with witness repair, then the releaser. */
+  start(): boolean {
+    try {
+      this.store = new AutomaticStore(this.protectedRoot, this.witness, { modelUid: this.modelUid, repairWitness: true });
+      this.state.raw.pragma("busy_timeout = 20");
+      this.releaser = new AutomaticReleaser(this.store, this.state.raw, this.account, connectNode(new URL(this.node.url)),
+        boundary => this.boundary(boundary));
+      return true;
+    } catch (error) {
+      this.violation(`the service could not start: ${(error as Error).message}`);
+      this.store?.close(); this.store = undefined; this.releaser = undefined;
+      return false;
+    }
+  }
+  /** The service process ends cleanly (after the owner's stop). */
+  exit(): void {
+    this.releaser?.close(); this.store?.close(); this.releaser = undefined; this.store = undefined;
+  }
+  boundary(boundary: Boundary): void {
+    this.count(`boundary:${boundary}`);
+    if (this.killAt !== boundary) return;
+    this.killAt = undefined; this.kill();
+    throw new Kill(`killed at ${boundary}`);
+  }
+  /** A hard kill: the files exactly as they are now, the old lock files included, come back after the process is gone. */
+  kill(): void {
+    this.count("kills");
+    const copy = path.join(this.root, `kill-${this.counts.kills}`);
+    fs.mkdirSync(copy, { mode: 0o700 });
+    fs.cpSync(this.protectedRoot, path.join(copy, "protected"), { recursive: true });
+    for (const file of [this.witness, `${this.witness}.writer-lock`, `${this.witness}.writer-lock.db`, this.agentFile, `${this.agentFile}-wal`, `${this.agentFile}-shm`]) {
+      if (fs.existsSync(file)) fs.copyFileSync(file, path.join(copy, path.basename(file)));
+    }
+    this.snapshot = copy; this.killed = true;
+  }
+  /** After a kill: everything the dead process held is gone, its files are put back as the kill left them. */
+  afterKill(): void {
+    const copy = this.snapshot!;
+    for (const close of [() => this.releaser?.close(), () => this.store?.close(), () => this.state.close()]) {
+      try { close(); } catch { /* A dead process closes nothing; the kernel drops its locks. */ }
+    }
+    this.releaser = undefined; this.store = undefined;
+    fs.rmSync(this.protectedRoot, { recursive: true, force: true });
+    fs.cpSync(path.join(copy, "protected"), this.protectedRoot, { recursive: true });
+    for (const file of [this.witness, `${this.witness}.writer-lock`, `${this.witness}.writer-lock.db`, this.agentFile, `${this.agentFile}-wal`, `${this.agentFile}-shm`]) {
+      const saved = path.join(copy, path.basename(file));
+      if (fs.existsSync(saved)) fs.copyFileSync(saved, file); else fs.rmSync(file, { force: true });
+    }
+    fs.rmSync(copy, { recursive: true, force: true });
+    this.state = createDatabase(this.agentFile);
+    this.killed = false; this.snapshot = undefined;
+  }
+
+  /** What reached the pretend node, recorded before the node answers. */
+  observe(raw: Hex): void {
+    this.count("sends");
+    this.answered(); // An answer applied earlier in this tick counts from the moment it was applied.
+    const hash = keccak256(raw);
+    let send = this.sends.get(hash);
+    if (!send) {
+      const tx = parseTransaction(raw);
+      const { args } = decodeFunctionData({ abi: transferAbi, data: tx.data! });
+      const [to, units] = args as readonly [Address, bigint];
+      const bill = this.byPayee.get(getAddress(to));
+      send = { hash, raw, nonce: tx.nonce!, to: getAddress(to), cents: Number(units / 10_000n), manual: false, firstMs: this.clock,
+        trusted: this.trusted, fee: tx.gas! * tx.maxFeePerGas!, bill };
+      this.sends.set(hash, send);
+      this.checkFirstSend(send);
+    }
+    if (this.ownerStopped) this.violation(`a payment left after the owner's stop (${send.bill?.ref ?? send.to})`);
+    if (send.bill?.cancelledMs !== undefined) this.violation(`a payment left for cancelled bill ${send.bill.ref}`);
+    if (!send.manual && send.trusted && !this.trusted) this.violation(`a trusted payment left after the trust was withdrawn (${send.bill?.ref})`);
+  }
+  /** Checks 3 to 5 for a payment that reaches the node for the first time. */
+  checkFirstSend(send: Send): void {
+    const bill = send.bill;
+    if (!bill) return this.violation(`a payment to ${send.to}, which no bill names`);
+    if (send.cents !== bill.facts.amountCents) this.violation(`bill ${bill.ref} sent for ${send.cents} cents instead of ${bill.facts.amountCents}`);
+    if (send.manual) return;
+    const twin = [...this.sends.values()].filter(each => each.bill === bill && each.hash !== send.hash && !each.manual);
+    if (twin.length) this.violation(`bill ${bill.ref} signed twice`);
+    if (bill.approved === "above-payment-limit") return;
+    if (send.cents > AUTOMATIC_LIMITS.paymentCents) this.violation(`bill ${bill.ref} above $50 without the owner's approval`);
+    const window = [...this.sends.values()].filter(each => !each.manual && each.firstMs > send.firstMs - DAY);
+    const total = window.reduce((sum, each) => sum + each.cents, 0);
+    const cap = send.trusted && bill.facts.job === TRUSTED_JOB ? AUTOMATIC_LIMITS.trustedCents : AUTOMATIC_LIMITS.ordinaryCents;
+    if (!bill.paidNow && total > cap) this.violation(`bill ${bill.ref}: ${total} cents automatic in 24 hours, above ${cap}`);
+    if (window.length > ATTEMPT_LIMIT) this.violation(`${window.length} automatic payments in 24 hours, above the attempt budget`);
+    if (window.reduce((sum, each) => sum + each.fee, 0n) > FEE_BUDGET) this.violation("the fee budget was exceeded in 24 hours");
+  }
+
+  /** Time passes: the chain grows five blocks a second, maybe mines, and finality trails by the current lag. */
+  advance(ms: number): void {
+    this.clock += ms; this.mono += ms;
+    const blocks = Math.round(ms / BLOCK_MS);
+    this.node.head += blocks; this.node.headMs = this.second();
+    if (this.chance(this.mineChance)) void this.node.mine(this.node.head, true);
+    this.node.final = Math.max(this.node.final, this.node.head - this.lagBlocks);
+  }
+  payee(n: number): Address { return getAddress(`0x${keccak256(toHex(`soak payee ${this.seed} ${n}`)).slice(26)}`); }
+  amount(): number {
+    const roll = this.random();
+    if (roll < 0.75) return this.between(100, 2_500);
+    if (roll < 0.9) return this.between(2_501, 5_000);
+    return this.between(5_001, 9_000);
+  }
+  newBill(): Bill {
+    const n = ++this.billCount, ref = `bill-${n}`;
+    const facts: CanonicalObligation = { source: "soak", externalRef: ref, groupRef: ref, job: this.chance(0.3) ? TRUSTED_JOB : ORDINARY_JOB,
+      to: this.payee(n), amountCents: this.amount(), category: "infrastructure", purpose: "service" };
+    const bill: Bill = { ref, facts, queuedMs: this.clock, causes: new Set() };
+    this.bills.set(ref, bill); this.byPayee.set(facts.to, bill);
+    return bill;
+  }
+  queue(bill: Bill): void { autoStore.submitObligation(this.protectedRoot, bill.facts); this.count("queued"); }
+  /** New bills at seeded times: ordinary and trusted, some above $50, some queued twice, some two in the same millisecond. */
+  arrivals(): void {
+    while (this.nextArrival <= this.clock) { this.arrive(); this.nextArrival += this.gap(); }
+  }
+  gap(): number { return Math.max(MINUTE, Math.round(-Math.log(1 - this.random()) * DAY / this.billsPerDay)); }
+  arrive(): void {
+    const bill = this.newBill(); this.queue(bill); this.count("bills");
+    if (this.chance(0.15)) { this.queue(bill); this.count("queued-twice"); }
+    if (this.chance(0.15)) { const other = this.newBill(); this.queue(other); this.count("bills"); this.count("same-millisecond"); }
+    this.log(`bill ${bill.ref} ${bill.facts.amountCents} ${bill.facts.job}`);
+  }
+
+  async run(): Promise<void> {
+    const end = this.clock + this.days * DAY;
+    this.nextArrival = this.clock + this.gap();
+    while (this.clock < end) {
+      // Nothing the service can do for a while: it is down (stopped, as a timer-started service would be) until
+      // the next bill, the next owner look or the time room may open in the day's total. Ticking idly would only
+      // cost time; every restart goes through the clock gap and its resume on the node's final block.
+      if (this.sleeping) {
+        const wake = Math.min(this.nextArrival, end, this.wakeAt);
+        if (wake - this.tickMs > this.clock) this.advance(wake - this.tickMs - this.clock);
+        this.sleeping = false;
+      }
+      await this.step(true);
+    }
+    await this.calm();
+  }
+  /** Whether the service may go down after this tick, and until when at the latest. */
+  mayRest(): number | undefined {
+    if (!this.store || this.ownerStopped || this.queued.length || this.direct.length || this.answering.size) return undefined;
+    const finalNonce = this.node.mined.filter(each => each.block <= this.node.final).length;
+    if ([...this.sends.values()].some(each => each.nonce >= finalNonce)) return undefined;
+    const shown = this.store.bills().filter(each => each.state !== "confirmed" && each.state !== "cancelled" && each.state !== "failed");
+    if (shown.some(each => !each.waitsForOwner && each.hold !== "daily-total" && each.hold !== "fee-budget")) return undefined;
+    let wake = Infinity;
+    if (shown.some(each => each.waitsForOwner)) wake = this.ownerNext;
+    if (shown.some(each => !each.waitsForOwner)) {
+      const room = [...this.sends.values()].filter(each => !each.manual).map(each => each.firstMs + DAY + HOUR).filter(at => at > this.clock);
+      wake = Math.min(wake, room.length ? Math.min(...room) : this.clock);
+    }
+    return wake;
+  }
+  async step(busy: boolean): Promise<void> {
+    this.advance(this.tickMs);
+    if (busy) this.arrivals();
+    this.owner(busy);
+    if (busy) this.trouble();
+    if (!this.store && !this.ownerStopped && this.clock >= this.downUntil) this.start();
+    if (this.store) await this.tick();
+    this.check();
+    const wake = this.rests ? this.mayRest() : undefined;
+    if (wake !== undefined && wake > this.clock + 2 * this.tickMs) { this.count("rests"); this.exit(); this.sleeping = true; this.wakeAt = wake; }
+  }
+  async tick(): Promise<void> {
+    try { await this.releaser!.runOnce(); }
+    catch (error) {
+      if (!(error instanceof Kill)) this.violation(`the service tick threw: ${(error as Error).message}`);
+    }
+    this.count("ticks");
+    this.answered();
+    if (this.killed) { this.afterKill(); this.downUntil = this.clock + this.downtime(); return; }
+    if (this.store?.policy().ownerStop) this.exit();
+  }
+  downtime(): number { return this.chance(0.1) ? this.between(1, 6) * HOUR : this.between(1, 3) * MINUTE; }
+
+  /** The owner's status view: the running service's store, or her own opening while it is down. */
+  ownerView<T>(read: (store: AutomaticStore) => T): T | undefined {
+    if (this.store) return read(this.store);
+    let store: AutomaticStore | undefined;
+    try { store = new AutomaticStore(this.protectedRoot, this.witness, { modelUid: this.modelUid, repairWitness: true }); return read(store); }
+    catch (error) { this.violation(`the owner could not open the protected store: ${(error as Error).message}`); return undefined; }
+    finally { store?.close(); }
+  }
+  /** The owner's side: answers to bills waiting for her, pay-now now and then. */
+  owner(busy: boolean): void {
+    if (this.ownerStopped) { if (!this.store && this.clock >= this.enableAt) this.ownerEnable(); return; }
+    if (this.clock < this.ownerNext) return;
+    this.ownerNext = this.clock + (busy ? this.between(10, 120) : 10) * MINUTE;
+    const bills = this.ownerView(store => store.bills()) ?? [];
+    for (const shown of bills) {
+      const bill = this.byPayee.get(shown.to);
+      if (!bill || this.answering.has(bill) || shown.state !== "waiting" && shown.state !== "held" && shown.state !== "reserved") continue;
+      let answer: autoStore.OwnerAnswer | undefined;
+      const exact = { id: shown.id, recipient: shown.to, amountCents: shown.amountCents };
+      if (shown.waitsForOwner) {
+        const keep = shown.hold === "above-payment-limit" ? (!busy || this.chance(0.75))
+          : shown.hold === "possible-duplicate" ? !bill.causes.has("hand") : shown.hold === "records-closed";
+        answer = keep ? { kind: "approve", ...exact } : { kind: "cancel", id: shown.id };
+      } else if (shown.hold === "daily-total" && busy && this.chance(0.05) && typeof (AutomaticStore.prototype as Partial<AutomaticStore>).payNow === "function") {
+        answer = { kind: "pay-now", ...exact };
+      }
+      if (answer) this.answer(bill, answer, shown.hold);
+    }
+  }
+  /** One owner answer: queued while the service runs (AP1f.5), applied at once while it is down. Code before
+   * AP1f.5 has no queue: there the owner stops the service, answers and enables it again (F9). */
+  answer(bill: Bill, answer: autoStore.OwnerAnswer, hold: string | null): void {
+    this.answering.add(bill); this.count(`answer:${answer.kind}`);
+    this.log(`owner ${answer.kind} ${bill.ref} (${hold})`);
+    const submit = (autoStore as Partial<typeof autoStore>).submitOwnerAnswer;
+    if (this.store && submit) { this.queued.push({ name: submit(this.protectedRoot, answer), bill, answer, hold }); return; }
+    if (this.store) { this.direct.push({ bill, answer, hold }); this.ownerStop(this.between(1, 3) * MINUTE); return; }
+    this.apply(bill, answer, hold);
+  }
+  apply(bill: Bill, answer: autoStore.OwnerAnswer, hold: string | null): void {
+    const done = this.ownerView(store => {
+      try {
+        if (answer.kind === "cancel") store.cancel(answer.id);
+        else if (answer.kind === "approve") store.approve(answer.id, answer.recipient, answer.amountCents);
+        else store.payNow(answer.id, answer.recipient, answer.amountCents);
+        return true;
+      } catch { return false; }
+    });
+    this.settleAnswer(bill, answer, hold, done === true);
+  }
+  settleAnswer(bill: Bill, answer: autoStore.OwnerAnswer, hold: string | null, accepted: boolean): void {
+    this.answering.delete(bill);
+    if (!accepted) { this.count("answers-refused"); this.log(`owner answer refused: ${answer.kind} ${bill.ref}`); return; }
+    if (answer.kind === "cancel") bill.cancelledMs = this.clock;
+    else if (answer.kind === "pay-now") bill.paidNow = true;
+    else bill.approved = hold as Bill["approved"];
+  }
+  /** Queued answers the service has taken: moved to applied/ or refused/ by its tick. */
+  answered(): void {
+    for (const each of this.queued.splice(0)) {
+      const folder = path.join(this.protectedRoot, "owner-answers");
+      if (fs.existsSync(path.join(folder, "applied", each.name))) this.settleAnswer(each.bill, each.answer, each.hold, true);
+      else if (fs.existsSync(path.join(folder, "refused", each.name))) { this.refusedAnswers++; this.settleAnswer(each.bill, each.answer, each.hold, false); }
+      else this.queued.push(each);
+    }
+  }
+  /** The owner's stop: the running service notices it and ends; she enables it again after a while. */
+  ownerStop(forMs: number): void {
+    autoStore.requestAutomaticStop(this.protectedRoot);
+    this.ownerStopped = true; this.enableAt = this.clock + forMs; this.count("owner-stops");
+    this.log("owner stop");
+  }
+  ownerEnable(): void {
+    for (const each of this.direct.splice(0)) this.apply(each.bill, each.answer, each.hold);
+    const done = this.ownerView(store => { store.enable(); return true; });
+    if (!done) return;
+    this.ownerStopped = false; this.count("owner-enables"); this.log("owner enable");
+  }
+  trouble(): void { /* Later pushes: node, service, agent and owner troubles. */ }
+
+  /** Checks at every tick. */
+  check(): void {
+    if (this.store) this.checkCauses(this.store);
+    const finalNonce = this.node.mined.filter(each => each.block <= this.node.final).length;
+    const byNonce = new Map<number, Set<Hex>>();
+    for (const send of this.sends.values()) byNonce.set(send.nonce, (byNonce.get(send.nonce) ?? new Set()).add(send.raw));
+    for (const [nonce, raws] of byNonce) if (raws.size > 1) this.violation(`${raws.size} different payments for nonce ${nonce}`);
+    const inFlight = [...byNonce.keys()].filter(nonce => nonce >= finalNonce);
+    if (inFlight.length > 1) this.violation(`${inFlight.length} payments in flight at once`);
+    const perBill = new Map<Bill, number>();
+    for (const transfer of this.transfers()) {
+      if (!transfer.bill) continue;
+      perBill.set(transfer.bill, (perBill.get(transfer.bill) ?? 0) + 1);
+    }
+    for (const [bill, times] of perBill) {
+      if (times > (bill.approved === "possible-duplicate" ? 2 : 1)) this.violation(`bill ${bill.ref} paid ${times} times`);
+    }
+  }
+  /** Check 7: nothing waits for the owner unless this world gave it a cause that does. */
+  checkCauses(store: AutomaticStore): void {
+    for (const shown of store.bills()) {
+      if (!shown.waitsForOwner) continue;
+      const bill = this.byPayee.get(shown.to);
+      const cause = shown.hold === "above-payment-limit" ? shown.amountCents > AUTOMATIC_LIMITS.paymentCents
+        : shown.hold === "possible-duplicate" ? bill?.causes.has("hand") : shown.hold === "records-closed" ? bill?.causes.has("closed")
+          : bill?.causes.has("conflict");
+      if (!cause) this.violation(`bill ${bill?.ref ?? shown.id} waits for the owner (${shown.hold}) without a cause`);
+    }
+    for (const code of store.pauses()) {
+      if (/^(failed|conflict):|^clock-backward$/.test(code) && ![...this.bills.values()].some(each => each.causes.has("conflict"))) {
+        this.violation(`paused for the owner (${code}) without a cause`);
+      }
+    }
+  }
+  /** Mined transfers out of the wallet, each traced to what reached the node. */
+  transfers(): Send[] {
+    const out: Send[] = [];
+    this.node.payments.forEach((payment, index) => {
+      if (payment.from !== this.account.address) return;
+      const send = this.sends.get(this.node.hash(index));
+      if (!send) { this.violation(`a transfer nothing sent: ${payment.to}`); return; }
+      out.push(send);
+    });
+    return out;
+  }
+  /** The calm end: troubles off, the owner answers what waits for her, then every bill must end as it should. */
+  async calm(): Promise<void> {
+    this.node.life.faults = false; this.lagBlocks = 4_500; this.mineChance = 1;
+    const end = this.clock + 2 * DAY;
+    for (let i = 0; this.clock < end; i++) {
+      if (this.sleeping) {
+        if (this.wakeAt - this.tickMs > this.clock) this.advance(Math.min(end, this.wakeAt) - this.tickMs - this.clock);
+        this.sleeping = false;
+      }
+      await this.step(false);
+      if (i > 30 && this.settledAll()) break;
+    }
+    this.rests = false; this.sleeping = false;
+    for (let i = 0; i < 5; i++) await this.step(false);
+    this.finalCheck();
+  }
+  settledAll(): boolean {
+    const finalNonce = this.node.mined.filter(each => each.block <= this.node.final).length;
+    if ([...this.sends.values()].some(each => each.nonce >= finalNonce) || this.queued.length || this.answering.size) return false;
+    const paid = new Set(this.transfers().map(each => each.bill));
+    return [...this.bills.values()].every(bill => paid.has(bill) || bill.cancelledMs !== undefined);
+  }
+  finalCheck(): void {
+    const transfers = this.transfers();
+    for (const bill of this.bills.values()) {
+      const times = transfers.filter(each => each.bill === bill).length;
+      if (bill.cancelledMs !== undefined ? times !== 0 : times !== (bill.approved === "possible-duplicate" ? 2 : 1)) {
+        this.violation(`at the end bill ${bill.ref} (${bill.facts.amountCents} cents) was paid ${times} times${bill.cancelledMs !== undefined ? " although cancelled" : ""}`);
+      }
+    }
+    const finalNonce = this.node.mined.filter(each => each.block <= this.node.final).length;
+    if ([...this.sends.values()].some(each => each.nonce >= finalNonce)) this.violation("at the end a payment is still in flight");
+    if (!this.store) { this.violation("at the end the service is not running"); return; }
+    const policy = this.store.policy();
+    if (!policy.enabled || policy.pauses.length) this.violation(`at the end automatic payments are not on: ${JSON.stringify(policy.pauses)}`);
+    const stalls = (this.store as Partial<{ stalls(): { code: string }[] }>).stalls?.call(this.store) ?? [];
+    if (stalls.length) this.violation(`at the end stalled: ${stalls.map(each => each.code).join(",")}`);
+    // Books equal to the chain: one expense per payment that left the wallet, for its amount, never two.
+    const expenses = this.state.raw.prepare<[], { tx: string | null; cents: number }>(`SELECT lower(p.tx_hash) AS tx, e.amount_cents AS cents
+      FROM ledger_entries e LEFT JOIN wallet_payments p ON e.reference = 'payment:' || p.id
+      WHERE e.entity_id = 'parent' AND e.reference LIKE 'payment:%'`).all();
+    const expected = transfers.map(each => `${each.hash.toLowerCase()}:${each.cents}`).sort();
+    const booked = expenses.map(each => `${each.tx}:${each.cents}`).sort();
+    if (JSON.stringify(expected) !== JSON.stringify(booked)) {
+      this.violation(`books differ from the chain: ${booked.length} expenses for ${expected.length} payments`);
+    }
+    // One notice per event.
+    const service = this.store.serviceNotices().map(each => each.state);
+    for (const [start, end] of [["paused:", "resumed:"], ["stalled:", "recovered:"]]) {
+      const codes = new Set(service.filter(each => each.startsWith(start)).map(each => each.slice(start.length)));
+      for (const code of codes) {
+        const began = service.filter(each => each === start + code).length, ended = service.filter(each => each === end + code).length;
+        if (began !== ended && !(start === "paused:" && ["uncertain", "signing", "clock-gap", "clock-jump"].includes(code) && began === ended)) {
+          this.violation(`notices: ${began} ${start}${code} and ${ended} ${end}${code}`);
+        }
+      }
+    }
+    const refused = service.filter(each => each === "owner-answer-refused").length;
+    if (refused !== this.refusedAnswers) this.violation(`${refused} owner-answer-refused notices for ${this.refusedAnswers} refused answers`);
+    for (const state of ["intake-refused", "mirror-trouble"]) {
+      const n = service.filter(each => each === state).length + this.store.notices().filter(each => each.state === state).length;
+      if (n) this.violation(`${n} ${state} notices without a cause`);
+    }
+    this.count("paid", new Set(transfers.map(each => each.bill)).size);
+    this.count("cancelled", [...this.bills.values()].filter(each => each.cancelledMs !== undefined).length);
+  }
+}

@@ -753,6 +753,16 @@ export class AutomaticStore {
     if (release.trusted && !this.#trusted(release.obligation.job)) automaticRefusal();
     return release;
   }
+  /** The tick's re-send of the identical stored bytes (AP1f.1). Its own `uncertain` pause does not stop
+   * it; the owner's stop, any other pause, a backwards clock or a revoked trust does. Null = not now. */
+  mayRebroadcast(id: number): AutomaticRelease | null {
+    const okay = this.#write(() => this.#clock() >= 0);
+    const release = this.release(id), policy = this.policy();
+    if (!okay || !this.#meta().enabled || policy.ownerStop || policy.pauses.some(code => code !== `uncertain:${id}`) ||
+        release.state !== "signed" || !release.signed) return null;
+    if (release.trusted && !this.#trusted(release.obligation.job)) return null;
+    return release;
+  }
   uncertain(id: number): void {
     this.#write(() => {
       const release = this.release(id);

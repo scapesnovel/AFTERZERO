@@ -300,6 +300,16 @@ export class AutomaticReleaser {
       this.#store.settleInterruptedSigning(release.id, latest, pending);
     }
   }
+  /** A signed payment that is not final yet: send the identical stored bytes again (AP1f.1). They can
+   * never become a second payment, so this needs no owner, and whatever the node answers ("already
+   * known", "nonce too low", a rate limit, no answer) is not a doubt: no throw, no pause, no notice.
+   * A nonce used by something else is settled by the final nonce rule in sync. */
+  async #resend(release: AutomaticRelease): Promise<void> {
+    const signed = release.signed ?? automaticRefusal();
+    await checkSigned(signed, this.#asPayment(release), this.#account.address);
+    if (!this.#store.mayRebroadcast(release.id)) return;
+    try { await this.#node.call("eth_sendRawTransaction", signed.raw); } catch { /* Not a doubt; again next tick. */ }
+  }
   async runOnce(): Promise<number[]> {
     try {
       this.#store.clockCheck(); // First: a gap is recorded even when the node cannot be reached.
@@ -310,11 +320,14 @@ export class AutomaticReleaser {
       if (error instanceof NodeError) return []; // Node outage: the service keeps running, nothing signed.
       throw error;
     }
+    // While one payment is signed and not final, it is re-sent and nothing else is signed.
+    const inFlight = this.#store.releases().find(each => each.state === "signed");
+    if (inFlight) { await this.#resend(inFlight); return []; }
     if (!this.#store.policy().enabled || this.#store.policy().stopped) return [];
     for (const id of this.#store.pendingObligations()) {
       const current = this.#store.releaseFor(id);
       if (current?.state === "signing") return [];
-      if (current?.state === "signed") return [await this.release(id)]; // Identical bytes only, until final.
+      if (current?.state === "signed") return []; // Re-sent above, identical bytes only, until final.
       const verdict = this.#store.assess(id);
       if (verdict === "off") return [];
       if (verdict !== "ready") continue;

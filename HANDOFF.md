@@ -3561,6 +3561,15 @@ outside the repo):
 No existing test is to change; if one must, that part stops and goes to the main chat with the
 file, test name and exact change. AC1c and later AC1 code wait until AP1 closes again.
 
+**AP1f.1 record (25.12.2026).** `runOnce` now re-sends a signed, not yet final payment's identical
+stored bytes at every tick (new `AutomaticStore.mayRebroadcast`: allowed under that payment's own
+`uncertain` pause, not under the owner's stop, any other pause, a backwards clock or a revoked
+trust) and ignores whatever the node answers; nothing else is signed meanwhile. `release()` and
+`mayBroadcast()` are unchanged. New opt-in `src/__tests__/lifelike-node.ts` and
+`automatic-lifelike.test.ts` (5: repeats refused, first send lost, dropped before mining, lost reply,
+stop/trust). Both strict checks; 502/502 in 21 wallet, automatic and local-books test files on Node
+22.23.5. No existing test edited. Hosted logs are due next.
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -4957,6 +4966,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AC1a | `feat(accounts): account request policy and protected registry` | Both strict checks; 27 new tests (2 files). No existing test edited. |
 | 25.12.2026 | AC1b | `feat(accounts): sealed account vault and bounded account protocol` | Both strict checks; 16 new tests (3 files), AC1 43/43. No existing test edited. AC1a hosted run 51780473032 read: 3,867/3,867 each on Node 20/22. |
 | 25.12.2026 | AP1 reopened | `docs(handoff): reopen AP1 with the AP1f plan [skip ci]` | Docs only. |
+| 25.12.2026 | AP1f.1 | `fix(wallet): re-send the signed payment until final without a doubt` | Both strict checks; 5 new tests; 502/502 in 21 affected files. No existing test edited. |
 
 ### Session 1 delta log (historical)
 
@@ -5826,3 +5836,8 @@ records and the two-user script) and found F1–F9 with a lifelike pretend node 
 direction is recorded as R33 (§6); it is not the User's message. Read the AC1b hosted logs first
 (below in §10). AP1 is reopened with a dated correction of G3; the AP1f plan is pushed here before
 any code; AC1 code waits. Next: AP1f.1.
+
+**31.26 · 25.12.2026 · Assistant work**
+
+Built AP1f.1 (§5): the tick re-sends the identical signed bytes until final, and the opt-in
+lifelike pretend node. Next: its hosted logs, then AP1f.2.

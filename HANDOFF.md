@@ -3889,6 +3889,28 @@ notice and never an expense too many (F10's rule 4). 24 seeds clean on the workb
 proof on `0c28f8f` and with each repair taken out, including the cuts the main chat listed (F4 strict mirror and busy, F5,
 F6 balance, F7, re-send under the owner's stop or a withdrawn trust).
 
+**AP1f.6a payments by hand, budgets, F12 (25.12.2026, session 32.17).** The soak's owner now pays bills by hand (sync, then
+the exact pay command on her records, repeated and synced while under way) when her status shows nothing signed or in
+flight; the automatic bill then waits as a possible duplicate and she cancels it (a cancelled bill may be paid once by hand,
+never automatically). Smaller bills and an attempt budget of 4 a day make the attempt and fee budget bind. At a kill after
+the signature the agent may also close the recovered bill's mirror row, so that bill waits for the owner while the next one
+takes its nonce (F11's path). The suite assertion now names the first violations. 23 of 24 workbench seeds clean; seed 19
+finds a third fault:
+
+| # | Finding (soak seed) |
+|---|---|
+| F12 | While an automatic payment's mirror row is missing from the agent's records (after a checkpoint restore, before the service has written it again), a payment by hand signed into those records, or the owner's own sync recording the automatic transfer, makes the agent's trigger `wallet_payment_signed` (a signed row needs a higher nonce than every other and no recorded transfer of its hash) refuse that payment's mirror for good: it is never booked (seed 19: 5 expenses for 11 payments; SQL trace confirmed). Payments still flow and nothing is paid twice. A fix needs either a new migration of the agent's schema or the manual pay and sync refusing while an outgoing transfer has no payment row; **left open for the main chat's decision**. |
+
+Noted behaviour, not faults: a payment by hand that takes the nonce of an automatic payment signed but not yet sent makes that
+payment fail safely (`failed` pause for the owner, the bill is never paid automatically), so the soak's owner pays by hand only
+when her status shows nothing signed; the agent restoring a checkpoint older than a payment by hand loses her own record of it
+(the manual path, W1), so the soak does not restore such a checkpoint; her enable clears automatic pauses without a notice of
+its own; a payment by hand under way in her records keeps automatic payments out of them until she syncs (one
+`mirror-trouble` notice each, booked afterwards). Reproduce F12: `node --import tsx scripts/debug/ap1f-soak.ts --seeds 19 --verbose`.
+**Hosted logs:** `d4d43ca` run 51822434768 and `7926666` run 51823112810: Node 20.20.2 and 22.24.0 each 3,914/3,914 in 187
+files (soak 66-77 s hosted), 324 selected security each, audit clean. `ab04551` run 51824037600: **failed** on Node 22 (seed 6:
+5 bills, below the suite floor), Node 20 cancelled; fixed in `ab627e5`.
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -5305,6 +5327,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | F10 | `fix(wallet): mirror automatic payments in nonce order and treat mirror ids as pointers` | Both strict checks; 31 wallet/automatic/account/books files pass; soak suite 6/6; script seeds 1-24 clean; 3 new tests fail on the code before. No existing test edited. |
 | 25.12.2026 | F11 | `fix(wallet): free a recovered signing from its nonce once that nonce is final elsewhere` | Both strict checks; restore-order tests 6/6; soak suite 6/6. No existing test edited. |
 | 25.12.2026 | AP1f.6a owner and balance | `test(wallet): owner stop and trust, unexplained balance and forged signing in the payment soak` | Strict test typecheck; soak suite 6/6; script seeds 1-24 clean. No existing test edited. |
+| 25.12.2026 | AP1f.6a hand and budgets | `test(wallet): payments by hand and binding budgets in the payment soak` | Strict test typecheck; soak suite 6/6; script seeds 1-24: 23 clean, seed 19 finds F12 (open, main chat to decide). No existing test edited. Hosted runs 51822434768 and 51823112810 read (all passed); 51824037600 red, fixed in ab627e5. |
 
 ### Session 1 delta log (historical)
 
@@ -6318,3 +6341,8 @@ F11 fixed with its own tests (§5, “F11 fixed”). No new User exchange. AP1 r
 
 AP1f.6a: owner stop and trust, unexplained balance, forged signed bytes at an interrupted signing. See §5, “AP1f.6a owner,
 balance and forged signing”. No new User exchange. AP1 remains open.
+
+**32.17 · 25.12.2026 · Assistant work**
+
+AP1f.6a: payments by hand, binding budgets, recovered bills that wait. F12 found and left open for the main chat's decision.
+Hosted logs of `d4d43ca`, `7926666` (passed) and `ab04551` (red, fixed) read. See §5. No new User exchange. AP1 remains open.

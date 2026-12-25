@@ -14,7 +14,7 @@ describe("the automatic payment service over simulated days", () => {
   for (const seed of [1, 2, 3, 4, 5, 6]) {
     it(`seed ${seed}: every bill paid once or cancelled, nothing over a limit, books equal to the chain`, async () => {
       const result = await runSoak({ seed });
-      expect(result.violations).toEqual([]);
+      expect(result.violations, result.violations.slice(0, 3).join(" | ")).toEqual([]);
       expect(result.counts.bills).toBeGreaterThanOrEqual(8);
       expect(result.counts.paid).toBeGreaterThanOrEqual(5);
     }, 120_000);

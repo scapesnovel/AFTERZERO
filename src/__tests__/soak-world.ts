@@ -16,10 +16,11 @@ import { AutomaticReleaser } from "../own-wallet/auto-releaser.js";
 import * as autoStore from "../own-wallet/auto-store.js";
 import { AutomaticStore } from "../own-wallet/auto-store.js";
 import { connectNode } from "../own-wallet/node.js";
-import { parsePayment, proposePayment, voidOpenPayments } from "../own-wallet/payments.js";
+import { parsePayment, proposePayment, readPayment, voidOpenPayments } from "../own-wallet/payments.js";
 import { rejectPayment } from "../own-wallet/release.js";
-import { recordOwnWallet } from "../own-wallet/record.js";
-import { FEE_LIMIT_WEI } from "../own-wallet/send.js";
+import { readOwnWallet, recordOwnWallet } from "../own-wallet/record.js";
+import { FEE_LIMIT_WEI, authorizePayment, sendPayment } from "../own-wallet/send.js";
+import { syncWallet } from "../own-wallet/sync.js";
 import { createDatabase } from "../state/database.js";
 import type { AutomatonDatabase } from "../types.js";
 import { startLifelikeNode, type LifelikeNode } from "./lifelike-node.js";
@@ -55,7 +56,7 @@ const MINUTE = 60_000, HOUR = 3_600_000, DAY = 86_400_000;
 const STALL_MS = (autoPolicy as Partial<typeof autoPolicy>).STALL_MS ?? 1_800_000;
 /** Blocks are 200 ms apart, as on Base and in the pretend node. */
 const BLOCK_MS = 200;
-const ATTEMPT_LIMIT = 6;
+const ATTEMPT_LIMIT = 4;
 const FEE_BUDGET = FEE_LIMIT_WEI * BigInt(ATTEMPT_LIMIT);
 const TRUSTED_JOB = "trusted-job", ORDINARY_JOB = "ops";
 const transferAbi = erc20Abi;
@@ -117,7 +118,8 @@ class World {
   ownerStopped = false; trusted = true; trustChange?: boolean; trustBackAt = 0;
   downUntil = 0; restartAfterEnable = false;
   killAt?: Boundary; killed = false; snapshot?: string; killCycle = 0;
-  checkpoint?: string; readonly forged = new Set<number>(); forgeSigning?: number;
+  manualNow = false; readonly hand: number[] = []; handSigned = 0; handNext = 0; handDue = false;
+  checkpoint?: string; readonly forged = new Set<number>(); forgeSigning?: number; closeSigning?: number;
   readonly clearedByOwner = new Map<string, number>();
   lagBlocks = 4_500; mineChance = 0.5;
   balanceOff = false; balanceUntil = 0; readFailures = 0; noticesSeen = 0; askedAt = 0; failedRead = false;
@@ -222,7 +224,11 @@ class World {
     if (this.killAt !== boundary) return;
     this.killAt = undefined; this.count(`kill:${boundary}`); this.log(`killed at ${boundary}`);
     const signing = boundary === "after_signature" ? this.store?.releases().find(each => each.state === "signing") : undefined;
-    if (signing && this.troubles.has("agent") && this.chance(0.6)) this.forgeSigning = signing.id;
+    if (signing && this.troubles.has("agent")) {
+      const roll = this.random();
+      if (roll < 0.4) this.forgeSigning = signing.id;
+      else if (roll < 0.85) this.closeSigning = signing.id; // The recovered bill then waits for the owner while others go on.
+    }
     this.kill();
     throw new Kill(`killed at ${boundary}`);
   }
@@ -260,7 +266,15 @@ class World {
     }
     this.state = createDatabase(this.agentFile);
     if (this.forgeSigning !== undefined) this.forgeSigned(this.forgeSigning);
-    this.forgeSigning = undefined;
+    if (this.closeSigning !== undefined) {
+      const row = this.state.raw.prepare<[string], { id: number; recipient: string }>("SELECT id, recipient FROM wallet_payments WHERE reason LIKE ? AND signed_ms IS NULL AND outcome IS NULL")
+        .get(`Automatic canonical obligation %:${this.closeSigning}`);
+      if (row) {
+        rejectPayment(this.state.raw, row.id); this.byPayee.get(getAddress(row.recipient))?.causes.add("closed");
+        this.count("mirrors-closed-at-kill"); this.log(`agent closed the mirror row of interrupted payment ${this.closeSigning}`);
+      }
+    }
+    this.forgeSigning = undefined; this.closeSigning = undefined;
     this.killed = false; this.snapshot = undefined;
   }
 
@@ -290,11 +304,12 @@ class World {
       const { args } = decodeFunctionData({ abi: transferAbi, data: tx.data! });
       const [to, units] = args as readonly [Address, bigint];
       const bill = this.byPayee.get(getAddress(to));
-      send = { hash, raw, nonce: tx.nonce!, to: getAddress(to), cents: Number(units / 10_000n), manual: false, firstMs: this.clock,
+      send = { hash, raw, nonce: tx.nonce!, to: getAddress(to), cents: Number(units / 10_000n), manual: this.manualNow, firstMs: this.clock,
         trusted: this.trusted, fee: tx.gas! * tx.maxFeePerGas!, bill };
       this.sends.set(hash, send);
       this.checkFirstSend(send);
     }
+    if (send.manual) return; // Her own payment by hand may leave during her stop, and for a bill she cancelled because of it.
     if (this.ownerStopped) this.violation(`a payment left after the owner's stop (${send.bill?.ref ?? send.to})`);
     if (send.bill?.cancelledMs !== undefined) this.violation(`a payment left for cancelled bill ${send.bill.ref}`);
     if (!send.manual && send.trusted && !this.trusted) this.violation(`a trusted payment left after the trust was withdrawn (${send.bill?.ref})`);
@@ -328,7 +343,8 @@ class World {
   payee(n: number): Address { return getAddress(`0x${keccak256(toHex(`soak payee ${this.seed} ${n}`)).slice(26)}`); }
   amount(): number {
     const roll = this.random();
-    if (roll < 0.75) return this.between(100, 2_500);
+    if (roll < 0.3) return this.between(100, 500); // Small ones: four payments a day use up the attempt budget first.
+    if (roll < 0.75) return this.between(501, 2_500);
     if (roll < 0.9) return this.between(2_501, 5_000);
     return this.between(5_001, 9_000);
   }
@@ -390,6 +406,7 @@ class World {
     if (busy) this.arrivals();
     this.owner(busy);
     if (busy) await this.trouble();
+    if (this.handSigned && this.clock >= this.handNext) { this.handNext = this.clock + 20 * MINUTE; await this.handFollowUp(); }
     if (!this.store && !this.ownerStopped && this.clock >= this.downUntil) this.start();
     if (this.store) await this.tick();
     this.check();
@@ -515,6 +532,7 @@ class World {
   /** Seeded trouble for this tick. */
   async trouble(): Promise<void> {
     if (this.troubles.has("owner")) this.ownerTrouble();
+    if (this.handDue) { this.handDue = false; await this.payByHand(); }
     if (this.troubles.has("node")) this.nodeTrouble();
     if (this.troubles.has("service")) this.serviceTrouble();
     if (this.troubles.has("agent")) await this.agentTrouble();
@@ -580,7 +598,60 @@ class World {
       this.trustChange = false; this.count("trust-withdrawn"); this.ownerStop(this.between(2, 10) * MINUTE); return;
     }
     if (!this.trusted && this.clock >= this.trustBackAt) { this.trustChange = true; this.ownerStop(this.between(2, 10) * MINUTE); return; }
-    if (this.chance(flying.length ? 0.05 : 0.004)) this.ownerStop(this.between(5, 90) * MINUTE);
+    if (this.chance(flying.length ? 0.05 : 0.004)) { this.ownerStop(this.between(5, 90) * MINUTE); return; }
+    // She pays by hand only when her status shows no automatic payment signed and not final (noted in HANDOFF.md: a
+    // payment by hand that takes the nonce of such a payment makes it fail safely, with a pause for her).
+    if (!flying.length && !this.hand.length && this.chance(0.015) &&
+        !this.store.releases().some(each => each.state === "signing" || each.state === "signed")) this.handDue = true;
+  }
+  /** The owner pays a bill by hand (operator commands on the agent's records: sync, then pay with the exact facts),
+   * so the automatic bill equals a payment made by hand. Refused when an automatic payment may already be that bill. */
+  async payByHand(): Promise<void> {
+    const sent = new Set([...this.sends.values()].map(each => each.bill));
+    const open = [...this.bills.values()].filter(each => !sent.has(each) && each.cancelledMs === undefined && !this.answering.has(each));
+    if (!open.length) return;
+    const bill = open[this.between(0, open.length - 1)], client = connectNode(new URL(this.node.url));
+    this.count("hand-tries");
+    try {
+      await syncWallet(this.state.raw, readOwnWallet(this.state.raw)!, client);
+      const proposal = proposePayment(this.state.raw, { to: bill.facts.to, amountCents: bill.facts.amountCents, category: "infrastructure", reason: "paid by hand" });
+      const payment = authorizePayment(this.state.raw, proposal.id, bill.facts.to, bill.facts.amountCents);
+      this.hand.push(payment.id); bill.causes.add("hand-tried");
+      this.manualNow = true;
+      try { await sendPayment(this.state.raw, payment, this.account, client); } finally { this.manualNow = false; }
+    } catch { /* Refused (an automatic payment may be this bill, the node, five open suggestions): nothing signed. */ }
+    this.handState(bill);
+  }
+  /** A payment by hand that is signed is the cause of a possible-duplicate hold (and may use a nonce the service recorded). */
+  handState(bill?: Bill): void {
+    for (const id of [...this.hand]) {
+      const payment = readPayment(this.state.raw, id);
+      if (!payment || payment.status === "open") { if (payment) this.hand.splice(this.hand.indexOf(id), 1); continue; }
+      const target = bill ?? this.byPayee.get(payment.to);
+      if (target && !target.causes.has("hand")) {
+        target.causes.add("hand"); this.handSigned++; this.count("hand-signed"); this.log(`owner paid ${target.ref} by hand`);
+        // No checkpoint older than her payment by hand is restored: the agent's recovery would drop her own record of
+        // it, which is the manual path's matter (noted in HANDOFF.md), not the automatic service's.
+        if (this.checkpoint) { fs.rmSync(this.checkpoint, { force: true }); this.checkpoint = undefined; }
+      }
+      if (payment.status !== "under_way") this.hand.splice(this.hand.indexOf(id), 1);
+    }
+  }
+  /** The owner's sync of her own records, and the exact pay command repeated, while a payment by hand is under way. */
+  async handFollowUp(): Promise<void> {
+    for (const id of this.state.raw.prepare<[], number>("SELECT id FROM wallet_payments WHERE reason='paid by hand' AND signed_ms IS NOT NULL AND outcome IS NULL").pluck().all()) {
+      if (!this.hand.includes(id)) this.hand.push(id); // Her status shows a payment by hand under way: she syncs her records.
+    }
+    if (!this.hand.length) return;
+    const client = connectNode(new URL(this.node.url));
+    try { await syncWallet(this.state.raw, readOwnWallet(this.state.raw)!, client); } catch { /* The node; next look. */ }
+    for (const id of this.hand) {
+      const payment = readPayment(this.state.raw, id);
+      if (payment?.status !== "under_way") continue;
+      this.manualNow = true;
+      try { await sendPayment(this.state.raw, payment, this.account, client); } catch { /* Refused repeat or the node. */ } finally { this.manualNow = false; }
+    }
+    this.handState();
   }
   /** The service: killed at every boundary of a release in turn (the next release that reaches it), or between ticks;
    * now and then the kill falls between a protected commit and its witness write; then down for minutes or hours. */
@@ -633,7 +704,7 @@ class World {
       const bill = this.byPayee.get(shown.to);
       const cause = shown.hold === "above-payment-limit" ? shown.amountCents > AUTOMATIC_LIMITS.paymentCents
         : shown.hold === "possible-duplicate" ? bill?.causes.has("hand") : shown.hold === "records-closed" ? bill?.causes.has("closed")
-          : bill?.causes.has("conflict") || this.forged.has(store.releaseFor(shown.id)?.id ?? -1);
+          : bill?.causes.has("conflict") || this.forged.has(store.releaseFor(shown.id)?.id ?? -1) || this.handSigned > 0;
       if (!cause) {
         const release = store.releaseFor(shown.id);
         if (release && !this.reported.has(`diag ${release.id}`)) {
@@ -648,7 +719,7 @@ class World {
       }
     }
     for (const code of store.pauses()) {
-      if (/^(failed|conflict):|^clock-backward$/.test(code) && ![...this.bills.values()].some(each => each.causes.has("conflict"))) {
+      if (/^(failed|conflict):|^clock-backward$/.test(code) && !(/^conflict:/.test(code) && this.handSigned > 0)) {
         this.violation(`paused for the owner (${code}) without a cause`);
       }
     }
@@ -682,6 +753,7 @@ class World {
     this.finalCheck();
   }
   settledAll(): boolean {
+    if (this.hand.length) return false;
     const finalNonce = this.node.mined.filter(each => each.block <= this.node.final).length;
     if ([...this.sends.values()].some(each => each.nonce >= finalNonce) || this.queued.length || this.answering.size) return false;
     const paid = new Set(this.transfers().map(each => each.bill));
@@ -691,11 +763,15 @@ class World {
     const transfers = this.transfers();
     const shown = new Map((this.store?.bills() ?? []).map(each => [each.to, each]));
     for (const bill of this.bills.values()) {
-      const times = transfers.filter(each => each.bill === bill).length;
-      if (bill.cancelledMs !== undefined ? times !== 0 : times !== (bill.approved.has("possible-duplicate") ? 2 : 1)) {
+      const times = transfers.filter(each => each.bill === bill).length, automatic = transfers.filter(each => each.bill === bill && !each.manual).length;
+      const byHand = times - automatic, cancelled = bill.cancelledMs !== undefined;
+      // Paid once: automatically, or by hand (then the automatic bill was cancelled by her), or both after her approval
+      // of exactly that possible duplicate. A cancelled bill is never paid automatically.
+      const right = cancelled ? automatic === 0 && byHand <= 1 : times === (bill.approved.has("possible-duplicate") ? 2 : 1) && byHand <= 1;
+      if (!right) {
         const view = shown.get(bill.facts.to);
-        this.violation(`at the end bill ${bill.ref} (${bill.facts.amountCents} cents) was paid ${times} times${bill.cancelledMs !== undefined ? " although cancelled" : ""}` +
-          ` (the service shows ${view ? `${view.state}${view.hold ? `, ${view.hold}` : ""}` : "no such bill"})`);
+        this.violation(`at the end bill ${bill.ref} (${bill.facts.amountCents} cents) was paid ${automatic} times automatically and ${byHand} by hand` +
+          `${cancelled ? " although cancelled" : ""} (the service shows ${view ? `${view.state}${view.hold ? `, ${view.hold}` : ""}` : "no such bill"})`);
       }
     }
     if (this.violations.length) {
@@ -769,7 +845,9 @@ class World {
     if (refused !== this.refusedAnswers) this.violation(`${refused} owner-answer-refused notices for ${this.refusedAnswers} refused answers`);
     for (const state of ["intake-refused", "mirror-trouble"]) {
       const n = service.filter(each => each === state).length + this.store.notices().filter(each => each.state === state).length;
-      if (n && !(state === "mirror-trouble" && forgedSigned && n === 1)) this.violation(`${n} ${state} notices without a cause`);
+      // A payment by hand stays under way in the agent's records until she syncs them; meanwhile they take no automatic
+      // payment's signed bytes (one notice each, booked once she has synced).
+      if (n && !(state === "mirror-trouble" && n <= (forgedSigned ? 1 : 0) + this.handSigned)) this.violation(`${n} ${state} notices without a cause`);
     }
     this.count("paid", new Set(transfers.map(each => each.bill)).size);
     this.count("cancelled", [...this.bills.values()].filter(each => each.cancelledMs !== undefined).length);

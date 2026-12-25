@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 25.12.2026, session 31: AP1 closed on hosted Node 20/22 logs of `671d57b`; AC1 next |
+| Last updated | 25.12.2026, session 31: AP1 closed; AC1 concrete design pushed before code |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 **closed** 25.12.2026 with pretend money only: AP1a–c, AP1d.1–4 and AP1e (`671d57b`, hosted run 51778664844: 3,840/3,840 in 175 files on Node 20.20.2 and 22.24.0); gaps G1–G9 covered by tests (§5). Automatic mode stays off until separately enabled after live checks. AC1 next. R30/R31 limits unchanged. No verified deployment, real payment or income. E3w blocked. |
-| Where to continue | AC1: push its concrete design (§5, AC1 plan) before code, then build in small slices; then E4. $50/payment; shared $100/$200 rolling 24h interpretation unchanged. Only the five agreed old-test edits are permitted; any additional old-test change stops. No real node/funds/account/source/provider/deployment or daily report. Owner alone controls visibility. |
+| Where to continue | AC1a–AC1d per the concrete design in §5 (AC1 plan), hosted logs read after each code push; then E4. $50/payment; shared $100/$200 rolling 24h interpretation unchanged. Only the five agreed old-test edits are permitted; any additional old-test change stops. No real node/funds/account/source/provider/deployment or daily report. Owner alone controls visibility. |
 
 ---
 
@@ -3644,7 +3644,7 @@ or disguise a required additional agreed-test change. E4's proposed operator roo
 `--work` status/control grammar with its own new tests; current dynamic help/parser consistency
 checks must keep passing, not be relaxed.
 
-### AC1 plan — eligible autonomous accounts after AP1 (25.12.2026; not implemented)
+### AC1 plan — eligible autonomous accounts after AP1 (25.12.2026; concrete design pushed, code not started)
 
 **Owner direction, not a real signup grant.** In 31.11 the owner says accounts AFTERZERO
 can fully create should be opened on its own, with a heads-up recorded for a daily report
@@ -3686,6 +3686,105 @@ process cannot. A full takeover of the machine, root or whoever administers the 
 still defeat software isolation and read active secrets. Do not promise otherwise. An
 external protected signer/secret service and minimal funded wallet reduce that risk but
 require their own choices/authorization; no such protection is claimed as already deployed.
+
+**AC1 concrete design (25.12.2026, pushed before any AC1 code).** Software and tests with
+pretend account services only: no real signup, no live adapter, no model tool, no daily
+report. Each slice below is one or a few small code pushes; every code push has its hosted
+Node 20/22 logs read before the next. Only the agreed `local-books.test.ts` edit (adding
+`accounts/create.ts` and `accounts/secrets.ts`) touches an existing test; any other existing
+expectation that would have to change stops that part for agreement.
+
+*Where it lives.* New `src/accounts/`, run only by the trusted service identity and the owner,
+like AP1, never imported by model tools (a new test follows every import of the local tool
+catalog and forbids the whole folder). `policy.ts` (typed request, owner scope, pure
+classification), `store.ts` (protected registry), `secrets.ts` (sealed credential vault),
+`http.ts` (the one bounded adapter protocol), `create.ts` (the coordinator) and `owner.ts` (owner
+grammar/runner behind a new root command `--accounts`). Private-file helpers go in a new
+`src/state/protected-files.ts`; the closed AP1 store keeps its own copies (moving it onto the
+shared helpers is a later proposal, not done here).
+
+*The request.* An exact JSON object, at most 4 KB, unknown keys refused: `version` 1; `key` (the
+requester's dedup reference); `service` and `origin` (exact `https://host[:port]`, or literal
+loopback `http://127.0.0.1:port` for pretend services); `purpose` and `job` (safe references, not
+prose); `category` (`ordinary`, `financial`, `payment`, `bank`, `identity`, `legal-entity`,
+`regulated`, `hiring`, `sensitive-data`); `automation` (`permitted`, `forbidden`, `unknown`);
+`termsSha256` (hash of the terms the requester read, or null); `costCents` (integer, or null if
+unknown); `verification` (subset of `email`, `phone`, `captcha`, `kyc`, `payment-card`,
+`legal-name`, `signature`, `manual-review`). Source prose never enters a request: a field that is
+not one of these values is a refusal, so text in a web page cannot change rules or scope.
+
+*The owner's standing scope.* A private owner file applied with `--accounts scope`; every change is
+a new revision. Per service: `service`, `origin`, reviewed `terms` hashes, allowed `purposes`,
+`maxAccounts` (default 1; no account rotation). Plus `maxPerDay` (rolling 24 hours, owner-set,
+required before enabling). Two entries may not share a service or an origin (no aliases).
+
+*Classification,* in this order, re-run at every tick for anything not yet sent:
+1. Category other than `ordinary` → **needs-human** with that category.
+2. Any verification step → **needs-human** with that step. `email` included for now: AFTERZERO has
+   no reviewed mailbox, so it cannot fully create such an account. This is a stated choice.
+3. `automation: forbidden` → **needs-human**; `unknown` → **held** (`automation-unknown`).
+4. Service/origin or purpose not in the scope → **held** for the owner (`out-of-scope`); it goes
+   ahead by itself once the owner adds it, which is the standing-scope approval, not a per-account ask.
+5. Terms hash null → held `terms-unknown`; not among the reviewed hashes → held `terms-unreviewed`.
+6. Cost null → held `cost-unknown`; above zero → held `paid-plan` for the owner. A signup never buys
+   a plan; a paid account would need a real bill through AP1 or the owner (stated choice).
+7. Same origin already has `maxAccounts` live accounts → the request resolves to the existing
+   account (`duplicate-of`), never a second one.
+8. Rolling-day count reached → held `daily-limit`, lifting by itself.
+9. Otherwise **eligible**, created without a per-account ask.
+Needs-human and owner holds get one durable event each; the owner can `cancel` them.
+
+*Registry* (`accounts.db` in the service-only root): same protections as AP1: different configured
+model UID, private single-link files, one live writer, FULL-sync transactions, a separately kept
+generation witness (rollback withholds; a witness exactly one step behind is repaired only at
+service start), append-only migrations, owner stop latch files that `enable` clears only as seen,
+private inbox for requests from trusted components (`requestAccount()`; owner `add`). States:
+`requested`, `eligible`, `held`, `needs-human`, `creating`, `uncertain`, `created`, `refused`,
+`cancelled`, `revoked`. One append-only `events` table, at most one event per account and kind
+(`created`, `revoked`, `needs-human`, `held`, `uncertain`, `refused`), with service, origin, purpose,
+job, safe account reference, time and policy revision, never a secret. `readAccountEvents()`
+(read-only, usable while the service runs) is what a later daily report reads; no report is built.
+
+*Secrets.* `secrets.ts` keeps a vault directory (0700, service-owned, configured outside the
+registry root and any checkout). One 0600 file per opaque handle, sealed with AES-256-GCM under a
+separate 32-byte key file, the handle as associated data. Generated passwords come from
+`crypto.randomBytes`; no personal details are invented or used. Values never appear in the
+registry, events, errors, logs, status or backups. Revocation overwrites and deletes the files.
+The model gets only `{key, service, state, account reference}`; trusted adapters use a handle.
+Backups hold the registry only: a registry restored on a new host shows credentials missing for
+each account, and the owner re-establishes them at the provider.
+
+*The one adapter protocol* (`http.ts`, `account-http-v1`): `POST {origin}/v1/accounts` with an
+`Idempotency-Key` header and `{service, purpose, password}`; `GET {origin}/v1/accounts/by-key/{key}`
+for status. Bounds: the URL is built only from the scope's exact origin and these fixed paths; https,
+or http to a literal loopback address; DNS answers checked at connect time (private, link-local,
+loopback and multicast addresses refused for https names); no redirects followed (a 3xx after a
+POST is uncertain); 16 KB answers; 10-second timeout; at most one call per origin per second.
+A real service gets an adapter only after its own review; none is added here.
+
+*Coordinator* (`create.ts`), one tick: stop latch or disabled → no network at all. Ingest the
+inbox. Reconcile `creating`/`uncertain` first by status call with the stored key: created → record;
+absent → send again with the **same** key; anything else stays uncertain. Re-classify waiting
+requests. For each eligible one: check the stop latch, commit the intent (`creating`, key, handle,
+revision), seal the password in the vault, then send. 201/409 with an account reference →
+`created` plus its event in the same transaction; a definite 4xx → `refused`, password shredded;
+429 → back to eligible with `notBefore`; anything else (timeout, 5xx, broken or oversized answer,
+redirect, lost reply) → `uncertain` and reconcile. A crash at any point leaves `creating`, which is
+reconciled by the same key, never re-created with a new one. One request's failure never stops the
+others; the service ends only on the owner's stop or a failed integrity check. A clock going
+backwards pauses it for the owner's `enable`.
+
+*Owner controls* `--accounts OP /absolute/private-config`: `status`, `events` (read-only), `init`,
+`scope FILE`, `enable`, `stop`, `add FILE`, `cancel ID`, `revoke ID`, `once`, `run`, `backup FILE`,
+`restore FILE --latest-exclusive`. `--accounts` alone prints this list without touching state. The
+config holds `version`, `modelUid`, `accountsRoot`, `witness`, `vault`, `keyFile`.
+
+| Slice | Code | New tests (no live requests) |
+|---|---|---|
+| AC1a | `protected-files.ts`, `policy.ts`, `store.ts` | Every classification row and its order; malformed/extra-key/oversized/prose-injected requests; duplicate keys and alias services; scope revisions lifting holds; daily limit; events once each; witness rollback, one-behind repair only at start, two writers, stop latch race, clock backwards. |
+| AC1b | `secrets.ts`, `http.ts`; agreed `local-books.test.ts` edit; new catalog-import test | Sealed files 0600, wrong key/handle/tampering refused, shred, no value in errors/status/backup; loopback pretend server: exact origin, fixed paths, redirect, oversized, timeout, 429, 5xx, private-address DNS answers, rate spacing. |
+| AC1c | `create.ts`, `owner.ts`, `--accounts` in the root parser and help, DOCUMENTATION | Crash before/after intent, after vault write, after send, lost reply, duplicate retry with the same key, 429, refusal, stop before send, revoke (external account not claimed deleted), two writers, old backup refused, restore without vault, created event exactly once. |
+| AC1d | Child-process and compiled tests; `scripts/debug/ac1-two-users.sh` | SIGKILL at each boundary then resume; compiled owner commands in disposable homes; two real OS users: the model cannot read the registry, vault, key, scope or config or write the inbox; an eligible need from a trusted coordinator creates a pretend account without a per-account ask; a human-required need waits with its reason; events readable after restart and restore. Both strict checks/builds, unfiltered Node 20/22, audit, hosted logs. |
 
 ### E4 plan — a bounded autonomous paid-work loop (revised 25.12.2026; not implemented)
 
@@ -4454,7 +4553,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. W1 and AP1 are closed (§5). Next AC1, design pushed before code, then E4, in small steps under R30's pretend-only code go. R31 permits only the five named old-test edits with the code that needs them. Before live activation, host fit, key-risk acceptance and independent protected-store restore are required. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w real-request gate. No real signup, source/node/provider/funds, deployment or daily report.
+1. W1 and AP1 are closed (§5). Next AC1a–AC1d per its pushed design, then E4, in small steps under R30's pretend-only code go. R31 permits only the five named old-test edits with the code that needs them. Before live activation, host fit, key-risk acceptance and independent protected-store restore are required. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w real-request gate. No real signup, source/node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -4741,6 +4840,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AP1d.4 | `feat(wallet): queue canonical bills privately and read status while the service runs` | Both strict checks; 7 new tests; 594/594 in 25 affected files. No existing test edited. AP1d.3 hosted run 51776558806 read: 3,828/3,828 each on Node 20/22. |
 | 25.12.2026 | AP1e | `test(wallet): prove the automatic service as real processes and two OS users` | Unfiltered 3,840/3,840 in 175 files on Node 22.23.5 and 20.20.2; both strict checks/builds; compiled process 5/5 both versions; two-user script 13/13 three runs; audit clean. AP1d.4 hosted run 51777142064 read. |
 | 25.12.2026 | AP1 close | `docs(handoff): close AP1 on hosted Node 20 and 22 logs [skip ci]` | Docs only. AP1e hosted run 51778664844 read: 3,840/3,840 in 175 files each on Node 20.20.2/22.24.0; audit clean. |
+| 25.12.2026 | AC1 design | `docs(handoff): concrete AC1 account design before code [skip ci]` | Docs only. |
 
 ### Session 1 delta log (historical)
 
@@ -5581,3 +5681,11 @@ runs are the clean ones above. Next: this push's hosted logs, then the AP1 closu
 Read the AP1e hosted logs (run 51778664844, both Node versions, all passed, audit clean) and
 closed AP1 (§5), with what is still unproven listed there. Next: the AC1 design, pushed before
 any AC1 code.
+
+**31.22 · 25.12.2026 · Assistant work**
+
+Pushed the concrete AC1 design (§5, AC1 plan) before any AC1 code. Stated choices in it, open to
+the User's correction: email verification counts as human hands until a reviewed mailbox exists;
+a paid plan is held for the owner, never bought by signup; one account per service by default;
+the owner's stop also halts status calls; backups hold the registry, not the credentials.
+Next: AC1a.

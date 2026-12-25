@@ -100,6 +100,14 @@ function readPrivate(file: string): string {
     return fs.readFileSync(fd, "utf8");
   } finally { fs.closeSync(fd); }
 }
+/** Owner control can stop a busy releaser WITHOUT opening its locked SQLite store.
+ * The service checks this private latch at every signing/dispatch boundary. */
+export function requestAutomaticStop(root: string): void {
+  directory(root);
+  const file = path.join(root, "owner-stop");
+  if (fs.existsSync(file)) { if (readPrivate(file) !== "stop\n") automaticRefusal(); return; }
+  privateWrite(file, "stop\n");
+}
 /** One live writer, also across distinct processes. A stale lock may be reclaimed only on the same host. */
 function claim(file: string): void {
   if (fs.existsSync(file)) {
@@ -203,12 +211,25 @@ export class AutomaticStore {
   policy(): AutomaticPolicy {
     this.#fresh();
     const { revision, enabled, stopped, paymentCents, ordinaryCents, trustedCents, feeBudgetWei, attemptLimit } = this.#meta();
-    return { revision, enabled: !!enabled, stopped: !!stopped, paymentCents, ordinaryCents, trustedCents, feeBudgetWei, attemptLimit };
+    const latch = path.join(this.#root, "owner-stop"), latched = fs.existsSync(latch);
+    if (latched && readPrivate(latch) !== "stop\n") automaticRefusal();
+    return { revision, enabled: !!enabled && !latched, stopped: !!stopped || latched,
+      paymentCents, ordinaryCents, trustedCents, feeBudgetWei, attemptLimit };
   }
-  binding(): { wallet: string; walletCreatedMs: number; modelUid: number; generation: number } {
+  binding(): { wallet: string; walletCreatedMs: number; modelUid: number; generation: number; storeRef: string } {
     this.#fresh();
-    const { wallet, walletCreatedMs, modelUid, generation } = this.#meta();
-    return { wallet, walletCreatedMs, modelUid, generation };
+    const { wallet, walletCreatedMs, modelUid, generation, store } = this.#meta();
+    return { wallet, walletCreatedMs, modelUid, generation, storeRef: store };
+  }
+  /** Derived chain/projection DBs may be rebuilt here, never authoritative policy/history. */
+  projectionDirectory(): string {
+    this.#fresh();
+    return this.#root;
+  }
+  pendingObligations(): number[] {
+    this.#fresh();
+    return this.#db.prepare<[], number>(`SELECT o.id FROM obligations o LEFT JOIN releases r ON r.obligationId=o.id
+      WHERE r.id IS NULL OR r.state IN ('reserved','signed') ORDER BY o.id`).pluck().all();
   }
   configure(limits: Pick<AutomaticPolicy, "paymentCents" | "ordinaryCents" | "trustedCents">,
     feeBudgetWei: string, attemptLimit: number): void {
@@ -225,8 +246,14 @@ export class AutomaticStore {
       if (this.#db.prepare("SELECT 1 FROM releases WHERE state='signing'").get()) automaticRefusal();
       this.#db.prepare("UPDATE meta SET enabled=1, stopped=0, fault=0, revision=revision+1 WHERE id=1").run();
     });
+    const latch = path.join(this.#root, "owner-stop");
+    if (fs.existsSync(latch)) {
+      if (readPrivate(latch) !== "stop\n") automaticRefusal();
+      fs.unlinkSync(latch); syncDir(this.#root);
+    }
   }
   stop(): void {
+    requestAutomaticStop(this.#root);
     this.#write(() => this.#db.prepare("UPDATE meta SET enabled=0, stopped=1, revision=revision+1 WHERE id=1").run());
   }
   heartbeat(): void {
@@ -271,7 +298,15 @@ export class AutomaticStore {
       const now = this.#clock();
       if (now < 0) return null;
       const existing = this.#db.prepare<[number], number>("SELECT id FROM releases WHERE obligationId=?").pluck().get(obligationId);
-      if (existing !== undefined) return existing;
+      if (existing !== undefined) {
+        const release = this.release(existing);
+        if (release.state === "reserved") {
+          const policy = this.policy(), usage = this.#usage(now, existing), trusted = this.#trusted(release.obligation.job);
+          requireAutomaticBudget(policy, release.obligation.amountCents, trusted, usage.cents, usage.wei, usage.attempts, FEE_LIMIT_WEI);
+          this.#db.prepare("UPDATE releases SET policyRevision=?,trusted=? WHERE id=?").run(policy.revision, Number(trusted), existing);
+        }
+        return existing;
+      }
       const facts = this.#db.prepare<[number], string>("SELECT facts FROM obligations WHERE id=?").pluck().get(obligationId);
       if (!facts) return automaticRefusal();
       const obligation = JSON.parse(facts) as CanonicalObligation;
@@ -376,6 +411,10 @@ export class AutomaticStore {
     this.#fresh();
     return this.#db.prepare<[], Omit<AutomaticNotice, "delivered"> & { delivered: number }>("SELECT * FROM notices ORDER BY id")
       .all().map(row => ({ ...row, delivered: !!row.delivered }));
+  }
+  signedAt(id: number): number {
+    this.#fresh();
+    return this.#db.prepare<[number], number>("SELECT createdMs FROM notices WHERE releaseId=? AND state='signed'").pluck().get(id) ?? automaticRefusal();
   }
   acknowledgeNotice(id: number): void {
     this.#write(() => {

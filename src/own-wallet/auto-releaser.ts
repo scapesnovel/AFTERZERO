@@ -1,0 +1,217 @@
+/**
+ * Trusted service, outside the model process/tools. Reuses the real Base USDC kernel.
+ * The model's DB is a public projection only: it cannot attest nonce, settlement,
+ * policy, trust or allowance. A second, private derived chain view is read from the
+ * owner's node. All recoverable signed bytes/budgets/notices live in AutomaticStore.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import type Database from "better-sqlite3";
+import { getAddress, type PrivateKeyAccount } from "viem";
+import { postEntry } from "../ledger/ledger.js";
+import { createDatabase } from "../state/database.js";
+import type { AutomatonDatabase } from "../types.js";
+import { automaticRefusal } from "./auto-policy.js";
+import { AutomaticStore, type AutomaticRelease } from "./auto-store.js";
+import { readHead, whole, type BaseNode } from "./node.js";
+import { MAX_OPEN_PAYMENTS, readPayment, type WalletPayment } from "./payments.js";
+import { readOwnWallet, recordOwnWallet } from "./record.js";
+import { BASE, readSigned, requirePayment } from "./release.js";
+import { checkSigned, preparePaymentSignature } from "./send.js";
+import { syncWallet } from "./sync.js";
+
+type Boundary = "reserved" | "before_signing" | "after_signature" | "protected_commit" | "private_projection" | "shared_projection" | "before_broadcast" | "after_broadcast";
+export class AutomaticReleaser {
+  readonly #store: AutomaticStore;
+  readonly #shared: Database.Database;
+  readonly #chain: AutomatonDatabase;
+  readonly #account: PrivateKeyAccount;
+  readonly #node: BaseNode;
+  /** Fixture crash hook is local code, never configurable through a model/CLI input. */
+  readonly #at: (boundary: Boundary) => void;
+  constructor(store: AutomaticStore, shared: Database.Database, account: PrivateKeyAccount, node: BaseNode,
+    at: (boundary: Boundary) => void = () => {}) {
+    this.#store = store; this.#shared = shared; this.#account = account; this.#node = node; this.#at = at;
+    const binding = store.binding(), wallet = readOwnWallet(shared);
+    if (!wallet || wallet.testedMs === null || getAddress(binding.wallet) !== account.address ||
+        wallet.address !== binding.wallet || wallet.createdMs !== binding.walletCreatedMs) automaticRefusal();
+    const file = path.join(store.projectionDirectory(), "chain.db");
+    const prior = fs.lstatSync(file, { throwIfNoEntry: false });
+    if (prior && (!prior.isFile() || prior.nlink !== 1 || prior.uid !== process.getuid?.() || (prior.mode & 0o077))) automaticRefusal();
+    const mask = process.umask(0o077);
+    try { this.#chain = createDatabase(file); }
+    finally { process.umask(mask); }
+    this.#chain.raw.pragma("synchronous = FULL");
+    const known = readOwnWallet(this.#chain.raw);
+    if (!known) recordOwnWallet(this.#chain.raw, { address: binding.wallet, createdMs: binding.walletCreatedMs, testedMs: wallet.testedMs });
+    else if (known.address !== binding.wallet || known.createdMs !== binding.walletCreatedMs || known.testedMs === null) {
+      this.#chain.close(); automaticRefusal();
+    }
+  }
+  #reason(release: AutomaticRelease): string {
+    return `Automatic canonical obligation ${this.#store.binding().storeRef}:${release.id}`;
+  }
+  #matches(payment: WalletPayment, release: AutomaticRelease): boolean {
+    const facts = release.obligation;
+    return payment.to === facts.to && payment.amountCents === facts.amountCents && payment.category === facts.category &&
+      payment.settles === null && payment.reason === this.#reason(release) && payment.createdMs === release.createdMs;
+  }
+  #ensure(db: Database.Database, release: AutomaticRelease, id?: number): WalletPayment {
+    return db.transaction(() => {
+      const old = id === undefined
+        ? db.prepare<[string], { id: number }>("SELECT id FROM wallet_payments WHERE reason=?").get(this.#reason(release))
+        : { id };
+      const payment = old ? readPayment(db, old.id) : undefined;
+      if (payment) {
+        if (!this.#matches(payment, release)) automaticRefusal();
+        return payment;
+      }
+      if (id === undefined) {
+        const open = db.prepare<[], number>("SELECT count(*) FROM wallet_payments WHERE outcome IS NULL AND signed_ms IS NULL").pluck().get() ?? 0;
+        if (open >= MAX_OPEN_PAYMENTS) automaticRefusal();
+      }
+      const assigned = id ?? (db.prepare<[], number>("SELECT coalesce(max(id),0)+1 FROM wallet_payments").pluck().get() ?? 1);
+      db.prepare(`INSERT INTO wallet_payments(id,recipient,amount_cents,category,settles,reason,created_ms)
+        VALUES(?,?,?,?,NULL,?,?)`).run(assigned, release.obligation.to, release.obligation.amountCents,
+        release.obligation.category, this.#reason(release), release.createdMs);
+      return requirePayment(db, assigned);
+    }).immediate();
+  }
+  #privateProjection(release: AutomaticRelease): WalletPayment {
+    const payment = this.#ensure(this.#chain.raw, release);
+    if (release.signed) {
+      if (payment.status === "open") {
+        // Recovery mirror, NOT a new signing decision. requireReady belongs before
+        // the kernel signature; an already-mined nonce must not prevent restoring
+        // these exact protected bytes into a lost derived chain view.
+        const { nonce, txHash, raw } = release.signed;
+        this.#chain.raw.prepare("UPDATE wallet_payments SET nonce=?,tx_hash=?,raw=?,signed_ms=? WHERE id=?")
+          .run(nonce, txHash, raw, this.#store.signedAt(release.id), payment.id);
+      } else {
+        const saved = readSigned(this.#chain.raw, payment.id);
+        if (saved.raw !== release.signed.raw || saved.txHash !== release.signed.txHash || saved.nonce !== release.signed.nonce) automaticRefusal();
+      }
+    } else if (payment.status !== "open") automaticRefusal();
+    return requirePayment(this.#chain.raw, payment.id);
+  }
+  #sharedProjection(release: AutomaticRelease): void {
+    if (release.paymentId === null) return automaticRefusal();
+    const id = release.paymentId;
+    this.#shared.pragma("synchronous = FULL");
+    this.#shared.transaction(() => {
+      const payment = this.#ensure(this.#shared, release, id);
+      if (release.signed) {
+        const { nonce, txHash, raw } = release.signed;
+        const final = release.state === "confirmed" || release.state === "failed" ? release.state : null;
+        if (payment.status !== "open") {
+          const known = readSigned(this.#shared, payment.id);
+          if (known.raw !== raw || known.txHash !== txHash || known.nonce !== nonce ||
+              (payment.status !== "under_way" && payment.status !== final)) automaticRefusal();
+        }
+        if (payment.status === "open") {
+          this.#shared.prepare("UPDATE wallet_payments SET nonce=?,tx_hash=?,raw=?,signed_ms=? WHERE id=?")
+            .run(nonce, txHash, raw, this.#store.signedAt(release.id), payment.id);
+        }
+        if (final === "confirmed") {
+          // Copy only independently observed final facts, keeping the existing
+          // immutable transfer + book-before-outcome guards unchanged.
+          const transfers = this.#chain.raw.prepare<[string], Record<string, unknown>>(
+            "SELECT chain_id,tx_hash,log_index,block,block_ms,direction,counterparty,units FROM wallet_transfers WHERE chain_id=8453 AND tx_hash=?").all(txHash);
+          if (!transfers.length) automaticRefusal();
+          for (const transfer of transfers) {
+            const old = this.#shared.prepare("SELECT chain_id,tx_hash,log_index,block,block_ms,direction,counterparty,units FROM wallet_transfers WHERE chain_id=? AND tx_hash=? AND log_index=?")
+              .get(transfer.chain_id, transfer.tx_hash, transfer.log_index);
+            if (old && JSON.stringify(old) !== JSON.stringify(transfer)) automaticRefusal();
+            if (!old) this.#shared.prepare(`INSERT INTO wallet_transfers
+              (chain_id,tx_hash,log_index,block,block_ms,direction,counterparty,units)
+              VALUES (@chain_id,@tx_hash,@log_index,@block,@block_ms,@direction,@counterparty,@units)`).run(transfer);
+          }
+          postEntry(this.#shared, { kind: "expense", entityId: "parent", reference: `payment:${payment.id}`,
+            amountCents: release.obligation.amountCents, category: release.obligation.category });
+        }
+        if (final && payment.status !== final) {
+          this.#shared.prepare("UPDATE wallet_payments SET outcome=?,decided_ms=? WHERE id=?")
+            .run(final, release.chargedMs, payment.id);
+        }
+      } else if (payment.status !== "open") automaticRefusal();
+    }).immediate();
+  }
+  async sync(): Promise<void> {
+    if (whole(await this.#node.call("eth_chainId")) !== BASE) automaticRefusal();
+    for (const release of this.#store.releases()) {
+      if (release.signed) {
+        await checkSigned(release.signed, this.#asPayment(release), this.#account.address);
+        this.#privateProjection(release);
+      }
+    }
+    await syncWallet(this.#chain.raw, readOwnWallet(this.#chain.raw)!, this.#node);
+    for (const release of this.#store.releases()) {
+      if (!release.signed || release.paymentId === null) continue;
+      const payment = this.#ensure(this.#chain.raw, release);
+      if (release.state === "signed" && (payment.status === "confirmed" || payment.status === "failed")) {
+        this.#store.settled(release.id, payment.status);
+      }
+      this.#sharedProjection(this.#store.release(release.id));
+    }
+  }
+  #asPayment(release: AutomaticRelease): WalletPayment {
+    return { id: release.paymentId ?? release.id, to: release.obligation.to, amountCents: release.obligation.amountCents,
+      category: release.obligation.category, settles: null, reason: this.#reason(release), createdMs: release.createdMs,
+      status: release.signed ? "under_way" : "open", signedMs: release.chargedMs, txHash: release.signed?.txHash ?? null, decidedMs: null };
+  }
+  /** Autonomous trusted-source operation, not an LLM tool or an operator CLI subprocess. */
+  async release(obligationId: number): Promise<number> {
+    let release = this.#store.reserve(obligationId);
+    this.#at("reserved");
+    if (release.state === "confirmed" || release.state === "failed" || release.state === "cancelled") return release.id;
+    if (release.state === "signing") automaticRefusal(); // Unknown signing interruption: never guess or replace.
+    if (whole(await this.#node.call("eth_chainId")) !== BASE) automaticRefusal();
+    await readHead(this.#node);
+    if (release.state === "reserved") {
+      await this.sync();
+      release = this.#store.release(release.id);
+      const shared = this.#ensure(this.#shared, release);
+      const privatePayment = this.#ensure(this.#chain.raw, release);
+      if (privatePayment.status !== "open" || shared.status !== "open") automaticRefusal();
+      try {
+        const candidate = await preparePaymentSignature(this.#chain.raw, privatePayment, this.#account, this.#node, () => {
+          this.#at("before_signing");
+          this.#store.beginSigning(release.id, shared.id);
+        });
+        this.#at("after_signature");
+        this.#store.commitSigned(release.id, candidate);
+        this.#at("protected_commit");
+      } catch (error) {
+        if (this.#store.release(release.id).state === "signing") this.#store.stop();
+        throw error;
+      }
+      release = this.#store.release(release.id);
+    }
+    const signed = release.signed ?? automaticRefusal();
+    await checkSigned(signed, this.#asPayment(release), this.#account.address);
+    this.#privateProjection(release); this.#at("private_projection");
+    this.#sharedProjection(release); this.#at("shared_projection");
+    this.#at("before_broadcast");
+    this.#store.mayBroadcast(release.id);
+    // The synchronous final policy/stop boundary is adjacent to dispatch, with no intervening await.
+    // Stop cannot recall a dispatch already begun; sync and notices continue while stopped.
+    try {
+      const hash = await this.#node.call("eth_sendRawTransaction", signed.raw);
+      if (hash !== signed.txHash) automaticRefusal();
+    } catch {
+      this.#store.uncertain(release.id);
+      return automaticRefusal();
+    }
+    this.#at("after_broadcast");
+    return release.id;
+  }
+  /** One trusted service tick. No model is needed to decide eligible canonical payments. */
+  async runOnce(): Promise<number[]> {
+    await this.sync();
+    if (!this.#store.policy().enabled || this.#store.policy().stopped) return [];
+    const released: number[] = [];
+    for (const id of this.#store.pendingObligations()) released.push(await this.release(id));
+    return released;
+  }
+  close(): void { this.#chain.close(); }
+}

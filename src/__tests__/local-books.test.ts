@@ -160,7 +160,8 @@ it("has no tool that books, decides, pays or synchronizes", async () => {
   }
   expect(seen).toContain("proposals/store.ts");
   for (const file of ["proposals/decide.ts", "proposals/command.ts", "ledger/tools.ts", "ledger/command.ts", "own-wallet/command.ts",
-    "own-wallet/sealed-key.ts", "own-wallet/sync.ts", "own-wallet/node.ts", "own-wallet/release.ts", "own-wallet/send.ts"]) {
+    "own-wallet/sealed-key.ts", "own-wallet/sync.ts", "own-wallet/node.ts", "own-wallet/release.ts", "own-wallet/send.ts",
+    "own-wallet/auto-policy.ts", "own-wallet/auto-store.ts", "own-wallet/auto-releaser.ts"]) {
     expect(fs.existsSync(path.join(root, file)), file).toBe(true);
     expect(seen, file).not.toContain(file);
   }

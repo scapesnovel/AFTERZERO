@@ -1,5 +1,5 @@
-/** Operator only. Construct a real Base USDC transfer, persist its signature durably, then broadcast
- * exactly the stored bytes. Never import this module from a model tool or a background task. */
+/** Trusted signer only: the operator command or isolated policy releaser, never a model tool.
+ * Construct a real Base USDC transfer; callers durably store it before broadcast. */
 import type Database from "better-sqlite3";
 import {
   decodeFunctionData, encodeFunctionData, erc20Abi, getAddress, isAddress, keccak256,
@@ -60,7 +60,10 @@ export async function checkSigned(signed: Signed, payment: WalletPayment, addres
   }
 }
 
-async function prepare(db: Database.Database, payment: WalletPayment, account: PrivateKeyAccount, node: BaseNode): Promise<Signed> {
+/** Shared reviewed kernel. The automatic releaser supplies a protected reservation/stop check
+ * immediately before the key is used; manual pay keeps its exact-facts authorization. */
+export async function preparePaymentSignature(db: Database.Database, payment: WalletPayment, account: PrivateKeyAccount,
+  node: BaseNode, beforeSigning: () => void = () => {}): Promise<Signed> {
   const nonce = requireReady(db, payment);
   const head = await readHead(node);
   const at = toHex(head.number), address = account.address;
@@ -93,6 +96,7 @@ async function prepare(db: Database.Database, payment: WalletPayment, account: P
   const budget = 2n * (gas * price + l1 + operator);
   if (budget > FEE_LIMIT_WEI) refuse("Twice the current total fee exceeds 0.0002 ETH. Nothing was signed.");
   if (budget > wei) refuse("There is not enough ETH for twice the current total fee. Nothing was signed.");
+  beforeSigning();
   const raw = await account.signTransaction(transaction);
   const signed = { raw, txHash: keccak256(raw), nonce };
   await checkSigned(signed, payment, address);
@@ -107,7 +111,7 @@ export async function sendPayment(db: Database.Database, payment: WalletPayment,
   let signed: Signed;
   if (payment.status === "under_way") signed = readSigned(db, payment.id);
   else {
-    const candidate = await prepare(db, payment, account, node);
+    const candidate = await preparePaymentSignature(db, payment, account, node);
     // FULL sync in WAL mode makes the signature's COMMIT durable before any broadcast. Restoring
     // NORMAL happens only when this operator connection is closed, not before the durable commit.
     db.pragma("synchronous = FULL");

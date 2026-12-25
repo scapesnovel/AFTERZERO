@@ -249,6 +249,8 @@ export class AutomaticStore {
   #readOnly = false;
   #backingUp = false;
   #repairedWitness = false;
+  /** Releases whose signing this opening began. */
+  readonly #signingHere = new Set<number>();
   #wall: number;
   #monotonic = performance.now();
 
@@ -674,8 +676,12 @@ export class AutomaticStore {
     const seen = stopRequests(this.#root);
     this.#write(() => {
       if (this.#meta().feeBudgetWei === null || this.#meta().attemptLimit === null || this.#clock(true) < 0) automaticRefusal();
-      if (this.#db.prepare("SELECT 1 FROM releases WHERE state='signing'").get()) automaticRefusal();
-      this.#db.prepare("DELETE FROM pauses").run();
+      // F13: a signing begun in this opening may still be under way. One left by an earlier opening was interrupted
+      // for certain (the single-writer lock proves that process is gone) and never keeps the owner from enabling:
+      // its own pause stays, and the service settles it by the recorded nonce before anything else is signed.
+      const signing = this.#db.prepare<[], number>("SELECT id FROM releases WHERE state='signing'").pluck().all();
+      if (signing.some(id => this.#signingHere.has(id))) automaticRefusal();
+      this.#db.prepare("DELETE FROM pauses WHERE code NOT IN (SELECT 'signing:' || id FROM releases WHERE state='signing')").run();
       this.#db.prepare("UPDATE meta SET enabled=1, stopped=0, fault=0, revision=revision+1 WHERE id=1").run();
     });
     for (const file of seen) fs.unlinkSync(file);
@@ -863,6 +869,7 @@ export class AutomaticStore {
       // there is stale (its own row was lost) and gets a fresh pointer at its own turn. Never a hold for that.
       this.#db.prepare("UPDATE releases SET paymentId=NULL WHERE paymentId=? AND id<>?").run(paymentId, id);
       this.#db.prepare("UPDATE releases SET state='signing', paymentId=?, signingNonce=? WHERE id=?").run(paymentId, nonce ?? null, id);
+      this.#signingHere.add(id);
       return true;
     });
     if (!okay) automaticRefusal();

@@ -82,6 +82,22 @@ function copyTree(from: string, to: string): void {
   } else fs.copyFileSync(from, to);
   fs.chmodSync(to, stat.mode & 0o7777);
 }
+/** What one service tick meant for a lasting condition: it held, it ended, or, with one failed read, either of two. */
+type TickKind = "bad" | "bad-or-nothing" | "bad-or-clean" | "nothing" | "nothing-or-clean" | "clean";
+/** The fewest and the most notices (one per stretch of half an hour) those ticks may have given. */
+function noticeBounds(ticks: readonly { at: number; kind: TickKind }[], slack = 0): { fewest: number; most: number } {
+  let fewest = 0, most = 0, certain: number | undefined, first: number | undefined, counted = false, given = false;
+  for (const { at, kind } of ticks) {
+    if (kind === "clean") { certain = first = undefined; counted = given = false; continue; }
+    // Fewest: every doubtful tick ended the stretch, and stretches with only such ticks between them were one.
+    if (kind.endsWith("clean")) certain = undefined;
+    if (kind === "bad") { certain ??= at; if (!counted && at - certain >= STALL_MS) { fewest++; counted = true; } }
+    // Most: a doubtful tick ended the stretch only once it had given its notice.
+    if (kind.endsWith("clean") && given) { first = undefined; given = false; continue; }
+    if (kind.startsWith("bad")) { first ??= at; if (!given && at - first >= STALL_MS - slack) { most++; given = true; } }
+  }
+  return { fewest, most };
+}
 /** A deterministic generator of its own, apart from the node's. */
 function generator(seed: number): () => number {
   let a = (seed * 2_654_435_761) >>> 0;
@@ -116,7 +132,7 @@ class World {
   billCount = 0;
   /** The owner's stop is requested and not yet answered by her enable. */
   ownerStopped = false; trusted = true; trustChange?: boolean; trustBackAt = 0;
-  downUntil = 0; restartAfterEnable = false;
+  downUntil = 0; restartAfterEnable = false; stopAfterKill = false;
   killAt?: Boundary; killed = false; snapshot?: string; killCycle = 0;
   manualNow = false; readonly hand: number[] = []; handSigned = 0; handNext = 0; handDue = false;
   checkpoint?: string; readonly forged = new Set<number>(); forgeSigning?: number; closeSigning?: number; readonly plainInterrupted = new Set<Bill>();
@@ -231,6 +247,8 @@ class World {
     if (this.killAt !== boundary) return;
     this.killAt = undefined; this.count(`kill:${boundary}`); this.log(`killed at ${boundary}`);
     const signing = boundary === "after_signature" ? this.store?.releases().find(each => each.state === "signing") : undefined;
+    // F13: in every second seed the owner sees the service gone and stops it before anything could settle that signing.
+    if (signing && this.troubles.has("owner") && this.seed % 2 === 0) this.stopAfterKill = true;
     if (signing && this.troubles.has("agent")) {
       // In turn by seed: left alone (the restart settles it and pays without the owner), closed, or forged.
       const how = this.seed % 3;
@@ -447,7 +465,11 @@ class World {
       for (const notice of notices.slice(this.noticesSeen)) this.log(`notice ${notice.state} asked ${this.node.asked.slice(this.askedAt).map(q => q.method.replace("eth_", "")).join(",")}`);
       this.noticesSeen = notices.length;
     }
-    if (this.killed) { this.afterKill(); this.downUntil = this.clock + this.downtime(); this.noticesSeen = 0; return; }
+    if (this.killed) {
+      this.afterKill(); this.downUntil = this.clock + this.downtime(); this.noticesSeen = 0;
+      if (this.stopAfterKill) { this.stopAfterKill = false; this.count("stops-while-signing"); this.ownerStop(this.between(10, 90) * MINUTE); }
+      return;
+    }
     if (this.store?.policy().ownerStop) this.exit();
   }
   downtime(): number {
@@ -460,7 +482,7 @@ class World {
     if (this.store) return read(this.store);
     let store: AutomaticStore | undefined;
     try { store = new AutomaticStore(this.protectedRoot, this.witness, { modelUid: this.modelUid, repairWitness: true }); return read(store); }
-    catch (error) { this.violation(`the owner could not open the protected store: ${(error as Error).message}`); return undefined; }
+    catch (error) { this.violation(`the owner's command on the protected store was refused: ${(error as Error).message}`); return undefined; }
     finally { store?.close(); }
   }
   /** The owner's side: answers to bills waiting for her, pay-now now and then. */
@@ -535,12 +557,13 @@ class World {
       this.trusted = trust; this.log(trust ? "owner trusts the job again" : "owner withdrew the trust");
       if (!trust) this.trustBackAt = this.clock + this.between(30, 180) * MINUTE;
     }
-    const done = this.ownerView(store => {
-      // Her enable also clears automatic pauses, with no notice of its own: counted here for the notice pairs.
-      for (const code of store.pauses()) { const key = code.replace(/:.*/, ""); this.clearedByOwner.set(key, (this.clearedByOwner.get(key) ?? 0) + 1); }
-      store.enable(); return true;
+    const cleared = this.ownerView(store => {
+      const before = store.pauses(); store.enable();
+      const left = store.pauses(); return before.filter(code => !left.includes(code));
     });
-    if (!done) return;
+    if (!cleared) return;
+    // Her enable also clears automatic pauses, with no notice of its own: counted here for the notice pairs.
+    for (const code of cleared) { const key = code.replace(/:.*/, ""); this.clearedByOwner.set(key, (this.clearedByOwner.get(key) ?? 0) + 1); }
     this.ownerStopped = false; this.count("owner-enables"); this.log("owner enable");
   }
   /** Seeded trouble for this tick. */
@@ -707,6 +730,7 @@ class World {
   check(): void {
     if (this.store) this.checkCauses(this.store);
     const finalNonce = this.node.mined.filter(each => each.block <= this.node.final).length;
+    if (new Set(this.node.mined.map(each => each.nonce)).size !== this.node.mined.length) this.violation("the pretend node mined one nonce twice");
     // The service's own payments: one set of bytes per nonce, at most one in flight. A payment by hand that races the
     // service for a nonce (the documented window right after a restore) is the owner's act: only one of them can be mined.
     const byNonce = new Map<number, Set<Hex>>();
@@ -775,7 +799,8 @@ class World {
       if (i > 30 && this.settledAll()) break;
     }
     this.rests = false; this.sleeping = false;
-    for (let i = 0; i < 5 || (i < 30 && (!this.store || this.ownerStopped)); i++) await this.step(false);
+    // A kill armed before the calm may still fall in it and keep the service down for up to six hours: wait for its restart.
+    for (let i = 0; i < 5 || (i * this.tickMs < 8 * HOUR && (!this.store || this.ownerStopped)); i++) await this.step(false);
     this.finalCheck();
   }
   settledAll(): boolean {
@@ -848,28 +873,14 @@ class World {
     }
     // The node failing for half an hour of service ticks gives one notice, a shorter stretch none. A stretch runs over
     // ticks where the node was gone or one read failed, up to the next clean tick; time with the service down counts.
-    let must = 0, may = 0;
-    for (let i = 0; i < this.nodeTicks.length;) {
-      if (!this.nodeTicks[i].gone && !this.nodeTicks[i].maybe) { i++; continue; }
-      let j = i; while (j + 1 < this.nodeTicks.length && (this.nodeTicks[j + 1].gone || this.nodeTicks[j + 1].maybe)) j++;
-      const run = this.nodeTicks.slice(i, j + 1), gone = run.filter(each => each.gone);
-      if (gone.length && gone[gone.length - 1].at - gone[0].at >= STALL_MS) must++;
-      if (run[run.length - 1].at - run[0].at >= STALL_MS) may++;
-      i = j + 1;
-    }
+    const { fewest: must, most: may } = noticeBounds(this.nodeTicks.map(each => ({ at: each.at,
+      kind: each.gone ? "bad" : each.maybe ? "bad-or-clean" : "clean" })));
     const stalled = service.filter(each => each === "stalled:node").length;
     this.count("stall-notices", stalled);
     if (stalled < must || stalled > may) this.violation(`${stalled} stalled:node notices for ${must} to ${may} long node stretches`);
     // The same for a balance the known transfers do not explain: ticks that failed at the node do not end a stretch.
-    let mustBalance = 0, mayBalance = 0;
-    for (let i = 0; i < this.nodeTicks.length;) {
-      if (!this.nodeTicks[i].balance) { i++; continue; }
-      let j = i; while (j + 1 < this.nodeTicks.length && (this.nodeTicks[j + 1].balance || this.nodeTicks[j + 1].gone || this.nodeTicks[j + 1].maybe)) j++;
-      const run = this.nodeTicks.slice(i, j + 1).filter(each => each.balance), clean = run.filter(each => !each.gone && !each.maybe);
-      if (clean.length && clean[clean.length - 1].at - clean[0].at >= STALL_MS) mustBalance++;
-      if (run[run.length - 1].at - run[0].at >= STALL_MS - 2 * this.tickMs) mayBalance++;
-      i = j + 1;
-    }
+    const { fewest: mustBalance, most: mayBalance } = noticeBounds(this.nodeTicks.map(each => ({ at: each.at,
+      kind: each.balance ? each.gone || each.maybe ? "bad-or-nothing" : "bad" : each.gone ? "nothing" : each.maybe ? "nothing-or-clean" : "clean" })), 2 * this.tickMs);
     const balanceNotices = service.filter(each => each === "stalled:balance").length;
     this.count("balance-notices", balanceNotices);
     if (balanceNotices < mustBalance || balanceNotices > mayBalance) {

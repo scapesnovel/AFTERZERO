@@ -1238,7 +1238,9 @@ as a `conflict`), until the owner enables it again. Each stop request is its own
 going through held bills, node outages and automatic pauses, ticks once a minute, and ends
 within about a second of the owner's stop, or on a failed integrity check of protected
 history. A service process killed while signing leaves the bill in `signing`; the next service
-start settles it by the same nonce evidence.
+start settles it by the same nonce evidence. This also holds when you stopped the service before
+that start: `enable` goes through, status shows only that bill's `signing` pause (if one was
+recorded), and the running service settles it before it signs anything else.
 
 **Host layout tested on a workbench (not a deployment).** After `pnpm build`, run
 `scripts/debug/ap1f-two-users-final.sh` and `scripts/debug/ap1f-two-users-kill.sh` as root on a

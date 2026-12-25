@@ -4026,6 +4026,14 @@ kill then stop, node not answering, nonce used meanwhile, other pauses. Guide te
 second seed the owner stops the service right after a kill at the signature, so F13 is reached within seeds 1 to 6, with a cut in
 `ap1f-bite.py`. The calm end waits up to eight hours for a restart. A tick with one failed read may or may not end a stretch.
 
+**F13 fixed (25.12.2026, session 32.25).** `enable()` refuses only for a signing that this same opening began. Any other
+`signing` release was left by a process that is gone (single-writer lock), so her `enable` goes through: its `signing` pause
+stays, every other pause is cleared as before, and the service settles it by the recorded nonce before anything else is signed
+(`beginSigning` refuses a second signing in any case). New `automatic-enable.test.ts`, 5 tests, all 5 fail without the fix: stop
+at the moment of signing; hard kill, then stop; node not answering about the nonce; nonce used meanwhile (conflict, her next
+`enable` lets the others go on); other pauses cleared and the same opening still refused. DOCUMENTATION.md says what `enable` does
+then. No existing test changed.
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -5449,6 +5457,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AP1f.6a interrupted signings in turn | `test(wallet): interrupted signings in turn per seed, and the plain case checked` | Strict test typecheck; soak suite 6/6; seeds 1-30 clean; F5 and F11 cuts caught. No existing test edited. |
 | 25.12.2026 | AP1f.6a closing evidence | `docs(handoff): record the soak's long run, bite proof and hosted logs [skip ci]` | Docs only. Seeds 1-200 on 39c7cb9 clean; bite table recorded; hosted runs through 9a39706 read (all passed). |
 | 25.12.2026 | F13 plan | `docs(handoff): F13, the owner cannot enable after an interrupted signing` | Seed 53 `--steady` reproduced and traced; seeds 1, 25, 79, 102 and 123 `--steady` explained. No code. |
+| 25.12.2026 | F13 | `fix(wallet): let the owner enable again after an interrupted signing` | Both strict checks; new tests 5/5, 5 fail without the fix; release, resume, recovery and lifelike test files pass. No existing test edited. |
 
 ### Session 1 delta log (historical)
 
@@ -6501,3 +6510,7 @@ AP1 remains open for the main chat's closure.
 Main chat's own wider `--steady` runs found F13 (after a stop that follows an interrupted signing, `enable` is refused for good)
 and explained the unbooked payment by hand of 32.22 (the pretend node mined one nonce twice). Plan pushed before code, see §5.
 No new User exchange. AP1 remains open.
+
+**32.25 · 25.12.2026 · Assistant work**
+
+F13 fixed with its tests and guide text (§5, "F13 fixed"). No new User exchange. AP1 remains open.

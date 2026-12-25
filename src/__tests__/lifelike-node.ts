@@ -1,8 +1,8 @@
 /** Opt-in pretend Base node that answers like a real one (AP1f): a repeated send is refused ("already
- * known" while pending, "nonce too low" once mined), finality trails the head by many blocks, and,
+ * known" while pending, "nonce too low" once mined), a nonce takes one payment only, finality trails the head by many blocks, and,
  * seeded, requests or replies get lost and pending payments get dropped. Existing tests keep
  * `startPaymentNode` exactly as it is. Disposable, loopback only; never a real chain or funds. */
-import type { Hex } from "viem";
+import { parseTransaction, type Hex } from "viem";
 import { say } from "./base-node.js";
 import { startPaymentNode } from "./payment-node.js";
 
@@ -24,7 +24,7 @@ export async function startLifelikeNode(options: LifelikeOptions = {}) {
     finalLag: options.finalLag ?? 3_600, loseRequests: options.loseRequests ?? 0, loseReplies: options.loseReplies ?? 0,
     /** Faults can be switched off for a calm end of a run. */
     faults: true,
-    counts: { repeats: 0, lostRequests: 0, lostReplies: 0, dropped: 0 },
+    counts: { repeats: 0, nonceTaken: 0, lostRequests: 0, lostReplies: 0, dropped: 0 },
     chance(p: number) { return random() < p; },
     /** Advance the chain: `blocks` new blocks, maybe mined now, finality `finalLag` behind. */
     async advance(blocks: number, mine = true) {
@@ -43,6 +43,13 @@ export async function startLifelikeNode(options: LifelikeOptions = {}) {
     if (known) {
       life.counts.repeats++; node.raws.push(raw);
       return say(reply, q, { error: { code: -32000, message: known.mined ? "nonce too low" : "already known" } });
+    }
+    // One payment per nonce, as on any chain (one wallet sends here): a used nonce is refused, and a second payment with
+    // the same fees never replaces a pending one.
+    const nonce = parseTransaction(raw).nonce, same = [...node.accepted.values()].filter(each => parseTransaction(each.raw).nonce === nonce);
+    if (same.length) {
+      life.counts.nonceTaken++;
+      return say(reply, q, { error: { code: -32000, message: same.some(each => each.mined) ? "nonce too low" : "replacement transaction underpriced" } });
     }
     if (life.faults && life.chance(life.loseRequests)) {
       life.counts.lostRequests++;

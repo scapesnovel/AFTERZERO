@@ -74,7 +74,9 @@ export function protectedFiles(fail: () => never) {
   function queue(inbox: string, text: string): string {
     if (Buffer.byteLength(text) > 4_096) fail();
     privateDirectory(inbox);
-    const name = `${String(Date.now()).padStart(15, "0")}-${randomUUID()}.json`;
+    // In the order queued, also within one millisecond: a stamp after every waiting one.
+    const last = fs.readdirSync(inbox).filter(each => INBOX_FILE.test(each)).reduce((most, each) => Math.max(most, Number(each.slice(0, 15))), 0);
+    const name = `${String(Math.max(Date.now(), last + 1)).padStart(15, "0")}-${randomUUID()}.json`;
     const temporary = path.join(inbox, `.incoming-${randomUUID()}`);
     const fd = fs.openSync(temporary, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | fs.constants.O_NOFOLLOW, 0o600);
     try { fs.writeFileSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }

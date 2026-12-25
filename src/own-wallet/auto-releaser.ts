@@ -358,9 +358,12 @@ export class AutomaticReleaser {
       await this.#sync(true);
       await this.#resumeOnEvidence();
     } catch (error) {
-      if (error instanceof NodeError) return []; // Node outage: the service keeps running, nothing signed.
+      // Node outage: the service keeps running, nothing signed; after a while one notice (AP1f.4).
+      if (error instanceof NodeError) { this.#store.stall("node"); return []; }
       throw error;
     }
+    this.#store.unstall("node");
+    if (this.#usableCents() === undefined) this.#store.stall("balance"); else this.#store.unstall("balance");
     // While one payment is signed and not final, it is re-sent and nothing else is signed.
     const inFlight = this.#store.releases().find(each => each.state === "signed");
     if (inFlight) { await this.#resend(inFlight); return []; }

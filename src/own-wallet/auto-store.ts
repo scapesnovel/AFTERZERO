@@ -14,7 +14,7 @@ import { absolute, external, privateHome } from "../state/private-paths.js";
 import { takeWriterLock } from "../state/writer-lock.js";
 import { FEE_LIMIT_WEI } from "./send.js";
 import {
-  APPROVABLE, AUTOMATIC_LIMITS, AutomaticPaymentError, CLOCK_GAP_MS, HOLD_CODES, ROLLING_DAY_MS, automaticBudgetHold, automaticRefusal,
+  APPROVABLE, AUTOMATIC_LIMITS, AutomaticPaymentError, CLOCK_GAP_MS, HOLD_CODES, STALL_MS, ROLLING_DAY_MS, automaticBudgetHold, automaticRefusal,
   requireAutomaticBudget, safeReference, validateObligation, validatePolicy, type AutomaticPolicy, type CanonicalObligation,
   type HoldCode,
 } from "./auto-policy.js";
@@ -116,6 +116,8 @@ const migrations: readonly string[] = [
   `CREATE TABLE pauses(code TEXT PRIMARY KEY, owner INTEGER NOT NULL, sinceMs INTEGER NOT NULL) STRICT;
    ALTER TABLE releases ADD COLUMN signingNonce INTEGER;
    ALTER TABLE releases ADD COLUMN recovered INTEGER NOT NULL DEFAULT 0;`,
+  // v3 (AP1f.4): conditions that stop payments without a pause (node unreachable, unexplained balance).
+  `CREATE TABLE stalls(code TEXT PRIMARY KEY, sinceMs INTEGER NOT NULL, noticed INTEGER NOT NULL DEFAULT 0) STRICT;`,
 ];
 export const PROTECTED_SCHEMA_VERSION = migrations.length;
 
@@ -180,7 +182,10 @@ export function submitObligation(root: string, obligation: CanonicalObligation):
   if (Buffer.byteLength(text) > 4_096) automaticRefusal();
   const inbox = path.join(root, "inbox");
   privateDirectory(inbox, root);
-  const name = `${String(Date.now()).padStart(15, "0")}-${randomUUID()}.json`;
+  // Queued bills are registered in the order they were queued: a stamp after every waiting one, also
+  // within the same millisecond (AP1f.3, found as a hosted-run flake of an AP1e test).
+  const last = fs.readdirSync(inbox).filter(each => INBOX_FILE.test(each)).reduce((most, each) => Math.max(most, Number(each.slice(0, 15))), 0);
+  const name = `${String(Math.max(Date.now(), last + 1)).padStart(15, "0")}-${randomUUID()}.json`;
   const temporary = path.join(inbox, `.incoming-${randomUUID()}`);
   const fd = fs.openSync(temporary, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | fs.constants.O_NOFOLLOW, 0o600);
   try { fs.writeFileSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
@@ -371,6 +376,37 @@ export class AutomaticStore {
       this.#db.prepare("INSERT INTO notices(releaseId, obligationId, state, amountCents, job, createdMs) VALUES (NULL, NULL, ?, NULL, NULL, ?)")
         .run(`resumed:${code.replace(/:.*/, "")}`, now);
     }
+  }
+  /** AP1f.4: a condition that keeps bills waiting without a pause. After STALL_MS one durable service
+   * notice `stalled:<code>`; when it ends, one `recovered:<code>`. Never a pause, never the owner's stop. */
+  stall(code: "node" | "balance"): void {
+    const row = this.#stall(code), now = Math.max(Date.now(), this.#meta().lastMs);
+    if (row && (row.noticed || now - row.sinceMs < STALL_MS)) return;
+    this.#write(() => {
+      if (!row) { this.#db.prepare("INSERT INTO stalls(code, sinceMs) VALUES (?, ?)").run(code, now); return; }
+      this.#db.prepare("UPDATE stalls SET noticed=1 WHERE code=?").run(code);
+      this.#db.prepare("INSERT INTO notices(releaseId, obligationId, state, amountCents, job, createdMs) VALUES (NULL, NULL, ?, NULL, NULL, ?)")
+        .run(`stalled:${code}`, now);
+    });
+  }
+  unstall(code: "node" | "balance"): void {
+    const row = this.#stall(code);
+    if (!row) return;
+    this.#write(() => {
+      this.#db.prepare("DELETE FROM stalls WHERE code=?").run(code);
+      if (row.noticed) this.#db.prepare("INSERT INTO notices(releaseId, obligationId, state, amountCents, job, createdMs) VALUES (NULL, NULL, ?, NULL, NULL, ?)")
+        .run(`recovered:${code}`, Math.max(Date.now(), this.#meta().lastMs));
+    });
+  }
+  #stall(code: string): { sinceMs: number; noticed: number } | undefined {
+    this.#fresh();
+    return this.#db.prepare<[string], { sinceMs: number; noticed: number }>("SELECT sinceMs, noticed FROM stalls WHERE code=?").get(code);
+  }
+  /** What keeps bills waiting without a pause, and since when. */
+  stalls(): { code: string; sinceMs: number; noticed: boolean }[] {
+    this.#fresh();
+    return this.#db.prepare<[], { code: string; sinceMs: number; noticed: number }>("SELECT * FROM stalls ORDER BY code").all()
+      .map(row => ({ code: row.code, sinceMs: row.sinceMs, noticed: !!row.noticed }));
   }
   pauses(): string[] {
     this.#fresh();

@@ -80,6 +80,7 @@ function ownerView(store: AutomaticStore) {
       trusted: each.trusted, job: each.obligation.job, transaction: each.signed?.txHash })),
     bills: store.bills(),
     noticesWaiting: [...store.notices(), ...store.serviceNotices()].filter(each => !each.delivered).length,
+    stalled: store.stalls().map(each => ({ code: each.code, since: new Date(each.sinceMs).toISOString(), noticed: each.noticed })),
     feeWarning: "USDC caps do not bound ETH loss. Fee reservations are pre-sign checks, not a guaranteed mined-fee ceiling.",
     security: "The isolated releaser holds a hot key. Host/root/admin or releaser compromise can bypass software limits.",
   };

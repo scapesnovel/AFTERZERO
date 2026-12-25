@@ -7,6 +7,8 @@ import { MAX_CENTS } from "./payments.js";
 export const AUTOMATIC_LIMITS = Object.freeze({ paymentCents: 5_000, ordinaryCents: 10_000, trustedCents: 20_000 });
 export const ROLLING_DAY_MS = 86_400_000;
 export const CLOCK_GAP_MS = 300_000;
+/** How long the node may stay unreachable, or the balance unexplained, before one durable notice (AP1f.4). A stated choice. */
+export const STALL_MS = 1_800_000;
 export const SAFE_REFERENCE = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,95}$/;
 export class AutomaticPaymentError extends Error {}
 export function automaticRefusal(): never {

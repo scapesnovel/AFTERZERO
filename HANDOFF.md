@@ -3605,6 +3605,21 @@ counted run. New `automatic-mirror.test.ts` (5: void mirror after a restore, mir
 suggestion, busy database, forged signed row plus interrupted signing, reserved text). Both strict
 checks; 556/556 in 28 affected files. No existing test edited.
 
+**AP1f.3 hosted result: failed.** `ed7c5cc`, run **51783540091**: Node 22.24.0 **3,898 passed, 1 failed
+of 3,899 in 183 files**; Node 20 was cancelled by the failure; audit clean. The failing test was the
+AP1e process test "keeps running through a held bill and a node outage, …": its two bills were queued in
+the same millisecond, inbox file names then sort by their random part, and the 20.00 bill was registered
+before the 60.00 bill. A fault in the AP1d.4 inbox naming, not in AP1f.3, seen for the first time here.
+Fixed in the next commit without touching that test: queued bills and account requests get a stamp after
+every waiting one, so they register in the order queued (new `automatic-order.test.ts`, 2). The process
+test then passed 6 times in a row locally.
+
+**AP1f.4 record (25.12.2026).** Protected schema v3 adds `stalls`. The tick records the node unreachable
+(`node`) and a balance the known transfers do not explain (`balance`); after 30 minutes (`STALL_MS`, a
+stated choice) one durable service notice `stalled:<code>`, and `recovered:<code>` when it ends. Never a
+pause, never the owner's stop. Owner status shows `stalled`. New `automatic-stall.test.ts` (3: six hours
+without the node, an unexplained balance, a short outage without notice).
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -5004,6 +5019,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AP1f.1 | `fix(wallet): re-send the signed payment until final without a doubt` | Both strict checks; 5 new tests; 502/502 in 21 affected files. No existing test edited. |
 | 25.12.2026 | AP1f.2 | `fix(wallet): writer locks that survive reused process numbers` | Both strict checks; 6 new tests; 551/551 in 27 affected files. No existing test edited. AP1f.1 hosted run 51781922845 read: 3,888/3,888 each on Node 20/22. |
 | 25.12.2026 | AP1f.3 | `fix(wallet): the agent's records stay a mirror and never end the service` | Both strict checks; 5 new tests; 556/556 in 28 affected files. No existing test edited. AP1f.2 hosted run 51782589015 read: 3,894/3,894 each on Node 20/22. |
+| 25.12.2026 | AP1f.4 | `fix(wallet): one notice for a stalled node or balance, and bills in queued order` | Unfiltered Node 22.23.5: 3,904/3,904 in 185 files; both strict checks; 5 new tests. No existing test edited. AP1f.3 hosted run 51783540091 read: **failed** (inbox order flake in an AP1e test), fixed here. |
 
 ### Session 1 delta log (historical)
 
@@ -5889,3 +5905,10 @@ Read the AP1f.1 hosted logs (run 51781922845, both Node versions, all passed). B
 Read the AP1f.2 hosted logs (run 51782589015, all passed). Found and fixed an intermittent fault in
 the new lock test's holder process (it let its store be garbage-collected). Built AP1f.3 (§5): the
 agent's records are handled as a mirror in the service tick. Next: hosted logs, then AP1f.4.
+
+**31.29 · 25.12.2026 · Assistant work**
+
+Read the AP1f.3 hosted logs (run 51783540091): **failed** on Node 22 in the AP1e process test, Node 20
+cancelled; cause and fix in §5 (inbox order within one millisecond). Built AP1f.4 (stall notices) with
+that fix. Local unfiltered Node 22.23.5 suite: 3,904/3,904 in 185 files; both strict checks passed.
+Next: hosted logs, then AP1f.5.

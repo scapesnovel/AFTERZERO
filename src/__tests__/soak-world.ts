@@ -15,6 +15,8 @@ import { AutomaticReleaser } from "../own-wallet/auto-releaser.js";
 import * as autoStore from "../own-wallet/auto-store.js";
 import { AutomaticStore } from "../own-wallet/auto-store.js";
 import { connectNode } from "../own-wallet/node.js";
+import { parsePayment, proposePayment, voidOpenPayments } from "../own-wallet/payments.js";
+import { rejectPayment } from "../own-wallet/release.js";
 import { recordOwnWallet } from "../own-wallet/record.js";
 import { FEE_LIMIT_WEI } from "../own-wallet/send.js";
 import { createDatabase } from "../state/database.js";
@@ -58,7 +60,7 @@ const transferAbi = erc20Abi;
 interface Bill {
   readonly ref: string; readonly facts: CanonicalObligation; readonly queuedMs: number;
   /** The owner's accepted answers for exactly this bill. */
-  approved?: "above-payment-limit" | "possible-duplicate" | "records-closed"; paidNow?: boolean; cancelledMs?: number;
+  readonly approved: Set<string>; paidNow?: boolean; cancelledMs?: number;
   /** Causes this world created that may make the bill wait for the owner. */
   causes: Set<string>;
 }
@@ -112,6 +114,7 @@ class World {
   ownerStopped = false; trusted = true;
   downUntil = 0; restartAfterEnable = false;
   killAt?: Boundary; killed = false; snapshot?: string; killCycle = 0;
+  checkpoint?: string; readonly forged = new Set<number>();
   lagBlocks = 4_500; mineChance = 0.5;
   readFailures = 0; noticesSeen = 0; askedAt = 0; failedRead = false;
   /** Every service tick: whether the node was gone (it fails for sure) or one read failed (it may fail). */
@@ -277,7 +280,7 @@ class World {
     if (send.manual) return;
     const twin = [...this.sends.values()].filter(each => each.bill === bill && each.hash !== send.hash && !each.manual);
     if (twin.length) this.violation(`bill ${bill.ref} signed twice`);
-    if (bill.approved === "above-payment-limit") return;
+    if (bill.approved.has("above-payment-limit")) return;
     if (send.cents > AUTOMATIC_LIMITS.paymentCents) this.violation(`bill ${bill.ref} above $50 without the owner's approval`);
     const window = [...this.sends.values()].filter(each => !each.manual && each.firstMs > send.firstMs - DAY);
     const total = window.reduce((sum, each) => sum + each.cents, 0);
@@ -306,7 +309,7 @@ class World {
     const n = ++this.billCount, ref = `bill-${n}`;
     const facts: CanonicalObligation = { source: "soak", externalRef: ref, groupRef: ref, job: this.chance(0.3) ? TRUSTED_JOB : ORDINARY_JOB,
       to: this.payee(n), amountCents: this.amount(), category: "infrastructure", purpose: "service" };
-    const bill: Bill = { ref, facts, queuedMs: this.clock, causes: new Set() };
+    const bill: Bill = { ref, facts, queuedMs: this.clock, causes: new Set(), approved: new Set() };
     this.bills.set(ref, bill); this.byPayee.set(facts.to, bill);
     return bill;
   }
@@ -358,7 +361,7 @@ class World {
     this.advance(this.tickMs);
     if (busy) this.arrivals();
     this.owner(busy);
-    if (busy) this.trouble();
+    if (busy) await this.trouble();
     if (!this.store && !this.ownerStopped && this.clock >= this.downUntil) this.start();
     if (this.store) await this.tick();
     this.check();
@@ -368,10 +371,15 @@ class World {
   async tick(): Promise<void> {
     this.outage?.ticks.push(this.clock); this.askedAt = this.node.asked.length; this.failedRead = false;
     const gone = this.outage !== undefined;
+    let holder: Database.Database | undefined;
+    if (this.troubles.has("agent") && this.node.life.faults && this.chance(0.04)) {
+      holder = new Database(this.agentFile, { timeout: 0 }); holder.exec("BEGIN IMMEDIATE"); this.count("agent-busy");
+    }
     try { await this.releaser!.runOnce(); }
     catch (error) {
       if (!(error instanceof Kill)) this.violation(`the service tick threw: ${(error as Error).message}`);
     }
+    finally { holder?.exec("ROLLBACK"); holder?.close(); }
     this.count("ticks");
     this.nodeTicks.push({ at: this.clock, gone, maybe: this.failedRead });
     this.answered();
@@ -443,7 +451,7 @@ class World {
     if (!accepted) { this.count("answers-refused"); this.log(`owner answer refused: ${answer.kind} ${bill.ref}`); return; }
     if (answer.kind === "cancel") bill.cancelledMs = this.clock;
     else if (answer.kind === "pay-now") bill.paidNow = true;
-    else bill.approved = hold as Bill["approved"];
+    else if (hold) bill.approved.add(hold);
   }
   /** Queued answers the service has taken: moved to applied/ or refused/ by its tick. */
   answered(): void {
@@ -467,9 +475,56 @@ class World {
     this.ownerStopped = false; this.count("owner-enables"); this.log("owner enable");
   }
   /** Seeded trouble for this tick. */
-  trouble(): void {
+  async trouble(): Promise<void> {
     if (this.troubles.has("node")) this.nodeTrouble();
     if (this.troubles.has("service")) this.serviceTrouble();
+    if (this.troubles.has("agent")) await this.agentTrouble();
+  }
+  /** The agent's records, which the agent owns: its database busy, an older checkpoint restored (open rows voided, as its
+   * recovery does), mirror rows closed, a forged row under the next automatic payment's identity, its own suggestions
+   * (taking mirror ids), and suggestions carrying the service's reserved text. */
+  async agentTrouble(): Promise<void> {
+    if (this.chance(this.tickMs / (6 * HOUR))) {
+      const file = path.join(this.root, `agent-checkpoint-${this.clock}.db`);
+      await this.state.raw.backup(file);
+      if (this.checkpoint) fs.rmSync(this.checkpoint, { force: true });
+      this.checkpoint = file;
+    }
+    if (this.checkpoint && this.chance(this.tickMs / (16 * HOUR))) {
+      this.count("checkpoint-restores"); this.log("agent checkpoint restored");
+      const running = this.store !== undefined;
+      this.exit(); this.state.close();
+      for (const suffix of ["-wal", "-shm"]) fs.rmSync(this.agentFile + suffix, { force: true });
+      fs.copyFileSync(this.checkpoint, this.agentFile);
+      this.state = createDatabase(this.agentFile); voidOpenPayments(this.state.raw);
+      if (running) this.downUntil = this.clock;
+    }
+    const mirrors = this.state.raw.prepare<[], { id: number; recipient: string; reason: string }>(`SELECT id, recipient, reason FROM wallet_payments
+      WHERE outcome IS NULL AND signed_ms IS NULL AND reason LIKE 'Automatic canonical obligation %'`).all();
+    if (mirrors.length && this.chance(0.02)) {
+      const row = mirrors[this.between(0, mirrors.length - 1)], bill = this.byPayee.get(getAddress(row.recipient));
+      try { rejectPayment(this.state.raw, row.id); bill?.causes.add("closed"); this.count("mirrors-closed"); this.log(`agent closed the mirror row of ${bill?.ref}`); }
+      catch { /* Busy or already ended. */ }
+    }
+    const reasons = this.state.raw.prepare<[], string>("SELECT reason FROM wallet_payments WHERE reason LIKE 'Automatic canonical obligation %'").pluck().all();
+    if (reasons.length && this.chance(0.01)) {
+      const ids = reasons.map(reason => Number(/:(\d+)(\/\d+)?$/.exec(reason)?.[1] ?? 0));
+      const next = Math.max(...ids) + 1, reason = reasons[0].replace(/:\d+(\/\d+)?$/, `:${next}`);
+      try {
+        this.state.raw.prepare(`INSERT INTO wallet_payments(id, recipient, amount_cents, category, settles, reason, created_ms)
+          SELECT coalesce(max(id), 0) + 1, ?, 1234, 'other', NULL, ?, ? FROM wallet_payments`).run(this.payee(-next), reason, this.clock);
+        this.forged.add(next); this.count("forged-rows"); this.log(`agent forged a row for automatic payment ${next}`);
+      } catch { /* Busy. */ }
+    }
+    if (this.chance(0.03)) {
+      try { proposePayment(this.state.raw, { to: this.payee(-1_000 - this.between(1, 50)), amountCents: this.between(100, 9_000), category: "other", reason: "agent suggestion" }); this.count("suggestions"); }
+      catch { /* At most five open suggestions. */ }
+    }
+    if (this.chance(0.05)) {
+      const reason = ["Automatic canonical obligation", "automatic  CANONICAL obligation", "pay: Automatic Canonical Obligation x:9"][this.between(0, 2)];
+      if (parsePayment({ to: this.payee(-7), amount_cents: 500, category: "other", reason }) !== undefined) this.violation("the suggestion tool took the reserved text");
+      this.count("reserved-text-refused");
+    }
   }
   /** The service: killed at every boundary of a release in turn (the next release that reaches it), or between ticks;
    * now and then the kill falls between a protected commit and its witness write; then down for minutes or hours. */
@@ -507,7 +562,7 @@ class World {
       perBill.set(transfer.bill, (perBill.get(transfer.bill) ?? 0) + 1);
     }
     for (const [bill, times] of perBill) {
-      if (times > (bill.approved === "possible-duplicate" ? 2 : 1)) this.violation(`bill ${bill.ref} paid ${times} times`);
+      if (times > (bill.approved.has("possible-duplicate") ? 2 : 1)) this.violation(`bill ${bill.ref} paid ${times} times`);
     }
   }
   /** Check 7: nothing waits for the owner unless this world gave it a cause that does. */
@@ -517,8 +572,19 @@ class World {
       const bill = this.byPayee.get(shown.to);
       const cause = shown.hold === "above-payment-limit" ? shown.amountCents > AUTOMATIC_LIMITS.paymentCents
         : shown.hold === "possible-duplicate" ? bill?.causes.has("hand") : shown.hold === "records-closed" ? bill?.causes.has("closed")
-          : bill?.causes.has("conflict");
-      if (!cause) this.violation(`bill ${bill?.ref ?? shown.id} waits for the owner (${shown.hold}) without a cause`);
+          : bill?.causes.has("conflict") || this.forged.has(store.releaseFor(shown.id)?.id ?? -1);
+      if (!cause) {
+        const release = store.releaseFor(shown.id);
+        if (release && !this.reported.has(`diag ${release.id}`)) {
+          this.reported.add(`diag ${release.id}`);
+          const rows = this.state.raw.prepare("SELECT id, outcome, signed_ms IS NOT NULL AS signed, reason FROM wallet_payments WHERE reason LIKE ? OR id = ?")
+            .all(`%:${release.id}%`, release.paymentId ?? -1);
+          this.log(`diagnosis release ${release.id} state ${release.state} paymentId ${release.paymentId} projection ${store.projectionOf(release.id)} agent rows ${JSON.stringify(rows)}`);
+          this.log(`  protected paymentIds ${store.releases().map(each => `${each.id}:${each.paymentId}:${each.state}`).join(" ")}`);
+          this.log(`  agent rows ${JSON.stringify(this.state.raw.prepare("SELECT id, outcome, signed_ms IS NOT NULL AS s, substr(reason, 1, 12) || substr(reason, -6) AS r FROM wallet_payments").all())}`);
+        }
+        this.violation(`bill ${bill?.ref ?? shown.id} waits for the owner (${shown.hold}) without a cause`);
+      }
     }
     for (const code of store.pauses()) {
       if (/^(failed|conflict):|^clock-backward$/.test(code) && ![...this.bills.values()].some(each => each.causes.has("conflict"))) {
@@ -564,7 +630,7 @@ class World {
     const shown = new Map((this.store?.bills() ?? []).map(each => [each.to, each]));
     for (const bill of this.bills.values()) {
       const times = transfers.filter(each => each.bill === bill).length;
-      if (bill.cancelledMs !== undefined ? times !== 0 : times !== (bill.approved === "possible-duplicate" ? 2 : 1)) {
+      if (bill.cancelledMs !== undefined ? times !== 0 : times !== (bill.approved.has("possible-duplicate") ? 2 : 1)) {
         const view = shown.get(bill.facts.to);
         this.violation(`at the end bill ${bill.ref} (${bill.facts.amountCents} cents) was paid ${times} times${bill.cancelledMs !== undefined ? " although cancelled" : ""}` +
           ` (the service shows ${view ? `${view.state}${view.hold ? `, ${view.hold}` : ""}` : "no such bill"})`);

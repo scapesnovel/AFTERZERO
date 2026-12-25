@@ -3841,6 +3841,20 @@ for room in the day's total when a two-day calm ended. **Hosted logs of the firs
 Node **20.20.2** and **22.24.0** each **3,914/3,914 in 187 files**, the soak 6/6 in about 46 s on each; 324 selected security
 tests each; audit: no known vulnerabilities.
 
+**AP1f.6a agent's records (25.12.2026, session 32.13).** The soak now also troubles the agent's records: the agent database
+held busy through a whole tick (4 % of ticks), an older checkpoint restored with its open rows voided (about every 16 hours,
+the service restarted around it), open mirror rows closed by the agent, an unsigned forged row under the next automatic
+payment's identity, the agent's own suggestions (taking mirror ids) and suggestions carrying the reserved text (must be refused).
+A bill held for the owner counts as caused only by what this world did to it (amount above $50, its mirror row closed, a forged
+row under its payment's identity). Seeds 1 to 6 pass; 2 of 24 workbench seeds found two faults, recorded here before any fix:
+
+| # | Finding (soak seed) |
+|---|---|
+| F10 | After an older agent checkpoint is restored, the tick rebuilds the lost mirror rows in release order. When a payment with a later nonce is rebuilt first (it had needed a fresh mirror row, so its release is older than its nonce), the agent's records refuse the earlier one for good (a signed row needs a higher nonce than every other): that payment is never booked (books one expense short of the chain), and its mirror id stays held by the protected release, so each new bill whose fresh mirror row lands on that id is held as a conflict for the owner (seed 15: six bills in a row). |
+| F11 | A bill whose interrupted signing was recovered may only be signed with the nonce it recorded. If it then waits (for room in the day's total, or for the owner), the next bill is signed with that nonce, and the recovered bill can never be signed: it is held as a conflict for the owner, who can only cancel it (seed 14). |
+
+Both get their own test and fix in the next pushes. Reproduce: `node --import tsx scripts/debug/ap1f-soak.ts --seeds 14,15 --verbose`.
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -5253,6 +5267,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AP1f.6a first soak world | `test(wallet): seeded soak world for the automatic payment service` | Strict test typecheck; `automatic-soak.test.ts` 6/6 in 25 s; script seeds 1-6 side by side clean. No existing test edited. Troubles and bite proof still due. |
 | 25.12.2026 | AP1f.6a node troubles | `test(wallet): node troubles in the payment soak` | Strict test typecheck; soak suite 6/6; script seeds 1-24 clean. No existing test edited. |
 | 25.12.2026 | AP1f.6a kills | `test(wallet): hard kills at every release boundary in the payment soak` | Strict test typecheck; soak suite 6/6; script seeds 1-24 clean. No existing test edited. Hosted run 51821809380 (`323f9cb`) read: 3,914/3,914 each on Node 20/22, audit clean. |
+| 25.12.2026 | AP1f.6a agent's records | `test(wallet): agent records troubles in the payment soak` | Strict test typecheck; soak suite 6/6; script seeds 1-24: 22 clean, seeds 14 and 15 find F10 and F11 (recorded, fixes next). No existing test edited. |
 
 ### Session 1 delta log (historical)
 
@@ -6247,3 +6262,8 @@ check. See §5, “AP1f.6a node troubles”. No new User exchange. AP1 remains o
 
 AP1f.6a: hard kills at every release boundary and between ticks, witness one behind, hours down. Hosted logs of `323f9cb` read
 (all passed). See §5, “AP1f.6a kills”. No new User exchange. AP1 remains open.
+
+**32.13 · 25.12.2026 · Assistant work**
+
+AP1f.6a: the agent's records troubled in the soak (busy, checkpoint restore, closed and forged rows, suggestions). Two
+faults found and recorded as F10 and F11 before any fix. See §5, “AP1f.6a agent's records”. No new User exchange. AP1 remains open.

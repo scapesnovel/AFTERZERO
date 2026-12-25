@@ -1207,6 +1207,11 @@ another pause or a revoked trust does). Whatever the node answers to a repeat (â
 signed meanwhile. The agent's own records are only a mirror: a busy database waits for the next
 tick, a mirror row that is void, closed or taken gets a fresh one under the next free id, an
 expense is booked once per transaction, and anything else leaves one `mirror-trouble` notice.
+Payments go into those records in nonce order; one the records refuse gets its notice, is tried
+again every tick, and never keeps the later ones out (since schema 21 a mirror row may come late,
+for example after a restored checkpoint, the owner's sync or a payment by hand). **After restoring
+the agent's checkpoint, let the automatic service run once before paying anything by hand:** the
+manual pay command's twin check only sees the mirror rows the service has written back.
 The node unreachable, or a balance the known transfers do not explain, for 30 minutes gives one
 service notice `stalled:node` or `stalled:balance` (status shows `stalled`), and
 `recovered:â€¦` when it ends. The writer lock is an SQLite lock on `writer.lock.db` that the
@@ -2062,7 +2067,7 @@ HOME="$recovered" node dist/index.js --ledger
 Snapshot reads the active `state.db` (schema 13 or newer) with SQLite's backup API, including
 committed WAL records. Schema 15 adds opportunity observations and review history. Schema 16
 adds trial outcomes and verified review ZIPs, not runnable jobs or grants. Schema 17 adds the
-public record of the [own wallet](#own-wallet), never its key. Schema 18 adds its transfers and last readings. Schema 19 adds proposed entries; those that were open are void after a restore. Schema 20 adds proposed payments with what was signed; open ones are void after a restore, a signed one stays under way. Checkpoint validation checks package
+public record of the [own wallet](#own-wallet), never its key. Schema 18 adds its transfers and last readings. Schema 19 adds proposed entries; those that were open are void after a restore. Schema 20 adds proposed payments with what was signed; open ones are void after a restore, a signed one stays under way. Schema 21 lets the automatic service write its mirror of a payment late or out of order, so a restored checkpoint books every automatic payment again. Checkpoint validation checks package
 digests. Older sources upgrade only on the staged copy during recovery. Snapshot
 checks identity, ledger reconciliation for each business and SQLite
 integrity. It requires an initialized profile; ambiguous installations, external/custom DB

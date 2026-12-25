@@ -1125,7 +1125,7 @@ Step-by-step instructions for the agent...
 
 **Engine:** SQLite via `better-sqlite3` (synchronous, WAL mode, journal_mode=WAL).
 
-**Schema version:** 20. Opening the database enables foreign keys, checks integrity, initializes
+**Schema version:** 21. Opening the database enables foreign keys, checks integrity, initializes
 base tables and applies missing numbered migrations in transactions. v9 adds orchestration
 and `children.role`; v10 adds `knowledge_store`; v11 adds `children.chain_type` (default
 `evm`). v12 adds separate USD books. It seeds a parent chart, never imports credit balances,
@@ -1138,6 +1138,8 @@ v18 adds its transfers, the search position and the last reading for each networ
 v19 adds the entries that the agent proposes. They are not part of the books.
 v20 adds the payments that the agent proposes, what was signed and how each one ended, and how many
 transactions the wallet had sent at the last reading.
+v21 (F12) replaces one payment guard: a mirror row of the automatic payment service may be signed late or out of nonce
+order (refused only for a hash another signed row has); every other payment keeps the v20 guard.
 Add a new numbered migration rather than editing a shipped one.
 
 **Tables on a fresh database** (excluding SQLite internals):
@@ -1145,7 +1147,7 @@ Add a new numbered migration rather than editing a shipped one.
 | Table | Version | Purpose |
 |---|---|---|
 | `schema_version` | v1 | Migration tracking |
-| `wallet_payments` | v20 | Proposed payments from the own wallet. Signed once and one at a time, never changed otherwise; a confirmed one must already have its transfer and its entry |
+| `wallet_payments` | v20, guard v21 | Proposed payments from the own wallet. Signed once and one at a time, never changed otherwise; a confirmed one must already have its transfer and its entry. Since v21 the automatic service's mirror rows may be written late or out of order |
 | `entry_proposals` | v19 | Proposed income, expenses and commitments for the parent book. Decided once; an accepted one must already have its entry |
 | `wallet_transfers` | v18 | Final USDC transfers of the own wallet, each once, never changed or deleted |
 | `wallet_search` | v18 | For each network the last searched block, and the last one at which records and balance agreed |

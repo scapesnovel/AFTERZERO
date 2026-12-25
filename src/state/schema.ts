@@ -5,7 +5,7 @@
  * The database IS the automaton's memory.
  */
 
-export const SCHEMA_VERSION = 20;
+export const SCHEMA_VERSION = 21;
 
 export const CREATE_TABLES = `
   -- Schema version tracking
@@ -1062,4 +1062,18 @@ export const MIGRATION_V20 = `
     BEGIN SELECT RAISE(ABORT, 'A payment with a transfer has not failed'); END;
   CREATE TRIGGER wallet_payment_no_delete BEFORE DELETE ON wallet_payments
     BEGIN SELECT RAISE(ABORT, 'Payments are permanent'); END;
+`;
+
+/** V21 (F12): a mirror row of the automatic payment service (its reason starts with the reserved text and a space) records a
+ * payment the protected store has already signed under its own guards, so it may be written late or out of order: it is
+ * refused only if another signed row already has its transaction hash. Every other row keeps the V20 guard word for word.
+ * The other five guards are unchanged. The literal text is pinned to RESERVED_REASON by a test. */
+export const MIGRATION_V21 = `
+  DROP TRIGGER wallet_payment_signed;
+  CREATE TRIGGER wallet_payment_signed BEFORE UPDATE ON wallet_payments WHEN OLD.signed_ms IS NULL AND NEW.signed_ms IS NOT NULL AND (
+    CASE WHEN substr(NEW.reason, 1, 31) = 'Automatic canonical obligation '
+    THEN EXISTS (SELECT 1 FROM wallet_payments WHERE signed_ms IS NOT NULL AND tx_hash = NEW.tx_hash)
+    ELSE EXISTS (SELECT 1 FROM wallet_payments WHERE signed_ms IS NOT NULL AND (outcome IS NULL OR nonce >= NEW.nonce OR tx_hash = NEW.tx_hash))
+    OR EXISTS (SELECT 1 FROM wallet_transfers WHERE tx_hash = NEW.tx_hash) END)
+    BEGIN SELECT RAISE(ABORT, 'Expected no other payment under way, and a new number and hash'); END;
 `;

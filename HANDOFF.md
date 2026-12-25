@@ -3930,6 +3930,20 @@ service run once before paying anything by hand, because the twin check only see
 the main chat: (a) a payment by hand taking the nonce of an automatic payment signed but not yet sent makes it fail safely;
 (b) restoring a checkpoint older than a payment by hand loses the owner's own record of it (manual path).
 
+**F12 fixed (25.12.2026, session 32.19).** Agent schema 21 (`MIGRATION_V21`) replaces only `wallet_payment_signed`, under the same
+name: a row whose reason starts with `Automatic canonical obligation ` (the service's mirror) is refused only if another signed
+row already has its transaction hash; every other row keeps the V20 condition word for word; the other five guards are
+unchanged. The tick's mirror round now goes on past a refused payment (one `mirror-trouble` notice, retried every tick) and
+only a busy database ends it. New `automatic-schema21.test.ts` (9): the literal text pinned to `RESERVED_REASON` /
+`AUTOMATIC_REASON`; restore then the owner's sync before the next tick; a payment by hand under way and final; a failed
+automatic payment; forged signed rows with nonce 999 and with the next real nonce; a schema 20 database with two unbooked
+payments right after the upgrade, from a schema 20 checkpoint; the V20 guard still refusing an old nonce, a known hash and
+another payment under way for every other row. 8 of 9 fail with V21's automatic branch taken out (the failed-payment case
+also passes without). ARCHITECTURE.md (schema 21, table row) and DOCUMENTATION.md (schema list, "Until final, and quietly",
+and: after restoring the agent's checkpoint let the service run once before paying by hand) updated. 46 state, checkpoint,
+wallet, automatic, account and books test files pass; soak seeds 1-24 clean, seed 19 included. Test-only detail: the new
+tests keep the pretend node's block times fixed (`headMs` moves with `head`), as on a real chain.
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -5347,6 +5361,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | F11 | `fix(wallet): free a recovered signing from its nonce once that nonce is final elsewhere` | Both strict checks; restore-order tests 6/6; soak suite 6/6. No existing test edited. |
 | 25.12.2026 | AP1f.6a owner and balance | `test(wallet): owner stop and trust, unexplained balance and forged signing in the payment soak` | Strict test typecheck; soak suite 6/6; script seeds 1-24 clean. No existing test edited. |
 | 25.12.2026 | AP1f.6a hand and budgets | `test(wallet): payments by hand and binding budgets in the payment soak` | Strict test typecheck; soak suite 6/6; script seeds 1-24: 23 clean, seed 19 finds F12 (open, main chat to decide). No existing test edited. Hosted runs 51822434768 and 51823112810 read (all passed); 51824037600 red, fixed in ab627e5. |
+| 25.12.2026 | F12 | `fix(state): agent schema 21 takes late automatic mirror rows` | Both strict checks; 9 new tests, 8 fail without V21; 46 related test files pass; soak script seeds 1-24 clean. No existing test edited. |
 
 ### Session 1 delta log (historical)
 
@@ -6370,3 +6385,7 @@ Hosted logs of `d4d43ca`, `7926666` (passed) and `ab04551` (red, fixed) read. Se
 
 F12 plan pushed before code (§5, “F12 plan”), on the main chat's direction: agent schema 21 replaces one guard for the
 automatic service's mirror rows. No new User exchange. AP1 remains open.
+
+**32.19 · 25.12.2026 · Assistant work**
+
+F12 fixed with agent schema 21 and its tests (§5, “F12 fixed”). No new User exchange. AP1 remains open.

@@ -180,28 +180,28 @@ export class AutomaticReleaser {
   /** One payment's mirror in the agent's records, for the service tick: a busy database waits for the next
    * tick; an unusable mirror row is replaced by a fresh one under the next id (the release that pointed there
    * gets its own at its turn, F10); anything else leaves the mirror alone with one notice naming the payment.
-   * Never ends the tick, never holds a bill. True when the mirror is in. */
-  #mirror(release: AutomaticRelease): boolean {
+   * Never ends the tick, never holds a bill. */
+  #mirror(release: AutomaticRelease): "in" | "busy" | "refused" {
     if (release.paymentId !== null) {
-      try { this.#sharedProjection(release); return true; }
-      catch (error) { if (busy(error)) return false; }
+      try { this.#sharedProjection(release); return "in"; }
+      catch (error) { if (busy(error)) return "busy"; }
     }
     try {
       if (!this.#mirrorUsable(release)) {
         const free = (this.#shared.prepare<[], number>("SELECT coalesce(max(id), 0) FROM wallet_payments").pluck().get() ?? 0) + 1;
         this.#sharedProjection(this.#store.remapMirror(release.id, free));
-        return true;
+        return "in";
       }
-    } catch (error) { if (busy(error)) return false; }
+    } catch (error) { if (busy(error)) return "busy"; }
     this.#store.mirrorTrouble(release.id);
-    return false;
+    return "refused";
   }
-  /** F10: the agent's records take signed payments in nonce order only (a signed row there needs a higher
-   * nonce than every other). While an earlier payment is not in, the later ones wait. */
-  #mirrorInOrder(): boolean {
+  /** F10/F12: signed payments go into the agent's records in nonce order. A busy database ends the round until the
+   * next tick; a payment the records refuse gets its single notice and the rest go on (since agent schema 21 a mirror
+   * row may be written late or out of order); refused ones are tried again every tick. */
+  #mirrorInOrder(): void {
     const signed = this.#store.releases().filter(each => each.signed).sort((a, b) => a.signed!.nonce - b.signed!.nonce);
-    for (const each of signed) if (!this.#mirror(this.#store.release(each.id))) return false;
-    return true;
+    for (const each of signed) if (this.#mirror(this.#store.release(each.id)) === "busy") return;
   }
   async #sync(resilient: boolean): Promise<void> {
     if (whole(await this.#node.call("eth_chainId")) !== BASE) automaticRefusal();

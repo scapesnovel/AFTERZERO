@@ -36,6 +36,9 @@ export interface AutomaticRelease {
   readonly chargedMs: number | null;
   readonly paymentId: number | null;
   readonly signed: Signed | null;
+  /** The nonce the key was about to use when signing began; evidence for interrupted-signing recovery. */
+  readonly signingNonce: number | null;
+  readonly recovered: boolean;
 }
 export interface AutomaticNotice {
   readonly id: number; readonly releaseId: number | null; readonly obligationId: number | null; readonly state: string;
@@ -48,6 +51,9 @@ export interface AutomaticBill {
 }
 interface StoreOptions {
   readonly modelUid: number;
+  /** Service start-up only: a witness exactly one generation behind an otherwise identical history is
+   * the interruption between the protected commit and the witness write, and is repaired. */
+  readonly repairWitness?: boolean;
   /** Present ONLY for explicit first installation by owner; opening never creates missing history. */
   readonly initialize?: { readonly wallet: string; readonly walletCreatedMs: number };
 }
@@ -55,6 +61,7 @@ interface StoredRelease {
   id: number; obligationId: number; facts: string; policyRevision: number; trusted: number; state: AutomaticRelease["state"];
   createdMs: number; chargedMs: number | null; paymentId: number | null; nonce: number | null;
   txHash: Signed["txHash"] | null; raw: Signed["raw"] | null; projection: number;
+  signingNonce: number | null; recovered: number;
 }
 /** Version 0 of the protected history; later versions are the migrations below. */
 export const PROTECTED_BASE_SCHEMA = `
@@ -100,6 +107,11 @@ const migrations: readonly string[] = [
      FROM notices n JOIN releases r ON r.id = n.releaseId;
    DROP TABLE notices;
    ALTER TABLE notices_v1 RENAME TO notices;`,
+  // v2 (AP1d.3): automatic pauses kept apart from the owner's stop; interrupted-signing evidence.
+  // Older histories keep any recorded stop as the owner's stop: the conservative reading.
+  `CREATE TABLE pauses(code TEXT PRIMARY KEY, owner INTEGER NOT NULL, sinceMs INTEGER NOT NULL) STRICT;
+   ALTER TABLE releases ADD COLUMN signingNonce INTEGER;
+   ALTER TABLE releases ADD COLUMN recovered INTEGER NOT NULL DEFAULT 0;`,
 ];
 export const PROTECTED_SCHEMA_VERSION = migrations.length;
 
@@ -136,9 +148,16 @@ function readPrivate(file: string): string {
  * The service checks this private latch at every signing/dispatch boundary. */
 export function requestAutomaticStop(root: string): void {
   directory(root);
-  const file = path.join(root, "owner-stop");
-  if (fs.existsSync(file)) { if (readPrivate(file) !== "stop\n") automaticRefusal(); return; }
-  privateWrite(file, "stop\n");
+  // Every request is its own file, so enable() can clear exactly the requests it saw and never one
+  // made at the same moment.
+  privateWrite(path.join(root, `owner-stop.${randomUUID()}`), "stop\n");
+}
+const STOP_REQUEST = /^owner-stop(\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/;
+/** The owner's pending stop requests (the legacy single latch file included). */
+function stopRequests(root: string): string[] {
+  const found = fs.readdirSync(root).filter(name => STOP_REQUEST.test(name)).map(name => path.join(root, name));
+  for (const file of found) if (readPrivate(file) !== "stop\n") automaticRefusal();
+  return found;
 }
 /** One live writer, also across distinct processes. A stale lock may be reclaimed only on the same host. */
 function claim(file: string): void {
@@ -158,6 +177,7 @@ export class AutomaticStore {
   readonly #witness: string;
   #closed = false;
   #backingUp = false;
+  #repairedWitness = false;
   #wall: number;
   #monotonic = performance.now();
 
@@ -198,6 +218,7 @@ export class AutomaticStore {
         syncDir(root);
       }
       regular(file);
+      if (options.repairWitness && !options.initialize) this.#repairWitness();
       this.#fresh();
       if (this.#meta().modelUid !== options.modelUid) automaticRefusal();
       this.#migrate();
@@ -208,6 +229,21 @@ export class AutomaticStore {
       automaticRefusal();
     } finally { process.umask(oldMask); }
   }
+  /** Exactly one generation ahead, same store, wallet and creation time: the commit landed and only the
+   * witness write did not. Anything else (behind, further ahead, another history) still withholds. */
+  #repairWitness(): void {
+    const current = readPrivate(this.#witness), head = this.#head();
+    if (current === head) return;
+    let old: { store?: unknown; wallet?: unknown; walletCreatedMs?: unknown; generation?: unknown };
+    try { old = JSON.parse(current) as typeof old; } catch { return automaticRefusal(); }
+    const now = JSON.parse(head) as { store: string; wallet: string; walletCreatedMs: number; generation: number };
+    if (!old || Object.keys(old).sort().join(",") !== "generation,store,wallet,walletCreatedMs" || old.store !== now.store ||
+        old.wallet !== now.wallet || old.walletCreatedMs !== now.walletCreatedMs || old.generation !== now.generation - 1) automaticRefusal();
+    privateWrite(this.#witness, head, true);
+    this.#repairedWitness = true;
+  }
+  /** Whether this opening repaired a witness left one generation behind. */
+  get repairedWitness(): boolean { return this.#repairedWitness; }
   #migrate(): void {
     const version = this.#db.pragma("user_version", { simple: true }) as number;
     if (!Number.isSafeInteger(version) || version < 0 || version > migrations.length) automaticRefusal();
@@ -246,20 +282,43 @@ export class AutomaticStore {
     const meta = this.#meta();
     const jump = Math.abs((now - this.#wall) - (monotonic - this.#monotonic)) > 60_000;
     if (!Number.isSafeInteger(now) || now < meta.lastMs || (!ownerAcknowledgesGap && (jump || now - meta.lastMs > CLOCK_GAP_MS))) {
-      this.#db.prepare("UPDATE meta SET enabled=0, stopped=1, fault=1 WHERE id=1").run();
+      // A clock going backwards waits for the owner; a gap or jump waits for the node's final block.
+      this.#pause(!Number.isSafeInteger(now) || now < meta.lastMs ? "clock-backward" : jump ? "clock-jump" : "clock-gap",
+        Number.isSafeInteger(now) ? Math.max(now, meta.lastMs) : meta.lastMs);
+      this.#db.prepare("UPDATE meta SET fault=1 WHERE id=1").run();
       return -1;
     }
     this.#db.prepare("UPDATE meta SET lastMs=? WHERE id=1").run(now);
     this.#wall = now; this.#monotonic = monotonic;
     return now;
   }
-  policy(): AutomaticPolicy {
+  /** An automatic pause, kept apart from the owner's stop: it never shows as her stop and never clears it.
+   * `owner` pauses (clock backwards, a failed payment, conflicting records) wait for the owner's enable. */
+  #pause(code: string, now: number): void {
+    const owner = code === "clock-backward" || code.startsWith("failed:") || code.startsWith("conflict:");
+    const added = this.#db.prepare("INSERT OR IGNORE INTO pauses(code, owner, sinceMs) VALUES (?, ?, ?)").run(code, Number(owner), now).changes;
+    if (added) this.#db.prepare("INSERT INTO notices(releaseId, obligationId, state, amountCents, job, createdMs) VALUES (NULL, NULL, ?, NULL, NULL, ?)")
+      .run(`paused:${code.replace(/:.*/, "")}`, now);
+  }
+  /** Remove one automatic pause on independent evidence, with a notice. Never touches the owner's stop. */
+  #resume(code: string, now: number): void {
+    if (this.#db.prepare("DELETE FROM pauses WHERE code=? AND owner=0").run(code).changes) {
+      this.#db.prepare("INSERT INTO notices(releaseId, obligationId, state, amountCents, job, createdMs) VALUES (NULL, NULL, ?, NULL, NULL, ?)")
+        .run(`resumed:${code.replace(/:.*/, "")}`, now);
+    }
+  }
+  pauses(): string[] {
+    this.#fresh();
+    return this.#db.prepare<[], string>("SELECT code FROM pauses ORDER BY sinceMs, code").pluck().all();
+  }
+  policy(): AutomaticPolicy & { readonly ownerStop: boolean; readonly pauses: readonly string[] } {
     this.#fresh();
     const { revision, enabled, stopped, paymentCents, ordinaryCents, trustedCents, feeBudgetWei, attemptLimit } = this.#meta();
-    const latch = path.join(this.#root, "owner-stop"), latched = fs.existsSync(latch);
-    if (latched && readPrivate(latch) !== "stop\n") automaticRefusal();
-    return { revision, enabled: !!enabled && !latched, stopped: !!stopped || latched,
-      paymentCents, ordinaryCents, trustedCents, feeBudgetWei, attemptLimit };
+    const latched = stopRequests(this.#root).length > 0;
+    const pauses = this.#db.prepare<[], string>("SELECT code FROM pauses ORDER BY sinceMs, code").pluck().all();
+    // `stopped` keeps meaning "not running, for any reason"; `ownerStop` is the owner's own stop only.
+    return { revision, enabled: !!enabled && !stopped && !latched && !pauses.length, stopped: !!stopped || latched || pauses.length > 0,
+      ownerStop: !!stopped || latched, pauses, paymentCents, ordinaryCents, trustedCents, feeBudgetWei, attemptLimit };
   }
   binding(): { wallet: string; walletCreatedMs: number; modelUid: number; generation: number; storeRef: string } {
     this.#fresh();
@@ -278,7 +337,7 @@ export class AutomaticStore {
     return this.#db.prepare<[], number>(`SELECT o.id FROM obligations o LEFT JOIN releases r ON r.obligationId=o.id
       LEFT JOIN holds h ON h.obligationId=o.id
       WHERE (r.id IS NULL OR r.state IN ('reserved','held','signing','signed')) AND (h.owner IS NULL OR h.owner=0)
-      ORDER BY r.state IN ('signing','signed') DESC, o.id`).pluck().all();
+      ORDER BY r.state IN ('signing','signed') DESC, coalesce(r.recovered, 0) DESC, o.id`).pluck().all();
   }
   /** Every canonical bill with its state and hold, for the owner. */
   bills(): AutomaticBill[] {
@@ -413,16 +472,17 @@ export class AutomaticStore {
   }
   /** Explicit owner action only. No startup, tool or restored checkpoint calls this. */
   enable(): void {
+    // Only the stop requests that existed before this enable began are cleared: one requested at the
+    // same moment survives, and the service stays stopped.
+    const seen = stopRequests(this.#root);
     this.#write(() => {
       if (this.#meta().feeBudgetWei === null || this.#meta().attemptLimit === null || this.#clock(true) < 0) automaticRefusal();
       if (this.#db.prepare("SELECT 1 FROM releases WHERE state='signing'").get()) automaticRefusal();
+      this.#db.prepare("DELETE FROM pauses").run();
       this.#db.prepare("UPDATE meta SET enabled=1, stopped=0, fault=0, revision=revision+1 WHERE id=1").run();
     });
-    const latch = path.join(this.#root, "owner-stop");
-    if (fs.existsSync(latch)) {
-      if (readPrivate(latch) !== "stop\n") automaticRefusal();
-      fs.unlinkSync(latch); syncDir(this.#root);
-    }
+    for (const file of seen) fs.unlinkSync(file);
+    if (seen.length) syncDir(this.#root);
   }
   stop(): void {
     requestAutomaticStop(this.#root);
@@ -431,6 +491,52 @@ export class AutomaticStore {
   heartbeat(): void {
     const okay = this.#write(() => this.#clock() >= 0);
     if (!okay) automaticRefusal();
+  }
+  /** The service's heartbeat: records a clock pause instead of throwing. */
+  clockCheck(): boolean {
+    return this.#write(() => this.#clock() >= 0);
+  }
+  /** The node's final block confirms the wall clock after a gap or jump: final no later than a minute
+   * ahead of this clock and no more than an hour behind it, and the clock never went backwards. */
+  confirmClock(finalMs: number): boolean {
+    return this.#write(() => {
+      const now = Date.now(), meta = this.#meta();
+      const codes = this.#db.prepare<[], string>("SELECT code FROM pauses WHERE code IN ('clock-gap','clock-jump')").pluck().all();
+      if (!codes.length || !Number.isSafeInteger(finalMs) || now < meta.lastMs || finalMs > now + 60_000 || now - finalMs > 3_600_000) return false;
+      for (const code of codes) this.#resume(code, now);
+      this.#db.prepare("UPDATE meta SET lastMs=? WHERE id=1").run(now);
+      this.#wall = now; this.#monotonic = performance.now();
+      return true;
+    });
+  }
+  /** Interrupted signing, settled by evidence: nothing signed was persisted anywhere (checked by the
+   * caller in the mirrors, here in the protected history) and the node reports the recorded nonce
+   * unused, latest and pending. The bill returns to the queue first and must be signed with that same
+   * nonce. If the nonce was used, it is a conflict: the bill is held and the service waits for the owner. */
+  settleInterruptedSigning(id: number, latestNonce: number, pendingNonce: number): "recovered" | "conflict" {
+    return this.#write(() => {
+      const release = this.release(id), now = Math.max(Date.now(), this.#meta().lastMs);
+      if (release.state !== "signing" || release.signed || release.signingNonce === null) automaticRefusal();
+      if (latestNonce === release.signingNonce && pendingNonce === release.signingNonce) {
+        this.#db.prepare("UPDATE releases SET state='reserved', recovered=1 WHERE id=?").run(id);
+        this.#resume(`signing:${id}`, now);
+        this.#notice(id, "recovered", now);
+        return "recovered" as const;
+      }
+      this.#db.prepare("UPDATE releases SET state='held' WHERE id=?").run(id);
+      this.#hold(release.obligationId, "conflict", now);
+      this.#db.prepare("DELETE FROM pauses WHERE code=?").run(`signing:${id}`);
+      this.#pause(`conflict:${id}`, now);
+      return "conflict" as const;
+    });
+  }
+  /** The service pauses itself after a signing interruption. Not the owner's stop. */
+  pauseSigning(id: number): void {
+    this.#write(() => {
+      if (this.release(id).state !== "signing") automaticRefusal();
+      this.#pause(`signing:${id}`, Math.max(Date.now(), this.#meta().lastMs));
+      this.#db.prepare("UPDATE meta SET revision=revision+1 WHERE id=1").run();
+    });
   }
   trust(job: string, trusted: boolean): void {
     if (!safeReference(job) || typeof trusted !== "boolean") automaticRefusal();
@@ -502,7 +608,8 @@ export class AutomaticStore {
     if (!row) return automaticRefusal();
     return { id: row.id, obligationId: row.obligationId, obligation: JSON.parse(row.facts) as CanonicalObligation, policyRevision: row.policyRevision,
       trusted: !!row.trusted, state: row.state, createdMs: row.createdMs, chargedMs: row.chargedMs, paymentId: row.paymentId,
-      signed: row.nonce !== null && row.txHash !== null && row.raw !== null ? { nonce: row.nonce, txHash: row.txHash, raw: row.raw } : null };
+      signed: row.nonce !== null && row.txHash !== null && row.raw !== null ? { nonce: row.nonce, txHash: row.txHash, raw: row.raw } : null,
+      signingNonce: row.signingNonce ?? null, recovered: row.recovered === 1 };
   }
   releases(): AutomaticRelease[] {
     this.#fresh();
@@ -514,15 +621,18 @@ export class AutomaticStore {
     requireAutomaticBudget(policy, release.obligation.amountCents, release.trusted, usage.cents, usage.wei, usage.attempts, FEE_LIMIT_WEI,
       this.#approved(release.obligationId, "above-payment-limit"));
   }
-  beginSigning(id: number, paymentId: number): void {
+  beginSigning(id: number, paymentId: number, nonce?: number): void {
     const okay = this.#write(() => {
       const now = this.#clock();
       if (now < 0) return false;
       const release = this.release(id);
       if (release.state !== "reserved" || !Number.isSafeInteger(paymentId) || paymentId < 1 ||
+          (nonce !== undefined && (!Number.isSafeInteger(nonce) || nonce < 0)) ||
           this.#db.prepare("SELECT 1 FROM releases WHERE state IN ('signing','signed')").get()) automaticRefusal();
+      // A recovered bill is signed again only with the nonce its interrupted signing recorded.
+      if (release.recovered && (nonce === undefined || nonce !== release.signingNonce)) automaticRefusal();
       this.#eligible(release, now);
-      this.#db.prepare("UPDATE releases SET state='signing', paymentId=? WHERE id=?").run(paymentId, id);
+      this.#db.prepare("UPDATE releases SET state='signing', paymentId=?, signingNonce=? WHERE id=?").run(paymentId, nonce ?? null, id);
       return true;
     });
     if (!okay) automaticRefusal();
@@ -536,7 +646,7 @@ export class AutomaticStore {
       if (release.state !== "signing" || !Number.isSafeInteger(signed.nonce) || signed.nonce < 0 ||
           !/^0x[0-9a-f]{64}$/.test(signed.txHash) || !/^0x02[0-9a-f]+$/.test(signed.raw)) automaticRefusal();
       this.#eligible(release, now);
-      this.#db.prepare("UPDATE releases SET state='signed', nonce=?, txHash=?, raw=?, chargedMs=? WHERE id=?")
+      this.#db.prepare("UPDATE releases SET state='signed', recovered=0, nonce=?, txHash=?, raw=?, chargedMs=? WHERE id=?")
         .run(signed.nonce, signed.txHash, signed.raw, now, id);
       this.#notice(id, "signed", now);
       return true;
@@ -556,8 +666,11 @@ export class AutomaticStore {
     this.#write(() => {
       const release = this.release(id);
       if (release.state !== "signed") automaticRefusal();
-      this.#notice(id, "uncertain", Math.max(Date.now(), release.createdMs));
-      this.#db.prepare("UPDATE meta SET enabled=0, stopped=1, revision=revision+1 WHERE id=1").run();
+      const now = Math.max(Date.now(), release.createdMs);
+      this.#notice(id, "uncertain", now);
+      // Resumes by itself only when the chain proves this payment final (settled below).
+      this.#pause(`uncertain:${id}`, now);
+      this.#db.prepare("UPDATE meta SET revision=revision+1 WHERE id=1").run();
     });
   }
   settled(id: number, outcome: "confirmed" | "failed"): void {
@@ -568,7 +681,12 @@ export class AutomaticStore {
       const now = Math.max(Date.now(), release.chargedMs ?? release.createdMs);
       this.#db.prepare("UPDATE releases SET state=?, chargedMs=? WHERE id=?").run(outcome, now, id);
       this.#notice(id, outcome, now);
-      if (outcome === "failed") this.#db.prepare("UPDATE meta SET enabled=0, stopped=1, revision=revision+1 WHERE id=1").run();
+      if (outcome === "confirmed") this.#resume(`uncertain:${id}`, now);
+      if (outcome === "failed") {
+        this.#db.prepare("DELETE FROM pauses WHERE code=?").run(`uncertain:${id}`);
+        this.#pause(`failed:${id}`, now);
+        this.#db.prepare("UPDATE meta SET revision=revision+1 WHERE id=1").run();
+      }
     });
   }
   cancelUnsigned(id: number): void {
@@ -585,9 +703,16 @@ export class AutomaticStore {
     this.#db.prepare("INSERT OR IGNORE INTO notices(releaseId, obligationId, state, amountCents, job, createdMs) VALUES (?, ?, ?, ?, ?, ?)")
       .run(id, release.obligationId, state, release.obligation.amountCents, release.obligation.job, now);
   }
+  /** Notices about bills: holds, approvals, reservations, signatures, outcomes. */
   notices(): AutomaticNotice[] {
     this.#fresh();
-    return this.#db.prepare<[], Omit<AutomaticNotice, "delivered"> & { delivered: number }>("SELECT * FROM notices ORDER BY id")
+    return this.#db.prepare<[], Omit<AutomaticNotice, "delivered"> & { delivered: number }>("SELECT * FROM notices WHERE obligationId IS NOT NULL ORDER BY id")
+      .all().map(row => ({ ...row, delivered: !!row.delivered }));
+  }
+  /** Notices about the service itself: each automatic pause and each resumption on evidence. */
+  serviceNotices(): AutomaticNotice[] {
+    this.#fresh();
+    return this.#db.prepare<[], Omit<AutomaticNotice, "delivered"> & { delivered: number }>("SELECT * FROM notices WHERE obligationId IS NULL ORDER BY id")
       .all().map(row => ({ ...row, delivered: !!row.delivered }));
   }
   signedAt(id: number): number {

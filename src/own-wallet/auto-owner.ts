@@ -79,7 +79,7 @@ function ownerView(store: AutomaticStore) {
     releases: store.releases().map(each => ({ id: each.id, state: each.state, amountCents: each.obligation.amountCents,
       trusted: each.trusted, job: each.obligation.job, transaction: each.signed?.txHash })),
     bills: store.bills(),
-    noticesWaiting: store.notices().filter(each => !each.delivered).length,
+    noticesWaiting: [...store.notices(), ...store.serviceNotices()].filter(each => !each.delivered).length,
     feeWarning: "USDC caps do not bound ETH loss. Fee reservations are pre-sign checks, not a guaranteed mined-fee ceiling.",
     security: "The isolated releaser holds a hot key. Host/root/admin or releaser compromise can bypass software limits.",
   };
@@ -108,10 +108,11 @@ export async function runAutomaticOwner(control: AutomaticControl): Promise<unkn
         initialize: { wallet: wallet.address, walletCreatedMs: wallet.createdMs } });
       return { action: "init", ...ownerView(store), next: "Default off. Choose ETH/attempt budgets, verify custody/node/independent recovery and explicitly enable only with live authority." };
     }
-    store = new AutomaticStore(config.protectedRoot, config.witness, { modelUid: config.modelUid });
+    // Owner controls and the service repair a witness left exactly one generation behind (AP1d.3).
+    store = new AutomaticStore(config.protectedRoot, config.witness, { modelUid: config.modelUid, repairWitness: true });
     switch (control.kind) {
       case "status": return ownerView(store);
-      case "notices": return { notices: store.notices() };
+      case "notices": return { notices: store.notices(), serviceNotices: store.serviceNotices() };
       case "notice-ack": store.acknowledgeNotice(control.id); return { action: "notice-ack", id: control.id };
       case "trust": case "untrust": store.trust(control.job, control.kind === "trust"); return ownerView(store);
       case "approve": store.approve(control.id, control.recipient, control.amountCents); return ownerView(store);
@@ -123,7 +124,9 @@ export async function runAutomaticOwner(control: AutomaticControl): Promise<unkn
       case "enable": store.enable(); return ownerView(store);
       case "backup": await store.backup(control.file); return { action: "backup", next: "Keep the current witness independently, and the wallet/key separately. Backup does not enable automation." };
     }
-    if ((control.kind === "once" || control.kind === "run") && (!store.policy().enabled || store.policy().stopped)) {
+    // Never enabled, or stopped by the owner: no key, no node. An automatic pause still runs the service,
+    // which syncs, settles and lifts the pause on independent evidence.
+    if ((control.kind === "once" || control.kind === "run") && store.policy().ownerStop) {
       return { ...ownerView(store), dispatched: 0 };
     }
     state = openProjection(config);
@@ -135,10 +138,12 @@ export async function runAutomaticOwner(control: AutomaticControl): Promise<unkn
     if (control.kind === "sync") { await releaser.sync(); return ownerView(store); }
     let dispatched = 0;
     do {
+      // Held bills and node outages never end the service; only the owner's stop or failed protected
+      // integrity checks (which throw) do.
       dispatched += (await releaser.runOnce()).length;
-      if (control.kind !== "run" || !store.policy().enabled || store.policy().stopped) break;
+      if (control.kind !== "run" || store.policy().ownerStop) break;
       await pause(60_000);
-      store.heartbeat();
+      store.clockCheck();
     } while (true);
     return { ...ownerView(store), dispatched };
   } catch {

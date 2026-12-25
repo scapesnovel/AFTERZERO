@@ -79,7 +79,7 @@ export async function checkSigned(signed: Signed, payment: WalletPayment, addres
 /** Shared reviewed kernel. The automatic releaser supplies a protected reservation/stop check
  * immediately before the key is used; manual pay keeps its exact-facts authorization. */
 export async function preparePaymentSignature(db: Database.Database, payment: WalletPayment, account: PrivateKeyAccount,
-  node: BaseNode, beforeSigning: () => void = () => {}): Promise<Signed> {
+  node: BaseNode, beforeSigning: (nonce: number) => void = () => {}): Promise<Signed> {
   const nonce = requireReady(db, payment);
   const head = await readHead(node);
   const at = toHex(head.number), address = account.address;
@@ -112,7 +112,7 @@ export async function preparePaymentSignature(db: Database.Database, payment: Wa
   const budget = 2n * (gas * price + l1 + operator);
   if (budget > FEE_LIMIT_WEI) refuse("Twice the current total fee exceeds 0.0002 ETH. Nothing was signed.");
   if (budget > wei) refuse("There is not enough ETH for twice the current total fee. Nothing was signed.");
-  beforeSigning();
+  beforeSigning(nonce);
   const raw = await account.signTransaction(transaction);
   const signed = { raw, txHash: keccak256(raw), nonce };
   await checkSigned(signed, payment, address);

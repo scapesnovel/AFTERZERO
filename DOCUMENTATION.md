@@ -1199,6 +1199,24 @@ budget and attempt count** is mandatory before enabling. These are pre-sign rese
 **not a guaranteed ceiling on mined ETH fees**. USDC limits do not bound ETH loss.
 Failed final attempts and uncertain send replies pause automatic operation.
 
+**Automatic pauses and the owner's stop.** A pause the service sets itself is stored apart
+from the owner's stop; status shows `stopped` (not running, for any reason), `ownerStop`
+and `pauses`. A pause never shows as the owner's stop and never clears it. Pauses lift by
+themselves only on independent evidence: an uncertain dispatch once the chain proves it
+final and confirmed; a clock gap (more than five minutes unobserved) or jump once the node's
+final block confirms the wall clock (final block no more than a minute ahead and no more
+than an hour behind, and a current head); an interrupted signing once nothing signed was
+persisted anywhere and the node reports the recorded nonce unused (latest and pending); the
+bill is then signed next, only with that nonce. A witness exactly one generation behind an
+otherwise identical protected history (the commit landed, the witness write did not) is
+repaired when the service or an owner control opens it. Automatic operation **stays off**
+after the owner's stop, a final failed payment, a clock going backwards, rolled-back history
+or conflicting records (an interrupted signing whose nonce was used meanwhile holds that bill
+as a `conflict`), until the owner enables it again. Each stop request is its own file, so an
+`enable` clears only the requests it saw and never one made at the same moment. `run` keeps
+going through held bills, node outages and automatic pauses; it ends on the owner's stop or a
+failed integrity check of protected history.
+
 **Held bills.** Each service tick goes through every waiting canonical bill in order. A bill
 that cannot be paid now is **held** with a fixed reason code and one durable notice, and the
 next bill is tried; a held bill holds no reservation. Bills held only for room

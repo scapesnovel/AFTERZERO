@@ -14,7 +14,7 @@ import type { AutomatonDatabase } from "../types.js";
 import { ProposalError } from "../proposals/store.js";
 import { AutomaticPaymentError, ROLLING_DAY_MS, automaticRefusal, type CanonicalObligation } from "./auto-policy.js";
 import { AutomaticStore, type AutomaticRelease } from "./auto-store.js";
-import { NodeError, readHead, whole, type BaseNode } from "./node.js";
+import { NodeError, readBlock, readHead, whole, type BaseNode } from "./node.js";
 import { UNITS_PER_CENT, readPayment, type WalletPayment } from "./payments.js";
 import { readOwnWallet, recordOwnWallet } from "./record.js";
 import { BASE, readSigned, requirePayment } from "./release.js";
@@ -207,15 +207,16 @@ export class AutomaticReleaser {
         automaticRefusal();
       }
       try {
-        const candidate = await preparePaymentSignature(this.#chain.raw, privatePayment, this.#account, this.#node, () => {
+        const candidate = await preparePaymentSignature(this.#chain.raw, privatePayment, this.#account, this.#node, nonce => {
           this.#at("before_signing");
-          this.#store.beginSigning(release.id, shared.id);
+          this.#store.beginSigning(release.id, shared.id, nonce);
         });
         this.#at("after_signature");
         this.#store.commitSigned(release.id, candidate);
         this.#at("protected_commit");
       } catch (error) {
-        if (this.#store.release(release.id).state === "signing") this.#store.stop();
+        // An automatic pause, never the owner's stop: settled later by nonce evidence (runOnce).
+        if (this.#store.release(release.id).state === "signing") this.#store.pauseSigning(release.id);
         throw error;
       }
       release = this.#store.release(release.id);
@@ -275,8 +276,39 @@ export class AutomaticReleaser {
   /** One trusted service tick. No model is needed to decide eligible canonical payments. Every waiting
    * bill is considered in order; one that cannot be paid now is held with a code and a notice and the
    * next one is tried. At most one payment is signed per tick, and none while one is in flight. */
+  /** Lift automatic pauses only on independent evidence: the node's final block for the clock, the
+   * recorded nonce unused for an interrupted signing. A final confirmation lifts an uncertain pause
+   * in sync(). Nothing here lifts the owner's stop or an owner pause. */
+  async #resumeOnEvidence(): Promise<void> {
+    const pauses = this.#store.pauses();
+    if (pauses.some(code => code === "clock-gap" || code === "clock-jump")) {
+      await readHead(this.#node); // Also refuses a head from the future or more than ten minutes old.
+      this.#store.confirmClock((await readBlock(this.#node, "finalized")).ms);
+    }
+    for (const code of pauses) {
+      if (!code.startsWith("signing:")) continue;
+      const release = this.#store.release(Number(code.slice("signing:".length)));
+      if (release.state !== "signing" || release.signed || release.signingNonce === null) continue;
+      // Belt and braces: the mirrors are written only after the protected commit, so neither may hold bytes.
+      const reason = this.#reason(release);
+      for (const db of [this.#chain.raw, this.#shared]) {
+        if (db.prepare<[string], number>("SELECT count(*) FROM wallet_payments WHERE reason=? AND signed_ms IS NOT NULL").pluck().get(reason)) return;
+      }
+      const head = await readHead(this.#node), address = this.#account.address;
+      const latest = whole(await this.#node.call("eth_getTransactionCount", address, `0x${head.number.toString(16)}`));
+      const pending = whole(await this.#node.call("eth_getTransactionCount", address, "pending"));
+      this.#store.settleInterruptedSigning(release.id, latest, pending);
+    }
+  }
   async runOnce(): Promise<number[]> {
-    await this.sync();
+    try {
+      this.#store.clockCheck(); // First: a gap is recorded even when the node cannot be reached.
+      await this.sync();
+      await this.#resumeOnEvidence();
+    } catch (error) {
+      if (error instanceof NodeError) return []; // Node outage: the service keeps running, nothing signed.
+      throw error;
+    }
     if (!this.#store.policy().enabled || this.#store.policy().stopped) return [];
     for (const id of this.#store.pendingObligations()) {
       const current = this.#store.releaseFor(id);

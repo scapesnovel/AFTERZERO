@@ -10,7 +10,7 @@ import path from "node:path";
 import Database from "better-sqlite3";
 import { decodeFunctionData, erc20Abi, getAddress, keccak256, parseTransaction, toHex, type Address, type Hex, type PrivateKeyAccount } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { AUTOMATIC_LIMITS, type CanonicalObligation } from "../own-wallet/auto-policy.js";
+import { AUTOMATIC_LIMITS, STALL_MS, type CanonicalObligation } from "../own-wallet/auto-policy.js";
 import { AutomaticReleaser } from "../own-wallet/auto-releaser.js";
 import * as autoStore from "../own-wallet/auto-store.js";
 import { AutomaticStore } from "../own-wallet/auto-store.js";
@@ -20,6 +20,7 @@ import { FEE_LIMIT_WEI } from "../own-wallet/send.js";
 import { createDatabase } from "../state/database.js";
 import type { AutomatonDatabase } from "../types.js";
 import { startLifelikeNode, type LifelikeNode } from "./lifelike-node.js";
+import { say } from "./base-node.js";
 import { payer } from "./payment-node.js";
 
 /** The kinds of trouble a seed may bring; the defaults bring all of them. */
@@ -103,6 +104,12 @@ class World {
   downUntil = 0; restartAfterEnable = false;
   killAt?: Boundary; killed = false; snapshot?: string;
   lagBlocks = 4_500; mineChance = 0.5;
+  readFailures = 0; noticesSeen = 0; askedAt = 0; failedRead = false;
+  /** Every service tick: whether the node was gone (it fails for sure) or one read failed (it may fail). */
+  readonly nodeTicks: { at: number; gone: boolean; maybe: boolean }[] = [];
+  /** The node gone now, and every outage with the times the service ticked during it. */
+  outage?: { start: number; end: number; ticks: number[] };
+  readonly outages: { start: number; end: number; ticks: number[] }[] = [];
   ownerNext = 0; enableAt = 0; refusedAnswers = 0; nextArrival = 0; sleeping = false; wakeAt = 0; rests: boolean;
   readonly answering = new Set<Bill>();
   readonly queued: { name: string; bill: Bill; answer: autoStore.OwnerAnswer; hold: string | null }[] = [];
@@ -143,9 +150,16 @@ class World {
     this.node.payments.push({ from: payer, to: this.account.address, units: 2_000_000_000n, block: 20_000 });
     const lifelike = this.node.fault;
     this.node.fault = (q, reply, request) => {
+      if (this.outage) return say(reply, q, { error: { code: -32000, message: "down" } }, 503); // The node is gone.
       if (q.method === "eth_sendRawTransaction") this.observe(q.params[0] as Hex);
+      else if (this.node.life.faults && this.readFailures && this.chance(this.readFailures)) {
+        this.count("read-failures"); this.failedRead = true; return say(reply, q, { error: { code: -32000, message: "header not found" } });
+      }
       return lifelike?.(q, reply, request) ?? false;
     };
+    if (this.troubles.has("node")) {
+      this.node.life.loseRequests = 0.15; this.node.life.loseReplies = 0.1; this.readFailures = 0.004; this.mineChance = 0.35;
+    }
     store.configure(AUTOMATIC_LIMITS, FEE_BUDGET.toString(), ATTEMPT_LIMIT);
     store.trust(TRUSTED_JOB, true); store.enable(); store.close();
     this.start();
@@ -166,8 +180,13 @@ class World {
     try {
       this.store = new AutomaticStore(this.protectedRoot, this.witness, { modelUid: this.modelUid, repairWitness: true });
       this.state.raw.pragma("busy_timeout = 20");
-      this.releaser = new AutomaticReleaser(this.store, this.state.raw, this.account, connectNode(new URL(this.node.url)),
-        boundary => this.boundary(boundary));
+      const client = connectNode(new URL(this.node.url));
+      // Observation only: the client's own errors are logged for the workbench script; nothing is changed.
+      const observed = { call: async (method: string, ...params: unknown[]) => {
+        try { return await client.call(method, ...params); }
+        catch (error) { if (!this.outage) this.log(`node error ${method} ${JSON.stringify(params).slice(0, 80)}: ${(error as Error).message}`); throw error; }
+      } };
+      this.releaser = new AutomaticReleaser(this.store, this.state.raw, this.account, observed, boundary => this.boundary(boundary));
       return true;
     } catch (error) {
       this.violation(`the service could not start: ${(error as Error).message}`);
@@ -331,12 +350,20 @@ class World {
     if (wake !== undefined && wake > this.clock + 2 * this.tickMs) { this.count("rests"); this.exit(); this.sleeping = true; this.wakeAt = wake; }
   }
   async tick(): Promise<void> {
+    this.outage?.ticks.push(this.clock); this.askedAt = this.node.asked.length; this.failedRead = false;
+    const gone = this.outage !== undefined;
     try { await this.releaser!.runOnce(); }
     catch (error) {
       if (!(error instanceof Kill)) this.violation(`the service tick threw: ${(error as Error).message}`);
     }
     this.count("ticks");
+    this.nodeTicks.push({ at: this.clock, gone, maybe: this.failedRead });
     this.answered();
+    if (this.store) {
+      const notices = this.store.serviceNotices();
+      for (const notice of notices.slice(this.noticesSeen)) this.log(`notice ${notice.state} asked ${this.node.asked.slice(this.askedAt).map(q => q.method.replace("eth_", "")).join(",")}`);
+      this.noticesSeen = notices.length;
+    }
     if (this.killed) { this.afterKill(); this.downUntil = this.clock + this.downtime(); return; }
     if (this.store?.policy().ownerStop) this.exit();
   }
@@ -420,7 +447,23 @@ class World {
     if (!done) return;
     this.ownerStopped = false; this.count("owner-enables"); this.log("owner enable");
   }
-  trouble(): void { /* Later pushes: node, service, agent and owner troubles. */ }
+  /** Seeded trouble for this tick. */
+  trouble(): void {
+    if (this.troubles.has("node")) this.nodeTrouble();
+  }
+  /** The node: finality 15 minutes to 2 hours behind, slow mining, payments dropped before mining, the node gone for
+   * minutes or for more than half an hour. Lost requests and replies, refused repeats and failing reads are in the fault. */
+  nodeTrouble(): void {
+    if (this.outage && this.clock >= this.outage.end) { this.outage = undefined; this.log("node back"); }
+    if (this.chance(this.tickMs / (3 * HOUR))) this.lagBlocks = this.between(15, 120) * MINUTE / BLOCK_MS;
+    if (this.chance(0.03)) { const before = this.node.life.counts.dropped; this.node.life.dropPending(); this.count("drops", this.node.life.counts.dropped - before); }
+    if (!this.outage && this.chance(this.tickMs / (10 * HOUR))) {
+      const length = this.chance(0.35) ? this.between(35, 90) * MINUTE : this.between(2, 20) * MINUTE;
+      this.outage = { start: this.clock, end: this.clock + length, ticks: [] };
+      this.outages.push(this.outage); this.count(length > STALL_MS ? "long-outages" : "short-outages");
+      this.log(`node gone for ${length / MINUTE} minutes`);
+    }
+  }
 
   /** Checks at every tick. */
   check(): void {
@@ -469,7 +512,7 @@ class World {
   }
   /** The calm end: troubles off, the owner answers what waits for her, then every bill must end as it should. */
   async calm(): Promise<void> {
-    this.node.life.faults = false; this.lagBlocks = 4_500; this.mineChance = 1;
+    this.node.life.faults = false; this.lagBlocks = 4_500; this.mineChance = 1; this.outage = undefined;
     const end = this.clock + 2 * DAY;
     for (let i = 0; this.clock < end; i++) {
       if (this.sleeping) {
@@ -524,6 +567,20 @@ class World {
         }
       }
     }
+    // The node failing for half an hour of service ticks gives one notice, a shorter stretch none. A stretch runs over
+    // ticks where the node was gone or one read failed, up to the next clean tick; time with the service down counts.
+    let must = 0, may = 0;
+    for (let i = 0; i < this.nodeTicks.length;) {
+      if (!this.nodeTicks[i].gone && !this.nodeTicks[i].maybe) { i++; continue; }
+      let j = i; while (j + 1 < this.nodeTicks.length && (this.nodeTicks[j + 1].gone || this.nodeTicks[j + 1].maybe)) j++;
+      const run = this.nodeTicks.slice(i, j + 1), gone = run.filter(each => each.gone);
+      if (gone.length && gone[gone.length - 1].at - gone[0].at >= STALL_MS) must++;
+      if (run[run.length - 1].at - run[0].at >= STALL_MS) may++;
+      i = j + 1;
+    }
+    const stalled = service.filter(each => each === "stalled:node").length;
+    this.count("stall-notices", stalled);
+    if (stalled < must || stalled > may) this.violation(`${stalled} stalled:node notices for ${must} to ${may} long node stretches`);
     const refused = service.filter(each => each === "owner-answer-refused").length;
     if (refused !== this.refusedAnswers) this.violation(`${refused} owner-answer-refused notices for ${this.refusedAnswers} refused answers`);
     for (const state of ["intake-refused", "mirror-trouble"]) {

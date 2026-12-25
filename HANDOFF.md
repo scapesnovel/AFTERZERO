@@ -3819,6 +3819,15 @@ in 25 s on one core (Node 22.23.5). **Missing in this push:** the seeded trouble
 and trust, payments by hand) and the proof that the soak fails on `0c28f8f` and without each repair. Next pushes add them one
 kind at a time.
 
+**AP1f.6a node troubles (25.12.2026, session 32.11).** The soak's node now loses 15 % of first sends and 10 % of replies,
+refuses every repeat (lifelike node), drops pending payments now and then, mines slowly, lets finality trail 15 minutes to
+2 hours (changing every few hours), fails single reads (0.4 % of calls) and is gone for 2 to 20 minutes or 35 to 90 minutes
+(about every ten hours). New check at the end: one `stalled:node` notice for every stretch of service ticks the node failed for
+half an hour (time the service was down counts, as the protected record keeps it), none for a shorter one; read failures right
+before or after an outage may lengthen a stretch, so the bound is exact only for the outage part. A first count without that
+allowance flagged a correct notice (a single failed read just after a 41-minute outage). 24 seeds clean on the workbench.
+Still to add: kills, the agent's records, owner stop and trust, payments by hand, the bite proof.
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -5225,6 +5234,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | R34 | `docs: make pushing every small change the first rule [skip ci]` | Docs only. Session 32 opened with the User's messages. First push through this workspace's connection; author and committer as in R14's exception. |
 | 25.12.2026 | AP1f.6 plan | `docs(handoff): plan the replacement payment soak and record hosted logs [skip ci]` | Docs only. AP1f.5 hosted run 51785414779 read: 3,908/3,908 in 186 files each on Node 20.20.2/22.24.0, 324 selected security, audit clean. |
 | 25.12.2026 | AP1f.6a first soak world | `test(wallet): seeded soak world for the automatic payment service` | Strict test typecheck; `automatic-soak.test.ts` 6/6 in 25 s; script seeds 1-6 side by side clean. No existing test edited. Troubles and bite proof still due. |
+| 25.12.2026 | AP1f.6a node troubles | `test(wallet): node troubles in the payment soak` | Strict test typecheck; soak suite 6/6; script seeds 1-24 clean. No existing test edited. |
 
 ### Session 1 delta log (historical)
 
@@ -6213,3 +6223,8 @@ Both two-user scripts passed three times in a row, six exits 0; compiled Node 22
 
 AP1f.6a started: first working soak world, suite test and workbench script, without seeded troubles yet. See §5, “AP1f.6a
 first soak world”. No new User exchange. AP1 remains open until all AP1f.6 closing evidence is met.
+
+**32.11 · 25.12.2026 · Assistant work**
+
+AP1f.6a: node troubles in the soak (lost sends and replies, drops, late finality, failed reads, outages) and the stall-notice
+check. See §5, “AP1f.6a node troubles”. No new User exchange. AP1 remains open.

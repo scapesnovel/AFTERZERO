@@ -1199,6 +1199,19 @@ budget and attempt count** is mandatory before enabling. These are pre-sign rese
 **not a guaranteed ceiling on mined ETH fees**. USDC limits do not bound ETH loss.
 Failed final attempts and uncertain send replies pause automatic operation.
 
+**Held bills.** Each service tick goes through every waiting canonical bill in order. A bill
+that cannot be paid now is **held** with a fixed reason code and one durable notice, and the
+next bill is tried; a held bill holds no reservation. Bills held only for room
+(`daily-total`, `fee-budget`, `funds`, `preflight`) go ahead by themselves once there is
+room. Bills above the per-payment limit (`above-payment-limit`), a closed mirror row in the
+model-owned records (`records-closed`) and later duplicate or conflict holds wait for the
+owner: `approve` repeats the bill's id, recipient and whole-cent amount and answers that one
+hold for that one bill; `cancel` ends a bill that has not been signed. An approval above the
+per-payment limit lifts the per-payment and shared-total checks for that bill only; the bill
+still counts in the shared total, and the ETH/attempt budget, stop and every pre-sign check
+remain. A signed bill can never be cancelled. A void mirror row (the model's checkpoint was
+restored before signing) is replaced by a fresh mirror row; the void row is never reopened.
+
 #### Separate identity and private state
 
 The model process must use a **different OS UID** from the releaser. Its tools cannot
@@ -1254,6 +1267,8 @@ afterzero --own-wallet auto stop CONFIG
 afterzero --own-wallet auto sync CONFIG
 afterzero --own-wallet auto notices CONFIG
 afterzero --own-wallet auto notice-ack CONFIG ID
+afterzero --own-wallet auto approve CONFIG BILL RECIPIENT AMOUNT_CENTS
+afterzero --own-wallet auto cancel CONFIG BILL
 ```
 
 Only `once`, `run` and `sync` use the explicitly named Base node in `AFTERZERO_RPC_URL`.

@@ -13,7 +13,7 @@
 | Last updated | 25.12.2026, session 31, after the 10:38 UTC resume: AP1 review and revised completion plan; records corrected |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1a/b/c (`a4789d2`, `d6f32cd`, `19bdb51`) implemented, default off and outside model tools; hosted Node 20/22 logs of all three read (AP1c: 3,791/3,791 in 170 files each, run 51770392688). A review found nine gaps (G1–G9, §5); AP1 is **not closed** and continues with AP1d.1–AP1d.4 and AP1e. R30/R31 limits unchanged. No verified deployment, real payment or income. E3w blocked. |
-| Where to continue | Build AP1d.1 (held-bill queue), then AP1d.2–AP1d.4 and the AP1e integrated close, then AC1 and E4 (§5). $50/payment; shared $100/$200 rolling 24h interpretation unchanged. Only the five agreed old-test edits are permitted; any additional old-test change stops. No real node/funds/account/source/provider/deployment or daily report. Owner alone controls visibility. |
+| Where to continue | Read the hosted logs of the AP1d.1 push, then AP1d.2 (never the same bill twice), AP1d.3, AP1d.4 and the AP1e integrated close, then AC1 and E4 (§5). $50/payment; shared $100/$200 rolling 24h interpretation unchanged. Only the five agreed old-test edits are permitted; any additional old-test change stops. No real node/funds/account/source/provider/deployment or daily report. Owner alone controls visibility. |
 
 ---
 
@@ -3350,6 +3350,24 @@ its own new test file; existing tests stay as they are except the five agreed in
 | AP1d.4: intake and visibility | Private inbox for canonical bills from trusted components, ingested by the service each tick; owner `add FILE`; read-only `status`/`notices` while the service runs. (G7, G8) | Valid/invalid/oversized/linked/foreign-owned bill files; ingestion once; status and notices during a live writer; no writer lock taken by status. |
 | AP1e: integrated close | Compiled commands in disposable homes; service process with SIGKILL at each boundary and resume; two real OS users (model and service) on the workbench, script kept in `scripts/debug/`; both strict checks/builds; unfiltered Node 20 and 22; audit; hosted logs of every code push. Close AP1 only on that evidence. | Compiled end-to-end controls and the two-user script output recorded here. |
 
+**AP1d.1 implementation record (25.12.2026).** Protected-store schema v1 is an append-only,
+versioned migration applied to new and existing (v0) histories alike. New `holds`,
+`approvals` and bill-level notices; release state `held` (an unsigned bill that holds no
+reservation; only reserved, never signing/signed, bills can be held). `runOnce` now goes
+through every waiting bill in order, holds the one that cannot be paid with a fixed code and
+one notice per code, and tries the next; at most one payment is signed per tick and none
+while one is in flight. Room holds (`daily-total`, `fee-budget`, `funds`, `preflight`) are
+re-checked every tick; owner holds wait for `approve BILL RECIPIENT AMOUNT_CENTS` (exact
+facts, only `above-payment-limit`, `possible-duplicate`, `records-closed`) or `cancel BILL`
+(never a signed bill). Canonical bills may now exceed $200 so they are held, not refused;
+amounts stay whole cents. Mirror rows ignore the model's five-open-suggestion limit (G6);
+a void mirror row gets a fresh one, a rejected one holds for the owner. Node trouble during a
+tick leaves nothing signed and is retried. G1, G5 and G6 are covered; G2–G4 and G7–G9 remain.
+
+New `automatic-queue.test.ts`: **14/14**. Affected files (all automatic, own-wallet,
+wallet and local test files): **564/564 in 22 files**; both strict checks passed. No
+existing test was edited. Hosted logs for this push are due next.
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -4597,6 +4615,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AP1b | `feat(wallet): release canonical payments through isolated budgeted signer` | Row added 25.12.2026 after the fact. 39 new tests; local 3,730/3,730 in 168 files; one agreed `local-books` edit. Hosted run 51768878612 read, Node 20/22. |
 | 25.12.2026 | AP1c | `feat(wallet): add isolated owner controls and witnessed recovery` | Row added 25.12.2026 after the fact. 61 new tests; local 3,791/3,791 in 170 files; agreed `own-wallet` usage edit. Hosted run 51770392688 read: 3,791/3,791 each on Node 20.20.2/22.24.0, 324 selected security, audit clean. |
 | 25.12.2026 | 31.15 AP1 review | `docs(handoff): record the AP1 review, resume and corrected session records [skip ci]` | Docs only. Clean `19bdb51` matched GitHub; 20 latest subjects checked against this table (three rows were missing, added above). Gaps G1–G9 reproduced with pretend services before the plan. |
+| 25.12.2026 | AP1d.1 | `feat(wallet): hold bills that cannot be paid now and pay the ones behind them` | Both strict checks; 14 new tests; 564/564 in 22 affected files. No existing test edited. Hosted logs due next. |
 
 ### Session 1 delta log (historical)
 
@@ -5393,3 +5412,10 @@ at all:
 > can i connect my github repo for you to access my project
 
 The connection was then made (31.1 shows the repository being read).
+
+**31.16 · 25.12.2026 · Assistant work**
+
+AP1d.1 (held-bill queue, owner approve/cancel, schema v1) built and pushed; record and
+evidence in §5. A new fixture first placed an incoming transfer in an already-searched block;
+corrected the new fixture, not the product or an existing test. Next: read its hosted logs,
+then AP1d.2.

@@ -16,7 +16,8 @@ import { openSealed, readSealed } from "./sealed-key.js";
 export type AutomaticControl = { readonly config: string } & (
   | { readonly kind: "status" | "init" | "enable" | "stop" | "run" | "once" | "sync" | "notices" }
   | { readonly kind: "trust" | "untrust"; readonly job: string }
-  | { readonly kind: "notice-ack"; readonly id: number }
+  | { readonly kind: "notice-ack" | "cancel"; readonly id: number }
+  | { readonly kind: "approve"; readonly id: number; readonly recipient: string; readonly amountCents: number }
   | { readonly kind: "backup" | "restore"; readonly file: string }
   | { readonly kind: "limits"; readonly paymentCents: number; readonly ordinaryCents: number;
       readonly trustedCents: number; readonly feeBudgetWei: string; readonly attemptLimit: number }
@@ -33,7 +34,10 @@ export function parseAutomaticControl(options: readonly string[]): AutomaticCont
     return { kind: kind as "status", config };
   }
   if ((kind === "trust" || kind === "untrust") && options.length === 3 && safeReference(a)) return { kind, config, job: a };
-  if (kind === "notice-ack" && options.length === 3 && count(a)) return { kind, config, id: Number(a) };
+  if ((kind === "notice-ack" || kind === "cancel") && options.length === 3 && count(a)) return { kind, config, id: Number(a) };
+  if (kind === "approve" && options.length === 5 && count(a) && /^0x[0-9a-fA-F]{40}$/.test(b ?? "") && count(c)) {
+    return { kind, config, id: Number(a), recipient: b, amountCents: Number(c) };
+  }
   if (kind === "backup" && options.length === 3 && absolute(a)) return { kind, config, file: a };
   if (kind === "restore" && options.length === 4 && absolute(a) && b === "--latest-exclusive") return { kind, config, file: a };
   if (kind === "limits" && options.length === 7 && [a,b,c,e].every(count) && /^[1-9][0-9]{0,29}$/.test(d)) {
@@ -74,6 +78,7 @@ function ownerView(store: AutomaticStore) {
   return { automatic: store.policy(), address: binding.wallet, historyGeneration: binding.generation,
     releases: store.releases().map(each => ({ id: each.id, state: each.state, amountCents: each.obligation.amountCents,
       trusted: each.trusted, job: each.obligation.job, transaction: each.signed?.txHash })),
+    bills: store.bills(),
     noticesWaiting: store.notices().filter(each => !each.delivered).length,
     feeWarning: "USDC caps do not bound ETH loss. Fee reservations are pre-sign checks, not a guaranteed mined-fee ceiling.",
     security: "The isolated releaser holds a hot key. Host/root/admin or releaser compromise can bypass software limits.",
@@ -109,6 +114,8 @@ export async function runAutomaticOwner(control: AutomaticControl): Promise<unkn
       case "notices": return { notices: store.notices() };
       case "notice-ack": store.acknowledgeNotice(control.id); return { action: "notice-ack", id: control.id };
       case "trust": case "untrust": store.trust(control.job, control.kind === "trust"); return ownerView(store);
+      case "approve": store.approve(control.id, control.recipient, control.amountCents); return ownerView(store);
+      case "cancel": store.cancel(control.id); return ownerView(store);
       case "limits": {
         const { paymentCents, ordinaryCents, trustedCents, feeBudgetWei, attemptLimit } = control;
         store.configure({ paymentCents, ordinaryCents, trustedCents }, feeBudgetWei, attemptLimit); return ownerView(store);

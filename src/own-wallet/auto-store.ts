@@ -9,12 +9,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import Database from "better-sqlite3";
-import { getAddress } from "viem";
+import { getAddress, isAddress } from "viem";
 import { absolute, external, privateHome } from "../state/private-paths.js";
 import { FEE_LIMIT_WEI } from "./send.js";
 import {
-  AUTOMATIC_LIMITS, CLOCK_GAP_MS, ROLLING_DAY_MS, automaticRefusal, requireAutomaticBudget, safeReference,
-  validateObligation, validatePolicy, type AutomaticPolicy, type CanonicalObligation,
+  APPROVABLE, AUTOMATIC_LIMITS, CLOCK_GAP_MS, HOLD_CODES, ROLLING_DAY_MS, automaticBudgetHold, automaticRefusal,
+  requireAutomaticBudget, safeReference, validateObligation, validatePolicy, type AutomaticPolicy, type CanonicalObligation,
+  type HoldCode,
 } from "./auto-policy.js";
 import type { Signed } from "./release.js";
 
@@ -25,18 +26,25 @@ interface Meta {
 }
 export interface AutomaticRelease {
   readonly id: number;
+  readonly obligationId: number;
   readonly obligation: CanonicalObligation;
   readonly policyRevision: number;
   readonly trusted: boolean;
-  readonly state: "reserved" | "signing" | "signed" | "confirmed" | "failed" | "cancelled";
+  /** `held` = an unsigned bill waiting with a hold code; it holds no reservation. */
+  readonly state: "reserved" | "held" | "signing" | "signed" | "confirmed" | "failed" | "cancelled";
   readonly createdMs: number;
   readonly chargedMs: number | null;
   readonly paymentId: number | null;
   readonly signed: Signed | null;
 }
 export interface AutomaticNotice {
-  readonly id: number; readonly releaseId: number; readonly state: string; readonly amountCents: number;
-  readonly job: string; readonly createdMs: number; readonly delivered: boolean;
+  readonly id: number; readonly releaseId: number | null; readonly obligationId: number | null; readonly state: string;
+  readonly amountCents: number | null; readonly job: string | null; readonly createdMs: number; readonly delivered: boolean;
+}
+/** One canonical bill as the owner sees it: no raw bytes, no untrusted prose. */
+export interface AutomaticBill {
+  readonly id: number; readonly to: string; readonly amountCents: number; readonly job: string;
+  readonly state: AutomaticRelease["state"] | "waiting"; readonly hold: HoldCode | null; readonly waitsForOwner: boolean;
 }
 interface StoreOptions {
   readonly modelUid: number;
@@ -44,11 +52,12 @@ interface StoreOptions {
   readonly initialize?: { readonly wallet: string; readonly walletCreatedMs: number };
 }
 interface StoredRelease {
-  id: number; facts: string; policyRevision: number; trusted: number; state: AutomaticRelease["state"];
+  id: number; obligationId: number; facts: string; policyRevision: number; trusted: number; state: AutomaticRelease["state"];
   createdMs: number; chargedMs: number | null; paymentId: number | null; nonce: number | null;
-  txHash: Signed["txHash"] | null; raw: Signed["raw"] | null;
+  txHash: Signed["txHash"] | null; raw: Signed["raw"] | null; projection: number;
 }
-const schema = `
+/** Version 0 of the protected history; later versions are the migrations below. */
+export const PROTECTED_BASE_SCHEMA = `
   CREATE TABLE meta(
     id INTEGER PRIMARY KEY CHECK(id=1), store TEXT NOT NULL, wallet TEXT NOT NULL, walletCreatedMs INTEGER NOT NULL,
     modelUid INTEGER NOT NULL, generation INTEGER NOT NULL, revision INTEGER NOT NULL, enabled INTEGER NOT NULL,
@@ -70,6 +79,29 @@ const schema = `
     amountCents INTEGER NOT NULL, job TEXT NOT NULL, createdMs INTEGER NOT NULL, delivered INTEGER NOT NULL DEFAULT 0,
     UNIQUE(releaseId, state)
   ) STRICT;`;
+/** Append-only protected-store migrations, applied in order to new and existing histories alike. */
+const migrations: readonly string[] = [
+  // v1 (AP1d.1): held bills, owner approvals/cancellation, fresh mirror rows, bill-level notices.
+  `CREATE TABLE holds(
+     obligationId INTEGER PRIMARY KEY REFERENCES obligations(id), code TEXT NOT NULL, owner INTEGER NOT NULL, sinceMs INTEGER NOT NULL
+   ) STRICT;
+   CREATE TABLE approvals(
+     obligationId INTEGER NOT NULL REFERENCES obligations(id), code TEXT NOT NULL, facts TEXT NOT NULL, approvedMs INTEGER NOT NULL,
+     PRIMARY KEY(obligationId, code)
+   ) STRICT;
+   ALTER TABLE releases ADD COLUMN projection INTEGER NOT NULL DEFAULT 0;
+   CREATE TABLE notices_v1(
+     id INTEGER PRIMARY KEY, releaseId INTEGER REFERENCES releases(id), obligationId INTEGER REFERENCES obligations(id),
+     state TEXT NOT NULL, amountCents INTEGER, job TEXT, createdMs INTEGER NOT NULL, delivered INTEGER NOT NULL DEFAULT 0,
+     UNIQUE(obligationId, state)
+   ) STRICT;
+   INSERT INTO notices_v1(id, releaseId, obligationId, state, amountCents, job, createdMs, delivered)
+     SELECT n.id, n.releaseId, r.obligationId, n.state, n.amountCents, n.job, n.createdMs, n.delivered
+     FROM notices n JOIN releases r ON r.id = n.releaseId;
+   DROP TABLE notices;
+   ALTER TABLE notices_v1 RENAME TO notices;`,
+];
+export const PROTECTED_SCHEMA_VERSION = migrations.length;
 
 function directory(dir: string): void {
   if (!absolute(dir) || fs.realpathSync(dir) !== dir) automaticRefusal();
@@ -158,7 +190,7 @@ export class AutomaticStore {
       this.#db.pragma("foreign_keys = ON");
       if (options.initialize) {
         const { wallet, walletCreatedMs } = options.initialize;
-        this.#db.exec(schema);
+        this.#db.exec(PROTECTED_BASE_SCHEMA);
         this.#db.prepare("INSERT INTO meta VALUES (1, ?, ?, ?, ?, 0, 1, 0, 1, ?, 0, ?, ?, ?, NULL, NULL)")
           .run(randomUUID(), getAddress(wallet), walletCreatedMs, options.modelUid, Date.now(),
             AUTOMATIC_LIMITS.paymentCents, AUTOMATIC_LIMITS.ordinaryCents, AUTOMATIC_LIMITS.trustedCents);
@@ -168,12 +200,20 @@ export class AutomaticStore {
       regular(file);
       this.#fresh();
       if (this.#meta().modelUid !== options.modelUid) automaticRefusal();
+      this.#migrate();
     } catch {
       opened?.close();
       fs.unlinkSync(path.join(root, "writer.lock"));
       fs.unlinkSync(witness + ".writer-lock");
       automaticRefusal();
     } finally { process.umask(oldMask); }
+  }
+  #migrate(): void {
+    const version = this.#db.pragma("user_version", { simple: true }) as number;
+    if (!Number.isSafeInteger(version) || version < 0 || version > migrations.length) automaticRefusal();
+    for (let next = version; next < migrations.length; next++) {
+      this.#write(() => { this.#db.exec(migrations[next]); this.#db.pragma(`user_version = ${next + 1}`); });
+    }
   }
   #meta(): Meta {
     const meta = this.#db.prepare<[], Meta>("SELECT * FROM meta WHERE id=1").get();
@@ -231,10 +271,137 @@ export class AutomaticStore {
     this.#fresh();
     return this.#root;
   }
+  /** Bills the service may try now, in order: anything in flight first, then every waiting bill that
+   * is not waiting for the owner. A held bill never hides the ones behind it. */
   pendingObligations(): number[] {
     this.#fresh();
     return this.#db.prepare<[], number>(`SELECT o.id FROM obligations o LEFT JOIN releases r ON r.obligationId=o.id
-      WHERE r.id IS NULL OR r.state IN ('reserved','signed') ORDER BY o.id`).pluck().all();
+      LEFT JOIN holds h ON h.obligationId=o.id
+      WHERE (r.id IS NULL OR r.state IN ('reserved','held','signing','signed')) AND (h.owner IS NULL OR h.owner=0)
+      ORDER BY r.state IN ('signing','signed') DESC, o.id`).pluck().all();
+  }
+  /** Every canonical bill with its state and hold, for the owner. */
+  bills(): AutomaticBill[] {
+    this.#fresh();
+    return this.#db.prepare<[], { id: number; facts: string; state: AutomaticRelease["state"] | null; code: HoldCode | null; owner: number | null }>(
+      `SELECT o.id, o.facts, r.state, h.code, h.owner FROM obligations o LEFT JOIN releases r ON r.obligationId=o.id
+       LEFT JOIN holds h ON h.obligationId=o.id ORDER BY o.id`).all().map(row => {
+      const facts = JSON.parse(row.facts) as CanonicalObligation;
+      return { id: row.id, to: facts.to, amountCents: facts.amountCents, job: facts.job, state: row.state ?? "waiting",
+        hold: row.code, waitsForOwner: row.owner === 1 };
+    });
+  }
+  facts(obligationId: number): CanonicalObligation {
+    this.#fresh();
+    return this.#facts(obligationId);
+  }
+  projectionOf(releaseId: number): number {
+    this.#fresh();
+    return this.#db.prepare<[number], number>("SELECT projection FROM releases WHERE id=?").pluck().get(releaseId) ?? automaticRefusal();
+  }
+  releaseFor(obligationId: number): AutomaticRelease | undefined {
+    this.#fresh();
+    const id = this.#db.prepare<[number], number>("SELECT id FROM releases WHERE obligationId=?").pluck().get(obligationId);
+    return id === undefined ? undefined : this.release(id);
+  }
+  #facts(obligationId: number): CanonicalObligation {
+    const facts = Number.isSafeInteger(obligationId)
+      ? this.#db.prepare<[number], string>("SELECT facts FROM obligations WHERE id=?").pluck().get(obligationId) : undefined;
+    return facts ? JSON.parse(facts) as CanonicalObligation : automaticRefusal();
+  }
+  #approved(obligationId: number, code: HoldCode): boolean {
+    const facts = this.#db.prepare<[number], string>("SELECT facts FROM obligations WHERE id=?").pluck().get(obligationId);
+    return facts !== undefined && this.#db.prepare<[number, string], string>("SELECT facts FROM approvals WHERE obligationId=? AND code=?")
+      .pluck().get(obligationId, code) === facts;
+  }
+  approvedFor(obligationId: number, code: HoldCode): boolean {
+    this.#fresh();
+    return this.#approved(obligationId, code);
+  }
+  #ownerHold(obligationId: number): HoldCode | undefined {
+    return this.#db.prepare<[number], HoldCode>("SELECT code FROM holds WHERE obligationId=? AND owner=1").pluck().get(obligationId);
+  }
+  /** Hold one bill with a fixed code and one durable notice per code. An unsigned reservation is
+   * released (no signature can exist before beginSigning), so a held bill never uses up the total. */
+  #hold(obligationId: number, code: HoldCode, now: number): void {
+    if (!Object.hasOwn(HOLD_CODES, code)) automaticRefusal();
+    const facts = this.#facts(obligationId);
+    const release = this.#db.prepare<[number], { id: number; state: string }>("SELECT id, state FROM releases WHERE obligationId=?").get(obligationId);
+    if (release && release.state !== "reserved" && release.state !== "held") automaticRefusal();
+    if (release?.state === "reserved") this.#db.prepare("UPDATE releases SET state='held' WHERE id=?").run(release.id);
+    this.#db.prepare(`INSERT INTO holds(obligationId, code, owner, sinceMs) VALUES (?, ?, ?, ?)
+      ON CONFLICT(obligationId) DO UPDATE SET code=excluded.code, owner=excluded.owner,
+      sinceMs=iif(code=excluded.code, sinceMs, excluded.sinceMs)`).run(obligationId, code, Number(HOLD_CODES[code] === "owner"), now);
+    this.#db.prepare("INSERT OR IGNORE INTO notices(releaseId, obligationId, state, amountCents, job, createdMs) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(release?.id ?? null, obligationId, `held:${code}`, facts.amountCents, facts.job, now);
+  }
+  hold(obligationId: number, code: HoldCode): void {
+    this.#write(() => this.#hold(obligationId, code, Math.max(Date.now(), this.#meta().lastMs)));
+  }
+  /** One service decision for one waiting bill: "ready" to try now, a hold code, or "off". Holds that
+   * only wait for room are re-checked every time; owner holds stay until the owner decides. */
+  assess(obligationId: number): HoldCode | "ready" | "off" {
+    return this.#write(() => {
+      const now = this.#clock();
+      if (now < 0) return "off";
+      const facts = this.#facts(obligationId);
+      const release = this.#db.prepare<[number], { id: number; state: string }>("SELECT id, state FROM releases WHERE obligationId=?").get(obligationId);
+      if (release && release.state !== "reserved" && release.state !== "held") return "off";
+      const owner = this.#ownerHold(obligationId);
+      if (owner) return owner;
+      const usage = this.#usage(now, release?.id), policy = this.policy();
+      const code = automaticBudgetHold(policy, facts.amountCents, this.#trusted(facts.job), usage.cents, usage.wei, usage.attempts,
+        FEE_LIMIT_WEI, this.#approved(obligationId, "above-payment-limit"));
+      if (code === "off") return "off";
+      if (code) { this.#hold(obligationId, code, now); return code; }
+      return "ready";
+    });
+  }
+  /** Owner only: approve exactly this bill, repeating its recipient and whole-cent amount. Answers
+   * its current owner hold; it never approves a conflict, a signed bill or a different bill. */
+  approve(obligationId: number, to: string, amountCents: number): void {
+    this.#write(() => {
+      const facts = this.#facts(obligationId), code = this.#ownerHold(obligationId);
+      const release = this.#db.prepare<[number], string>("SELECT state FROM releases WHERE obligationId=?").pluck().get(obligationId);
+      if (!code || !APPROVABLE.includes(code) || typeof to !== "string" || !isAddress(to) || getAddress(to) !== facts.to ||
+          amountCents !== facts.amountCents ||
+          (release !== undefined && release !== "reserved" && release !== "held")) automaticRefusal();
+      const now = Math.max(Date.now(), this.#meta().lastMs);
+      this.#db.prepare("INSERT OR REPLACE INTO approvals(obligationId, code, facts, approvedMs) VALUES (?, ?, ?, ?)")
+        .run(obligationId, code, JSON.stringify(facts), now);
+      if (code === "records-closed") {
+        // The closed mirror row stays as it is; the next attempt uses a fresh mirror row.
+        this.#db.prepare("UPDATE releases SET projection=projection+1, paymentId=NULL WHERE obligationId=?").run(obligationId);
+      }
+      this.#db.prepare("DELETE FROM holds WHERE obligationId=?").run(obligationId);
+      this.#db.prepare("INSERT OR IGNORE INTO notices(releaseId, obligationId, state, amountCents, job, createdMs) VALUES ((SELECT id FROM releases WHERE obligationId=?), ?, ?, ?, ?, ?)")
+        .run(obligationId, obligationId, `approved:${code}`, facts.amountCents, facts.job, now);
+    });
+  }
+  /** Owner only: cancel a bill that has not been signed. A signed bill can never be cancelled. */
+  cancel(obligationId: number): void {
+    this.#write(() => {
+      const facts = this.#facts(obligationId), now = Math.max(Date.now(), this.#meta().lastMs);
+      const release = this.#db.prepare<[number], { id: number; state: string }>("SELECT id, state FROM releases WHERE obligationId=?").get(obligationId);
+      if (release?.state === "cancelled") return;
+      if (release && release.state !== "reserved" && release.state !== "held") automaticRefusal();
+      if (release) this.#db.prepare("UPDATE releases SET state='cancelled' WHERE id=?").run(release.id);
+      else this.#db.prepare(`INSERT INTO releases(obligationId, facts, policyRevision, trusted, state, createdMs)
+        VALUES (?, ?, ?, ?, 'cancelled', ?)`).run(obligationId, JSON.stringify(facts), this.#meta().revision, Number(this.#trusted(facts.job)), now);
+      this.#db.prepare("DELETE FROM holds WHERE obligationId=?").run(obligationId);
+      const id = this.#db.prepare<[number], number>("SELECT id FROM releases WHERE obligationId=?").pluck().get(obligationId)!;
+      this.#notice(id, "cancelled", now);
+    });
+  }
+  /** A void mirror row (the model's checkpoint was restored before signing) gets a fresh mirror row.
+   * Only unsigned bills qualify: no signature can exist before beginSigning. */
+  freshProjection(releaseId: number): AutomaticRelease {
+    this.#write(() => {
+      const release = this.release(releaseId);
+      if (release.state !== "reserved" && release.state !== "held") automaticRefusal();
+      this.#db.prepare("UPDATE releases SET projection=projection+1, paymentId=NULL WHERE id=?").run(releaseId);
+    });
+    return this.release(releaseId);
   }
   configure(limits: Pick<AutomaticPolicy, "paymentCents" | "ordinaryCents" | "trustedCents">,
     feeBudgetWei: string, attemptLimit: number): void {
@@ -294,7 +461,7 @@ export class AutomaticStore {
   #usage(now: number, exclude?: number): { cents: number; wei: bigint; attempts: number } {
     const rows = this.#db.prepare<[number, number], { amountCents: number; state: string; chargedMs: number | null }>(`
       SELECT json_extract(facts, '$.amountCents') AS amountCents, state, chargedMs FROM releases
-      WHERE id != ? AND state != 'cancelled' AND (state NOT IN ('confirmed','failed') OR chargedMs > ?)`)
+      WHERE id != ? AND state NOT IN ('cancelled','held') AND (state NOT IN ('confirmed','failed') OR chargedMs > ?)`)
       .all(exclude ?? 0, now - ROLLING_DAY_MS);
     return { cents: rows.reduce((sum, row) => sum + row.amountCents, 0), wei: FEE_LIMIT_WEI * BigInt(rows.length), attempts: rows.length };
   }
@@ -303,20 +470,24 @@ export class AutomaticStore {
       const now = this.#clock();
       if (now < 0) return null;
       const existing = this.#db.prepare<[number], number>("SELECT id FROM releases WHERE obligationId=?").pluck().get(obligationId);
+      const approved = this.#approved(obligationId, "above-payment-limit");
       if (existing !== undefined) {
         const release = this.release(existing);
-        if (release.state === "reserved") {
+        if (release.state === "reserved" || release.state === "held") {
+          if (this.#ownerHold(obligationId)) automaticRefusal();
           const policy = this.policy(), usage = this.#usage(now, existing), trusted = this.#trusted(release.obligation.job);
-          requireAutomaticBudget(policy, release.obligation.amountCents, trusted, usage.cents, usage.wei, usage.attempts, FEE_LIMIT_WEI);
-          this.#db.prepare("UPDATE releases SET policyRevision=?,trusted=? WHERE id=?").run(policy.revision, Number(trusted), existing);
+          requireAutomaticBudget(policy, release.obligation.amountCents, trusted, usage.cents, usage.wei, usage.attempts, FEE_LIMIT_WEI, approved);
+          this.#db.prepare("UPDATE releases SET policyRevision=?,trusted=?,state='reserved' WHERE id=?").run(policy.revision, Number(trusted), existing);
+          this.#db.prepare("DELETE FROM holds WHERE obligationId=?").run(obligationId);
         }
         return existing;
       }
       const facts = this.#db.prepare<[number], string>("SELECT facts FROM obligations WHERE id=?").pluck().get(obligationId);
-      if (!facts) return automaticRefusal();
+      if (!facts || this.#ownerHold(obligationId)) return automaticRefusal();
       const obligation = JSON.parse(facts) as CanonicalObligation;
       const trusted = this.#trusted(obligation.job), usage = this.#usage(now);
-      requireAutomaticBudget(this.policy(), obligation.amountCents, trusted, usage.cents, usage.wei, usage.attempts, FEE_LIMIT_WEI);
+      requireAutomaticBudget(this.policy(), obligation.amountCents, trusted, usage.cents, usage.wei, usage.attempts, FEE_LIMIT_WEI, approved);
+      this.#db.prepare("DELETE FROM holds WHERE obligationId=?").run(obligationId);
       const id = Number(this.#db.prepare(`INSERT INTO releases(obligationId, facts, policyRevision, trusted, state, createdMs)
         VALUES (?, ?, ?, ?, 'reserved', ?)`).run(obligationId, facts, this.policy().revision, Number(trusted), now).lastInsertRowid);
       this.#notice(id, "reserved", now);
@@ -329,7 +500,7 @@ export class AutomaticStore {
     this.#fresh();
     const row = this.#db.prepare<[number], StoredRelease>("SELECT * FROM releases WHERE id=?").get(id);
     if (!row) return automaticRefusal();
-    return { id: row.id, obligation: JSON.parse(row.facts) as CanonicalObligation, policyRevision: row.policyRevision,
+    return { id: row.id, obligationId: row.obligationId, obligation: JSON.parse(row.facts) as CanonicalObligation, policyRevision: row.policyRevision,
       trusted: !!row.trusted, state: row.state, createdMs: row.createdMs, chargedMs: row.chargedMs, paymentId: row.paymentId,
       signed: row.nonce !== null && row.txHash !== null && row.raw !== null ? { nonce: row.nonce, txHash: row.txHash, raw: row.raw } : null };
   }
@@ -340,7 +511,8 @@ export class AutomaticStore {
   #eligible(release: AutomaticRelease, now: number): void {
     const policy = this.policy(), usage = this.#usage(now, release.id);
     if (release.policyRevision !== policy.revision || release.trusted !== this.#trusted(release.obligation.job)) automaticRefusal();
-    requireAutomaticBudget(policy, release.obligation.amountCents, release.trusted, usage.cents, usage.wei, usage.attempts, FEE_LIMIT_WEI);
+    requireAutomaticBudget(policy, release.obligation.amountCents, release.trusted, usage.cents, usage.wei, usage.attempts, FEE_LIMIT_WEI,
+      this.#approved(release.obligationId, "above-payment-limit"));
   }
   beginSigning(id: number, paymentId: number): void {
     const okay = this.#write(() => {
@@ -402,15 +574,16 @@ export class AutomaticStore {
   cancelUnsigned(id: number): void {
     this.#write(() => {
       const release = this.release(id);
-      if (release.state !== "reserved") automaticRefusal();
+      if (release.state !== "reserved" && release.state !== "held") automaticRefusal();
       this.#db.prepare("UPDATE releases SET state='cancelled' WHERE id=?").run(id);
+      this.#db.prepare("DELETE FROM holds WHERE obligationId=?").run(release.obligationId);
       this.#notice(id, "cancelled", Math.max(Date.now(), release.createdMs));
     });
   }
   #notice(id: number, state: string, now: number): void {
     const release = this.release(id);
-    this.#db.prepare("INSERT OR IGNORE INTO notices(releaseId, state, amountCents, job, createdMs) VALUES (?, ?, ?, ?, ?)")
-      .run(id, state, release.obligation.amountCents, release.obligation.job, now);
+    this.#db.prepare("INSERT OR IGNORE INTO notices(releaseId, obligationId, state, amountCents, job, createdMs) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(id, release.obligationId, state, release.obligation.amountCents, release.obligation.job, now);
   }
   notices(): AutomaticNotice[] {
     this.#fresh();

@@ -11,10 +11,11 @@ import { getAddress, type PrivateKeyAccount } from "viem";
 import { postEntry } from "../ledger/ledger.js";
 import { createDatabase } from "../state/database.js";
 import type { AutomatonDatabase } from "../types.js";
-import { automaticRefusal } from "./auto-policy.js";
+import { ProposalError } from "../proposals/store.js";
+import { AutomaticPaymentError, automaticRefusal } from "./auto-policy.js";
 import { AutomaticStore, type AutomaticRelease } from "./auto-store.js";
-import { readHead, whole, type BaseNode } from "./node.js";
-import { MAX_OPEN_PAYMENTS, readPayment, type WalletPayment } from "./payments.js";
+import { NodeError, readHead, whole, type BaseNode } from "./node.js";
+import { UNITS_PER_CENT, readPayment, type WalletPayment } from "./payments.js";
 import { readOwnWallet, recordOwnWallet } from "./record.js";
 import { BASE, readSigned, requirePayment } from "./release.js";
 import { checkSigned, preparePaymentSignature } from "./send.js";
@@ -48,8 +49,12 @@ export class AutomaticReleaser {
       this.#chain.close(); automaticRefusal();
     }
   }
+  /** The mirror-row identity. A later projection number is a fresh row after a void or an owner-approved
+   * closed row; the closed row itself is never reopened or rewritten. */
   #reason(release: AutomaticRelease): string {
-    return `Automatic canonical obligation ${this.#store.binding().storeRef}:${release.id}`;
+    const base = `Automatic canonical obligation ${this.#store.binding().storeRef}:${release.id}`;
+    const projection = this.#store.projectionOf(release.id);
+    return projection ? `${base}/${projection}` : base;
   }
   #matches(payment: WalletPayment, release: AutomaticRelease): boolean {
     const facts = release.obligation;
@@ -66,10 +71,7 @@ export class AutomaticReleaser {
         if (!this.#matches(payment, release)) automaticRefusal();
         return payment;
       }
-      if (id === undefined) {
-        const open = db.prepare<[], number>("SELECT count(*) FROM wallet_payments WHERE outcome IS NULL AND signed_ms IS NULL").pluck().get() ?? 0;
-        if (open >= MAX_OPEN_PAYMENTS) automaticRefusal();
-      }
+      // Mirror rows are not model suggestions: the model's limit of five open suggestions does not apply.
       const assigned = id ?? (db.prepare<[], number>("SELECT coalesce(max(id),0)+1 FROM wallet_payments").pluck().get() ?? 1);
       db.prepare(`INSERT INTO wallet_payments(id,recipient,amount_cents,category,settles,reason,created_ms)
         VALUES(?,?,?,?,NULL,?,?)`).run(assigned, release.obligation.to, release.obligation.amountCents,
@@ -170,7 +172,17 @@ export class AutomaticReleaser {
     if (release.state === "reserved") {
       await this.sync();
       release = this.#store.release(release.id);
-      const shared = this.#ensure(this.#shared, release);
+      let shared = this.#ensure(this.#shared, release);
+      if (shared.status === "void") {
+        // The model's checkpoint was restored before signing: a fresh mirror row, never the void one.
+        release = this.#store.freshProjection(release.id);
+        shared = this.#ensure(this.#shared, release);
+      }
+      if (shared.status === "rejected") {
+        // A closed mirror row is the model-owned file speaking: hold for the owner, never guess either way.
+        this.#store.hold(release.obligationId, "records-closed");
+        automaticRefusal();
+      }
       const privatePayment = this.#ensure(this.#chain.raw, release);
       if (privatePayment.status !== "open" || shared.status !== "open") automaticRefusal();
       try {
@@ -205,14 +217,40 @@ export class AutomaticReleaser {
     this.#at("after_broadcast");
     return release.id;
   }
-  /** One trusted service tick. No model is needed to decide eligible canonical payments. */
+  /** USDC the private chain view shows, in whole cents; undefined before the first complete sync. */
+  #usableCents(): number | undefined {
+    const units = this.#chain.raw.prepare<[number], number>("SELECT units FROM wallet_balances WHERE chain_id=? AND matches=1").pluck().get(BASE);
+    return units === undefined || units === null ? undefined : Math.floor(units / UNITS_PER_CENT);
+  }
+  /** One trusted service tick. No model is needed to decide eligible canonical payments. Every waiting
+   * bill is considered in order; one that cannot be paid now is held with a code and a notice and the
+   * next one is tried. At most one payment is signed per tick, and none while one is in flight. */
   async runOnce(): Promise<number[]> {
     await this.sync();
     if (!this.#store.policy().enabled || this.#store.policy().stopped) return [];
-    const released: number[] = [];
-    const [id] = this.#store.pendingObligations();
-    if (id !== undefined) released.push(await this.release(id));
-    return released;
+    for (const id of this.#store.pendingObligations()) {
+      const current = this.#store.releaseFor(id);
+      if (current?.state === "signing") return [];
+      if (current?.state === "signed") return [await this.release(id)]; // Identical bytes only, until final.
+      const verdict = this.#store.assess(id);
+      if (verdict === "off") return [];
+      if (verdict !== "ready") continue;
+      const usable = this.#usableCents();
+      if (usable === undefined) return [];
+      if (usable < this.#store.facts(id).amountCents) { this.#store.hold(id, "funds"); continue; }
+      try { return [await this.release(id)]; }
+      catch (error) {
+        const after = this.#store.releaseFor(id);
+        // Signed or signing: already paused/recorded by release(); nothing else may be signed now.
+        if (!after || after.state === "signed" || after.state === "signing") return [];
+        if (after.state === "held") continue;
+        if (error instanceof ProposalError) { this.#store.hold(id, "preflight"); continue; }
+        if (error instanceof AutomaticPaymentError) return []; // Policy changed mid-way: re-assessed next tick.
+        if (error instanceof NodeError) return []; // Node trouble: nothing signed; tried again next tick.
+        throw error;
+      }
+    }
+    return [];
   }
   close(): void { this.#chain.close(); }
 }

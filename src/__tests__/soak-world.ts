@@ -64,7 +64,7 @@ const transferAbi = erc20Abi;
 interface Bill {
   readonly ref: string; readonly facts: CanonicalObligation; readonly queuedMs: number;
   /** The owner's accepted answers for exactly this bill. */
-  readonly approved: Set<string>; paidNow?: boolean; cancelledMs?: number;
+  readonly approved: Set<string>; paidNow?: boolean; cancelledMs?: number; trustedAtSigning?: boolean;
   /** Causes this world created that may make the bill wait for the owner. */
   causes: Set<string>;
 }
@@ -221,6 +221,13 @@ class World {
   }
   boundary(boundary: Boundary): void {
     this.count(`boundary:${boundary}`);
+    if (boundary === "after_signature") {
+      // The trust that held when the payment was signed (it cannot change while the service runs) decides its cap and
+      // whether a withdrawn trust must stop its re-sends.
+      const signed = this.store?.releases().find(each => each.state === "signing");
+      const bill = signed ? this.byPayee.get(signed.obligation.to) : undefined;
+      if (bill) bill.trustedAtSigning = this.trusted;
+    }
     if (this.killAt !== boundary) return;
     this.killAt = undefined; this.count(`kill:${boundary}`); this.log(`killed at ${boundary}`);
     const signing = boundary === "after_signature" ? this.store?.releases().find(each => each.state === "signing") : undefined;
@@ -305,7 +312,7 @@ class World {
       const [to, units] = args as readonly [Address, bigint];
       const bill = this.byPayee.get(getAddress(to));
       send = { hash, raw, nonce: tx.nonce!, to: getAddress(to), cents: Number(units / 10_000n), manual: this.manualNow, firstMs: this.clock,
-        trusted: this.trusted, fee: tx.gas! * tx.maxFeePerGas!, bill };
+        trusted: bill?.trustedAtSigning ?? this.trusted, fee: tx.gas! * tx.maxFeePerGas!, bill };
       this.sends.set(hash, send);
       this.checkFirstSend(send);
     }
@@ -334,6 +341,9 @@ class World {
 
   /** Time passes: the chain grows five blocks a second, maybe mines, and finality trails by the current lag. */
   advance(ms: number): void {
+    // Whole seconds only: five blocks a second with fixed block times, as on a real chain (two readings of one
+    // transfer must agree to the second).
+    ms = Math.max(1_000, Math.round(ms / 1_000) * 1_000);
     this.clock += ms; this.mono += ms;
     const blocks = Math.round(ms / BLOCK_MS);
     this.node.head += blocks; this.node.headMs = this.second();
@@ -555,6 +565,16 @@ class World {
       fs.copyFileSync(this.checkpoint, this.agentFile);
       this.state = createDatabase(this.agentFile); voidOpenPayments(this.state.raw);
       if (running) this.downUntil = this.clock;
+      if (this.troubles.has("owner")) {
+        // Before the service's next tick: her sync of her own records, and now and then a payment by hand of a bill
+        // nothing has paid yet (F12: none of this may keep an automatic payment out of the books).
+        if (this.chance(0.8)) {
+          try { await syncWallet(this.state.raw, readOwnWallet(this.state.raw)!, connectNode(new URL(this.node.url))); this.count("owner-sync-after-restore"); }
+          catch { /* The node. */ }
+        }
+        const signedNow = this.ownerView(store => store.releases().some(each => each.state === "signing" || each.state === "signed"));
+        if (!this.inFlight().length && !this.hand.length && signedNow === false) { this.count("hand-after-restore"); await this.payByHand(); }
+      }
     }
     const mirrors = this.state.raw.prepare<[], { id: number; recipient: string; reason: string }>(`SELECT id, recipient, reason FROM wallet_payments
       WHERE outcome IS NULL AND signed_ms IS NULL AND reason LIKE 'Automatic canonical obligation %'`).all();
@@ -792,13 +812,10 @@ class World {
       WHERE e.entity_id = 'parent' AND e.reference LIKE 'payment:%'`).all();
     const expected = transfers.map(each => `${each.hash.toLowerCase()}:${each.cents}`).sort();
     const booked = expenses.map(each => `${each.tx}:${each.cents}`).sort();
-    // Only signed bytes the agent forged into its own records may keep later payments out of its books (they need a
-    // higher nonce than every signed row), and then with a mirror-trouble notice; never an expense too many.
-    const forgedSigned = (this.counts["forged-signed-rows"] ?? 0) > 0;
+    // Every payment that left the wallet is booked once (F10, F12); nothing forged in the agent's records changes that here.
     const left = [...expected];
     for (const each of booked) { const at = left.indexOf(each); if (at < 0) this.violation(`an expense the chain does not show: ${each}`); else left.splice(at, 1); }
-    const troubled = this.store.notices().filter(each => each.state === "mirror-trouble").length;
-    if (left.length && !(forgedSigned && troubled)) this.violation(`books differ from the chain: ${booked.length} expenses for ${expected.length} payments`);
+    if (left.length) this.violation(`books differ from the chain: ${booked.length} expenses for ${expected.length} payments`);
     this.count("unbooked", left.length);
     // One notice per event.
     const service = this.store.serviceNotices().map(each => each.state);
@@ -845,9 +862,7 @@ class World {
     if (refused !== this.refusedAnswers) this.violation(`${refused} owner-answer-refused notices for ${this.refusedAnswers} refused answers`);
     for (const state of ["intake-refused", "mirror-trouble"]) {
       const n = service.filter(each => each === state).length + this.store.notices().filter(each => each.state === state).length;
-      // A payment by hand stays under way in the agent's records until she syncs them; meanwhile they take no automatic
-      // payment's signed bytes (one notice each, booked once she has synced).
-      if (n && !(state === "mirror-trouble" && n <= (forgedSigned ? 1 : 0) + this.handSigned)) this.violation(`${n} ${state} notices without a cause`);
+      if (n) this.violation(`${n} ${state} notices without a cause`);
     }
     this.count("paid", new Set(transfers.map(each => each.bill)).size);
     this.count("cancelled", [...this.bills.values()].filter(each => each.cancelledMs !== undefined).length);

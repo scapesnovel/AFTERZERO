@@ -3,7 +3,8 @@
  * seeds and any length on a workbench, several seeds side by side. Introduced with AP1f.6a (25.12.2026).
  * Pretend node on loopback, disposable keys, pretend money only. Read-only towards everything outside its
  * own temporary folders.
- * Run:   node --import tsx scripts/debug/ap1f-soak.ts [--seeds 1-60] [--days N] [--jobs 8] [--verbose]
+ * Run:   node --import tsx scripts/debug/ap1f-soak.ts [--seeds 1-60] [--days N] [--jobs 8] [--steady] [--verbose]
+ *        --steady: the service never rests, it ticks through every quiet hour (slower, closer to a real run).
  * Prints one line per seed (violations and counts) and exits 1 if any seed has a violation.
  */
 import { spawn } from "node:child_process";
@@ -17,7 +18,7 @@ function seeds(text: string): number[] {
     return Array.from({ length: (to ?? from) - from + 1 }, (_, i) => from + i);
   });
 }
-const days = option("days", ""), jobs = Number(option("jobs", "1")), verbose = args.includes("--verbose");
+const days = option("days", ""), jobs = Number(option("jobs", "1")), verbose = args.includes("--verbose"), steady = args.includes("--steady");
 const one = option("one", "");
 
 if (one) {
@@ -28,7 +29,7 @@ if (one) {
   syncBuiltinESMExports();
   const { runSoak } = await import("../../src/__tests__/soak-world.js");
   const started = performance.now();
-  const result = await runSoak({ seed: Number(one), days: days ? Number(days) : undefined, log: verbose ? line => process.stderr.write(`[${one}] ${line}\n`) : undefined });
+  const result = await runSoak({ seed: Number(one), days: days ? Number(days) : undefined, rests: steady ? false : undefined, log: verbose ? line => process.stderr.write(`[${one}] ${line}\n`) : undefined });
   process.stdout.write(`${JSON.stringify({ ...result, seconds: Math.round((performance.now() - started) / 100) / 10 })}\n`);
   process.exit(result.violations.length ? 1 : 0);
 }
@@ -41,7 +42,7 @@ await new Promise<void>(done => {
     if (!queue.length && !running) return done();
     while (running < jobs && queue.length) {
       const seed = queue.shift()!; running++;
-      const child = spawn(process.execPath, ["--import", "tsx", import.meta.filename, "--one", String(seed), ...(days ? ["--days", days] : []),
+      const child = spawn(process.execPath, ["--import", "tsx", import.meta.filename, "--one", String(seed), ...(days ? ["--days", days] : []), ...(steady ? ["--steady"] : []),
         ...(verbose ? ["--verbose"] : [])], { stdio: ["ignore", "pipe", "inherit"] });
       let out = "";
       child.stdout.on("data", chunk => { out += chunk; });

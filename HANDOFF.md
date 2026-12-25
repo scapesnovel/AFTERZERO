@@ -3911,6 +3911,25 @@ its own; a payment by hand under way in her records keeps automatic payments out
 files (soak 66-77 s hosted), 324 selected security each, audit clean. `ab04551` run 51824037600: **failed** on Node 22 (seed 6:
 5 bills, below the suite floor), Node 20 cancelled; fixed in `ab627e5`.
 
+**F12 plan (25.12.2026, session 32.18, before code; main chat's direction).** F12 is fixed at its root, not left open.
+(1) Agent schema 21, `MIGRATION_V21`: only the `wallet_payment_signed` guard is replaced, under the same name. A mirror row of
+the automatic service (reason starting with the reserved text and a space) records a payment signed under the protected
+store's own guards, so it may be written late or out of order: refused only if another signed row already has its
+transaction hash; no condition on nonce, on another payment under way or on a recorded transfer. Every other row keeps the
+V20 guard word for word; the other five guards stay. (2) A test pins the literal text in the migration to `RESERVED_REASON` /
+`AUTOMATIC_REASON`. (3) One payment that cannot be mirrored never keeps later ones out: a busy database ends the round until
+the next tick; a refused one gets its single `mirror-trouble` notice and the rest go on; refused ones are tried again, so a
+schema 20 installation heals once upgraded. (4) Tests: restored checkpoint then the owner's sync before the next tick; the same
+with a payment by hand (under way, and final), and with an automatic payment that failed; a forged signed row with a higher
+or the same nonce no longer keeps real payments out; a schema 20 database with an unbooked payment is right after the
+upgrade; an older-schema checkpoint restores; a payment by hand still refuses an old nonce, a known hash and another payment
+under way; one expense per payment. (5) Soak: the owner's sync and her payment by hand between a restore and the next tick
+within seeds 1 to 6; the forged-row exception shrinks to a copied hash; V21 taken out must fail within seeds 1 to 6.
+(6) ARCHITECTURE.md and DOCUMENTATION.md (schema list, "Until final, and quietly", and: after restoring a checkpoint, let the
+service run once before paying anything by hand, because the twin check only sees mirror rows). Behaviour recorded, agreed by
+the main chat: (a) a payment by hand taking the nonce of an automatic payment signed but not yet sent makes it fail safely;
+(b) restoring a checkpoint older than a payment by hand loses the owner's own record of it (manual path).
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -6346,3 +6365,8 @@ balance and forged signing”. No new User exchange. AP1 remains open.
 
 AP1f.6a: payments by hand, binding budgets, recovered bills that wait. F12 found and left open for the main chat's decision.
 Hosted logs of `d4d43ca`, `7926666` (passed) and `ab04551` (red, fixed) read. See §5. No new User exchange. AP1 remains open.
+
+**32.18 · 25.12.2026 · Assistant work**
+
+F12 plan pushed before code (§5, “F12 plan”), on the main chat's direction: agent schema 21 replaces one guard for the
+automatic service's mirror rows. No new User exchange. AP1 remains open.

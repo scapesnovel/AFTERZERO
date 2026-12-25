@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 25.12.2026, session 31, W1.4d/W1.5 verification |
+| Last updated | 25.12.2026 09:26 UTC, session 31, W1 closed; E4 proposal only |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1 closed. W1 (own wallet and books): W1.1 to W1.3 done: the wallet is made offline and reads what it received, and the agent reads its books and proposes entries that the operator decides. W1.4 (payments) is under way, then W1.5 and E4. No verified deployment or income. E3w still blocked. |
-| Where to continue | W1.4 (§5, W1.4 in detail), started on 24.12.2026 (R27): the agent proposes a payment, the operator releases it. Disposable wallets and a pretend node only. Then W1.5. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and further CI edits each need a separate yes (R25 covers P1 points 1 and 2 only). GitHub runs the tests only while this repository is public, at least until 01.01.2027 (R26, P1, §9). While it is private, run the whole suite on the workbench for every code push. |
+| Current phase / step | Phase 2: M1 and W1 closed. The local agent reads its wallet/books and proposes entries/payments; only the operator can release an exact real Base USDC payment with the key, and final sync books it. 3,652/3,652 tests on Node 20 and 22 locally and hosted. E4 is a detailed proposal only, with no code. No verified deployment, real payment or income. E3w still blocked. |
+| Where to continue | Review §5, E4 proposal, and obtain a decision before E4 code. No live sources, accounts, real node/funds/payment, model provider, spending, deployment or further CI edit is authorized by W1 closure. Each needs a separate yes (R25 covers P1 points 1 and 2 only). Every W1 code push's hosted logs have been read. Only the owner changes visibility; GitHub currently runs tests while public (R26, P1, §9). While private, run the whole suite on the workbench for every code push. |
 
 ---
 
@@ -189,8 +189,8 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | E3 real request | One independent request, offline evaluation only | E3w still blocked: no permitted real request or verified project ledger here. Hosting alone cannot resolve intake. |
 | Hosting review | H28l: offline, advisory only | H28l offline hosting review implemented and tested. Stop before live work. |
 | M1 | Dependency fixes, before anything new is added | Done, 0 findings (24.12.2026). |
-| W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Plan and test list in §5 (24.12.2026). W1.1 to W1.3 done, W1.4 next. |
-| E4 | Tools to find, assess, do and deliver paid work | Direction agreed (R24), after W1. Detail before code. |
+| W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Closed 25.12.2026. All W1.4/W1.5 checks passed; local and hosted Node 20/22 full suites 3,652/3,652. No live use authorized. |
+| E4 | Tools to find, assess, do and deliver paid work | Detailed proposal and acceptance list below (25.12.2026), after verified W1 closure. No E4 code or live authority. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -1654,6 +1654,10 @@ Step 6 closed. Step 7 requires a separate go-ahead and a plan pushed before code
 
 ### Test status
 
+Current complete verification: **W1 closed, 25.12.2026**, 3,652/3,652 in 166 files on Node
+20 and 22 locally and hosted, with both local builds/strict checks, compiled recovery and
+audit. See §5, W1 results, for exact versions, runs and limits. The table below is historical.
+
 | Run | Commit | Typecheck | Build | Tests | Notes |
 |---|---|---|---|---|---|
 | Baseline, workbench, 13.12.2026 13:14 UTC | `95e78af` (no runtime code changes since upstream) | pass | pass | **1613 of 1614 pass, 1 fails**, in 62 of 63 files, 56.5 s. One file left out | Node 22.24.0. Run as `scripts/colab/test.sh --exclude src/__tests__/context-hardening.test.ts`. The one failure is K3 (test data, not a product defect). The file left out cannot finish on this code (K2) |
@@ -2860,8 +2864,8 @@ ask for a payment. Only the user can release money.
 | W1.1 | `create`, `verify` and `restore`, offline. The address is shown only after the backup was opened and tested in a separate run | done |
 | W1.2 | `sync`: balance and incoming payments from a Base node the operator names in `AFTERZERO_RPC_URL`. No default node | done |
 | W1.3 | The agent reads its books and wallet and proposes entries. The operator accepts or rejects each one | done |
-| W1.4 | The agent proposes a payment. The operator releases it by typing the exact recipient and amount | under way |
-| W1.5 | Close W1 as M1.5 did | |
+| W1.4 | The agent proposes a payment. The operator releases it by typing the exact recipient and amount | done, 25.12.2026; disposable wallets and loopback tests only |
+| W1.5 | Close W1 as M1.5 did | done, 25.12.2026; exact evidence and remaining live-use gates below |
 
 **Tests agreed before the code**
 
@@ -3064,10 +3068,29 @@ Hosted logs read so far (full suite has no skips; the security step intentionall
 | `61cbd54` | [51759941861](https://github.com/scapesnovel/AFTERZERO/actions/runs/51759941861) | 3,554/3,554 each, 163 files | 293 selected tests each; no known vulnerabilities |
 | `2d83185` | [51760471315](https://github.com/scapesnovel/AFTERZERO/actions/runs/51760471315) | 3,618/3,618 each, 164 files | 293 selected tests each; no known vulnerabilities |
 | `53873f7` | [51760739575](https://github.com/scapesnovel/AFTERZERO/actions/runs/51760739575) | 3,645/3,645 each, 165 files | 293 selected tests each; no known vulnerabilities |
+| `0dbdfb3` | [51762200711](https://github.com/scapesnovel/AFTERZERO/actions/runs/51762200711) | 3,652/3,652 each, 166 files | 293 selected tests each; no known vulnerabilities |
 
-The recovery-test code push's hosted logs remain due before W1 closes. No agreed test was
-weakened and no workflow changed. Live node/oracle compatibility, real mined fees, funding,
-custody on a real host, deployment, income and E3w's independent real request remain unproven.
+**W1.5 closed (25.12.2026).** Read the final recovery push's actual hosted logs: Node
+20.20.2 and 22.24.0 each completed all 166 files and 3,652 tests, including all seven
+new real-process recovery cases, then the 293 selected security tests. No cutoff or full-suite
+skip. All four code pushes' hosted logs are read. The first CLI watch itself hit a tool
+timeout; CI kept running and a separate watcher observed its successful completion. That
+monitoring timeout is not a failed or incomplete test run.
+
+No agreed test was weakened; only the three explicitly agreed expectations changed. No
+workflow, dependency or schema changed in this session. **Closure proves the tested software,
+not live readiness.** Live node/oracle compatibility, real mined fees, funding, custody on a
+real host, deployment, income and E3w's independent real request remain unproven.
+
+Before a first real payment the owner must separately decide: live-use permission; the
+trusted Base RPC and validation of both fee-oracle calls; independently verified recipient,
+exact USDC amount/purpose and commitment; small USDC/ETH funding and acceptable fee risk;
+and separate backup/key custody with one active installation and an independently checked
+restore. The 0.0002 ETH check is **twice the current total estimate before signing, not a
+guaranteed mined-total ceiling**, and ETH fees are outside these books. Manual book entries
+are trusted; reserve `payment:N` for sync and do not book the same expense twice. A model,
+host, provider/account, source or deployment needs its own approval for autonomous operation.
+The owner may change repository visibility; the assistant has not changed it.
 
 **W1.1 (24.12.2026).** `--own-wallet create`, `verify` and `restore` work offline. Schema 17 keeps the public
 record. The sealed key and its backup are equal files of 85 bytes. The address is shown only after a
@@ -3146,6 +3169,85 @@ both later the same day: a cut-off fails, and the limit of the first run is now 
 
 Limits: no real node, model or money was used. How well a real model proposes entries is not known.
 
+### E4 proposal — a bounded paid-work loop (25.12.2026; not implemented)
+
+**Status and goal.** Written only after W1's final hosted logs were read. R24/R28 set the
+direction, but this proposal is not a new live grant or a claim that earning already works.
+Ask the owner to approve this implementation scope before E4 code. Build a path that can
+handle an independently requested, permitted real job end to end: discover or receive it,
+assess it, plan, produce, independently check, prepare delivery, obtain any required human
+authorization, deliver through an approved channel, and reconcile actual payment. Fixtures
+prove mechanics, never demand, acceptance, income or the mandatory E3w real-request test.
+
+**Reuse, do not replace.** `src/economy/{store,discovery,review}.ts` own E1 evidence/evaluation;
+`earn/{register,select,cash}.ts` own per-request economics, scheduling and liquidity.
+`isolate.ts`, `cleanup.ts`, `orders.ts`, `verify.ts`, `package.ts` and `trial.ts` own the
+bounded E2 CSV work/check/package path. The fixed E3 samples remain examples, not generic
+workers or customer jobs. Extend these concepts with a separately named durable work
+coordinator, rather than turning `--earn demo`, `--scout` or the closed tender pilot live.
+Use W1's public reads/proposals, never import its operator release, signer or key paths into
+model tools. No paid-work code is added by this proposal.
+
+**Proposed slices and evidence before each push**
+
+| Slice | Implementation proposed | Acceptance evidence |
+|---|---|---|
+| E4a: durable request and work state | One identity-bound work record per independent request/revision, source and terms evidence, receipt time, exact scoped task/input hashes, rights/AI permission, deadline, payout terms and cost/time limits. Append transitions, keep rejection/hold reasons and link later artifacts/delivery/receipt. Reuse E1/E3 economics; keep synthetic records unmistakably synthetic. Decide the minimal appended schema migration after reading current owners/tests; never rewrite migrations 1–20. | Exact schema/size/type checks; duplicate/revised requests; unknown/stale/future terms; impossible deadlines; missing AI/data rights; nonzero or unknown upfront/deposit costs; inadequate payout access; corrupted records; concurrent transitions. Existing identity/history/books remain unchanged on refusal. |
+| E4b: discovery/receipt adapter and assessment | A disabled-by-default source interface with fixture transport first. A future live adapter is limited to an explicitly approved source/origin, read scope, rate/cost/retention limits and terms; no generic browser or arbitrary model URL. Convert permitted input to bounded facts with provenance, not instructions. Missing evidence means hold/exclude. Feed independent requests into E1/E3n without regrouping samples into invented demand. | Loopback tests for HTTP/DNS/origin/redirect boundaries, oversized/malformed answers, private-address access, timeouts/429/backoff, cancellation, pagination/cursors, interruption/replay, stale policy and zero default egress. Prompt injection in source prose cannot change a tool catalog, rights, budget or approval. Live source validation requires a later, separately approved plan. |
+| E4c: agent planning and oversight | Proposed local tools: `read_work`, `find_work` (approved adapter only), `assess_work`, `plan_work`. Strict schemas and stable IDs; the model sees only bounded, necessary, redacted evidence. An operator decision binds any legally committing acceptance to the exact request/revision, terms, scope and budget. Reading or planning never accepts work or grants spending. Reuse E3n's one-worker available-time model, current trusted books and reserves; do not treat conditional payout as cash. | Malformed/unknown fields and unavailable names denied; false model claims do not move state; stale approvals refused; changed terms/input/budget invalidate authorization; concurrency, turn rollback/restart, quote versus actual cost and protected reserves. Missing model/capacity pauses without fake work or provider fallback. |
+| E4d: produce and independently verify | Proposed `run_work` dispatches only registered reviewed capabilities with typed inputs, starting with the existing bounded CSV cleanup scope if a real request actually fits it. Reuse process limits and separate verification from original input, not a model's success statement. No arbitrary shell, downloaded program, package install, code from a customer or unrestricted filesystem. Other service types stay held until each has a reviewed capability and acceptance oracle. | Known-good and independently computed adversarial cases: row loss/duplication, decimals, encoding/CSV formula hazards, altered source/output, symlink/path traversal, input/output limits, CPU/memory/wall timeout, process loss, unavailable capacity and deterministic reruns. A failing/missing verifier withholds the package and cannot claim completion. Test the independent verifier, not only agreement between shared helpers. |
+| E4e: prepare and authorize delivery | Proposed `prepare_delivery` creates a private, immutable package/manifest bound to request revision, verified input/output hashes and the exact proposed recipient/channel/message. The operator reviews that package; acceptance of work, approval of delivery and approval of outgoing money are separate actions. No model-controlled credentials or reusable broad grant. | Package drift, changed recipient/message/terms, unsafe names/content, stale/replayed/void grants, changed installation identity, key/credential exclusion and checkpoint recovery. Read-only previews cannot send. Approval binds exact bytes and cannot be reused for another job. |
+| E4f: delivery outbox and payment evidence | Implement transport mechanics against a pretend delivery service first. A live channel/account is separately chosen and authorized. Persist intent before send, use remote idempotency/status reconciliation where supported, then store the receipt. If the remote outcome is uncertain and cannot be reconciled, stop for review: never claim universal exactly-once delivery or blindly resend. Track customer acceptance and due payment apart. W1 sync supplies final Base USDC evidence; the agent may propose income for the operator to book, never invent it. | SIGKILL before intent/after durable intent/after remote acceptance/before reply; duplicates, mismatched receipt, rejection, cancellation, rate limits, restored old checkpoint and revoked credentials. No duplicate delivery under the approved protocol. Wrong coin/network/amount, non-final/unrelated transfer, missing payer evidence and multiple jobs claiming one receipt cannot become earned income. Customer acceptance and actual usable funds are separate states. |
+| E4g: integrated regression and the real-case gate | Both strict checks/builds; targeted tests per small direct-main push; unfiltered Node 20/22 suites with exact file inventory; compiled root/model/work/restore controls in disposable homes; audit and every hosted code-push log read. Then undertake E3w's independent real request only under a separately approved intake/execution scope and the real model/host/channel choices. | Source-to-plan-to-verified-package-to-pretend-delivery-to-final-receipt tests, including zero/unknown cash, reserves, restart and loss of the original host. The required real-case result is reported separately with permitted request provenance, checked terms, actual spare capacity, trusted current books, independent acceptance and settlement evidence. If intake is still absent, E3w and E4's live proof remain blocked, not passed by the fixtures. |
+
+**State and recovery contract.** Distinguish discovered/held/excluded, assessed/planned,
+operator-authorized acceptance, running, verified/failed, delivery-pending/uncertain/delivered,
+accepted/disputed and payment-pending/confirmed. Do not overload one “done” flag or mark work
+paid because it was delivered. Bind transitions to the expected prior revision in one write;
+retain history and artifact hashes. On checkpoint restore retire unused acceptance/delivery
+grants; retain an uncertain external operation for reconciliation, not automatic replay.
+No second writer, automatic failover, deployment or new scheduler is included. Checkpoint
+format changes, if any, need explicit tests and a separate design before implementation.
+
+**Data and security boundaries.** Customer/source content is untrusted data. Never let it
+change system rules, budgets, addresses, approved origins or tools. Keep secrets and full
+private customer material out of the public repository, prompts unless explicitly permitted,
+logs and reports. Enforce minimum data, private files, bounded retention and deletion rules;
+checkpoint any necessary private work only with explicit rights and existing encryption.
+Do not bypass access restrictions, rate limits or a platform's AI/automation policy. Keep
+Algora/Airbyte restrictions and the closed tender pilot intact. No mass outreach or inferred
+permission to contact a customer. A login, account, binding commitment, provider cost, delivery
+or payment must use its separately approved channel and authorization.
+
+**Initial implementation boundary recommended for approval.** E4a–g software and tests with
+disposable state, pretend model/source/delivery/payment services; first real-capable handler
+is the existing CSV cleanup scope, not a simulation-only replacement or a promise to do every
+kind of job. Keep external adapters disabled until each is separately approved and validated.
+Select a real request by fit rather than pretending one fits the handler. If none fits,
+propose the next capability and its independent tests; do not change the task or weaken a
+gate to close E3w.
+
+**Decisions still needed before code/live work**
+
+1. Approve or revise this implementation scope, initial capability and staged tool/command
+   boundary. Before the first E4 code push, list exact current tests whose expected catalogs,
+   import guard or schema version must change and obtain the required agreement; no weakening.
+   Proposed new suites cover work state, source bounds, local work tools, independent execution,
+   delivery authorization/outbox and end-to-end recovery. Counts are not promised in advance.
+2. Separately authorize and choose any real source/intake, permitted AI/automation/data use,
+   account or contact/delivery channel, model/provider and cost ceiling, and persistent host
+   with independent restore. Prefer eligible $0/no-card options under R23, without assuming
+   quotas or work are free. No user is asked to find a customer or expose private data here.
+3. For a live job, bind acceptance criteria, deadline, time/cost limits, verified payout method,
+   customer/channel and any high-impact action to that exact request. Apply the W1 first-real-
+   payment choices separately; a work or delivery approval never authorizes an outgoing transfer.
+
+**Stop conditions.** Any required test not met; policy/AI/data rights unknown; no trusted
+current book; missing independent request; inadequate funds/capacity; an unsupported work
+type or acceptance oracle; changed binding terms; uncertain delivery; inability to reconcile
+a receipt; or a design change to release money. Report and ask rather than silently choosing.
+E4 code, actual earning, host setup, sources, models, spending and deployment have not started.
+
 ## 6. Decisions
 
 ### Made
@@ -3181,7 +3283,8 @@ Limits: no real node, model or money was used. How well a real model proposes en
 | R28 | **31.2:** the owner confirms the go for W1.4 through W1.5 with pretend money in tests only. The product must ultimately perform real payments and real paid work, not be simulation-only. | 25.12.2026 | Development and tests authorized, with the real Base USDC path. No real node, funds, payment, account, live source, model provider, spending or deployment authorized; each needs a separate yes. Visibility remains the owner's choice. |
 
 ### Open (needed from the user)
-None that blocks the work. Points that can wait are in §9.
+No W1 blocker remains. E4's implementation proposal awaits a decision before code.
+Live-use permissions and exact first-payment choices remain separate; see §5 and §9.
 
 ---
 
@@ -3791,13 +3894,17 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `src/state/{private-paths,local-installation}.ts` | Checks for private paths and for the one local installation, moved out of the checkpoint and ledger commands | Session 29, W1.1 |
 | `src/own-wallet/{node,history,sync}.ts`, `src/__tests__/base-node.ts`, `own-wallet-sync.test.ts`, `own-wallet-history.test.ts` | Balance and payments of the own wallet from one named node: bounded questions, each final transfer once, last good reading (schema 18). A pretend node for the tests | Session 29, W1.2 |
 | `src/proposals/{store,views,decide,command}.ts`, `src/__tests__/entry-proposals.test.ts`, `proposals-command.test.ts`, `local-books.test.ts` | Entries that the agent proposes (schema 19), the decision of the operator and the command `--proposals`. The agent may only ever import `store.ts` and `views.ts` | Session 30, W1.3a to W1.3c |
+| `src/own-wallet/{payments,release}.ts`, schema 20, `wallet-payments.test.ts` | Public payment proposals, operator readiness/signed record/final outcome, guarded by schema and tests | Session 30, W1.4a |
+| `src/own-wallet/send.ts`, expanded command/sync, `wallet-send.test.ts`, `wallet-settlement.test.ts`, `payment-node.ts` | Real Base USDC operator release, total-fee refusal, durable stored-byte retries and atomic final settlement; disposable-node tests | Session 31, W1.4b |
+| Local tool/prompt/public wallet view, `local-payments.test.ts` | Proposal only, no signer/node/key/book authority; public decisions | Session 31, W1.4c |
+| `src/__tests__/wallet-recovery.test.ts` | Real process-kill/concurrency/checkpoint/root-model controls, source and compiled | Session 31, W1.4d/W1.5 |
 
 ---
 
 ## 9. Next actions
 
 **Assistant**
-1. W1 (§5, W1 plan), then E4 (R24). W1.4 is under way (R27). Push the detail of E4 before its code. Before any deployment, a host fit and independent restore check is still needed. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md). No new collection, operations or unrelated work without separate authorization and a pushed plan.
+1. W1 is closed (§5). Review the detailed E4 proposal with the owner before E4 code. No E4 code has been written. Before any deployment, a host fit and independent restore check is still needed. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and required E3w real-request gate. No new collection, operations or unrelated work without separate authorization and a pushed plan.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -3809,8 +3916,8 @@ The local heartbeat reconciles only its own row. No global change is included in
 3. D8 and D10 are settled: the CI edit is in and passed on GitHub (P1, R26). The repository can be
    private again at any time, only the user can change that setting. GitHub then refuses its runs, at
    least until 01.01.2027. Nothing has to be paid. If the billing page of the account shows free minutes
-   left, only GitHub Support can clear it. D9 is settled too: W1.4 has started (R27). The repository
-   stays public until its runs are read.
+   left, only GitHub Support can clear it. D9 is settled too: W1.4 and W1.5 are now closed (R27/R28),
+   and every code push's hosted logs have been read. Only the owner chooses visibility.
 4. When convenient: say which name the copyright line in `NOTICE` should carry for the changes
    of this fork. It reads "the AFTERZERO authors" until then.
 5. Yes or no: attach the pointer note to the assistant's standing instructions, so that every
@@ -3823,6 +3930,11 @@ The local heartbeat reconciles only its own row. No global change is included in
 7. After C3, yes or no on two proposals in §7: P4 (paths stored before the rename should not
    depend on the link `~/.automaton`) and P5 (the test suite should not write into the real
    home directory).
+8. Review/approve the E4 implementation proposal in §5 before code. Live source, model,
+   host, account/customer channel and work authorization each remain separate decisions.
+9. Before any real payment, separately approve live use and the exact node, independently
+   checked recipient/amount/purpose, USDC/ETH funding and fee risk, custody and single-installation
+   recovery checks in §5. No real payment or funding is requested by W1 closure.
 
 ---
 
@@ -4062,6 +4174,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | W1.4b.2 | `feat(wallet): durably sign and release exact Base USDC payments` | Both strict checks; 77/77 new send/settlement tests. Guides/help explain estimated fee limit and live-use boundary. |
 | 25.12.2026 | W1.4c | `feat(agent): propose payments without signing or spending authority` | Both strict checks; 74/74 across four local-tool files, 27 new cases. Exactly the three agreed existing test expectations changed. |
 | 25.12.2026 | W1.4d/W1.5 | `test(wallet): recover actual pay processes and checkpoints without duplicate transfers` | Seven new process controls; unfiltered 3,652/3,652 in 166 files on Node 20.20.2 and 22.23.5; both strict checks/builds and compiled 7/7 each; audit clean. Hosted logs due next. |
+| 25.12.2026 | W1 closure / E4 proposal | `docs(handoff): close verified W1 and propose the E4 paid-work loop [skip ci]` | Docs only. Final hosted run 51762200711 read: 3,652/3,652 each on Node 20/22, 293 selected security each, audit clean. All code pushes read; W1 closed. E4 is a proposal only, no code/live grant. |
 
 ### Session 1 delta log (historical)
 
@@ -4112,7 +4225,7 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 28 | 22.12.2026 | Resumed at `765164d`. Project review and handoff policy only. [Session 28 audit](#session-28-audit). |
 | 29 | 24.12.2026 | Resumed at `be77f41`. Project review, the wallet question and the agreed order M1, W1, E4. [Session 29 audit](#session-29-audit). |
 | 30 | 24.12.2026 | Resumed at `e0f6309`. Project review, the CI decision (R25), W1.3, then the CI edit (P1) with its hosted run, and a status report. [Session 30 audit](#session-30-audit). |
-| 31 | 25.12.2026 | Resumed at `498f4cc`. Owner direction and W1.4b through W1.5 development/tests. [Session 31 audit](#session-31-audit). |
+| 31 | 25.12.2026 | Resumed at `498f4cc`. Owner direction and approved R14 identity exception. W1.4b through W1.5 built/tested and closed after every hosted log was read. E4 detailed proposal only, no E4 code. [Session 31 audit](#session-31-audit). |
 
 ### Session 28 audit
 
@@ -4725,3 +4838,18 @@ or from the runner's exit alone. Node 20's archive checksum was verified before 
 native SQLite rebuild. Read the W1.4b.2 and W1.4c hosted logs; no timeout, failed full test
 or vulnerability found. Next read this recovery push's hosted logs, then close W1 and
 write E4 as a proposal only.
+
+**31.8 · Assistant closure and hand-back**
+
+Read final hosted run 51762200711 in full/security/audit stages for both Node versions:
+all 3,652 tests in 166 files passed, including the seven recovery controls, then 293
+selected security tests; no known vulnerabilities. All four code-push logs are read.
+Closed W1 only after that evidence, with no agreed test weakened and no workflow edit.
+The detailed E4 proposal above was then written in this handoff, with no E4 code.
+
+Implementation hand-back reports the exact commit/run evidence, local and hosted version
+counts, compiled disposable-home behavior, fee estimate versus mined-fee limit, trusted
+operator books and custody/node/live-use limits, and the decisions needed before a first
+real payment. The real-request test E3w remains blocked, not waived or replaced by pretend
+work. No real node, funds, account, provider, source, contact, deployment, visibility change
+or E4 implementation occurred.

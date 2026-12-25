@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 25.12.2026, session 31: AP1 closed; AC1a–b built (policy, registry, vault, bounded protocol) |
+| Last updated | 25.12.2026, session 31: AP1 reopened for AP1f (lifelike node findings); AC1 paused after AC1b |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1/W1 closed. AP1 **closed** 25.12.2026 with pretend money only: AP1a–c, AP1d.1–4 and AP1e (`671d57b`, hosted run 51778664844: 3,840/3,840 in 175 files on Node 20.20.2 and 22.24.0); gaps G1–G9 covered by tests (§5). Automatic mode stays off until separately enabled after live checks. AC1 next. R30/R31 limits unchanged. No verified deployment, real payment or income. E3w blocked. |
-| Where to continue | AC1c per the AC1 design in §5 once the AC1b hosted logs are read; then AC1d and E4. |
+| Current phase / step | Phase 2: M1/W1 closed. AP1 closed on `671d57b` and **reopened** 25.12.2026: with a lifelike pretend node the service does not survive its first payment (F1–F9, §5); AP1f under way. AC1a/b built (`b638ae2`, `2dbd28f`); AC1c waits for AP1. Automatic mode stays off until separately enabled after live checks. R30/R31 limits unchanged. No verified deployment, real payment or income. E3w blocked. |
+| Where to continue | AP1f.1–AP1f.6 (§5), each code push's hosted logs read; close AP1 again only on the stated evidence; then AC1c–AC1d and E4. |
 
 ---
 
@@ -190,7 +190,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | Hosting review | H28l: offline, advisory only | H28l offline hosting review implemented and tested. Stop before live work. |
 | M1 | Dependency fixes, before anything new is added | Done, 0 findings (24.12.2026). |
 | W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Closed 25.12.2026. All W1.4/W1.5 checks passed; local and hosted Node 20/22 full suites 3,652/3,652. No live use authorized. |
-| AP1 | Bounded autonomous payments through a separate releaser | Closed 25.12.2026 (`671d57b`, hosted 3,840/3,840 on Node 20/22), pretend money only; default off, no live authority. Manual `pay` unchanged except refusing a bill with an automatic twin. |
+| AP1 | Bounded autonomous payments through a separate releaser | Closed on `671d57b`, reopened 25.12.2026 for AP1f (§5). Pretend money only; default off, no live authority. Manual `pay` unchanged except refusing a bill with an automatic twin. |
 | AC1 | Autonomous eligible ordinary account creation and durable account registry | After AP1. No per-account ask if the system can legitimately complete it within standing scope; human/financial/identity/restricted cases stop. Pretend services only; daily report later, not built here. |
 | E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | After AP1/AC1, code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
 
@@ -3171,7 +3171,7 @@ both later the same day: a cut-off fails, and the limit of the first run is now 
 
 Limits: no real node, model or money was used. How well a real model proposes entries is not known.
 
-### AP1 — bounded automatic payments before E4 (25.12.2026; closed on `671d57b`, pretend money only)
+### AP1 — bounded automatic payments before E4 (25.12.2026; closed on `671d57b`, reopened the same day for AP1f)
 
 **AP1a implementation record (25.12.2026).** The preceding plan was pushed as `a7e2761`
 before code. New `own-wallet/auto-policy.ts` and `auto-store.ts` hold a private SQLite
@@ -3487,6 +3487,79 @@ window and "an owner approval lifts the per-payment and day limits for that one 
 stated choices the User can correct; a tick that meets the chain view mid-update signs nothing
 and waits for the next. The AP1c witness test was kept unchanged: plain opening still withholds
 and the one-generation repair is only a service-start option. Automatic mode stays off.
+
+**AP1 reopened (25.12.2026, after the closure above).** A review in the main chat at `0c28f8f`
+ran the service against a pretend node that answers like a real Base node: a repeated send is
+refused ("already known", "nonce too low") and finality comes many ticks later. With those
+answers the service does not survive its first payment. AP1 is **not closed** until AP1f below
+is done and its hosted logs are read. **Correction to G3:** it was recorded as covered at AP1d.3
+and AP1e; it was only half met. The pause after a lost reply lifts on finality, but nothing
+re-sends a payment whose first send never reached the node or was dropped before mining, and the
+tick's own re-send of a payment the node already holds throws and ends `run`. The earlier
+closure paragraph stays as written; this entry corrects it.
+
+Findings (main chat's reproductions T1–T18, a seeded soak and two compiled two-user scripts; kept
+outside the repo):
+
+| # | Finding |
+|---|---|
+| F1 | `run` re-sends the signed payment every tick until final; the node's refusal of the repeat throws out of `runOnce`: compiled `run` exits 1 after about a minute with an `uncertain` notice and a pause for a sound payment. |
+| F2 | A first send that never reaches the node (rate limit, timeout), or a payment the node drops before mining, is never sent again; everything stays off until the owner enables it. |
+| F3 | After a hard kill the writer lock holds only a process number. Where numbers repeat (containers, reboots) that number is the new process itself: every restart and owner control is refused, and no command clears it. The account registry copied the same lock. |
+| F4 | The agent's records can end the service: after an older checkpoint is restored, a void mirror row or a mirror id taken by a new suggestion makes every tick throw, silently; a busy agent database does too. |
+| F5 | A forged signed row in the agent's records plus an interrupted signing leaves the bill in `signing` for good. |
+| F6 | Six hours without the node, or a balance that does not match the known transfers: bills sit as waiting, automatic shown on, no notice at all. |
+| F7 | The agent's suggestion tool accepts the reserved text "Automatic canonical obligation …", so one suggestion can hold the next automatic bill as an unapprovable conflict. |
+| F8 | A bill held by the day's total waits only for room; there is no owner-only way to pay exactly that bill sooner (the owner was told it would ask). |
+| F9 | Approving or cancelling needs stop, approve, enable, run, and that enable also clears safety pauses. |
+
+**AP1f design (main-chat direction R33, §6).**
+- *Re-send, F1/F2.* While a payment is signed and not final, each tick sends the identical stored
+  bytes again, unless the owner's stop, another pause or a revoked trust applies; its own
+  `uncertain` pause does not stop the re-send. The answer to a re-send is never a doubt: no throw,
+  no pause, no notice; a payment the nonce was used for elsewhere is settled by the existing final
+  nonce rule in sync. Nothing else is signed meanwhile. The first send's lost reply keeps its
+  existing `uncertain` pause and notice, lifted when the chain proves the payment final. `release()`
+  itself is unchanged (it still refuses while paused).
+- *Lock, F3.* Both stores (payments and accounts) hold their writer locks as SQLite exclusive locks on
+  `writer.lock.db` files, which the kernel drops when the process dies, also in another PID
+  namespace on the same host; a live service is never displaced, a second opening in the same process
+  is refused too. The JSON `writer.lock` files stay as information only. Stated limit: the protected
+  files must be on a local file system (network file systems may not honour the lock).
+- *Mirror, F4/F5/F7.* The agent's records are a mirror. A mirror write that meets a busy database is
+  skipped until the next tick. A mirror row that is void, closed, missing its id or carries a
+  foreign row under its id or reason gets a fresh mirror row (new projection number and id) when the
+  payment's protected facts are complete; the expense is booked only if no expense already exists
+  for a row with the same transaction hash. Anything else leaves the mirror alone with one service
+  notice naming the payment. No mirror problem ends the tick or holds another bill. Interrupted-
+  signing recovery decides from the protected store, the private chain view and the node only, never
+  the agent's file. The suggestion tool refuses the reserved text.
+- *Silent stops, F6.* The node unreachable, or a balance that does not match the known transfers,
+  for 30 minutes (stated choice) gives one durable service notice and a `stalled` entry in status;
+  recovery gives one more.
+- *Owner answers, F8/F9.* New owner-only `pay-now ID RECIPIENT AMOUNT_CENTS` for a bill held by the
+  day's total: lifts the day's total for that bill only, never the per-payment limit; plain
+  `approve` keeps refusing it. `approve`, `pay-now` and `cancel` are applied at once when the service
+  is not running, and queued in a private owner-request folder when it is, applied at the next tick
+  with the same exact checks, the result in notices.
+- *Lifelike pretend node.* A new opt-in test helper: repeats refused like a real node, finality many
+  ticks behind, lost requests and replies, mempool drops, seeded. Existing tests keep their node.
+- *Known limit, noted:* a tick takes about 2 ms longer per past payment (288 ms at 139 payments).
+- *For AC1/E4:* whatever creates bills must reuse the same reference after a retry or crash, built
+  from trusted facts, never the agent's text (two references for the same bill are two bills, T12);
+  F1–F6 apply to the account service too.
+
+| Slice | Code | New tests |
+|---|---|---|
+| AP1f.1 | Re-send in the tick; lifelike node helper | T1, T2, T2b behaviour on the lifelike node; `run` stays alive past finality (process test). |
+| AP1f.2 | Kernel-dropped writer locks in both stores | Restart after SIGKILL with the old lock file naming a live or reused process number; a live second writer still refused; owner controls after a kill. |
+| AP1f.3 | Mirror resilience, signing recovery from protected evidence, reserved suggestion text | T3, T4, T5, T10, T13; never two expenses for one payment. |
+| AP1f.4 | Stalled notices | T17, T18 with one notice each way. |
+| AP1f.5 | `pay-now`, queued owner answers | T7 with `pay-now`; approve/cancel/pay-now while `run` holds the lock. |
+| AP1f.6 | Seeded lifelike soak in the suite; two-user scripts for `run` past finality and restart after kill -9; docs | Close AP1 only when the review soak (seeds 1–6, its defaults) ends with every bill paid once or cancelled, no throw, no pause, nothing over a limit and books equal to payments, both scripts pass, and the hosted logs are read. |
+
+No existing test is to change; if one must, that part stops and goes to the main chat with the
+file, test name and exact change. AC1c and later AC1 code wait until AP1 closes again.
 
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
@@ -3821,6 +3894,10 @@ accounts module or protected-file helper is reachable from the model's tool cata
 files exist. AC1 tests now **43/43** on Node 22.23.5; both strict checks passed. No existing test
 or workflow edited. Hosted logs are due next.
 
+**AC1b hosted follow-up.** `2dbd28f`, run **51780982252**: actual logs read for **Node 20.20.2
+and 22.24.0**, each **3,883/3,883 in 180 files**; 324 selected security tests each; audit: no
+known vulnerabilities. AC1c waits until AP1 is closed again (AP1f, §5).
+
 ### E4 plan — a bounded autonomous paid-work loop (revised 25.12.2026; not implemented)
 
 **Status and goal.** W1 is closed; AP1 and AC1 precede E4. Revised after 31.10/31.11: AFTERZERO
@@ -3954,7 +4031,7 @@ E4 code, actual earning, host setup, sources, models, spending and deployment ha
 | R21 | Keep an append-only audit of every project exchange, including the user’s own words and sessions without changes (§1 rule 8, §2, §11). User request 28.2. | 22.12.2026 | In force from session 28 |
 | R22 | No compromises on agreed tests (§1 rule 9). The real-request evaluation in 28.6 is required. No fictional substitution or waiver by the assistant. | 22.12.2026 | In force; supersedes the optional label in 28.4-5 |
 | R23 | Hosting research (28.10): prefer $0 plans with no card, deposit or hold. Consider otherwise free plans requiring card verification or a possible hold as fallbacks for comparison only. | 22.12.2026 | Supplements R20. No signup, card use, payment, provisioning or migration authorized. |
-| R24 | **Own wallet without Conway** (29.2 and 29.3, amends R17): wallet/books without Conway, initially every outgoing payment approved by the user. W1 implemented that manual contract. **31.10–11 change the intended direction to bounded automatic payment/work; see R29/R30/AP1.** | 24.12.2026; direction 25.12.2026 | Manual `pay` unchanged. AP1 automatic code exists and is closed for pretend money only, default off (corrected 25.12.2026; this cell said manual only). R30 authorizes fixture-only development, not live automatic authority. |
+| R24 | **Own wallet without Conway** (29.2 and 29.3, amends R17): wallet/books without Conway, initially every outgoing payment approved by the user. W1 implemented that manual contract. **31.10–11 change the intended direction to bounded automatic payment/work; see R29/R30/AP1.** | 24.12.2026; direction 25.12.2026 | Manual `pay` unchanged. AP1 automatic code exists, pretend money only, default off; reopened for AP1f (corrected 25.12.2026; this cell said manual only). R30 authorizes fixture-only development, not live automatic authority. |
 | R25 | **D8 answered** (30.2): change `ci.yml` as in P1, points 1 and 2. A test run that is cut off fails, and the second step runs the security tests only. Points 3 (action versions) and 4 (audit fails the job) were not asked for and stay open. | 24.12.2026 | In force. Applied on 24.12.2026 (P1) |
 | R26 | **D10 answered** (30.7): this repository is public for now, so that GitHub runs the tests (P1). The user made the change on 24.12.2026 and turns it back when the runs are read. The guides go on calling it private for that reason. | 24.12.2026 | In force. No permission for accounts, live sources, money or deployment |
 | R27 | **D9 answered** (30.8): start W1.4, payments, with disposable wallets and a pretend node on this machine only. | 24.12.2026 | In force. No real funds, node, account or deployment authorized |
@@ -3963,6 +4040,7 @@ E4 code, actual earning, host setup, sources, models, spending and deployment ha
 | R30 | **31.11:** keep $100 daily, $200 for trusted jobs, strongest practical wallet/secret security; accounts it can fully create go ahead and record for a later daily report, ask for human hands only where needed. Main-chat reading: ≤$50/payment, ≤$100 rolling 24h ordinary, ≤$200 shared total with extra headroom only for owner-marked trusted jobs, revocable by owner; no model trust grants. Human hands includes identity/legal name/signature, financial/bank accounts, CAPTCHA and prohibited automation. | 25.12.2026 | Go for **AP1 → AC1 → E4 code/tests with pretend services only**, after plan push. Interpretations are recorded as readings, not the user's verbatim wording, and can be corrected. No real node/funds/account/source/provider/deployment or daily-report code. |
 | R31 | **31.12:** “Yes, update them” to exactly the five existing tests listed in §5; no safety check removed, forbidden import guard strengthened. | 25.12.2026 | Each change belongs with its implementing code. Any additional old-test change needs its own agreement first. |
 | R32 | **Main-chat direction under 31.10/31.11, after the 31.15 resume:** a bill that cannot be paid now is held with a reason and one notice while the others carry on; day's-total/funds holds resume by themselves; above $50 waits for an owner approval of exactly that bill, or cancellation; resume automatically only on independent evidence, stay off after owner stop, failed payment, clock backwards, rollback or conflict; never the same bill twice, by hand and automatically. | 25.12.2026 | In force for AP1d/AP1e (§5). Recorded as direction, not the User's words; can be corrected. |
+| R33 | **Main-chat direction after its second AP1 review (25.12.2026):** re-sending identical signed bytes needs no owner and is never a doubt; the writer lock must survive reused process numbers without ever displacing a live service; the agent's records are a mirror that never ends the service; stalls get one notice each way after about 30 minutes; the suggestion tool refuses the reserved text; owner-only `pay-now` for a day's-total hold (never above $50); approve/cancel accepted while the service runs; a lifelike pretend node in the suite. | 25.12.2026 | In force for AP1f (§5). Recorded as direction, not the User's words; can be corrected. |
 
 ### Open (needed from the user)
 No development blocker remains for the scoped AP1 → AC1 → E4 work. The five named existing-test
@@ -4588,7 +4666,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. W1 and AP1 are closed (§5). Next AC1a–AC1d per its pushed design, then E4, in small steps under R30's pretend-only code go. R31 permits only the five named old-test edits with the code that needs them. Before live activation, host fit, key-risk acceptance and independent protected-store restore are required. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w real-request gate. No real signup, source/node/provider/funds, deployment or daily report.
+1. W1 is closed; AP1 is reopened (§5, AP1f). Next AP1f.1–AP1f.6, then AC1c–AC1d per its pushed design, then E4, in small steps under R30's pretend-only code go. R31 permits only the five named old-test edits with the code that needs them. Before live activation, host fit, key-risk acceptance and independent protected-store restore are required. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w real-request gate. No real signup, source/node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -4878,6 +4956,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AC1 design | `docs(handoff): concrete AC1 account design before code [skip ci]` | Docs only. |
 | 25.12.2026 | AC1a | `feat(accounts): account request policy and protected registry` | Both strict checks; 27 new tests (2 files). No existing test edited. |
 | 25.12.2026 | AC1b | `feat(accounts): sealed account vault and bounded account protocol` | Both strict checks; 16 new tests (3 files), AC1 43/43. No existing test edited. AC1a hosted run 51780473032 read: 3,867/3,867 each on Node 20/22. |
+| 25.12.2026 | AP1 reopened | `docs(handoff): reopen AP1 with the AP1f plan [skip ci]` | Docs only. |
 
 ### Session 1 delta log (historical)
 
@@ -5739,3 +5818,11 @@ sealed account vault, the bounded account protocol and the tool-boundary test. O
 used an all-digit handle as its "wrong case" example (no letters to change), and the address list
 first matched every IPv4 address through Node's IPv4-mapped rule; both were corrected before the
 counted run. Next: hosted logs, then AC1c.
+
+**31.25 · 25.12.2026 · Main chat review and assistant work**
+
+The main chat reviewed AP1 again at `0c28f8f` (it confirmed the five hosted logs, identities,
+records and the two-user script) and found F1–F9 with a lifelike pretend node (§5). Its
+direction is recorded as R33 (§6); it is not the User's message. Read the AC1b hosted logs first
+(below in §10). AP1 is reopened with a dated correction of G3; the AP1f plan is pushed here before
+any code; AC1 code waits. Next: AP1f.1.

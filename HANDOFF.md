@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 25.12.2026, session 31, after the 10:38 UTC resume: AP1 review and revised completion plan; records corrected |
+| Last updated | 25.12.2026, session 31: AP1 closed on hosted Node 20/22 logs of `671d57b`; AC1 next |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1/W1 closed. AP1a/b/c (`a4789d2`, `d6f32cd`, `19bdb51`) implemented, default off and outside model tools; hosted Node 20/22 logs of all three read (AP1c: 3,791/3,791 in 170 files each, run 51770392688). A review found nine gaps (G1–G9, §5); AP1 is **not closed** and continues with AP1d.1–AP1d.4 and AP1e. R30/R31 limits unchanged. No verified deployment, real payment or income. E3w blocked. |
-| Where to continue | Read the hosted logs of the AP1e push and close AP1 only if they pass, then AC1 and E4 (§5). $50/payment; shared $100/$200 rolling 24h interpretation unchanged. Only the five agreed old-test edits are permitted; any additional old-test change stops. No real node/funds/account/source/provider/deployment or daily report. Owner alone controls visibility. |
+| Current phase / step | Phase 2: M1/W1 closed. AP1 **closed** 25.12.2026 with pretend money only: AP1a–c, AP1d.1–4 and AP1e (`671d57b`, hosted run 51778664844: 3,840/3,840 in 175 files on Node 20.20.2 and 22.24.0); gaps G1–G9 covered by tests (§5). Automatic mode stays off until separately enabled after live checks. AC1 next. R30/R31 limits unchanged. No verified deployment, real payment or income. E3w blocked. |
+| Where to continue | AC1: push its concrete design (§5, AC1 plan) before code, then build in small slices; then E4. $50/payment; shared $100/$200 rolling 24h interpretation unchanged. Only the five agreed old-test edits are permitted; any additional old-test change stops. No real node/funds/account/source/provider/deployment or daily report. Owner alone controls visibility. |
 
 ---
 
@@ -190,7 +190,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | Hosting review | H28l: offline, advisory only | H28l offline hosting review implemented and tested. Stop before live work. |
 | M1 | Dependency fixes, before anything new is added | Done, 0 findings (24.12.2026). |
 | W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Closed 25.12.2026. All W1.4/W1.5 checks passed; local and hosted Node 20/22 full suites 3,652/3,652. No live use authorized. |
-| AP1 | Bounded autonomous payments through a separate releaser | 31.11 gives the code/test go with pretend money only; 31.12 agrees to exactly five old-test edits as listed below. W1's manual path unchanged so far. |
+| AP1 | Bounded autonomous payments through a separate releaser | Closed 25.12.2026 (`671d57b`, hosted 3,840/3,840 on Node 20/22), pretend money only; default off, no live authority. Manual `pay` unchanged except refusing a bill with an automatic twin. |
 | AC1 | Autonomous eligible ordinary account creation and durable account registry | After AP1. No per-account ask if the system can legitimately complete it within standing scope; human/financial/identity/restricted cases stop. Pretend services only; daily report later, not built here. |
 | E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | After AP1/AC1, code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
 
@@ -3171,7 +3171,7 @@ both later the same day: a cut-off fails, and the limit of the first run is now 
 
 Limits: no real node, model or money was used. How well a real model proposes entries is not known.
 
-### AP1 — bounded automatic payments before E4 (25.12.2026; AP1a/b/c implemented, gaps G1–G9 open, not closed)
+### AP1 — bounded automatic payments before E4 (25.12.2026; closed on `671d57b`, pretend money only)
 
 **AP1a implementation record (25.12.2026).** The preceding plan was pushed as `a7e2761`
 before code. New `own-wallet/auto-policy.ts` and `auto-store.ts` hold a private SQLite
@@ -3473,6 +3473,20 @@ Local evidence at this commit: unfiltered **Node 22.23.5: 3,840/3,840 in 175 fil
 compiled `automatic-process` 5/5 on both versions and compiled `wallet-recovery` 7/7 on Node
 22; `pnpm audit --prod`: no known vulnerabilities. Since `19bdb51` only new test files were
 added; no existing test changed. Hosted logs for this push are due before AP1 is closed.
+
+**AP1e hosted follow-up and AP1 closure (25.12.2026).** `671d57b`, run **51778664844**:
+actual logs read for **Node 20.20.2 and 22.24.0**, each **3,840/3,840 in 175 files**; 324
+selected security tests each; audit: no known vulnerabilities. **AP1 is closed** for code and
+tests with pretend money and services. Its type `test(wallet)` understates the two small
+product fixes it carries (recovery of every `signing` row; `run` noticing the stop within a
+second); both are described above. Still **not proven** and needed before any live use: a real
+node, host, key-risk acceptance and notice channel; the two-user file-permission layout only
+on the workbench, not a reviewed host; the hand-paid twin check trusts the shared records the
+model can write (a forged row can only cause a hold, never a payment); the 30-day duplicate
+window and "an owner approval lifts the per-payment and day limits for that one bill" are
+stated choices the User can correct; a tick that meets the chain view mid-update signs nothing
+and waits for the next. The AP1c witness test was kept unchanged: plain opening still withholds
+and the one-generation repair is only a service-start option. Automatic mode stays off.
 
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
@@ -3806,7 +3820,7 @@ E4 code, actual earning, host setup, sources, models, spending and deployment ha
 | R21 | Keep an append-only audit of every project exchange, including the user’s own words and sessions without changes (§1 rule 8, §2, §11). User request 28.2. | 22.12.2026 | In force from session 28 |
 | R22 | No compromises on agreed tests (§1 rule 9). The real-request evaluation in 28.6 is required. No fictional substitution or waiver by the assistant. | 22.12.2026 | In force; supersedes the optional label in 28.4-5 |
 | R23 | Hosting research (28.10): prefer $0 plans with no card, deposit or hold. Consider otherwise free plans requiring card verification or a possible hold as fallbacks for comparison only. | 22.12.2026 | Supplements R20. No signup, card use, payment, provisioning or migration authorized. |
-| R24 | **Own wallet without Conway** (29.2 and 29.3, amends R17): wallet/books without Conway, initially every outgoing payment approved by the user. W1 implemented that manual contract. **31.10–11 change the intended direction to bounded automatic payment/work; see R29/R30/AP1.** | 24.12.2026; direction 25.12.2026 | Manual `pay` unchanged. AP1a–c automatic code exists, default off and not closed (corrected 25.12.2026; this cell said manual only). R30 authorizes fixture-only development, not live automatic authority. |
+| R24 | **Own wallet without Conway** (29.2 and 29.3, amends R17): wallet/books without Conway, initially every outgoing payment approved by the user. W1 implemented that manual contract. **31.10–11 change the intended direction to bounded automatic payment/work; see R29/R30/AP1.** | 24.12.2026; direction 25.12.2026 | Manual `pay` unchanged. AP1 automatic code exists and is closed for pretend money only, default off (corrected 25.12.2026; this cell said manual only). R30 authorizes fixture-only development, not live automatic authority. |
 | R25 | **D8 answered** (30.2): change `ci.yml` as in P1, points 1 and 2. A test run that is cut off fails, and the second step runs the security tests only. Points 3 (action versions) and 4 (audit fails the job) were not asked for and stay open. | 24.12.2026 | In force. Applied on 24.12.2026 (P1) |
 | R26 | **D10 answered** (30.7): this repository is public for now, so that GitHub runs the tests (P1). The user made the change on 24.12.2026 and turns it back when the runs are read. The guides go on calling it private for that reason. | 24.12.2026 | In force. No permission for accounts, live sources, money or deployment |
 | R27 | **D9 answered** (30.8): start W1.4, payments, with disposable wallets and a pretend node on this machine only. | 24.12.2026 | In force. No real funds, node, account or deployment authorized |
@@ -4440,7 +4454,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. W1 is closed (§5); the AP1 → AC1 → E4 plan is pushed and AP1a–c are built. Next AP1d.1 to AP1d.4 and AP1e (§5, R32), then AC1 and E4, in small steps under R30's pretend-only code go. R31 permits only the five named old-test edits with the code that needs them. Before live activation, host fit, key-risk acceptance and independent protected-store restore are required. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w real-request gate. No real signup, source/node/provider/funds, deployment or daily report.
+1. W1 and AP1 are closed (§5). Next AC1, design pushed before code, then E4, in small steps under R30's pretend-only code go. R31 permits only the five named old-test edits with the code that needs them. Before live activation, host fit, key-risk acceptance and independent protected-store restore are required. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w real-request gate. No real signup, source/node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -4726,6 +4740,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AP1d.3 | `feat(wallet): resume automatic payments only on independent evidence` | Both strict checks; 12 new tests; 587/587 in 24 affected files. No existing test edited. AP1d.2 hosted run 51775708141 read: 3,816/3,816 each on Node 20/22. |
 | 25.12.2026 | AP1d.4 | `feat(wallet): queue canonical bills privately and read status while the service runs` | Both strict checks; 7 new tests; 594/594 in 25 affected files. No existing test edited. AP1d.3 hosted run 51776558806 read: 3,828/3,828 each on Node 20/22. |
 | 25.12.2026 | AP1e | `test(wallet): prove the automatic service as real processes and two OS users` | Unfiltered 3,840/3,840 in 175 files on Node 22.23.5 and 20.20.2; both strict checks/builds; compiled process 5/5 both versions; two-user script 13/13 three runs; audit clean. AP1d.4 hosted run 51777142064 read. |
+| 25.12.2026 | AP1 close | `docs(handoff): close AP1 on hosted Node 20 and 22 logs [skip ci]` | Docs only. AP1e hosted run 51778664844 read: 3,840/3,840 in 175 files each on Node 20.20.2/22.24.0; audit clean. |
 
 ### Session 1 delta log (historical)
 
@@ -5560,3 +5575,9 @@ process with no pause (product fix: every `signing` row is checked); and `run` n
 owner's stop only at the next minute tick (product fix: within a second). One full-suite
 attempt was cut by my own `pkill` pattern on the workbench and was discarded; the counted
 runs are the clean ones above. Next: this push's hosted logs, then the AP1 closure.
+
+**31.21 · 25.12.2026 · Assistant work**
+
+Read the AP1e hosted logs (run 51778664844, both Node versions, all passed, audit clean) and
+closed AP1 (§5), with what is still unproven listed there. Next: the AC1 design, pushed before
+any AC1 code.

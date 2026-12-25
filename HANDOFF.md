@@ -4007,6 +4007,25 @@ violation of the soak's checks):
 each): Node 20.20.2 and 22.24.0 all passed, 324 selected security tests each, audit no known vulnerabilities; the soak takes
 34-71 s hosted. `39c7cb9` run 51831486896 was still running at this record. AP1 stays open for the main chat's closure.
 
+**AP1f.6a wider steady runs: F13, and a flaw of the pretend node (25.12.2026, session 32.24, main chat; plan before code).**
+More seeds with `--steady` (the service never rests) on `9a39706` and `39c7cb9`, whose product code is the same.
+
+| Finding | What happens | Evidence |
+|---|---|---|
+| **F13** | `enable` is refused while a release is `signing`. With the owner's stop in force `run` and `once` end at once, and `sync` settles no interrupted signing. So when she stops the service after a signing was interrupted (the process was killed, or her stop came at that very moment) and before the next clean tick, **automatic payments can never be enabled again**. Nothing is paid twice or lost; everything stays off | Seed 53 `--steady` on `9a39706`: from 01-05T00:30 every `enable` is refused and no later bill is paid. The existing test "discards a signature if the owner stopped before its protected commit" ends in the same state |
+| Unbooked payment by hand (session 32.22) | **Not a fault of the program.** The pretend node mined two payments with the same nonce, which no chain does: seed 79, nonce 7, the service's in block 671,600 and hers in block 687,000. Her record had rightly ended as failed | Seeds 1 and 79 `--steady` on `9a39706`, traced |
+| False alarms of the soak | A kill armed before the calm end kept the service down longer than the end waited (seeds 25 and 123); two real stretches of an unexplained balance with a notice each were counted as one, because a tick with one failed read lay between them (seed 102) | `--steady` on `39c7cb9`, traced |
+
+**F13 plan.** `enable()` refuses only while a signing begun in that same opening may still be under way (the existing test stays as
+it is). A signing left by an earlier opening is interrupted for certain: the single-writer lock proves that its process is gone. It
+no longer blocks her `enable`: its `signing` pause stays, all other pauses go as before, and the running service settles it by the
+recorded nonce before anything else is signed. Tests in a new file `automatic-enable.test.ts`: stop at the moment of signing, hard
+kill then stop, node not answering, nonce used meanwhile, other pauses. Guide text follows the code.
+
+**Soak plan.** The lifelike node takes one payment per nonce ("nonce too low", "replacement transaction underpriced"). In every
+second seed the owner stops the service right after a kill at the signature, so F13 is reached within seeds 1 to 6, with a cut in
+`ap1f-bite.py`. The calm end waits up to eight hours for a restart. A tick with one failed read may or may not end a stretch.
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -5429,6 +5448,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AP1f.6a F11 reach | `test(wallet): let the next payment take a recovered nonce in the payment soak` | Strict test typecheck; soak suite 6/6; seeds 1-24 and 90 clean; F11 cut caught (1/6). Long run seeds 1-200 on 28c03bc clean. No existing test edited. |
 | 25.12.2026 | AP1f.6a interrupted signings in turn | `test(wallet): interrupted signings in turn per seed, and the plain case checked` | Strict test typecheck; soak suite 6/6; seeds 1-30 clean; F5 and F11 cuts caught. No existing test edited. |
 | 25.12.2026 | AP1f.6a closing evidence | `docs(handoff): record the soak's long run, bite proof and hosted logs [skip ci]` | Docs only. Seeds 1-200 on 39c7cb9 clean; bite table recorded; hosted runs through 9a39706 read (all passed). |
+| 25.12.2026 | F13 plan | `docs(handoff): F13, the owner cannot enable after an interrupted signing` | Seed 53 `--steady` reproduced and traced; seeds 1, 25, 79, 102 and 123 `--steady` explained. No code. |
 
 ### Session 1 delta log (historical)
 
@@ -6475,3 +6495,9 @@ exchange. AP1 remains open.
 
 AP1f.6a evidence on `39c7cb9`: seeds 1-200 clean, bite proof table, hosted logs read. See §5. No new User exchange.
 AP1 remains open for the main chat's closure.
+
+**32.24 · 25.12.2026 · Assistant work**
+
+Main chat's own wider `--steady` runs found F13 (after a stop that follows an interrupted signing, `enable` is refused for good)
+and explained the unbooked payment by hand of 32.22 (the pretend node mined one nonce twice). Plan pushed before code, see §5.
+No new User exchange. AP1 remains open.

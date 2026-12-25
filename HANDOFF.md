@@ -10,7 +10,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 24.12.2026 18:33 UTC, session 30 |
+| Last updated | 25.12.2026 09:02 UTC, session 31 |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1 closed. W1 (own wallet and books): W1.1 to W1.3 done: the wallet is made offline and reads what it received, and the agent reads its books and proposes entries that the operator decides. W1.4 (payments) is under way, then W1.5 and E4. No verified deployment or income. E3w still blocked. |
 | Where to continue | W1.4 (§5, W1.4 in detail), started on 24.12.2026 (R27): the agent proposes a payment, the operator releases it. Disposable wallets and a pretend node only. Then W1.5. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and further CI edits each need a separate yes (R25 covers P1 points 1 and 2 only). GitHub runs the tests only while this repository is public, at least until 01.01.2027 (R26, P1, §9). While it is private, run the whole suite on the workbench for every code push. |
@@ -2982,6 +2982,25 @@ node, real funds, account or payment. The program is ready for real money only a
 separate yes. Losing the key file, or both the sealed key and its backup, loses the wallet: nobody
 can recover it.
 
+### Session 31 continuation (25.12.2026, before code)
+
+Resumed at `498f4cc`. Read this entire handoff, `docs/VISION.md` and `docs/PHASE1_AUDIT.md`;
+the latest 20 Git subjects agree with §10. No overlapping pull requests. The existing W1.4
+contract and acceptance list above stay in force. R28 confirms the scope, not live authority.
+
+1. W1.4b: implement the operator's exact-recipient/amount pay and reject commands, real Base
+   USDC transaction construction through the installed viem library, durable storage before
+   broadcast, exact-byte retries, and final settlement in sync. Test every refusal, concurrent
+   releases and interruptions before/after persistence/broadcast, failed settlement and old
+   checkpoint recovery with disposable wallets and a loopback pretend node.
+2. W1.4c: add only `propose_payment` to the local model catalog, with the shared policy checks;
+   update prompt/help/guides and the three explicitly agreed test expectations.
+3. W1.4d and W1.5: both strict checks, both builds, unfiltered complete suite on Node 20 and
+   22 with isolated homes and the existing network guard; compiled end-to-end commands,
+   audit and manual reading of every code push's hosted logs. Do not weaken a test or edit CI.
+4. After verified W1 closure only: write E4's detailed proposal and tests here, with no E4 code.
+   Stop on a missing agreed check or a change to the money-release contract and report it.
+
 ### W1 results
 
 **W1.1 (24.12.2026).** `--own-wallet create`, `verify` and `restore` work offline. Schema 17 keeps the public
@@ -3079,7 +3098,7 @@ Limits: no real node, model or money was used. How well a real model proposes en
 | R11 | Work starts by documenting the plan in this file (user's rule) | 13.12.2026 | In force |
 | R12 | Every small change is pushed, so an interruption does not lose the work (user's rule) | 13.12.2026 | In force |
 | R13 | Tests and debugging run on the assistant's workbench; Colab stays as an optional independent check. Follows from R10. Proposed to the user on 13.12.2026, no objection | 13.12.2026 | In force |
-| R14 | Commits are authored as `scapesnovel <scapesnovel@gmail.com>`, matching the existing history. Proposed to the user on 13.12.2026, no objection | 13.12.2026 | In force |
+| R14 | Commits are authored as `scapesnovel <scapesnovel@gmail.com>`, matching the existing history. Proposed to the user on 13.12.2026, no objection. **25.12.2026 exception (31.3):** the GitHub integration may set both author and committer to `scapesnovel` with this account's linked GitHub private address instead. No other identity is authorized. | 13.12.2026; exception 25.12.2026 | In force with the scoped exception |
 | R15 | **D6 answered:** the repo is `https://github.com/scapesnovel/AFTERZERO` | 13.12.2026 | In force |
 | R16 | **D7:** naming applied as recommended (package `afterzero`, CLI `afterzero`, config dir `~/.afterzero/` with auto-migration from `~/.automaton/`, env prefix `AFTERZERO_`). Asked again on 13.12.2026; the user's answer was to pick up from where we are, with no objection | 13.12.2026 | In force |
 | R17 | **D3 answered:** keep crypto wallets and USDC as an optional plugin, off by default. | 18.12.2026 | In force |
@@ -3093,6 +3112,7 @@ Limits: no real node, model or money was used. How well a real model proposes en
 | R25 | **D8 answered** (30.2): change `ci.yml` as in P1, points 1 and 2. A test run that is cut off fails, and the second step runs the security tests only. Points 3 (action versions) and 4 (audit fails the job) were not asked for and stay open. | 24.12.2026 | In force. Applied on 24.12.2026 (P1) |
 | R26 | **D10 answered** (30.7): this repository is public for now, so that GitHub runs the tests (P1). The user made the change on 24.12.2026 and turns it back when the runs are read. The guides go on calling it private for that reason. | 24.12.2026 | In force. No permission for accounts, live sources, money or deployment |
 | R27 | **D9 answered** (30.8): start W1.4, payments, with disposable wallets and a pretend node on this machine only. | 24.12.2026 | In force. No real funds, node, account or deployment authorized |
+| R28 | **31.2:** the owner confirms the go for W1.4 through W1.5 with pretend money in tests only. The product must ultimately perform real payments and real paid work, not be simulation-only. | 25.12.2026 | Development and tests authorized, with the real Base USDC path. No real node, funds, payment, account, live source, model provider, spending or deployment authorized; each needs a separate yes. Visibility remains the owner's choice. |
 
 ### Open (needed from the user)
 None that blocks the work. Points that can wait are in §9.
@@ -3971,6 +3991,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 24.12.2026 | 30.7 | `docs(handoff): record the public repository and the hosted run of the CI edit [skip ci]` | Docs only. The repository is public for now (R26). The run of `a9d8b60` passed on its fourth try: 3,461/3,461 in 161 files on Node 20 and 22, then the 293 security tests. |
 | 24.12.2026 | W1.4 plan | `docs(handoff): record the go for W1.4 and its detail [skip ci]` | Docs only. D9 answered (R27). Clean `c919005` matched GitHub, which passed the same product code in 3,461/3,461 tests on Node 20 and 22. |
 | 24.12.2026 | W1.4a | `feat(wallet): keep the payments the agent proposes, what was signed and how each one ended` | Schema 20. Both strict checks. 80 new tests in `wallet-payments.test.ts`, and 821 others that touch the same tables. No agreed test edited. 49 mistakes made on purpose in the new rules were each found by the new tests. Nothing uses the module yet. Full suite in W1.4d and in CI. |
+| 25.12.2026 | 31, W1 continuation | `docs(handoff): record owner direction and W1 completion plan [skip ci]` | Docs only. Current main, complete handoff, vision, audit and 20 subjects checked before code. |
 
 ### Session 1 delta log (historical)
 
@@ -4021,6 +4042,7 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 28 | 22.12.2026 | Resumed at `765164d`. Project review and handoff policy only. [Session 28 audit](#session-28-audit). |
 | 29 | 24.12.2026 | Resumed at `be77f41`. Project review, the wallet question and the agreed order M1, W1, E4. [Session 29 audit](#session-29-audit). |
 | 30 | 24.12.2026 | Resumed at `e0f6309`. Project review, the CI decision (R25), W1.3, then the CI edit (P1) with its hosted run, and a status report. [Session 30 audit](#session-30-audit). |
+| 31 | 25.12.2026 | Resumed at `498f4cc`. Owner direction and W1.4b through W1.5 development/tests. [Session 31 audit](#session-31-audit). |
 
 ### Session 28 audit
 
@@ -4539,3 +4561,57 @@ Read the wallet, proposal, ledger and checkpoint code first, then wrote the deta
 code, with the three agreed tests that have to change.
 
 - W1.4a: the table of payments and its rules (schema 20). Next W1.4b, the two commands and the settling.
+
+### Session 31 audit
+
+**31.1 · 25.12.2026 · User (exact time unavailable)**
+
+> i want you ti take a look at afterzero, my repo.. read and understand all rules and tell me where we currently stand
+
+**31.1 · Assistant review and reply**
+
+Reported W1.4a done at `498f4cc`, no verified deployment or earnings, and the W1.4b,
+W1.4c, W1.4d and W1.5 steps remaining before E4. Cited the previously observed hosted
+3,541/3,541 tests on Node 20 and 22 (run 51644720212), not a fresh test run.
+Asked: "Shall I build W1.4b, with pretend money only? I'd say yes, and keep the repo
+public until its tests have run... Your messages here would go in the log, which anyone
+can read while it's public". Also asked: "HANDOFF.md names the owner as wisdom sifa
+(makey). Is that you?" These quotations and this response summary are the context
+available to the implementation session, not a reconstructed full transcript. No change
+was made at that review.
+
+**31.2 · 25.12.2026 · User (exact time unavailable)**
+
+> am thhe owner, wisdom..build with the prtend ,oney but just for test, in the end after zero should be handling real payment, and doo all that is required, not pretend
+
+**31.2 · Assistant decision and plan**
+
+Owner confirmed. Proceed with W1.4b through W1.5, tests with disposable wallets and a
+pretend node only. The production code must implement real Base USDC payments; the
+eventual paid-work goal is not reduced to a demo. This is not permission to use a real
+node, funds, account, source, model provider, spending or deployment. Each remains a
+separate approval. Keep the repository public for these checks; only the owner changes
+visibility. Record speakers as User and omit private personal details.
+
+The continuation plan in §5 is pushed before code. Isolated worker setup passed the
+unmodified `bash scripts/colab/setup.sh`. Main is still `498f4cc`; no pull request
+overlaps and all 20 latest subjects match §10. Next W1.4b. Evidence and any failed
+attempts will be appended here with the corresponding small push.
+
+**31.3 · 25.12.2026, 09:00 UTC · User**
+
+> okay to that
+
+**31.3 · Assistant question, decision and reply**
+
+The integration refused an explicit author override under R14. Its read-only identity check
+showed the name `scapesnovel` and the account's linked GitHub private address, not the address
+R14 originally named. The first question mistakenly suggested the name differed too; that
+was corrected before the owner's answer. Asked whether this exact account-linked identity
+may be used and recorded as an exception. No commit or push was made while waiting; work
+continued only uncommitted on the already-pushed W1.4 design.
+
+Taken as permission for that identity only. Fetched main: still `498f4cc`. Checked author
+and committer independently: both are the approved identity. This documentation commit
+records session 31, the scoped R14 exception and the continuation plan before any code
+commit or push. No author bypass, amend, force-push, workflow edit or visibility change.

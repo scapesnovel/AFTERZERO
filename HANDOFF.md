@@ -3775,6 +3775,32 @@ run the new root-only two-user scripts: their real-minute evidence is from the s
 worker runs recorded above and the three consecutive paired run still under way.
 AP1 remains open pending all AP1f.6 closing evidence.
 
+**AP1f.6b three consecutive paired passes (25.12.2026, session 32.9).** The unchanged scripts from `a48227b` were run side by side in each
+of three consecutive rounds on a disposable medium Linux worker, using the compiled build
+of the production source at `5cb9b46` (the intervening commits add scripts/docs only).
+Both scripts exited **0** with **`ALL CHECKS PASSED`** in all three rounds:
+
+| Round | Started (UTC, 25.12.2026) | Both completed (UTC) | final script | kill script |
+|---|---|---|---|---|
+| 1 | 17:12:52 | 17:17:05 | 0, all checks passed | 0, all checks passed |
+| 2 | 17:17:05 | 17:21:19 | 0, all checks passed | 0, all checks passed |
+| 3 | 17:21:19 | 17:25:33 | 0, all checks passed | 0, all checks passed |
+
+Reproduction, from repo root after `pnpm build`, as root on a disposable Linux worker:
+start `bash scripts/debug/ap1f-two-users-final.sh` and
+`bash scripts/debug/ap1f-two-users-kill.sh` concurrently, wait for and require both exit
+codes to be zero, then repeat that pair twice more. Each run creates and removes its own
+two OS users, private directories, disposable keys and loopback node. There is no service
+clock override, mocked timer, `once`/`sync` used to advance a payment or repeated enable.
+The deliberate second-writer probe invokes `once` only to require its refusal.
+
+Local validation also includes both strict TypeScript checks, the standalone node's strict
+TypeScript check, build, shell syntax checks and 23/23 mapped regressions. This stream's
+hosted logs were read in the preceding record. AP1f.6b/c evidence is complete for this
+production version; AP1 itself still waits for the separate soak, negative controls and
+final AP1f.6d checks. A later production fix requires the applicable proofs to be rerun.
+No existing tests or workflow files changed. Nothing live was enabled.
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -5193,6 +5219,7 @@ All three deltas reached the repo in the single commit `505fc7c` (see §7, corre
 | 25.12.2026 | AP1f.6b first working scripts | `test(wallet): prove compiled automatic payments across finality and hard kill` | Two-user finality and kill scripts passed once each; three consecutive paired runs and hosted logs still due. |
 | 25.12.2026 | AP1f.6c finding-to-test map and guide correction | `docs(wallet): map automatic payment findings to surviving tests [skip ci]` | F1–F9 map to existing test titles and the new scripts; interrupted-signing and queued-control guide text corrected. |
 | 25.12.2026 | AP1f.6b hosted logs read | `docs(handoff): record hosted two-user proof regression logs [skip ci]` | Run 51820033611 logs read: Node 20.20.2/22.24.0 each 3,908/3,908; 324 selected security each; audit clean. |
+| 25.12.2026 | AP1f.6b three consecutive paired passes | `docs(handoff): record three consecutive two-user payment proofs [skip ci]` | Both two-user scripts passed three times in a row, six exits 0; compiled Node 22.23.5, real minute ticks. |
 
 The per-delta push lines that used to be listed here are retired with the delta workflow. They
 remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
@@ -6157,3 +6184,8 @@ F1–F9 map to existing test titles and the new scripts; interrupted-signing and
 **32.8 · 25.12.2026 · Assistant work**
 
 Run 51820033611 logs read: Node 20.20.2/22.24.0 each 3,908/3,908; 324 selected security each; audit clean. See §5, “AP1f.6b hosted logs read”. No new User exchange. AP1 remains open until all AP1f.6 closing evidence is met.
+
+
+**32.9 · 25.12.2026 · Assistant work**
+
+Both two-user scripts passed three times in a row, six exits 0; compiled Node 22.23.5, real minute ticks. See §5, “AP1f.6b three consecutive paired passes”. No new User exchange. AP1 remains open until all AP1f.6 closing evidence is met.

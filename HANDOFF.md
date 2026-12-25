@@ -3570,6 +3570,19 @@ trust) and ignores whatever the node answers; nothing else is signed meanwhile. 
 stop/trust). Both strict checks; 502/502 in 21 wallet, automatic and local-books test files on Node
 22.23.5. No existing test edited. Hosted logs are due next.
 
+**AP1f.1 hosted follow-up.** `5f8fd11`, run **51781922845**: actual logs read for **Node 20.20.2 and
+22.24.0**, each **3,888/3,888 in 181 files**; 324 selected security tests each; audit: no known vulnerabilities.
+
+**AP1f.2 record (25.12.2026).** New `src/state/writer-lock.ts`: an SQLite exclusive lock on
+`<lock>.db`, dropped by the kernel when its process dies, never deleted. Both the payment store and
+the account registry take it for their root and their witness before anything else; the JSON
+`writer.lock` files are rewritten as information only. New `automatic-lock.test.ts` (6, both stores,
+with a real holder process `store-holder.ts`): restart after SIGKILL although the old lock names this
+process or another live one; a live holder in another process or this one is never displaced; a lock
+file that is not private is refused. Stated limits: protected files on a local file system; stop an
+older service version before starting this one (it does not take the new lock). Both strict checks;
+551/551 in 27 wallet, automatic, account and local-books test files. No existing test edited.
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -4967,6 +4980,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AC1b | `feat(accounts): sealed account vault and bounded account protocol` | Both strict checks; 16 new tests (3 files), AC1 43/43. No existing test edited. AC1a hosted run 51780473032 read: 3,867/3,867 each on Node 20/22. |
 | 25.12.2026 | AP1 reopened | `docs(handoff): reopen AP1 with the AP1f plan [skip ci]` | Docs only. |
 | 25.12.2026 | AP1f.1 | `fix(wallet): re-send the signed payment until final without a doubt` | Both strict checks; 5 new tests; 502/502 in 21 affected files. No existing test edited. |
+| 25.12.2026 | AP1f.2 | `fix(wallet): writer locks that survive reused process numbers` | Both strict checks; 6 new tests; 551/551 in 27 affected files. No existing test edited. AP1f.1 hosted run 51781922845 read: 3,888/3,888 each on Node 20/22. |
 
 ### Session 1 delta log (historical)
 
@@ -5841,3 +5855,8 @@ any code; AC1 code waits. Next: AP1f.1.
 
 Built AP1f.1 (§5): the tick re-sends the identical signed bytes until final, and the opt-in
 lifelike pretend node. Next: its hosted logs, then AP1f.2.
+
+**31.27 · 25.12.2026 · Assistant work**
+
+Read the AP1f.1 hosted logs (run 51781922845, both Node versions, all passed). Built AP1f.2
+(§5): kernel-dropped writer locks for both protected stores. Next: hosted logs, then AP1f.3.

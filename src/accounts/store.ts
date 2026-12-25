@@ -104,6 +104,9 @@ export class AccountStore {
   readonly #readOnly: boolean = false;
   #closed = false;
   #backingUp = false;
+  /** The kernel-dropped writer locks of the root and the witness, held until close. */
+  readonly #locks: Database.Database[] = [];
+  #unlock(): void { for (const lock of this.#locks.splice(0)) { try { lock.close(); } catch { /* The kernel drops it with the process. */ } } }
 
   constructor(root: string, witness: string, options: StoreOptions) {
     const uid = process.getuid?.();
@@ -132,8 +135,8 @@ export class AccountStore {
       }
       files.directory(root);
       if (!options.initialize) { files.regular(file); files.readText(witness); }
-      files.claim(path.join(root, "writer.lock"));
-      try { files.claim(witness + ".writer-lock"); } catch { fs.unlinkSync(path.join(root, "writer.lock")); accountRefusal(); }
+      this.#locks.push(files.claim(path.join(root, "writer.lock")));
+      try { this.#locks.push(files.claim(witness + ".writer-lock")); } catch { fs.unlinkSync(path.join(root, "writer.lock")); this.#unlock(); accountRefusal(); }
       locked = true;
       opened = this.#db = new Database(file, { fileMustExist: !options.initialize, timeout: 0 });
       this.#db.pragma("journal_mode = WAL");
@@ -163,6 +166,7 @@ export class AccountStore {
     } catch {
       opened?.close();
       if (locked) { fs.unlinkSync(path.join(root, "writer.lock")); fs.unlinkSync(witness + ".writer-lock"); }
+      this.#unlock();
       accountRefusal();
     } finally { process.umask(oldMask); }
   }
@@ -443,7 +447,7 @@ export class AccountStore {
   async backup(file: string): Promise<void> {
     this.#fresh();
     if (this.#backingUp || this.policy().enabled || !absolute(file) || file.startsWith(this.#root + path.sep) ||
-        file === this.#witness || file === this.#witness + ".writer-lock") accountRefusal();
+        file === this.#witness || file.startsWith(this.#witness + ".writer-lock")) accountRefusal();
     external(file, privateHome()); files.directory(path.dirname(file));
     fs.closeSync(fs.openSync(file, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | fs.constants.O_NOFOLLOW, 0o600));
     this.stop();
@@ -465,6 +469,7 @@ export class AccountStore {
     if (this.#readOnly) return;
     fs.unlinkSync(path.join(this.#root, "writer.lock"));
     fs.unlinkSync(this.#witness + ".writer-lock");
+    this.#unlock();
     files.syncDir(this.#root);
   }
 }

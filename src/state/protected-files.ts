@@ -5,7 +5,9 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import type Database from "better-sqlite3";
 import { absolute } from "./private-paths.js";
+import { takeWriterLock } from "./writer-lock.js";
 
 export const STOP_REQUEST = /^owner-stop\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const INBOX_FILE = /^[0-9]{15}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.json$/;
@@ -47,17 +49,16 @@ export function protectedFiles(fail: () => never) {
     if (!fs.existsSync(dir)) { fs.mkdirSync(dir, { mode: 0o700 }); syncDir(path.dirname(dir)); }
     directory(dir);
   }
-  /** One live writer, also across processes. A stale lock may be reclaimed only on the same host. */
-  function claim(file: string): void {
-    if (fs.existsSync(file)) {
-      let lock: { pid?: unknown; host?: unknown };
-      try { lock = JSON.parse(readText(file)) as typeof lock; } catch { return fail(); }
-      if (typeof lock.pid !== "number" || !Number.isSafeInteger(lock.pid) || lock.pid <= 0 || lock.host !== os.hostname()) fail();
-      try { process.kill(lock.pid as number, 0); fail(); }
-      catch (error) { if ((error as NodeJS.ErrnoException).code !== "ESRCH") fail(); }
-      fs.unlinkSync(file);
-    }
-    privateWrite(file, JSON.stringify({ pid: process.pid, host: os.hostname() }));
+  /** One live writer, also across processes (AP1f.2): the kernel-dropped lock on `<file>.db` is the
+   * authority, so a reused process number after a kill never blocks a restart and a live holder is never
+   * displaced. `<file>` itself only tells the owner which process holds it. Returns the lock to close. */
+  function claim(file: string): Database.Database {
+    const lock = takeWriterLock(`${file}.db`, fail);
+    try {
+      if (fs.existsSync(file)) { regular(file); fs.unlinkSync(file); }
+      privateWrite(file, JSON.stringify({ pid: process.pid, host: os.hostname() }));
+    } catch { lock.close(); fail(); }
+    return lock;
   }
   /** Each stop request is its own file, so clearing the ones seen never clears one made at the same moment. */
   function requestStop(root: string): void {

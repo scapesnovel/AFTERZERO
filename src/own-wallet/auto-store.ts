@@ -11,6 +11,7 @@ import path from "node:path";
 import Database from "better-sqlite3";
 import { getAddress, isAddress } from "viem";
 import { absolute, external, privateHome } from "../state/private-paths.js";
+import { takeWriterLock } from "../state/writer-lock.js";
 import { FEE_LIMIT_WEI } from "./send.js";
 import {
   APPROVABLE, AUTOMATIC_LIMITS, AutomaticPaymentError, CLOCK_GAP_MS, HOLD_CODES, ROLLING_DAY_MS, automaticBudgetHold, automaticRefusal,
@@ -194,16 +195,15 @@ function stopRequests(root: string): string[] {
   for (const file of found) if (readPrivate(file) !== "stop\n") automaticRefusal();
   return found;
 }
-/** One live writer, also across distinct processes. A stale lock may be reclaimed only on the same host. */
-function claim(file: string): void {
-  if (fs.existsSync(file)) {
-    const lock = JSON.parse(readPrivate(file)) as { pid: number; host: string };
-    if (!Number.isSafeInteger(lock.pid) || lock.pid <= 0 || lock.host !== os.hostname()) automaticRefusal();
-    try { process.kill(lock.pid, 0); automaticRefusal(); }
-    catch (error) { if ((error as NodeJS.ErrnoException).code !== "ESRCH") automaticRefusal(); }
-    fs.unlinkSync(file);
-  }
-  privateWrite(file, JSON.stringify({ pid: process.pid, host: os.hostname() }));
+/** One live writer, also across distinct processes (AP1f.2): the kernel-dropped lock on `<file>.db` is the
+ * authority; `<file>` itself only tells the owner which process holds it. */
+function claim(file: string): Database.Database {
+  const lock = takeWriterLock(`${file}.db`, automaticRefusal);
+  try {
+    if (fs.existsSync(file)) { regular(file); fs.unlinkSync(file); }
+    privateWrite(file, JSON.stringify({ pid: process.pid, host: os.hostname() }));
+  } catch { lock.close(); automaticRefusal(); }
+  return lock;
 }
 
 export class AutomaticStore {
@@ -211,6 +211,9 @@ export class AutomaticStore {
   readonly #root: string;
   readonly #witness: string;
   #closed = false;
+  /** The kernel-dropped writer locks of the root and the witness, held until close. */
+  readonly #locks: Database.Database[] = [];
+  #unlock(): void { for (const lock of this.#locks.splice(0)) { try { lock.close(); } catch { /* The kernel drops it with the process. */ } } }
   #readOnly = false;
   #backingUp = false;
   #repairedWitness = false;
@@ -253,9 +256,9 @@ export class AutomaticStore {
     directory(root);
     const file = path.join(root, "releaser.db");
     if (!options.initialize) { regular(file); readPrivate(witness); }
-    claim(path.join(root, "writer.lock"));
-    try { claim(witness + ".writer-lock"); }
-    catch { fs.unlinkSync(path.join(root, "writer.lock")); automaticRefusal(); }
+    this.#locks.push(claim(path.join(root, "writer.lock")));
+    try { this.#locks.push(claim(witness + ".writer-lock")); }
+    catch { fs.unlinkSync(path.join(root, "writer.lock")); this.#unlock(); automaticRefusal(); }
     let opened: Database.Database | undefined;
     const oldMask = process.umask(0o077);
     try {
@@ -281,6 +284,7 @@ export class AutomaticStore {
       opened?.close();
       fs.unlinkSync(path.join(root, "writer.lock"));
       fs.unlinkSync(witness + ".writer-lock");
+      this.#unlock();
       automaticRefusal();
     } finally { process.umask(oldMask); }
   }
@@ -831,7 +835,7 @@ export class AutomaticStore {
   async backup(file: string): Promise<void> {
     this.#fresh();
     if (this.#backingUp || this.policy().enabled || !this.policy().stopped || !absolute(file) ||
-        file.startsWith(this.#root + path.sep) || file === this.#witness || file === this.#witness + ".writer-lock") automaticRefusal();
+        file.startsWith(this.#root + path.sep) || file === this.#witness || file.startsWith(this.#witness + ".writer-lock")) automaticRefusal();
     external(file, privateHome()); directory(path.dirname(file));
     const fd = fs.openSync(file, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | fs.constants.O_NOFOLLOW, 0o600);
     fs.closeSync(fd);
@@ -857,6 +861,7 @@ export class AutomaticStore {
     if (this.#readOnly) return;
     fs.unlinkSync(path.join(this.#root, "writer.lock"));
     fs.unlinkSync(this.#witness + ".writer-lock");
+    this.#unlock();
     syncDir(this.#root);
   }
 }

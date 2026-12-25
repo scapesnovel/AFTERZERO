@@ -3876,6 +3876,19 @@ today's conflict hold for the owner: the service cannot tell whether that paymen
 on its own; the owner cancels it or answers otherwise. New tests in `automatic-restore-order.test.ts` (3: freed after a
 confirmed and after a failed payment with its nonce, both fail on the code before; the conflict kept after a payment by hand).
 
+**AP1f.6a owner, balance and forged signing (25.12.2026, session 32.16).** The soak's owner now stops the service (more
+often while a payment is in flight), withdraws her trust in the trusted job while one of its payments is in flight and gives
+it back 30 to 180 minutes later (each through stop, change, enable, as the commands require while the service runs). The
+node now and then reports a balance the known transfers do not explain, for 5 to 20 or 35 to 80 minutes: one
+`stalled:balance` notice per half hour of such service ticks, none for less. At a kill after the signature the agent may
+forge signed bytes into that payment's open mirror row (its own triggers taken off and put back): recovery must go by
+protected evidence and the bill then waits for the owner as caused. Notice pairs now count the automatic pauses her enable
+clears (it gives no notice of its own). A forged signed row keeps every later payment out of the agent's books (they need a
+higher nonce than every signed row there, and the forged one never ends): the soak allows that only with one `mirror-trouble`
+notice and never an expense too many (F10's rule 4). 24 seeds clean on the workbench. Next: payments by hand, then the bite
+proof on `0c28f8f` and with each repair taken out, including the cuts the main chat listed (F4 strict mirror and busy, F5,
+F6 balance, F7, re-send under the owner's stop or a withdrawn trust).
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -5291,6 +5304,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AP1f.6a agent's records | `test(wallet): agent records troubles in the payment soak` | Strict test typecheck; soak suite 6/6; script seeds 1-24: 22 clean, seeds 14 and 15 find F10 and F11 (recorded, fixes next). No existing test edited. |
 | 25.12.2026 | F10 | `fix(wallet): mirror automatic payments in nonce order and treat mirror ids as pointers` | Both strict checks; 31 wallet/automatic/account/books files pass; soak suite 6/6; script seeds 1-24 clean; 3 new tests fail on the code before. No existing test edited. |
 | 25.12.2026 | F11 | `fix(wallet): free a recovered signing from its nonce once that nonce is final elsewhere` | Both strict checks; restore-order tests 6/6; soak suite 6/6. No existing test edited. |
+| 25.12.2026 | AP1f.6a owner and balance | `test(wallet): owner stop and trust, unexplained balance and forged signing in the payment soak` | Strict test typecheck; soak suite 6/6; script seeds 1-24 clean. No existing test edited. |
 
 ### Session 1 delta log (historical)
 
@@ -6299,3 +6313,8 @@ No new User exchange. AP1 remains open.
 **32.15 · 25.12.2026 · Assistant work**
 
 F11 fixed with its own tests (§5, “F11 fixed”). No new User exchange. AP1 remains open.
+
+**32.16 · 25.12.2026 · Assistant work**
+
+AP1f.6a: owner stop and trust, unexplained balance, forged signed bytes at an interrupted signing. See §5, “AP1f.6a owner,
+balance and forged signing”. No new User exchange. AP1 remains open.

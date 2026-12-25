@@ -114,14 +114,15 @@ class World {
   readonly sends = new Map<Hex, Send>();
   billCount = 0;
   /** The owner's stop is requested and not yet answered by her enable. */
-  ownerStopped = false; trusted = true;
+  ownerStopped = false; trusted = true; trustChange?: boolean; trustBackAt = 0;
   downUntil = 0; restartAfterEnable = false;
   killAt?: Boundary; killed = false; snapshot?: string; killCycle = 0;
-  checkpoint?: string; readonly forged = new Set<number>();
+  checkpoint?: string; readonly forged = new Set<number>(); forgeSigning?: number;
+  readonly clearedByOwner = new Map<string, number>();
   lagBlocks = 4_500; mineChance = 0.5;
-  readFailures = 0; noticesSeen = 0; askedAt = 0; failedRead = false;
+  balanceOff = false; balanceUntil = 0; readFailures = 0; noticesSeen = 0; askedAt = 0; failedRead = false;
   /** Every service tick: whether the node was gone (it fails for sure) or one read failed (it may fail). */
-  readonly nodeTicks: { at: number; gone: boolean; maybe: boolean }[] = [];
+  readonly nodeTicks: { at: number; gone: boolean; maybe: boolean; balance: boolean }[] = [];
   /** The node gone now, and every outage with the times the service ticked during it. */
   outage?: { start: number; end: number; ticks: number[] };
   readonly outages: { start: number; end: number; ticks: number[] }[] = [];
@@ -167,6 +168,9 @@ class World {
     this.node.fault = (q, reply, request) => {
       if (this.outage) return say(reply, q, { error: { code: -32000, message: "down" } }, 503); // The node is gone.
       if (q.method === "eth_sendRawTransaction") this.observe(q.params[0] as Hex);
+      else if (this.balanceOff && q.method === "eth_call" && (q.params[0] as { data?: string } | undefined)?.data?.startsWith("0x70a08231")) {
+        return say(reply, q, { result: `0x${(1_234_000_000n).toString(16).padStart(64, "0")}` }); // A balance the transfers do not explain.
+      }
       else if (this.node.life.faults && this.readFailures && this.chance(this.readFailures)) {
         this.count("read-failures"); this.failedRead = true; return say(reply, q, { error: { code: -32000, message: "header not found" } });
       }
@@ -216,7 +220,10 @@ class World {
   boundary(boundary: Boundary): void {
     this.count(`boundary:${boundary}`);
     if (this.killAt !== boundary) return;
-    this.killAt = undefined; this.count(`kill:${boundary}`); this.log(`killed at ${boundary}`); this.kill();
+    this.killAt = undefined; this.count(`kill:${boundary}`); this.log(`killed at ${boundary}`);
+    const signing = boundary === "after_signature" ? this.store?.releases().find(each => each.state === "signing") : undefined;
+    if (signing && this.troubles.has("agent") && this.chance(0.6)) this.forgeSigning = signing.id;
+    this.kill();
     throw new Kill(`killed at ${boundary}`);
   }
   /** A hard kill: the files exactly as they are now, the old lock files included, come back after the process is gone. */
@@ -252,9 +259,26 @@ class World {
       this.count("witness-behind");
     }
     this.state = createDatabase(this.agentFile);
+    if (this.forgeSigning !== undefined) this.forgeSigned(this.forgeSigning);
+    this.forgeSigning = undefined;
     this.killed = false; this.snapshot = undefined;
   }
 
+  /** The agent forges signed bytes into the mirror row of a payment whose signing was interrupted (its own file, its
+   * own triggers taken off and put back). Recovery must go by protected evidence alone; the bill then waits for the owner. */
+  forgeSigned(releaseId: number): void {
+    const db = this.state.raw;
+    const row = db.prepare<[string], { id: number }>("SELECT id FROM wallet_payments WHERE reason LIKE ? AND signed_ms IS NULL AND outcome IS NULL")
+      .get(`Automatic canonical obligation %:${releaseId}`);
+    if (!row) return;
+    const triggers = db.prepare<[], { name: string; sql: string }>("SELECT name, sql FROM sqlite_master WHERE type='trigger' AND tbl_name='wallet_payments'").all();
+    db.transaction(() => {
+      for (const each of triggers) db.exec(`DROP TRIGGER "${each.name}"`);
+      db.prepare("UPDATE wallet_payments SET nonce=?, tx_hash=?, raw=?, signed_ms=? WHERE id=?").run(999, `0x${"ab".repeat(32)}`, "0x02ab", this.clock, row.id);
+      for (const each of triggers) db.exec(each.sql);
+    })();
+    this.forged.add(releaseId); this.count("forged-signed-rows"); this.log(`agent forged signed bytes for automatic payment ${releaseId}`);
+  }
   /** What reached the pretend node, recorded before the node answers. */
   observe(raw: Hex): void {
     this.count("sends");
@@ -374,7 +398,7 @@ class World {
   }
   async tick(): Promise<void> {
     this.outage?.ticks.push(this.clock); this.askedAt = this.node.asked.length; this.failedRead = false;
-    const gone = this.outage !== undefined;
+    const gone = this.outage !== undefined, balance = this.balanceOff;
     let holder: Database.Database | undefined;
     if (this.troubles.has("agent") && this.node.life.faults && this.chance(0.04)) {
       holder = new Database(this.agentFile, { timeout: 0 }); holder.exec("BEGIN IMMEDIATE"); this.count("agent-busy");
@@ -385,7 +409,7 @@ class World {
     }
     finally { holder?.exec("ROLLBACK"); holder?.close(); }
     this.count("ticks");
-    this.nodeTicks.push({ at: this.clock, gone, maybe: this.failedRead });
+    this.nodeTicks.push({ at: this.clock, gone, maybe: this.failedRead, balance });
     this.answered();
     if (this.store) {
       const notices = this.store.serviceNotices();
@@ -411,6 +435,7 @@ class World {
   /** The owner's side: answers to bills waiting for her, pay-now now and then. */
   owner(busy: boolean): void {
     if (this.ownerStopped) { if (!this.store && this.clock >= this.enableAt) this.ownerEnable(); return; }
+    if (!busy && !this.trusted && this.store) { this.trustChange = true; this.ownerStop(MINUTE); return; }
     if (this.clock < this.ownerNext) return;
     this.ownerNext = this.clock + (busy ? this.between(10, 120) : 10) * MINUTE;
     const bills = this.ownerView(store => store.bills()) ?? [];
@@ -474,12 +499,22 @@ class World {
   }
   ownerEnable(): void {
     for (const each of this.direct.splice(0)) this.apply(each.bill, each.answer, each.hold);
-    const done = this.ownerView(store => { store.enable(); return true; });
+    const trust = this.trustChange; this.trustChange = undefined;
+    if (trust !== undefined && this.ownerView(store => { store.trust(TRUSTED_JOB, trust); return true; })) {
+      this.trusted = trust; this.log(trust ? "owner trusts the job again" : "owner withdrew the trust");
+      if (!trust) this.trustBackAt = this.clock + this.between(30, 180) * MINUTE;
+    }
+    const done = this.ownerView(store => {
+      // Her enable also clears automatic pauses, with no notice of its own: counted here for the notice pairs.
+      for (const code of store.pauses()) { const key = code.replace(/:.*/, ""); this.clearedByOwner.set(key, (this.clearedByOwner.get(key) ?? 0) + 1); }
+      store.enable(); return true;
+    });
     if (!done) return;
     this.ownerStopped = false; this.count("owner-enables"); this.log("owner enable");
   }
   /** Seeded trouble for this tick. */
   async trouble(): Promise<void> {
+    if (this.troubles.has("owner")) this.ownerTrouble();
     if (this.troubles.has("node")) this.nodeTrouble();
     if (this.troubles.has("service")) this.serviceTrouble();
     if (this.troubles.has("agent")) await this.agentTrouble();
@@ -530,6 +565,23 @@ class World {
       this.count("reserved-text-refused");
     }
   }
+  /** Payments that reached the node and are not final yet, by this world's own books. */
+  inFlight(): Send[] {
+    const finalNonce = this.node.mined.filter(each => each.block <= this.node.final).length;
+    return [...this.sends.values()].filter(each => each.nonce >= finalNonce);
+  }
+  /** The owner: her stop (more likely while a payment is in flight), and her trust in the trusted job withdrawn while
+   * one of its payments is in flight, given back later. Both need the service stopped and enabled again. */
+  ownerTrouble(): void {
+    if (this.ownerStopped || !this.store) return;
+    const flying = this.inFlight();
+    const trustedFlying = flying.some(each => !each.manual && each.bill?.facts.job === TRUSTED_JOB);
+    if (this.trusted && trustedFlying && this.chance(0.15)) {
+      this.trustChange = false; this.count("trust-withdrawn"); this.ownerStop(this.between(2, 10) * MINUTE); return;
+    }
+    if (!this.trusted && this.clock >= this.trustBackAt) { this.trustChange = true; this.ownerStop(this.between(2, 10) * MINUTE); return; }
+    if (this.chance(flying.length ? 0.05 : 0.004)) this.ownerStop(this.between(5, 90) * MINUTE);
+  }
   /** The service: killed at every boundary of a release in turn (the next release that reaches it), or between ticks;
    * now and then the kill falls between a protected commit and its witness write; then down for minutes or hours. */
   serviceTrouble(): void {
@@ -543,6 +595,11 @@ class World {
     if (this.outage && this.clock >= this.outage.end) { this.outage = undefined; this.log("node back"); }
     if (this.chance(this.tickMs / (3 * HOUR))) this.lagBlocks = this.between(15, 120) * MINUTE / BLOCK_MS;
     if (this.chance(0.03)) { const before = this.node.life.counts.dropped; this.node.life.dropPending(); this.count("drops", this.node.life.counts.dropped - before); }
+    if (this.balanceOff && this.clock >= this.balanceUntil) { this.balanceOff = false; this.log("balance explained again"); }
+    if (!this.balanceOff && this.chance(this.tickMs / (14 * HOUR))) {
+      this.balanceOff = true; this.balanceUntil = this.clock + (this.chance(0.5) ? this.between(35, 80) : this.between(5, 20)) * MINUTE;
+      this.count("balance-troubles"); this.log("the node reports a balance the transfers do not explain");
+    }
     if (!this.outage && this.chance(this.tickMs / (10 * HOUR))) {
       const length = this.chance(0.35) ? this.between(35, 90) * MINUTE : this.between(2, 20) * MINUTE;
       this.outage = { start: this.clock, end: this.clock + length, ticks: [] };
@@ -609,7 +666,8 @@ class World {
   }
   /** The calm end: troubles off, the owner answers what waits for her, then every bill must end as it should. */
   async calm(): Promise<void> {
-    this.node.life.faults = false; this.lagBlocks = 4_500; this.mineChance = 1; this.outage = undefined;
+    this.node.life.faults = false; this.lagBlocks = 4_500; this.mineChance = 1; this.outage = undefined; this.balanceOff = false;
+    if (!this.trusted) this.trustBackAt = this.clock; // Given back at her next look.
     const end = this.clock + 4 * DAY; // Long enough to drain a backlog the day's total holds.
     for (let i = 0; this.clock < end; i++) {
       if (this.sleeping) {
@@ -620,7 +678,7 @@ class World {
       if (i > 30 && this.settledAll()) break;
     }
     this.rests = false; this.sleeping = false;
-    for (let i = 0; i < 5; i++) await this.step(false);
+    for (let i = 0; i < 5 || (i < 30 && (!this.store || this.ownerStopped)); i++) await this.step(false);
     this.finalCheck();
   }
   settledAll(): boolean {
@@ -658,17 +716,23 @@ class World {
       WHERE e.entity_id = 'parent' AND e.reference LIKE 'payment:%'`).all();
     const expected = transfers.map(each => `${each.hash.toLowerCase()}:${each.cents}`).sort();
     const booked = expenses.map(each => `${each.tx}:${each.cents}`).sort();
-    if (JSON.stringify(expected) !== JSON.stringify(booked)) {
-      this.violation(`books differ from the chain: ${booked.length} expenses for ${expected.length} payments`);
-    }
+    // Only signed bytes the agent forged into its own records may keep later payments out of its books (they need a
+    // higher nonce than every signed row), and then with a mirror-trouble notice; never an expense too many.
+    const forgedSigned = (this.counts["forged-signed-rows"] ?? 0) > 0;
+    const left = [...expected];
+    for (const each of booked) { const at = left.indexOf(each); if (at < 0) this.violation(`an expense the chain does not show: ${each}`); else left.splice(at, 1); }
+    const troubled = this.store.notices().filter(each => each.state === "mirror-trouble").length;
+    if (left.length && !(forgedSigned && troubled)) this.violation(`books differ from the chain: ${booked.length} expenses for ${expected.length} payments`);
+    this.count("unbooked", left.length);
     // One notice per event.
     const service = this.store.serviceNotices().map(each => each.state);
     for (const [start, end] of [["paused:", "resumed:"], ["stalled:", "recovered:"]]) {
       const codes = new Set(service.filter(each => each.startsWith(start)).map(each => each.slice(start.length)));
       for (const code of codes) {
         const began = service.filter(each => each === start + code).length, ended = service.filter(each => each === end + code).length;
-        if (began !== ended && !(start === "paused:" && ["uncertain", "signing", "clock-gap", "clock-jump"].includes(code) && began === ended)) {
-          this.violation(`notices: ${began} ${start}${code} and ${ended} ${end}${code}`);
+        const cleared = start === "paused:" ? this.clearedByOwner.get(code) ?? 0 : 0;
+        if (began !== ended + cleared) {
+          this.violation(`notices: ${began} ${start}${code}, ${ended} ${end}${code} and ${cleared} cleared by the owner's enable`);
         }
       }
     }
@@ -686,11 +750,26 @@ class World {
     const stalled = service.filter(each => each === "stalled:node").length;
     this.count("stall-notices", stalled);
     if (stalled < must || stalled > may) this.violation(`${stalled} stalled:node notices for ${must} to ${may} long node stretches`);
+    // The same for a balance the known transfers do not explain: ticks that failed at the node do not end a stretch.
+    let mustBalance = 0, mayBalance = 0;
+    for (let i = 0; i < this.nodeTicks.length;) {
+      if (!this.nodeTicks[i].balance) { i++; continue; }
+      let j = i; while (j + 1 < this.nodeTicks.length && (this.nodeTicks[j + 1].balance || this.nodeTicks[j + 1].gone || this.nodeTicks[j + 1].maybe)) j++;
+      const run = this.nodeTicks.slice(i, j + 1).filter(each => each.balance), clean = run.filter(each => !each.gone && !each.maybe);
+      if (clean.length && clean[clean.length - 1].at - clean[0].at >= STALL_MS) mustBalance++;
+      if (run[run.length - 1].at - run[0].at >= STALL_MS - 2 * this.tickMs) mayBalance++;
+      i = j + 1;
+    }
+    const balanceNotices = service.filter(each => each === "stalled:balance").length;
+    this.count("balance-notices", balanceNotices);
+    if (balanceNotices < mustBalance || balanceNotices > mayBalance) {
+      this.violation(`${balanceNotices} stalled:balance notices for ${mustBalance} to ${mayBalance} long stretches of an unexplained balance`);
+    }
     const refused = service.filter(each => each === "owner-answer-refused").length;
     if (refused !== this.refusedAnswers) this.violation(`${refused} owner-answer-refused notices for ${this.refusedAnswers} refused answers`);
     for (const state of ["intake-refused", "mirror-trouble"]) {
       const n = service.filter(each => each === state).length + this.store.notices().filter(each => each.state === state).length;
-      if (n) this.violation(`${n} ${state} notices without a cause`);
+      if (n && !(state === "mirror-trouble" && forgedSigned && n === 1)) this.violation(`${n} ${state} notices without a cause`);
     }
     this.count("paid", new Set(transfers.map(each => each.bill)).size);
     this.count("cancelled", [...this.bills.values()].filter(each => each.cancelledMs !== undefined).length);

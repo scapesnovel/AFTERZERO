@@ -25,10 +25,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 25.12.2026, session 32: push rule highlighted (R34); AP1f.5 hosted logs read; AP1f.6 planned |
+| Last updated | 25.12.2026, session 32: AP1 closed again after AP1f (faults F1 to F13 fixed; soak, kill, suite and audit proofs in §5, AP1f.6d) |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1/W1 closed. AP1 closed on `671d57b` and **reopened** 25.12.2026: with a lifelike pretend node the service did not survive its first payment (F1–F9, §5); AP1f.1 to AP1f.5 are done, AP1f.6 is under way. AC1a/b built (`b638ae2`, `2dbd28f`); AC1c waits for AP1. Automatic mode stays off until separately enabled after live checks. R30/R31 limits unchanged. No verified deployment, real payment or income. E3w blocked. |
-| Where to continue | AP1f.6 (§5, "AP1f.6 plan"), each code push's hosted logs read; close AP1 again only on the stated evidence; then AC1c–AC1d and E4. |
+| Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f (first closed on `671d57b`, reopened the same day). AC1a/b built (`b638ae2`, `2dbd28f`); AC1c is next. Automatic mode stays off until separately enabled after live checks. R30/R31 limits unchanged. No verified deployment, real payment or income. E3w blocked. |
+| Where to continue | AC1c, then AC1d (§5, AC1 plan), then E4: small steps, each pushed at once, pretend services only. Every live part needs the owner's separate yes. |
 
 ---
 
@@ -211,8 +211,8 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | Hosting review | H28l: offline, advisory only | H28l offline hosting review implemented and tested. Stop before live work. |
 | M1 | Dependency fixes, before anything new is added | Done, 0 findings (24.12.2026). |
 | W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Closed 25.12.2026. All W1.4/W1.5 checks passed; local and hosted Node 20/22 full suites 3,652/3,652. No live use authorized. |
-| AP1 | Bounded autonomous payments through a separate releaser | Closed on `671d57b`, reopened 25.12.2026 for AP1f (§5). Pretend money only; default off, no live authority. Manual `pay` unchanged except refusing a bill with an automatic twin. |
-| AC1 | Autonomous eligible ordinary account creation and durable account registry | After AP1. No per-account ask if the system can legitimately complete it within standing scope; human/financial/identity/restricted cases stop. Pretend services only; daily report later, not built here. |
+| AP1 | Bounded autonomous payments through a separate releaser | Closed on `671d57b`, reopened for AP1f and closed again 25.12.2026 (§5, AP1f.6d). Pretend money only; default off, no live authority. Manual `pay` unchanged except refusing a bill with an automatic twin. |
+| AC1 | Autonomous eligible ordinary account creation and durable account registry | AC1a/b built, AC1c is next (AP1 is closed). No per-account ask if the system can legitimately complete it within standing scope; human/financial/identity/restricted cases stop. Pretend services only; daily report later, not built here. |
 | E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | After AP1/AC1, code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
@@ -3192,7 +3192,7 @@ both later the same day: a cut-off fails, and the limit of the first run is now 
 
 Limits: no real node, model or money was used. How well a real model proposes entries is not known.
 
-### AP1 — bounded automatic payments before E4 (25.12.2026; closed on `671d57b`, reopened the same day for AP1f)
+### AP1 — bounded automatic payments before E4 (25.12.2026; closed on `671d57b`, reopened for AP1f and closed again the same day)
 
 **AP1a implementation record (25.12.2026).** The preceding plan was pushed as `a7e2761`
 before code. New `own-wallet/auto-policy.ts` and `auto-store.ts` hold a private SQLite
@@ -3512,7 +3512,7 @@ and the one-generation repair is only a service-start option. Automatic mode sta
 **AP1 reopened (25.12.2026, after the closure above).** A review in the main chat at `0c28f8f`
 ran the service against a pretend node that answers like a real Base node: a repeated send is
 refused ("already known", "nonce too low") and finality comes many ticks later. With those
-answers the service does not survive its first payment. AP1 is **not closed** until AP1f below
+answers the service does not survive its first payment. (Closed again 25.12.2026, AP1f.6d.) AP1 is **not closed** until AP1f below
 is done and its hosted logs are read. **Correction to G3:** it was recorded as covered at AP1d.3
 and AP1e; it was only half met. The pause after a lost reply lifts on finality, but nothing
 re-sends a payment whose first send never reached the node or was dropped before mining, and the
@@ -4052,6 +4052,19 @@ can only remove this one report, so the 598 clean seeds stay valid. With it 247 
 (a payment that is not hers) both fail again. *Proposal, not built:* the chain proves that the lost payment can never be mined,
 so the service could pay that bill again with a new nonce instead of asking her.
 
+**AP1f.6d: AP1 closed again (25.12.2026, session 32.28, main chat).** All proofs were run or read by the main chat itself. The product
+code is that of `a0123a3`; later pushes change only tests, scripts and this file.
+
+| Proof | Result |
+|---|---|
+| Full check on `a0123a3` | soak, both two-user scripts (kill and final), both full suites (Node 20 and 22) and the audit pass |
+| Same check on `0c28f8f`, before the repairs | soak and both two-user scripts fail |
+| Each repair and each limit taken out in turn | every cut gives the result expected in the table above |
+| 600 wide runs | none left without an explanation (session 32.27 above) |
+| Hosted logs read | `a0123a3` 51835323331, `1424060` 51835446621, `bd99b7c` 51837561281: Node 20.20.2 and 22.24.0 each 3,934/3,934 in 190 files, 324 selected security tests, no known vulnerabilities |
+
+AP1 is closed as built and tested **with pretend money only**. Automatic mode stays off; no live node, funds or authority. Next: AC1c.
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -4208,7 +4221,7 @@ or disguise a required additional agreed-test change. E4's proposed operator roo
 `--work` status/control grammar with its own new tests; current dynamic help/parser consistency
 checks must keep passing, not be relaxed.
 
-### AC1 plan — eligible autonomous accounts after AP1 (25.12.2026; AC1a and AC1b built, AC1c and AC1d wait for AP1)
+### AC1 plan — eligible autonomous accounts after AP1 (25.12.2026; AC1a and AC1b built, AC1c is next)
 
 **Owner direction, not a real signup grant.** In 31.11 the owner says accounts AFTERZERO
 can fully create should be opened on its own, with a heads-up recorded for a daily report
@@ -4387,7 +4400,7 @@ or workflow edited. Hosted logs are due next.
 
 **AC1b hosted follow-up.** `2dbd28f`, run **51780982252**: actual logs read for **Node 20.20.2
 and 22.24.0**, each **3,883/3,883 in 180 files**; 324 selected security tests each; audit: no
-known vulnerabilities. AC1c waits until AP1 is closed again (AP1f, §5).
+known vulnerabilities. AC1c waited for AP1, which is closed again (AP1f.6d, §5).
 
 ### E4 plan — a bounded autonomous paid-work loop (revised 25.12.2026; not implemented)
 
@@ -5159,7 +5172,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. W1 is closed; AP1 is reopened (§5, AP1f; AP1f.1–AP1f.5 done). Next AP1f.6, then AC1c–AC1d per its pushed design, then E4, in small steps under R30's pretend-only code go. R31 permits only the five named old-test edits with the code that needs them. Before live activation, host fit, key-risk acceptance and independent protected-store restore are required. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w real-request gate. No real signup, source/node/provider/funds, deployment or daily report.
+1. W1 and AP1 are closed (§5, AP1f.6d). Next AC1c–AC1d per its pushed design, then E4, in small steps under R30's pretend-only code go. R31 permits only the five named old-test edits with the code that needs them. Before live activation, host fit, key-risk acceptance and independent protected-store restore are required. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w real-request gate. No real signup, source/node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -6544,3 +6557,8 @@ notices, a cut for F13 (§5). No new User exchange. AP1 remains open.
 
 600 wide soak runs read; the two that stopped are her payment by hand taking the service's nonce (§5). The soak checks for exactly
 that cause. No new User exchange. AP1 remains open until the hosted logs of this push are read.
+
+---
+**32.28 · 25.12.2026 · Assistant work**
+
+AP1 closed again as AP1f.6d on the evidence in §5. No new User exchange. Next AC1c; nothing live is enabled.

@@ -3828,6 +3828,19 @@ before or after an outage may lengthen a stretch, so the bound is exact only for
 allowance flagged a correct notice (a single failed read just after a 41-minute outage). 24 seeds clean on the workbench.
 Still to add: kills, the agent's records, owner stop and trust, payments by hand, the bite proof.
 
+**AP1f.6a kills (25.12.2026, session 32.12).** The soak now kills the service at every boundary of a release in turn
+(reserved, before signing, after the signature, after the protected commit, after each projection, before and after the
+broadcast; the next release that reaches the boundary dies there) and now and then between ticks. A kill is exact in one
+process: at the boundary the protected folder, the witness and its lock files and the agent database are copied byte for byte
+with their modes, the process throws, everything it held is closed, the copies are put back (the old JSON lock files naming
+this very process included) and the service starts again as `run` does, with witness repair. In 3 of 10 kills the witness is
+set one generation behind (the kill fell between a protected commit and its witness write). After a kill the service stays down
+for 1 to 3 minutes, or in 12 % of kills for 1 to 6 hours. 24 seeds clean on the workbench, each covering most boundaries
+(across them every boundary 14 to 24 times). The calm stretch may now last four days: seed 3 had a bill still rightly waiting
+for room in the day's total when a two-day calm ended. **Hosted logs of the first soak push** `323f9cb`, run **51821809380**:
+Node **20.20.2** and **22.24.0** each **3,914/3,914 in 187 files**, the soak 6/6 in about 46 s on each; 324 selected security
+tests each; audit: no known vulnerabilities.
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -5239,6 +5252,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AP1f.6b three consecutive paired passes | `docs(handoff): record three consecutive two-user payment proofs [skip ci]` | Both two-user scripts passed three times in a row, six exits 0; compiled Node 22.23.5, real minute ticks. |
 | 25.12.2026 | AP1f.6a first soak world | `test(wallet): seeded soak world for the automatic payment service` | Strict test typecheck; `automatic-soak.test.ts` 6/6 in 25 s; script seeds 1-6 side by side clean. No existing test edited. Troubles and bite proof still due. |
 | 25.12.2026 | AP1f.6a node troubles | `test(wallet): node troubles in the payment soak` | Strict test typecheck; soak suite 6/6; script seeds 1-24 clean. No existing test edited. |
+| 25.12.2026 | AP1f.6a kills | `test(wallet): hard kills at every release boundary in the payment soak` | Strict test typecheck; soak suite 6/6; script seeds 1-24 clean. No existing test edited. Hosted run 51821809380 (`323f9cb`) read: 3,914/3,914 each on Node 20/22, audit clean. |
 
 ### Session 1 delta log (historical)
 
@@ -6228,3 +6242,8 @@ first soak world”. No new User exchange. AP1 remains open until all AP1f.6 clo
 
 AP1f.6a: node troubles in the soak (lost sends and replies, drops, late finality, failed reads, outages) and the stall-notice
 check. See §5, “AP1f.6a node troubles”. No new User exchange. AP1 remains open.
+
+**32.12 · 25.12.2026 · Assistant work**
+
+AP1f.6a: hard kills at every release boundary and between ticks, witness one behind, hours down. Hosted logs of `323f9cb` read
+(all passed). See §5, “AP1f.6a kills”. No new User exchange. AP1 remains open.

@@ -67,6 +67,15 @@ interface Send {
   readonly manual: boolean; readonly firstMs: number; readonly trusted: boolean; readonly fee: bigint; readonly bill?: Bill;
 }
 class Kill extends Error {}
+/** A byte-for-byte copy of a folder with every mode kept, as the files stand after a kill. */
+function copyTree(from: string, to: string): void {
+  const stat = fs.lstatSync(from);
+  if (stat.isDirectory()) {
+    fs.mkdirSync(to, { mode: 0o700 });
+    for (const name of fs.readdirSync(from)) copyTree(path.join(from, name), path.join(to, name));
+  } else fs.copyFileSync(from, to);
+  fs.chmodSync(to, stat.mode & 0o7777);
+}
 /** A deterministic generator of its own, apart from the node's. */
 function generator(seed: number): () => number {
   let a = (seed * 2_654_435_761) >>> 0;
@@ -102,7 +111,7 @@ class World {
   /** The owner's stop is requested and not yet answered by her enable. */
   ownerStopped = false; trusted = true;
   downUntil = 0; restartAfterEnable = false;
-  killAt?: Boundary; killed = false; snapshot?: string;
+  killAt?: Boundary; killed = false; snapshot?: string; killCycle = 0;
   lagBlocks = 4_500; mineChance = 0.5;
   readFailures = 0; noticesSeen = 0; askedAt = 0; failedRead = false;
   /** Every service tick: whether the node was gone (it fails for sure) or one read failed (it may fail). */
@@ -201,7 +210,7 @@ class World {
   boundary(boundary: Boundary): void {
     this.count(`boundary:${boundary}`);
     if (this.killAt !== boundary) return;
-    this.killAt = undefined; this.kill();
+    this.killAt = undefined; this.count(`kill:${boundary}`); this.log(`killed at ${boundary}`); this.kill();
     throw new Kill(`killed at ${boundary}`);
   }
   /** A hard kill: the files exactly as they are now, the old lock files included, come back after the process is gone. */
@@ -209,9 +218,9 @@ class World {
     this.count("kills");
     const copy = path.join(this.root, `kill-${this.counts.kills}`);
     fs.mkdirSync(copy, { mode: 0o700 });
-    fs.cpSync(this.protectedRoot, path.join(copy, "protected"), { recursive: true });
+    copyTree(this.protectedRoot, path.join(copy, "protected"));
     for (const file of [this.witness, `${this.witness}.writer-lock`, `${this.witness}.writer-lock.db`, this.agentFile, `${this.agentFile}-wal`, `${this.agentFile}-shm`]) {
-      if (fs.existsSync(file)) fs.copyFileSync(file, path.join(copy, path.basename(file)));
+      if (fs.existsSync(file)) copyTree(file, path.join(copy, path.basename(file)));
     }
     this.snapshot = copy; this.killed = true;
   }
@@ -223,12 +232,19 @@ class World {
     }
     this.releaser = undefined; this.store = undefined;
     fs.rmSync(this.protectedRoot, { recursive: true, force: true });
-    fs.cpSync(path.join(copy, "protected"), this.protectedRoot, { recursive: true });
+    copyTree(path.join(copy, "protected"), this.protectedRoot);
     for (const file of [this.witness, `${this.witness}.writer-lock`, `${this.witness}.writer-lock.db`, this.agentFile, `${this.agentFile}-wal`, `${this.agentFile}-shm`]) {
       const saved = path.join(copy, path.basename(file));
-      if (fs.existsSync(saved)) fs.copyFileSync(saved, file); else fs.rmSync(file, { force: true });
+      fs.rmSync(file, { force: true });
+      if (fs.existsSync(saved)) copyTree(saved, file);
     }
     fs.rmSync(copy, { recursive: true, force: true });
+    if (this.chance(0.3)) {
+      // The kill fell between a protected commit and its witness write: the witness is one generation behind.
+      const head = JSON.parse(fs.readFileSync(this.witness, "utf8")) as { generation: number };
+      fs.writeFileSync(this.witness, JSON.stringify({ ...head, generation: head.generation - 1 }));
+      this.count("witness-behind");
+    }
     this.state = createDatabase(this.agentFile);
     this.killed = false; this.snapshot = undefined;
   }
@@ -364,10 +380,13 @@ class World {
       for (const notice of notices.slice(this.noticesSeen)) this.log(`notice ${notice.state} asked ${this.node.asked.slice(this.askedAt).map(q => q.method.replace("eth_", "")).join(",")}`);
       this.noticesSeen = notices.length;
     }
-    if (this.killed) { this.afterKill(); this.downUntil = this.clock + this.downtime(); return; }
+    if (this.killed) { this.afterKill(); this.downUntil = this.clock + this.downtime(); this.noticesSeen = 0; return; }
     if (this.store?.policy().ownerStop) this.exit();
   }
-  downtime(): number { return this.chance(0.1) ? this.between(1, 6) * HOUR : this.between(1, 3) * MINUTE; }
+  downtime(): number {
+    if (!this.troubles.has("service") || !this.chance(0.12)) return this.between(1, 3) * MINUTE;
+    this.count("down-for-hours"); return this.between(1, 6) * HOUR;
+  }
 
   /** The owner's status view: the running service's store, or her own opening while it is down. */
   ownerView<T>(read: (store: AutomaticStore) => T): T | undefined {
@@ -450,6 +469,14 @@ class World {
   /** Seeded trouble for this tick. */
   trouble(): void {
     if (this.troubles.has("node")) this.nodeTrouble();
+    if (this.troubles.has("service")) this.serviceTrouble();
+  }
+  /** The service: killed at every boundary of a release in turn (the next release that reaches it), or between ticks;
+   * now and then the kill falls between a protected commit and its witness write; then down for minutes or hours. */
+  serviceTrouble(): void {
+    if (!this.store) return;
+    if (this.killAt === undefined && this.chance(0.25)) this.killAt = BOUNDARIES[this.killCycle++ % BOUNDARIES.length];
+    if (this.chance(0.01)) { this.count("kills-between-ticks"); this.kill(); this.afterKill(); this.downUntil = this.clock + this.downtime(); }
   }
   /** The node: finality 15 minutes to 2 hours behind, slow mining, payments dropped before mining, the node gone for
    * minutes or for more than half an hour. Lost requests and replies, refused repeats and failing reads are in the fault. */
@@ -513,7 +540,7 @@ class World {
   /** The calm end: troubles off, the owner answers what waits for her, then every bill must end as it should. */
   async calm(): Promise<void> {
     this.node.life.faults = false; this.lagBlocks = 4_500; this.mineChance = 1; this.outage = undefined;
-    const end = this.clock + 2 * DAY;
+    const end = this.clock + 4 * DAY; // Long enough to drain a backlog the day's total holds.
     for (let i = 0; this.clock < end; i++) {
       if (this.sleeping) {
         if (this.wakeAt - this.tickMs > this.clock) this.advance(Math.min(end, this.wakeAt) - this.tickMs - this.clock);
@@ -534,10 +561,18 @@ class World {
   }
   finalCheck(): void {
     const transfers = this.transfers();
+    const shown = new Map((this.store?.bills() ?? []).map(each => [each.to, each]));
     for (const bill of this.bills.values()) {
       const times = transfers.filter(each => each.bill === bill).length;
       if (bill.cancelledMs !== undefined ? times !== 0 : times !== (bill.approved === "possible-duplicate" ? 2 : 1)) {
-        this.violation(`at the end bill ${bill.ref} (${bill.facts.amountCents} cents) was paid ${times} times${bill.cancelledMs !== undefined ? " although cancelled" : ""}`);
+        const view = shown.get(bill.facts.to);
+        this.violation(`at the end bill ${bill.ref} (${bill.facts.amountCents} cents) was paid ${times} times${bill.cancelledMs !== undefined ? " although cancelled" : ""}` +
+          ` (the service shows ${view ? `${view.state}${view.hold ? `, ${view.hold}` : ""}` : "no such bill"})`);
+      }
+    }
+    if (this.violations.length) {
+      for (const each of this.store?.releases() ?? []) {
+        this.log(`release ${each.id} bill ${this.byPayee.get(each.obligation.to)?.ref} ${each.state} charged ${each.chargedMs === null ? "-" : new Date(each.chargedMs).toISOString().slice(5, 16)} ${each.obligation.amountCents} trusted ${each.trusted}`);
       }
     }
     const finalNonce = this.node.mined.filter(each => each.block <= this.node.final).length;

@@ -1,0 +1,502 @@
+/**
+ * AC1: the protected account registry, deliberately NOT the model's SQLite/checkpoint. It runs as the
+ * trusted service identity, separate from the configured model UID, with the same rules as AP1: private
+ * single-link files, one live writer, FULL-sync transactions and a separately kept generation witness.
+ * It never holds a secret value: credentials live in the sealed vault (secrets.ts) under opaque handles.
+ */
+import { createHash, randomUUID } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import Database from "better-sqlite3";
+import { absolute, external, privateHome } from "../state/private-paths.js";
+import { INBOX_FILE, protectedFiles } from "../state/protected-files.js";
+import {
+  HELD_REASONS, ROLLING_DAY_MS, accountRefusal, classifyAccount, reference, validateAccountRequest, validateAccountScope,
+  type AccountRequest, type AccountScope, type Classification,
+} from "./policy.js";
+
+const files = protectedFiles(accountRefusal);
+export type AccountState =
+  | "requested" | "eligible" | "held" | "needs-human" | "duplicate" | "creating" | "uncertain" | "created" | "refused" | "cancelled" | "revoked";
+/** Nothing has been sent for these yet; they are classified again at every tick. */
+const WAITING = "('requested','eligible','held')";
+/** Accounts that exist or may exist at the provider. */
+const LIVE = "('creating','uncertain','created')";
+export type AccountEventKind = "created" | "revoked" | "needs-human" | "held" | "uncertain" | "refused" | "duplicate" | "intake-refused";
+export interface AccountRecord {
+  readonly id: number; readonly key: string; readonly service: string; readonly origin: string; readonly purpose: string;
+  readonly job: string; readonly state: AccountState; readonly reason: string | null; readonly waitsForOwner: boolean;
+  readonly duplicateOf: number | null; readonly accountRef: string | null; readonly scopeRevision: number;
+}
+/** What a model-facing component may learn: no handle, key or secret. */
+export interface AccountReference {
+  readonly key: string; readonly service: string; readonly state: AccountState; readonly reason: string | null; readonly account: string | null;
+}
+/** Readable later by a daily report. Never a secret value or a vault handle. */
+export interface AccountEvent {
+  readonly id: number; readonly requestId: number | null; readonly kind: AccountEventKind; readonly reason: string | null;
+  readonly service: string | null; readonly origin: string | null; readonly purpose: string | null; readonly job: string | null;
+  readonly accountRef: string | null; readonly scopeRevision: number; readonly atMs: number;
+}
+/** The intent committed before anything is sent. The same idempotency key is used for every later send. */
+export interface CreationIntent {
+  readonly id: number; readonly request: AccountRequest; readonly idempotencyKey: string; readonly secretHandle: string;
+}
+interface Meta { store: string; modelUid: number; generation: number; enabled: number; stopped: number; lastMs: number; scopeRevision: number }
+interface Row {
+  id: number; key: string; facts: string; origin: string; state: AccountState; reason: string | null; duplicateOf: number | null;
+  scopeRevision: number; receivedMs: number; updatedMs: number; idempotencyKey: string | null; secretHandle: string | null;
+  tokenHandle: string | null; accountRef: string | null; startedMs: number | null; notBefore: number | null; attempts: number;
+}
+interface StoreOptions {
+  readonly modelUid: number;
+  /** Owner status/events while the service runs: no writer lock, no write. A witness one step behind is a write in progress. */
+  readonly readOnly?: boolean;
+  /** Service start only: a witness exactly one generation behind an otherwise identical history is repaired. */
+  readonly repairWitness?: boolean;
+  /** Explicit first installation by the owner; opening never creates missing history. */
+  readonly initialize?: boolean;
+}
+export const ACCOUNT_BASE_SCHEMA = `
+  CREATE TABLE meta(
+    id INTEGER PRIMARY KEY CHECK(id=1), store TEXT NOT NULL, modelUid INTEGER NOT NULL, generation INTEGER NOT NULL,
+    enabled INTEGER NOT NULL, stopped INTEGER NOT NULL, lastMs INTEGER NOT NULL, scopeRevision INTEGER NOT NULL
+  ) STRICT;
+  CREATE TABLE scopes(revision INTEGER PRIMARY KEY, scope TEXT NOT NULL, setMs INTEGER NOT NULL) STRICT;
+  CREATE TABLE pauses(code TEXT PRIMARY KEY, sinceMs INTEGER NOT NULL) STRICT;
+  CREATE TABLE requests(
+    id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, facts TEXT NOT NULL, origin TEXT NOT NULL, state TEXT NOT NULL, reason TEXT,
+    duplicateOf INTEGER REFERENCES requests(id), scopeRevision INTEGER NOT NULL, receivedMs INTEGER NOT NULL, updatedMs INTEGER NOT NULL,
+    idempotencyKey TEXT UNIQUE, secretHandle TEXT UNIQUE, tokenHandle TEXT UNIQUE, accountRef TEXT, startedMs INTEGER,
+    notBefore INTEGER, attempts INTEGER NOT NULL DEFAULT 0
+  ) STRICT;
+  CREATE TABLE events(
+    id INTEGER PRIMARY KEY, requestId INTEGER REFERENCES requests(id), kind TEXT NOT NULL, reason TEXT, service TEXT, origin TEXT,
+    purpose TEXT, job TEXT, accountRef TEXT, scopeRevision INTEGER NOT NULL, atMs INTEGER NOT NULL, UNIQUE(requestId, kind)
+  ) STRICT;`;
+/** Append-only migrations; none yet. */
+const migrations: readonly string[] = [];
+export const ACCOUNT_SCHEMA_VERSION = migrations.length;
+const ACCOUNT_REF = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/;
+const HANDLE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+function oneBehind(witness: string, head: string): boolean {
+  try {
+    const old = JSON.parse(witness) as Record<string, unknown>, now = JSON.parse(head) as Record<string, unknown>;
+    return Object.keys(old).sort().join(",") === "generation,store" && old.store === now.store &&
+      typeof now.generation === "number" && old.generation === now.generation - 1;
+  } catch { return false; }
+}
+/** The owner's stop, usable while the service holds the writer lock. */
+export function requestAccountStop(root: string): void { files.requestStop(root); }
+/** Trusted components (the owner, later the reviewed work coordinator) queue one request; the service
+ * registers it at its next tick. Needs no writer lock. The model's identity cannot write here. */
+export function requestAccount(root: string, request: AccountRequest): string {
+  files.directory(root);
+  validateAccountRequest(request);
+  return files.queue(path.join(root, "inbox"), JSON.stringify(request));
+}
+
+export class AccountStore {
+  readonly #db: Database.Database;
+  readonly #root: string;
+  readonly #witness: string;
+  readonly #readOnly: boolean = false;
+  #closed = false;
+  #backingUp = false;
+
+  constructor(root: string, witness: string, options: StoreOptions) {
+    const uid = process.getuid?.();
+    if (uid === undefined || !Number.isSafeInteger(options.modelUid) || options.modelUid < 0 || options.modelUid === uid ||
+        !absolute(root) || !absolute(witness) || witness === root || witness.startsWith(root + path.sep) ||
+        (options.readOnly && (options.initialize || options.repairWitness))) accountRefusal();
+    external(root, privateHome()); external(witness, privateHome());
+    files.directory(path.dirname(root)); files.directory(path.dirname(witness));
+    this.#root = root; this.#witness = witness;
+    const file = path.join(root, "accounts.db");
+    const oldMask = process.umask(0o077);
+    let opened: Database.Database | undefined, locked = false;
+    try {
+      if (options.readOnly) {
+        files.directory(root); files.regular(file); files.readText(witness);
+        this.#readOnly = true;
+        opened = this.#db = new Database(file, { readonly: true, fileMustExist: true, timeout: 1_000 });
+        if (this.#db.pragma("user_version", { simple: true }) !== migrations.length) accountRefusal();
+        this.#fresh();
+        if (this.#meta().modelUid !== options.modelUid) accountRefusal();
+        return;
+      }
+      if (options.initialize) {
+        if (fs.existsSync(root) || fs.existsSync(witness)) accountRefusal();
+        fs.mkdirSync(root, { mode: 0o700 }); files.syncDir(path.dirname(root));
+      }
+      files.directory(root);
+      if (!options.initialize) { files.regular(file); files.readText(witness); }
+      files.claim(path.join(root, "writer.lock"));
+      try { files.claim(witness + ".writer-lock"); } catch { fs.unlinkSync(path.join(root, "writer.lock")); accountRefusal(); }
+      locked = true;
+      opened = this.#db = new Database(file, { fileMustExist: !options.initialize, timeout: 0 });
+      this.#db.pragma("journal_mode = WAL");
+      this.#db.pragma("synchronous = FULL");
+      this.#db.pragma("foreign_keys = ON");
+      if (options.initialize) {
+        this.#db.exec(ACCOUNT_BASE_SCHEMA);
+        this.#db.prepare("INSERT INTO meta VALUES (1, ?, ?, 1, 0, 1, ?, 0)").run(randomUUID(), options.modelUid, Date.now());
+        files.privateWrite(witness, this.#head());
+        files.syncDir(root);
+      }
+      files.regular(file);
+      if (options.repairWitness && !options.initialize) {
+        const current = files.readText(witness), head = this.#head();
+        if (current !== head) {
+          if (!oneBehind(current, head)) accountRefusal();
+          files.privateWrite(witness, head, true);
+        }
+      }
+      this.#fresh();
+      if (this.#meta().modelUid !== options.modelUid) accountRefusal();
+      const version = this.#db.pragma("user_version", { simple: true }) as number;
+      if (!Number.isSafeInteger(version) || version < 0 || version > migrations.length) accountRefusal();
+      for (let next = version; next < migrations.length; next++) {
+        this.#write(() => { this.#db.exec(migrations[next]); this.#db.pragma(`user_version = ${next + 1}`); });
+      }
+    } catch {
+      opened?.close();
+      if (locked) { fs.unlinkSync(path.join(root, "writer.lock")); fs.unlinkSync(witness + ".writer-lock"); }
+      accountRefusal();
+    } finally { process.umask(oldMask); }
+  }
+  /** Status and events for the owner (and a later report) while the service may be writing. */
+  static readOnly(root: string, witness: string, modelUid: number): AccountStore {
+    return new AccountStore(root, witness, { modelUid, readOnly: true });
+  }
+  #meta(): Meta {
+    return this.#db.prepare<[], Meta>("SELECT store, modelUid, generation, enabled, stopped, lastMs, scopeRevision FROM meta WHERE id=1").get() ?? accountRefusal();
+  }
+  #head(): string {
+    const { store, generation } = this.#meta();
+    return JSON.stringify({ store, generation });
+  }
+  #fresh(): void {
+    if (this.#closed) accountRefusal();
+    const current = files.readText(this.#witness), head = this.#head();
+    if (current !== head && !(this.#readOnly && oneBehind(current, head))) accountRefusal();
+    files.directory(this.#root);
+    files.regular(path.join(this.#root, "accounts.db"));
+  }
+  #write<T>(change: () => T): T {
+    if (this.#backingUp || this.#readOnly) accountRefusal();
+    this.#fresh();
+    const result = this.#db.transaction(() => {
+      const value = change();
+      this.#db.prepare("UPDATE meta SET generation=generation+1 WHERE id=1").run();
+      return value;
+    }).immediate();
+    // Not a cross-file atomicity claim: a crash here leaves a witness one step behind, which withholds
+    // everything until the service start repairs exactly that case.
+    files.privateWrite(this.#witness, this.#head(), true);
+    return result;
+  }
+  /** A clock going backwards pauses everything until the owner's enable; otherwise the current time. */
+  #now(): number {
+    const now = Date.now(), { lastMs } = this.#meta();
+    if (!Number.isSafeInteger(now) || now < lastMs) {
+      this.#db.prepare("INSERT OR IGNORE INTO pauses(code, sinceMs) VALUES ('clock-backward', ?)").run(lastMs);
+      return -1;
+    }
+    this.#db.prepare("UPDATE meta SET lastMs=? WHERE id=1").run(now);
+    return now;
+  }
+  #row(id: number): Row {
+    if (!Number.isSafeInteger(id) || id < 1) accountRefusal();
+    return this.#db.prepare<[number], Row>("SELECT * FROM requests WHERE id=?").get(id) ?? accountRefusal();
+  }
+  #scope(): AccountScope | null {
+    const { scopeRevision } = this.#meta();
+    const text = this.#db.prepare<[number], string>("SELECT scope FROM scopes WHERE revision=?").pluck().get(scopeRevision);
+    return text === undefined ? null : JSON.parse(text) as AccountScope;
+  }
+  #event(row: Row | null, kind: AccountEventKind, reason: string | null, now: number): void {
+    const facts = row ? JSON.parse(row.facts) as AccountRequest : null;
+    this.#db.prepare(`INSERT OR IGNORE INTO events(requestId, kind, reason, service, origin, purpose, job, accountRef, scopeRevision, atMs)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(row?.id ?? null, kind, reason, facts?.service ?? null, facts?.origin ?? null,
+      facts?.purpose ?? null, facts?.job ?? null, row?.accountRef ?? null, this.#meta().scopeRevision, now);
+  }
+  #classify(row: Row, now: number): Classification {
+    const live = this.#db.prepare<[string, number], number>(`SELECT count(*) FROM requests WHERE origin=? AND id<>? AND state IN ${LIVE}`)
+      .pluck().get(row.origin, row.id) as number;
+    const started = this.#db.prepare<[number, number], number>("SELECT count(*) FROM requests WHERE startedMs IS NOT NULL AND startedMs>? AND id<>?")
+      .pluck().get(now - ROLLING_DAY_MS, row.id) as number;
+    return classifyAccount(JSON.parse(row.facts) as AccountRequest, this.#scope(), { liveAtOrigin: live, startedToday: started });
+  }
+  /** Applies a classification to a waiting row, with one durable event for anything that needs attention. */
+  #apply(row: Row, verdict: Classification, now: number): AccountState {
+    const { scopeRevision } = this.#meta();
+    const state: AccountState = verdict.state;
+    const reason = verdict.state === "held" || verdict.state === "needs-human" ? verdict.reason : null;
+    const duplicateOf = verdict.state === "duplicate" ? this.#db.prepare<[string, number], number>(
+      `SELECT id FROM requests WHERE origin=? AND id<>? AND state IN ${LIVE} ORDER BY id`).pluck().get(row.origin, row.id) ?? null : null;
+    if (row.state !== state || row.reason !== reason || row.scopeRevision !== scopeRevision) {
+      this.#db.prepare("UPDATE requests SET state=?, reason=?, duplicateOf=?, scopeRevision=?, updatedMs=? WHERE id=?")
+        .run(state, reason, duplicateOf, scopeRevision, now, row.id);
+    }
+    if (verdict.state === "needs-human") this.#event(row, "needs-human", reason, now);
+    if (verdict.state === "held" && HELD_REASONS[verdict.reason] === "owner") this.#event(row, "held", reason, now);
+    if (verdict.state === "duplicate") this.#event(row, "duplicate", duplicateOf === null ? null : String(duplicateOf), now);
+    return state;
+  }
+
+  policy(): { readonly enabled: boolean; readonly stopped: boolean; readonly ownerStop: boolean; readonly pauses: readonly string[]; readonly scopeRevision: number } {
+    this.#fresh();
+    const { enabled, stopped, scopeRevision } = this.#meta();
+    const latched = files.stopRequests(this.#root).length > 0;
+    const pauses = this.#db.prepare<[], string>("SELECT code FROM pauses ORDER BY sinceMs, code").pluck().all();
+    return { enabled: !!enabled && !stopped && !latched && !pauses.length && scopeRevision > 0,
+      stopped: !!stopped || latched || pauses.length > 0, ownerStop: !!stopped || latched, pauses, scopeRevision };
+  }
+  scope(): AccountScope | null { this.#fresh(); return this.#scope(); }
+  /** Owner only. A new revision every time; waiting requests are classified against it at the next tick. */
+  setScope(scope: AccountScope): number {
+    validateAccountScope(scope);
+    return this.#write(() => {
+      const revision = this.#meta().scopeRevision + 1;
+      this.#db.prepare("INSERT INTO scopes(revision, scope, setMs) VALUES (?, ?, ?)").run(revision, JSON.stringify(scope), Date.now());
+      this.#db.prepare("UPDATE meta SET scopeRevision=? WHERE id=1").run(revision);
+      return revision;
+    });
+  }
+  /** Owner only. Needs a scope; clears exactly the stop requests seen and every pause. */
+  enable(): void {
+    const seen = files.stopRequests(this.#root);
+    this.#write(() => {
+      if (this.#meta().scopeRevision < 1) accountRefusal();
+      this.#db.prepare("DELETE FROM pauses").run();
+      this.#db.prepare("UPDATE meta SET enabled=1, stopped=0, lastMs=max(lastMs, ?) WHERE id=1").run(Date.now());
+    });
+    for (const file of seen) fs.unlinkSync(file);
+    files.syncDir(this.#root);
+  }
+  stop(): void { this.#write(() => { this.#db.prepare("UPDATE meta SET stopped=1 WHERE id=1").run(); }); }
+  /** One request per key. The same key with the same facts is the same request; with other facts it is refused. */
+  register(request: AccountRequest): number {
+    validateAccountRequest(request);
+    const facts = JSON.stringify(request);
+    return this.#write(() => {
+      const existing = this.#db.prepare<[string], { id: number; facts: string }>("SELECT id, facts FROM requests WHERE key=?").get(request.key);
+      if (existing) return existing.facts === facts ? existing.id : accountRefusal();
+      const now = Date.now();
+      return Number(this.#db.prepare(`INSERT INTO requests(key, facts, origin, state, scopeRevision, receivedMs, updatedMs)
+        VALUES (?, ?, ?, 'requested', ?, ?, ?)`).run(request.key, facts, request.origin, this.#meta().scopeRevision, now, now).lastInsertRowid);
+    });
+  }
+  /** Registers every queued request; a malformed or conflicting one is set aside with an event. */
+  ingest(): number[] {
+    if (this.#readOnly) accountRefusal();
+    const inbox = path.join(this.#root, "inbox");
+    if (!fs.existsSync(inbox)) return [];
+    files.directory(inbox);
+    const done: number[] = [];
+    for (const name of fs.readdirSync(inbox).filter(each => INBOX_FILE.test(each)).sort()) {
+      const file = path.join(inbox, name);
+      let id: number | undefined;
+      try { id = this.register(JSON.parse(files.readText(file)) as AccountRequest); } catch { id = undefined; }
+      const target = path.join(this.#root, id === undefined ? "refused" : "registered");
+      files.privateDirectory(target);
+      if (id === undefined) this.#write(() => this.#event(null, "intake-refused", null, Date.now()));
+      else done.push(id);
+      fs.renameSync(file, path.join(target, name));
+      files.syncDir(inbox); files.syncDir(target);
+    }
+    return done;
+  }
+  /** Classifies every request not yet sent against the current scope. Returns the eligible ones, oldest first. */
+  classify(): number[] {
+    return this.#write(() => {
+      const now = this.#now();
+      if (now < 0) return [];
+      const rows = this.#db.prepare<[], Row>(`SELECT * FROM requests WHERE state IN ${WAITING} ORDER BY id`).all();
+      return rows.filter(row => this.#apply(row, this.#classify(row, now), now) === "eligible" && (row.notBefore ?? 0) <= now).map(row => row.id);
+    });
+  }
+  /** Commits the intent before anything is sent: `creating`, with the request's one idempotency key and
+   * secret handle (both kept for every later attempt). Returns null when it may not be sent now. */
+  beginCreate(id: number): CreationIntent | null {
+    const seen = files.stopRequests(this.#root);
+    return this.#write(() => {
+      const now = this.#now();
+      if (now < 0 || seen.length || !this.policy().enabled) return null;
+      const row = this.#row(id);
+      if (row.state !== "eligible" || (row.notBefore ?? 0) > now) return null;
+      if (this.#apply(row, this.#classify(row, now), now) !== "eligible") return null;
+      const idempotencyKey = row.idempotencyKey ?? randomUUID(), secretHandle = row.secretHandle ?? randomUUID();
+      this.#db.prepare(`UPDATE requests SET state='creating', idempotencyKey=?, secretHandle=?, startedMs=coalesce(startedMs, ?),
+        notBefore=NULL, attempts=attempts+1, updatedMs=? WHERE id=?`).run(idempotencyKey, secretHandle, now, now, id);
+      return { id, request: JSON.parse(row.facts) as AccountRequest, idempotencyKey, secretHandle };
+    });
+  }
+  /** Requests whose outcome at the provider is not known: reconciled by status with their own key, never re-created anew. */
+  inDoubt(): CreationIntent[] {
+    this.#fresh();
+    return this.#db.prepare<[], Row>("SELECT * FROM requests WHERE state IN ('creating','uncertain') ORDER BY id").all()
+      .map(row => ({ id: row.id, request: JSON.parse(row.facts) as AccountRequest, idempotencyKey: row.idempotencyKey ?? accountRefusal(),
+        secretHandle: row.secretHandle ?? accountRefusal() }));
+  }
+  /** The provider confirmed the account. Its one `created` event is written in the same transaction. */
+  created(id: number, accountRef: string, tokenHandle: string | null): void {
+    if (!ACCOUNT_REF.test(accountRef) || !(tokenHandle === null || HANDLE.test(tokenHandle))) accountRefusal();
+    this.#write(() => {
+      const row = this.#row(id), now = Date.now();
+      if (row.state !== "creating" && row.state !== "uncertain") accountRefusal();
+      this.#db.prepare("UPDATE requests SET state='created', reason=NULL, accountRef=?, tokenHandle=?, updatedMs=? WHERE id=?").run(accountRef, tokenHandle, now, id);
+      this.#event(this.#row(id), "created", null, now);
+    });
+  }
+  /** Sent, outcome unknown. One event; reconciled at every tick. */
+  uncertain(id: number, reason: string): void {
+    if (!reference(reason)) accountRefusal();
+    this.#write(() => {
+      const row = this.#row(id), now = Date.now();
+      if (row.state !== "creating" && row.state !== "uncertain") accountRefusal();
+      this.#db.prepare("UPDATE requests SET state='uncertain', reason=?, updatedMs=? WHERE id=?").run(reason, now, id);
+      this.#event(this.#row(id), "uncertain", reason, now);
+    });
+  }
+  /** A definite refusal by the provider: nothing was created. */
+  refused(id: number, reason: string): void {
+    if (!reference(reason)) accountRefusal();
+    this.#write(() => {
+      const row = this.#row(id), now = Date.now();
+      if (row.state !== "creating" && row.state !== "uncertain") accountRefusal();
+      this.#db.prepare("UPDATE requests SET state='refused', reason=?, updatedMs=? WHERE id=?").run(reason, now, id);
+      this.#event(this.#row(id), "refused", reason, now);
+    });
+  }
+  /** The provider said it did not process the request (rate limit): eligible again later, same key. */
+  retryLater(id: number, notBefore: number): void {
+    this.#write(() => {
+      const row = this.#row(id), now = Date.now();
+      if ((row.state !== "creating" && row.state !== "uncertain") || !Number.isSafeInteger(notBefore) || notBefore < now) accountRefusal();
+      this.#db.prepare("UPDATE requests SET state='eligible', reason=NULL, notBefore=?, updatedMs=? WHERE id=?").run(notBefore, now, id);
+    });
+  }
+  /** Owner only: drop a request nothing has been sent for. */
+  cancel(id: number): void {
+    this.#write(() => {
+      const row = this.#row(id);
+      if (!["requested", "eligible", "held", "needs-human"].includes(row.state)) accountRefusal();
+      this.#db.prepare("UPDATE requests SET state='cancelled', updatedMs=? WHERE id=?").run(Date.now(), id);
+    });
+  }
+  /** Owner only: stop using an account (or one that may exist). It is NOT deleted at the provider.
+   * Returns the vault handles to shred. */
+  revoke(id: number): string[] {
+    return this.#write(() => {
+      const row = this.#row(id), now = Date.now();
+      if (!["created", "uncertain", "creating"].includes(row.state)) accountRefusal();
+      this.#db.prepare("UPDATE requests SET state='revoked', updatedMs=? WHERE id=?").run(now, id);
+      this.#event(this.#row(id), "revoked", row.state === "created" ? "still-exists-at-provider" : "may-exist-at-provider", now);
+      return [row.secretHandle, row.tokenHandle].filter((each): each is string => each !== null);
+    });
+  }
+  /** The service's minute check: a clock going backwards pauses until the owner's enable. */
+  clockCheck(): void { this.#write(() => { this.#now(); }); }
+  /** Handles of one account for trusted adapters; never shown to the model or written to events. */
+  handles(id: number): { readonly secret: string | null; readonly token: string | null } {
+    this.#fresh();
+    const row = this.#row(id);
+    return { secret: row.secretHandle, token: row.tokenHandle };
+  }
+  /** Every handle the registry still refers to (revoked accounts excluded). */
+  liveHandles(): string[] {
+    this.#fresh();
+    return this.#db.prepare<[], Row>("SELECT * FROM requests WHERE state<>'revoked'").all()
+      .flatMap(row => [row.secretHandle, row.tokenHandle]).filter((each): each is string => each !== null);
+  }
+  accounts(): AccountRecord[] {
+    this.#fresh();
+    return this.#db.prepare<[], Row>("SELECT * FROM requests ORDER BY id").all().map(row => {
+      const facts = JSON.parse(row.facts) as AccountRequest;
+      return { id: row.id, key: row.key, service: facts.service, origin: facts.origin, purpose: facts.purpose, job: facts.job,
+        state: row.state, reason: row.reason, duplicateOf: row.duplicateOf, accountRef: row.accountRef, scopeRevision: row.scopeRevision,
+        waitsForOwner: row.state === "needs-human" || (row.state === "held" && HELD_REASONS[row.reason as keyof typeof HELD_REASONS] === "owner") };
+    });
+  }
+  /** What a work coordinator may pass on: a duplicate shows the account it resolved to. */
+  reference(key: string): AccountReference | null {
+    if (!reference(key)) accountRefusal();
+    this.#fresh();
+    const row = this.#db.prepare<[string], Row>("SELECT * FROM requests WHERE key=?").get(key);
+    if (!row) return null;
+    const target = row.state === "duplicate" && row.duplicateOf !== null ? this.#row(row.duplicateOf) : row;
+    return { key, service: (JSON.parse(row.facts) as AccountRequest).service, state: target.state, reason: target.reason, account: target.accountRef };
+  }
+  events(): AccountEvent[] {
+    this.#fresh();
+    return this.#db.prepare<[], AccountEvent>("SELECT * FROM events ORDER BY id").all();
+  }
+  binding(): { readonly storeRef: string; readonly generation: number; readonly modelUid: number } {
+    this.#fresh();
+    const { store, generation, modelUid } = this.#meta();
+    return { storeRef: store, generation, modelUid };
+  }
+  /** The registry only: never the vault or its key. Keep the current witness separately. */
+  async backup(file: string): Promise<void> {
+    this.#fresh();
+    if (this.#backingUp || this.policy().enabled || !absolute(file) || file.startsWith(this.#root + path.sep) ||
+        file === this.#witness || file === this.#witness + ".writer-lock") accountRefusal();
+    external(file, privateHome()); files.directory(path.dirname(file));
+    fs.closeSync(fs.openSync(file, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | fs.constants.O_NOFOLLOW, 0o600));
+    this.stop();
+    this.#backingUp = true;
+    try {
+      await this.#db.backup(file);
+      files.regular(file);
+      const copied = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+      try { fs.fsyncSync(copied); } finally { fs.closeSync(copied); }
+      this.#fresh();
+      const sha256 = createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+      files.privateWrite(file + ".manifest", JSON.stringify({ format: 1, head: this.#head(), sha256 }));
+    } finally { this.#backingUp = false; }
+  }
+  close(): void {
+    if (this.#closed) return;
+    if (this.#backingUp) accountRefusal();
+    this.#db.close(); this.#closed = true;
+    if (this.#readOnly) return;
+    fs.unlinkSync(path.join(this.#root, "writer.lock"));
+    fs.unlinkSync(this.#witness + ".writer-lock");
+    files.syncDir(this.#root);
+  }
+}
+/** For a later daily report: the events, read without the writer lock. */
+export function readAccountEvents(root: string, witness: string, modelUid: number): AccountEvent[] {
+  const store = AccountStore.readOnly(root, witness, modelUid);
+  try { return store.events(); } finally { store.close(); }
+}
+/** Owner recovery into a NEW directory with the independently kept current witness. Starts stopped. */
+export function restoreAccountStore(root: string, witness: string, backup: string, modelUid: number): AccountStore {
+  if (!absolute(root) || !absolute(witness) || !absolute(backup) || fs.existsSync(root) ||
+      witness.startsWith(root + path.sep) || backup.startsWith(root + path.sep)) accountRefusal();
+  external(root, privateHome()); external(backup, privateHome()); external(witness, privateHome());
+  files.directory(path.dirname(root)); files.directory(path.dirname(backup)); files.directory(path.dirname(witness));
+  files.regular(backup);
+  let manifest: { format?: unknown; head?: unknown; sha256?: unknown };
+  try { manifest = JSON.parse(files.readText(backup + ".manifest")) as typeof manifest; } catch { return accountRefusal(); }
+  if (manifest.format !== 1 || manifest.head !== files.readText(witness) ||
+      manifest.sha256 !== createHash("sha256").update(fs.readFileSync(backup)).digest("hex")) accountRefusal();
+  const probe = new Database(backup, { readonly: true, fileMustExist: true });
+  try {
+    if (probe.pragma("integrity_check", { simple: true }) !== "ok") accountRefusal();
+    const meta = probe.prepare<[], Meta>("SELECT store, modelUid, generation, enabled, stopped, lastMs, scopeRevision FROM meta WHERE id=1").get();
+    if (!meta || meta.modelUid !== modelUid || !meta.stopped || JSON.stringify({ store: meta.store, generation: meta.generation }) !== manifest.head) accountRefusal();
+  } finally { probe.close(); }
+  fs.mkdirSync(root, { mode: 0o700 });
+  const file = path.join(root, "accounts.db");
+  fs.copyFileSync(backup, file, fs.constants.COPYFILE_EXCL);
+  fs.chmodSync(file, 0o600);
+  const copied = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+  try { fs.fsyncSync(copied); } finally { fs.closeSync(copied); }
+  requestAccountStop(root);
+  files.syncDir(root); files.syncDir(path.dirname(root));
+  return new AccountStore(root, witness, { modelUid });
+}

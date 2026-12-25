@@ -10,10 +10,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 25.12.2026, session 31: AP1 closed; AC1 concrete design pushed before code |
+| Last updated | 25.12.2026, session 31: AP1 closed; AC1a built (account policy and registry) |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 **closed** 25.12.2026 with pretend money only: AP1a–c, AP1d.1–4 and AP1e (`671d57b`, hosted run 51778664844: 3,840/3,840 in 175 files on Node 20.20.2 and 22.24.0); gaps G1–G9 covered by tests (§5). Automatic mode stays off until separately enabled after live checks. AC1 next. R30/R31 limits unchanged. No verified deployment, real payment or income. E3w blocked. |
-| Where to continue | AC1a–AC1d per the concrete design in §5 (AC1 plan), hosted logs read after each code push; then E4. $50/payment; shared $100/$200 rolling 24h interpretation unchanged. Only the five agreed old-test edits are permitted; any additional old-test change stops. No real node/funds/account/source/provider/deployment or daily report. Owner alone controls visibility. |
+| Where to continue | AC1b per the AC1 design in §5 once the AC1a hosted logs are read; then AC1c, AC1d and E4. |
 
 ---
 
@@ -3786,6 +3786,20 @@ config holds `version`, `modelUid`, `accountsRoot`, `witness`, `vault`, `keyFile
 | AC1c | `create.ts`, `owner.ts`, `--accounts` in the root parser and help, DOCUMENTATION | Crash before/after intent, after vault write, after send, lost reply, duplicate retry with the same key, 429, refusal, stop before send, revoke (external account not claimed deleted), two writers, old backup refused, restore without vault, created event exactly once. |
 | AC1d | Child-process and compiled tests; `scripts/debug/ac1-two-users.sh` | SIGKILL at each boundary then resume; compiled owner commands in disposable homes; two real OS users: the model cannot read the registry, vault, key, scope or config or write the inbox; an eligible need from a trusted coordinator creates a pretend account without a per-account ask; a human-required need waits with its reason; events readable after restart and restore. Both strict checks/builds, unfiltered Node 20/22, audit, hosted logs. |
 
+**AC1a implementation record (25.12.2026).** New `src/state/protected-files.ts` (private-file
+helpers with the caller's own fixed refusal), `src/accounts/policy.ts` (exact request and scope
+validation; the fixed classification order of the design) and `src/accounts/store.ts` (the protected
+registry `accounts.db`: off until the owner sets a scope and enables it; one request per key;
+classification at every tick with one event per needs-human/owner hold/duplicate; intent committed
+with one idempotency key and secret handle kept for every later attempt; duplicates resolve to the
+first account; rolling daily limit; owner cancel/revoke, the latter recorded as still existing at the
+provider; stop latch files; clock-backward pause kept apart from the owner's stop; witness rollback
+withholds, a witness exactly one step behind is repaired only with the service-start option; private
+inbox; read-only status/events; registry-only backup and restore into a new directory, started
+stopped). No command, adapter, vault or model path uses it yet. New tests:
+`accounts-policy.test.ts` (11) and `accounts-registry.test.ts` (16), **27/27** on Node 22.23.5;
+both strict checks passed. No existing test or workflow was edited. Hosted logs are due next.
+
 ### E4 plan — a bounded autonomous paid-work loop (revised 25.12.2026; not implemented)
 
 **Status and goal.** W1 is closed; AP1 and AC1 precede E4. Revised after 31.10/31.11: AFTERZERO
@@ -4841,6 +4855,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AP1e | `test(wallet): prove the automatic service as real processes and two OS users` | Unfiltered 3,840/3,840 in 175 files on Node 22.23.5 and 20.20.2; both strict checks/builds; compiled process 5/5 both versions; two-user script 13/13 three runs; audit clean. AP1d.4 hosted run 51777142064 read. |
 | 25.12.2026 | AP1 close | `docs(handoff): close AP1 on hosted Node 20 and 22 logs [skip ci]` | Docs only. AP1e hosted run 51778664844 read: 3,840/3,840 in 175 files each on Node 20.20.2/22.24.0; audit clean. |
 | 25.12.2026 | AC1 design | `docs(handoff): concrete AC1 account design before code [skip ci]` | Docs only. |
+| 25.12.2026 | AC1a | `feat(accounts): account request policy and protected registry` | Both strict checks; 27 new tests (2 files). No existing test edited. |
 
 ### Session 1 delta log (historical)
 
@@ -5689,3 +5704,8 @@ the User's correction: email verification counts as human hands until a reviewed
 a paid plan is held for the owner, never bought by signup; one account per service by default;
 the owner's stop also halts status calls; backups hold the registry, not the credentials.
 Next: AC1a.
+
+**31.23 · 25.12.2026 · Assistant work**
+
+Built AC1a (§5, AC1 plan): request/scope policy and the protected account registry, with 27 new
+tests passing on Node 22 and both strict checks. Next: its hosted logs, then AC1b.

@@ -1182,8 +1182,9 @@ Automatic payment is **off by default**. Development approval and passing preten
 tests are not permission to connect a real node, fund a wallet, enable a real signer or
 deploy. Manual `pay` above still needs the independently checked repeated facts and key.
 
-The separate trusted releaser can pay a reviewed **whole canonical invoice** without a
-per-payment click, up to **50.00 USDC/payment**. An ordinary new payment must keep the
+Once separately enabled, the service pays reviewed **whole canonical invoices by itself**:
+ordinary payments inside the limits need **no owner click, approval or manual release**.
+The separate trusted releaser can pay up to **50.00 USDC/payment**. An ordinary new payment must keep the
 shared rolling 24-hour total at or below **100.00 USDC**. Only an owner-marked trusted job
 may use additional headroom up to **200.00 USDC total**; this is not another bucket.
 The $50/payment cap still applies to trusted jobs. Only the owner can mark/revoke trust
@@ -1219,8 +1220,9 @@ and `pauses`. A pause never shows as the owner's stop and never clears it. Pause
 themselves only on independent evidence: an uncertain dispatch once the chain proves it
 final and confirmed; a clock gap (more than five minutes unobserved) or jump once the node's
 final block confirms the wall clock (final block no more than a minute ahead and no more
-than an hour behind, and a current head); an interrupted signing once nothing signed was
-persisted anywhere and the node reports the recorded nonce unused (latest and pending); the
+than an hour behind, and a current head); an interrupted signing when neither the protected
+history nor the private chain view has signed bytes and the node reports the recorded nonce
+unused (at the current head and pending); the model's mirror is not evidence either way. The
 bill is then signed next, only with that nonce. A witness exactly one generation behind an
 otherwise identical protected history (the commit landed, the witness write did not) is
 repaired when the service or an owner control opens it. Automatic operation **stays off**
@@ -1233,8 +1235,17 @@ within about a second of the owner's stop, or on a failed integrity check of pro
 history. A service process killed while signing leaves the bill in `signing`; the next service
 start settles it by the same nonce evidence.
 
-**Host layout proven on a workbench (not a deployment).** `scripts/debug/ap1e-two-users.sh`
-creates two throwaway OS users: the model identity owns the state database; the service
+**Host layout tested on a workbench (not a deployment).** After `pnpm build`, run
+`scripts/debug/ap1f-two-users-final.sh` and `scripts/debug/ap1f-two-users-kill.sh` as root on a
+disposable Linux worker. They use compiled commands, real one-minute service ticks and a
+separate lifelike loopback-node process that refuses repeated sends. The first checks `run`
+past finality, the next bill paid without an approval and queued owner answers; the second
+hard-kills the actual service with a payment in flight, leaves informational lock files naming
+a living process, then restarts without `enable` and checks the same payment settles only once.
+Both check second-writer exclusion and stop only on the owner's request. The older
+`ap1e-two-users.sh` is retained unchanged: its assertion that approval must fail during `run`
+is obsolete since AP1f.5 queues owner answers, so that historical script now fails there.
+The current scripts create two throwaway OS users: the model identity owns the state database; the service
 identity owns config, sealed wallet, key, protected history and witness (all `0700`/`0600`).
 The service gets access to the model's state directory and database files through POSIX ACL
 entries only (`setfacl -m u:SERVICE:rwx` on the directory, a default ACL for new `-wal`/`-shm`
@@ -1264,8 +1275,9 @@ the bill fields (`source`, `externalRef`, `groupRef`, `job`, `to`, `amountCents`
 first and moves each to `inbox/registered/`, or to `inbox/refused/` with a service notice
 naming the file when it is malformed, oversized, linked, not private, foreign-owned or
 conflicts with a known bill. `status` and `notices` open the protected history read-only,
-so they work while the service runs and write nothing; every other control still needs the
-single writer.
+so they work while the service runs and write nothing. `stop`, `add`, and queued
+`approve`/`pay-now`/`cancel` also work without taking its writer lock; other mutating
+controls still need the single writer.
 
 **Never the same bill twice.** Immediately before signing, after a fresh sync, an automatic
 bill is held for the owner (`possible-duplicate`) when a payment by hand to the same
@@ -1363,11 +1375,15 @@ The protected signature/charge/notice commits with `synchronous=FULL` first. Ide
 bytes then reach private and public durable projections **before** broadcast. This is an
 ordered recovery protocol, not an atomic transaction across several SQLite databases.
 A projection collision, stale witness, missing history or interrupted signing boundary
-withholds sending rather than authorizing a replacement. After a signature is protected,
-retries send those same bytes; no fee bump/replacement is made. A candidate lost before
-protected persistence stays fail-closed in `signing`; do not erase it or reset history
-to force an automated retry. This requires owner investigation, not a chain-only guess
-that no unbroadcast signature exists.
+withholds sending while the service checks the evidence. After a signature is protected,
+retries send those same bytes; no fee bump/replacement is made. If a process dies before
+protected persistence, the next service tick checks the protected release and private chain
+view for signed bytes and asks the node for the recorded nonce at the current head and pending.
+Only when that nonce is still unused and neither private record has signed bytes does the
+bill return first to the queue, constrained to that same nonce, without owner action.
+The model-owned mirror cannot authorize or block that recovery. A used nonce holds the
+bill as a conflict for the owner; unavailable or inconclusive evidence withholds sending.
+Do not erase a `signing` row, delete locks or reset history to force a retry.
 
 Each reservation/signature/uncertain/final outcome has a durable **redacted notice
 outbox** entry before it could be broadcast. `notices` reads these; `notice-ack` marks

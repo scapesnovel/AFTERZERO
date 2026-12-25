@@ -3734,6 +3734,37 @@ regression files passed. Both new scripts reached `ALL CHECKS PASSED` once on No
 Three consecutive paired passes and this code push's hosted logs remain due. No existing
 test or workflow file changed; no real node, money, account or deployment.
 
+**AP1f.6c finding-to-test map and guide correction (25.12.2026, session 32.7).** Corrected `DOCUMENTATION.md` against the current automatic-payment code:
+normal payments need no owner click; interrupted signing recovers automatically only from
+protected/private-chain evidence plus the recorded unused nonce (never the model mirror);
+used nonce remains a conflict. The controls paragraph now names lock-free queued answers,
+and the host-layout paragraph names the current two-user scripts and explicitly explains
+why the retained AP1e approval-refusal assertion is obsolete. Added the finding-to-test map
+below and an honest account of which lost T-number descriptions did not survive. Docs only;
+no test, policy, workflow or live setting changed.
+
+| Finding | Surviving repository test (exact title, under `src/__tests__/`) |
+|---|---|
+| F1 | `automatic-lifelike.test.ts`: “keeps a normal payment going while the node refuses its repeats, with no pause or extra notice”; compiled real-minute process proof: `scripts/debug/ap1f-two-users-final.sh`. |
+| F2 | `automatic-lifelike.test.ts`: “sends again a payment whose first send never reached the node, and needs no owner”; “sends again a payment the node dropped before mining it”; “keeps re-sending after a lost reply, takes the refusal of the repeat calmly, and resumes once final”. |
+| F3 | `automatic-lock.test.ts` (payment and account stores): “starts again after a hard kill although the old lock names this process or another live one”; “never takes the lock from a live holder in another process, whatever the old lock file says”; compiled process proof: `scripts/debug/ap1f-two-users-kill.sh`. |
+| F4 | `automatic-mirror.test.ts`: “carries on when an older checkpoint voided a paid bill's mirror row, with a fresh row and one expense”; “carries on when a new suggestion took a paid bill's mirror id after a restore, leaving the suggestion alone”; “waits for the next tick when the agent's database is busy”. |
+| F5 | `automatic-mirror.test.ts`: “settles an interrupted signing from protected evidence alone, never from a forged row in the agent's records”. |
+| F6 | `automatic-stall.test.ts`: “gives one notice after half an hour without the node, one when it is back, and never pauses”; “gives one notice when the balance stays unexplained by the known transfers, and one when it matches again”. |
+| F7 | `automatic-mirror.test.ts`: “refuses the automatic service's reserved text in the agent's suggestion tool”. |
+| F8 | `automatic-answers.test.ts`: “pays exactly that bill sooner, lifts the day's total for it only, and leaves plain approve refusing”; “never lifts the per-payment cap and answers only a day's-total hold”. |
+| F9 | `automatic-answers.test.ts`: “queues approve, pay-now and cancel while the service holds the lock, and applies them at its next tick”; “refuses a queued answer that does not match the bill exactly, with one notice naming it”; compiled approve/cancel-during-run proof in both new two-user scripts. |
+
+**Lost T1–T18, not reconstructed from guesses.** The old review files do not survive.
+The slice table preserves only grouped descriptions: T1/T2/T2b cover re-sending on the
+lifelike node; T3/T4/T5/T10/T13 cover mirror resilience, signing recovery and reserved text;
+T7 concerns paying sooner under the day's-total hold; T17/T18 concern stalled node/balance
+notices. It does not preserve an exact one-to-one assignment within those groups. T12 alone
+has the explicit note that two references for the same bill are two bills. There is **no
+surviving individual description for T6, T8, T9, T11, T14, T15 or T16**. Current evidence is
+identified by repository file and exact test title above, not presented as recovered T files.
+
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -5150,6 +5181,7 @@ All three deltas reached the repo in the single commit `505fc7c` (see §7, corre
 | 002 | 10.12.2026 | AFTERZERO-V1 wrapper layout, auto-generated push commands, wrapper-aware `apply_delta.sh`, notebook and docs updated. No runtime code changes. | `chore(dev): adopt AFTERZERO-V1 delivery layout and per-delta push commands` | Never run on its own |
 | 003 | 10.12.2026 | Push commands become a single `&&`-joined line (tool, docs, handoff). No runtime code changes. | `chore(dev): generate single-line push commands` | Never run on its own |
 | 25.12.2026 | AP1f.6b first working scripts | `test(wallet): prove compiled automatic payments across finality and hard kill` | Two-user finality and kill scripts passed once each; three consecutive paired runs and hosted logs still due. |
+| 25.12.2026 | AP1f.6c finding-to-test map and guide correction | `docs(wallet): map automatic payment findings to surviving tests [skip ci]` | F1–F9 map to existing test titles and the new scripts; interrupted-signing and queued-control guide text corrected. |
 
 The per-delta push lines that used to be listed here are retired with the delta workflow. They
 remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
@@ -6104,3 +6136,8 @@ and the AC1 heading, which still described an earlier state. Next: AP1f.6a and A
 **32.6 · 25.12.2026 · Assistant work**
 
 Two-user finality and kill scripts passed once each; three consecutive paired runs and hosted logs still due. See §5, “AP1f.6b first working scripts”. No new User exchange. AP1 remains open until all AP1f.6 closing evidence is met.
+
+
+**32.7 · 25.12.2026 · Assistant work**
+
+F1–F9 map to existing test titles and the new scripts; interrupted-signing and queued-control guide text corrected. See §5, “AP1f.6c finding-to-test map and guide correction”. No new User exchange. AP1 remains open until all AP1f.6 closing evidence is met.

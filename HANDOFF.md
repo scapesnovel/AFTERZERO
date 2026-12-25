@@ -3868,6 +3868,14 @@ the fix but without the pointer hand-over. Also in this push: bills arrive at ev
 bills and failed the suite's floor: that push's hosted run is red for that reason), the soak reads `STALL_MS` with a
 fallback so it loads on `0c28f8f`, and `scripts/debug/diag.ts` (pushed by mistake in ab04551 without a header) has its header.
 
+**F11 fixed (25.12.2026, session 32.15).** When a protected payment reaches a final outcome (confirmed, or mined and
+reverted: both use its nonce up), every recovered bill whose interrupted signing recorded that same nonce is freed from it
+(`settled` clears `recovered`): a lost signature with that nonce can never be mined, so the bill is paid with the next
+nonce, without the owner. A nonce used by something this service did not sign (a payment by hand, or anything else) keeps
+today's conflict hold for the owner: the service cannot tell whether that payment was this bill, so it never signs it again
+on its own; the owner cancels it or answers otherwise. New tests in `automatic-restore-order.test.ts` (3: freed after a
+confirmed and after a failed payment with its nonce, both fail on the code before; the conflict kept after a payment by hand).
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -5282,6 +5290,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AP1f.6a kills | `test(wallet): hard kills at every release boundary in the payment soak` | Strict test typecheck; soak suite 6/6; script seeds 1-24 clean. No existing test edited. Hosted run 51821809380 (`323f9cb`) read: 3,914/3,914 each on Node 20/22, audit clean. |
 | 25.12.2026 | AP1f.6a agent's records | `test(wallet): agent records troubles in the payment soak` | Strict test typecheck; soak suite 6/6; script seeds 1-24: 22 clean, seeds 14 and 15 find F10 and F11 (recorded, fixes next). No existing test edited. |
 | 25.12.2026 | F10 | `fix(wallet): mirror automatic payments in nonce order and treat mirror ids as pointers` | Both strict checks; 31 wallet/automatic/account/books files pass; soak suite 6/6; script seeds 1-24 clean; 3 new tests fail on the code before. No existing test edited. |
+| 25.12.2026 | F11 | `fix(wallet): free a recovered signing from its nonce once that nonce is final elsewhere` | Both strict checks; restore-order tests 6/6; soak suite 6/6. No existing test edited. |
 
 ### Session 1 delta log (historical)
 
@@ -6286,3 +6295,7 @@ faults found and recorded as F10 and F11 before any fix. See §5, “AP1f.6a age
 
 F10 fixed with its own test (§5, “F10 fixed”); the soak's bills now arrive evenly (the suite floor failed on ab04551's seed 6).
 No new User exchange. AP1 remains open.
+
+**32.15 · 25.12.2026 · Assistant work**
+
+F11 fixed with its own tests (§5, “F11 fixed”). No new User exchange. AP1 remains open.

@@ -1,6 +1,7 @@
-/** AP1f.6 finding F10, found by the payment soak (soak-world.ts): the agent's records take signed payments in
- * nonce order only, so the tick rebuilds and writes mirrors in nonce order, a mirror id is only a pointer, and no
- * bill waits for the owner because of one. Pretend node only. */
+/** AP1f.6 findings F10 and F11, found by the payment soak (soak-world.ts). F10: the agent's records take signed
+ * payments in nonce order only, so the tick rebuilds and writes mirrors in nonce order, a mirror id is only a
+ * pointer, and no bill waits for the owner because of one. F11: a recovered interrupted signing is no longer bound
+ * to its recorded nonce once another protected payment used that nonce in a final block. Pretend node only. */
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -152,3 +153,59 @@ describe("F10: the agent's records take signed payments in nonce order", () => {
   });
 });
 
+describe("F11: a recovered signing may take a new nonce once its own was used in a final block", () => {
+  /** Bill "a" is interrupted while signing nonce 0, recovered, then waits for the owner; bill "b" takes nonce 0. */
+  async function recoveredAndPassed(success: boolean): Promise<{ a: number; b: number }> {
+    restart(at => { if (at === "after_signature") throw new Error("pretend process loss"); });
+    const a = register("a", 300);
+    await releaser.runOnce();
+    expect(store.releaseFor(a)).toMatchObject({ state: "signing", signingNonce: 0 });
+    restart();
+    rejectPayment(state.raw, 1); // The agent closes a's mirror row: after recovery a waits for the owner.
+    const b = register("b", 200);
+    await releaser.runOnce();
+    expect(store.releaseFor(a)).toMatchObject({ state: "held", recovered: true, signingNonce: 0 });
+    expect(store.releaseFor(b)!.signed!.nonce).toBe(0);
+    await settle(success); await releaser.runOnce();
+    expect(store.releaseFor(b)!.state).toBe(success ? "confirmed" : "failed");
+    return { a, b };
+  }
+  it("pays the recovered bill with the next nonce after another payment with its nonce is confirmed", async () => {
+    const { a } = await recoveredAndPassed(true);
+    expect(store.releaseFor(a)!.recovered).toBe(false);
+    store.approve(a, payee, 300);
+    await ticks(1);
+    expect(store.releaseFor(a)).toMatchObject({ state: "confirmed" });
+    expect(store.releaseFor(a)!.signed!.nonce).toBe(1);
+    expect(store.bills().filter(each => each.waitsForOwner)).toEqual([]);
+    expect(outgoing()).toEqual([200, 300]);
+  });
+  it("does the same after the payment with its nonce was mined and reverted (failed)", async () => {
+    const { a } = await recoveredAndPassed(false);
+    expect(store.releaseFor(a)!.recovered).toBe(false);
+    expect(store.pauses()).toEqual(["failed:2"]); // A failed payment still waits for the owner's enable.
+    store.enable(); store.approve(a, payee, 300);
+    await ticks(1);
+    expect(store.releaseFor(a)!.signed!.nonce).toBe(1);
+    expect(store.releaseFor(a)!.state).toBe("confirmed");
+  });
+  it("keeps the conflict when a payment by hand used the nonce: the service cannot tell it was not this bill", async () => {
+    restart(at => { if (at === "after_signature") throw new Error("pretend process loss"); });
+    const a = register("a", 300);
+    await releaser.runOnce();
+    restart(); rejectPayment(state.raw, 1);
+    await releaser.runOnce();
+    expect(store.releaseFor(a)).toMatchObject({ state: "held", recovered: true, signingNonce: 0 });
+    store.stop(); // The owner stops the service and pays something else by hand with nonce 0.
+    await syncWallet(state.raw, readOwnWallet(state.raw)!, connectNode(new URL(node.url)));
+    const hand = proposePayment(state.raw, { to: payer, amountCents: 700, category: "other", reason: "paid by hand" });
+    await sendPayment(state.raw, authorizePayment(state.raw, hand.id, payer, 700), account, connectNode(new URL(node.url)));
+    await settle();
+    store.enable(); store.approve(a, payee, 300);
+    await releaser.runOnce();
+    // The recorded nonce is used by a transaction the service did not sign: never a new signature, the owner decides.
+    expect(store.bills().find(each => each.id === a)).toMatchObject({ state: "held", hold: "conflict", waitsForOwner: true });
+    expect(node.raws.map(raw => parseTransaction(raw).nonce)).toEqual([0]);
+    expect(outgoing()).toEqual([700]);
+  });
+});

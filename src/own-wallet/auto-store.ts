@@ -921,6 +921,10 @@ export class AutomaticStore {
       const now = Math.max(Date.now(), release.chargedMs ?? release.createdMs);
       this.#db.prepare("UPDATE releases SET state=?, chargedMs=? WHERE id=?").run(outcome, now, id);
       this.#notice(id, outcome, now);
+      // F11: this payment's nonce is now used in a final block (confirmed, or mined and reverted), so a lost
+      // signature of a recovered bill with the same nonce can never be mined: that bill may take a new nonce.
+      this.#db.prepare("UPDATE releases SET recovered=0 WHERE recovered=1 AND signingNonce=? AND state IN ('reserved','held') AND id<>?")
+        .run(release.signed?.nonce ?? -1, id);
       if (outcome === "confirmed") this.#resume(`uncertain:${id}`, now);
       if (outcome === "failed") {
         this.#db.prepare("DELETE FROM pauses WHERE code=?").run(`uncertain:${id}`);

@@ -233,8 +233,8 @@ class World {
     const signing = boundary === "after_signature" ? this.store?.releases().find(each => each.state === "signing") : undefined;
     if (signing && this.troubles.has("agent")) {
       const roll = this.random();
-      if (roll < 0.4) this.forgeSigning = signing.id;
-      else if (roll < 0.85) this.closeSigning = signing.id; // The recovered bill then waits for the owner while others go on.
+      if (roll < 0.3) this.forgeSigning = signing.id;
+      else this.closeSigning = signing.id; // The recovered bill then waits for the owner while others go on.
     }
     this.kill();
     throw new Kill(`killed at ${boundary}`);
@@ -279,6 +279,8 @@ class World {
       if (row) {
         rejectPayment(this.state.raw, row.id); this.byPayee.get(getAddress(row.recipient))?.causes.add("closed");
         this.count("mirrors-closed-at-kill"); this.log(`agent closed the mirror row of interrupted payment ${this.closeSigning}`);
+        // A small bill arrives meanwhile and goes ahead while the recovered one waits for the owner (F11's path).
+        const next = this.newBill(); this.queue(next); this.count("bills");
       }
     }
     this.forgeSigning = undefined; this.closeSigning = undefined;

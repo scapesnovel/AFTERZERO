@@ -3953,6 +3953,12 @@ service disagree about one transfer); and a payment's trust is the one that held
 the node (the main chat traced a false alarm at seed 90 to that; clean now). `ap1f-bite.py` gains two cuts: schema 21's
 automatic branch taken out, and the mirror round stopping at a refusal. Seeds 1-24 and 90 clean.
 
+**AP1f.6a F11 reach (25.12.2026, session 32.21).** At a kill after the signature the agent now closes the recovered bill's mirror
+row in 7 of 10 cases (forges signed bytes in 3), and a small bill arrives meanwhile, so the next payment takes the recovered
+nonce while that bill waits for the owner: taking F11's repair out now fails within seeds 1 to 6. Seeds 1-24 and 90 clean.
+**Long run on `28c03bc`** (separate workbench, 8 at a time): seeds **1 to 200** with the defaults: **0 violations, 0 crashes**
+(each seed 3 to 12 s). The bite table follows with the next record.
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -5372,6 +5378,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AP1f.6a hand and budgets | `test(wallet): payments by hand and binding budgets in the payment soak` | Strict test typecheck; soak suite 6/6; script seeds 1-24: 23 clean, seed 19 finds F12 (open, main chat to decide). No existing test edited. Hosted runs 51822434768 and 51823112810 read (all passed); 51824037600 red, fixed in ab627e5. |
 | 25.12.2026 | F12 | `fix(state): agent schema 21 takes late automatic mirror rows` | Both strict checks; 9 new tests, 8 fail without V21; 46 related test files pass; soak script seeds 1-24 clean. No existing test edited. |
 | 25.12.2026 | AP1f.6a soak after F12 | `test(wallet): owner sync and hand payment right after a restore in the payment soak` | Strict test typecheck; soak suite 6/6; script seeds 1-24 and 90 clean. No existing test edited. |
+| 25.12.2026 | AP1f.6a F11 reach | `test(wallet): let the next payment take a recovered nonce in the payment soak` | Strict test typecheck; soak suite 6/6; seeds 1-24 and 90 clean; F11 cut caught (1/6). Long run seeds 1-200 on 28c03bc clean. No existing test edited. |
 
 ### Session 1 delta log (historical)
 
@@ -6404,3 +6411,7 @@ F12 fixed with agent schema 21 and its tests (§5, “F12 fixed”). No new User
 
 Soak updated after F12: owner's sync and payment by hand right after a restore, strict books, whole-second clock, trust at
 signing (seed 90 false alarm fixed). See §5. No new User exchange. AP1 remains open.
+
+**32.21 · 25.12.2026 · Assistant work**
+
+Soak reaches F11 within seeds 1 to 6; seeds 1-200 clean on `28c03bc`. See §5. No new User exchange. AP1 remains open.

@@ -769,6 +769,8 @@ class World {
       }
     }
     for (const code of store.pauses()) {
+      const failed = /^failed:(\d+)$/.exec(code);
+      if (failed && this.lostToHand(Number(failed[1]))) continue;
       if (/^(failed|conflict):|^clock-backward$/.test(code) && !(/^conflict:/.test(code) && this.handSigned > 0)) {
         this.violation(`paused for the owner (${code}) without a cause`);
       }
@@ -810,6 +812,18 @@ class World {
     const paid = new Set(this.transfers().map(each => each.bill));
     return [...this.bills.values()].every(bill => paid.has(bill) || bill.cancelledMs !== undefined);
   }
+  /** The noted race: the chain took her payment by hand at the nonce of automatic payment `id`, so that payment can never be
+   * mined. It fails safely, the service pauses and tells her, and that bill is hers. Any other failed payment is a violation. */
+  lostToHand(id: number): boolean {
+    const release = this.store?.release(id), nonce = release?.signed?.nonce;
+    const hers = release?.state === "failed" ? this.transfers().find(each => each.manual && each.nonce === nonce) : undefined;
+    if (!release || !hers) return false;
+    if (!this.reported.has(`lost ${id}`)) {
+      this.reported.add(`lost ${id}`); this.count("lost-to-hand");
+      this.log(`automatic payment ${id} (${this.byPayee.get(release.obligation.to)?.ref}) lost nonce ${hers.nonce} to her payment by hand for ${hers.bill?.ref}`);
+    }
+    return true;
+  }
   finalCheck(): void {
     const transfers = this.transfers();
     const shown = new Map((this.store?.bills() ?? []).map(each => [each.to, each]));
@@ -818,9 +832,11 @@ class World {
       const byHand = times - automatic, cancelled = bill.cancelledMs !== undefined;
       // Paid once: automatically, or by hand (then the automatic bill was cancelled by her), or both after her approval
       // of exactly that possible duplicate. A cancelled bill is never paid automatically.
-      const right = cancelled ? automatic === 0 && byHand <= 1 : times === (bill.approved.has("possible-duplicate") ? 2 : 1) && byHand <= 1;
+      const view = shown.get(bill.facts.to), mine = view && this.store?.releaseFor(view.id);
+      // Her payment by hand took this bill's nonce: never paid automatically, and she may pay it herself.
+      const lost = !!mine && this.lostToHand(mine.id);
+      const right = cancelled || lost ? automatic === 0 && byHand <= 1 : times === (bill.approved.has("possible-duplicate") ? 2 : 1) && byHand <= 1;
       if (!right) {
-        const view = shown.get(bill.facts.to);
         this.violation(`at the end bill ${bill.ref} (${bill.facts.amountCents} cents) was paid ${automatic} times automatically and ${byHand} by hand` +
           `${cancelled ? " although cancelled" : ""} (the service shows ${view ? `${view.state}${view.hold ? `, ${view.hold}` : ""}` : "no such bill"})`);
       }

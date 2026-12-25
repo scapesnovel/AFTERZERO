@@ -4005,7 +4005,7 @@ violation of the soak's checks):
 **Hosted logs read:** `ab627e5` 51825289786 (3,917/3,917), `6a5e1cc` 51825432592, `6011187` 51826030923, `455e10c`
 51827915080 (3,920/3,920 each), `321b5b8` 51829292293, `28c03bc` 51829837455, `9a39706` 51830895800 (3,929/3,929 in 189 files
 each): Node 20.20.2 and 22.24.0 all passed, 324 selected security tests each, audit no known vulnerabilities; the soak takes
-34-71 s hosted. `39c7cb9` run 51831486896 was still running at this record. AP1 stays open for the main chat's closure.
+34-71 s hosted. `39c7cb9` run 51831486896 ended green after this record.
 
 **AP1f.6a wider steady runs: F13, and a flaw of the pretend node (25.12.2026, session 32.24, main chat; plan before code).**
 More seeds with `--steady` (the service never rests) on `9a39706` and `39c7cb9`, whose product code is the same.
@@ -4040,6 +4040,17 @@ underpriced"; the soak also checks at every tick that no nonce was mined twice. 
 right after a kill at the signature and enables it later, so F13's path runs in seeds 2, 4 and 6 of the suite. The calm end waits up
 to eight hours for a restart. The expected number of `stalled` notices is now a true range: a tick with one failed read may or may
 not have ended a stretch. Her `enable` counts only the pauses it really cleared. `ap1f-bite.py` has a cut for F13.
+
+**AP1f.6a wide runs (25.12.2026, session 32.27, main chat).** Seeds 1 to 300 `--steady` and 1 to 300 as usual on the code of
+`a0123a3`: 598 of 600 clean. Seeds 247 and 295 `--steady` reported `failed:3` and `failed:9` "without a cause" and those two
+bills unpaid. Traced: she paid another bill by hand while an automatic payment was signed but not mined, and the chain took hers
+at that nonce (seed 247: nonce 3, hers for bill-5, the service's for bill-3; seed 295: nonce 7, hers for bill-10, the service's
+for bill-9). This is the behaviour noted above, **not a new fault**: the service's payment can never be mined, so it is marked failed,
+the service pauses and tells her, and that bill is never paid automatically. Nothing is paid twice. The soak now accepts
+`failed:N` only if the chain really mined her payment at that nonce; any other failed payment is still a violation. The change
+can only remove this one report, so the 598 clean seeds stay valid. With it 247 and 295 run clean; with the check turned round
+(a payment that is not hers) both fail again. *Proposal, not built:* the chain proves that the lost payment can never be mined,
+so the service could pay that bill again with a new nonce instead of asking her.
 
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
@@ -6527,3 +6538,9 @@ F13 fixed with its tests and guide text (§5, "F13 fixed"). No new User exchange
 
 Soak after F13: one payment per nonce at the pretend node, the owner's stop right after a kill at the signature, true ranges for
 notices, a cut for F13 (§5). No new User exchange. AP1 remains open.
+
+---
+**32.27 · 25.12.2026 · Assistant work**
+
+600 wide soak runs read; the two that stopped are her payment by hand taking the service's nonce (§5). The soak checks for exactly
+that cause. No new User exchange. AP1 remains open until the hosted logs of this push are read.

@@ -5,6 +5,7 @@ import { decodeEventLog, encodeEventTopics, encodeFunctionData, erc20Abi, getAdd
 import { NETWORKS, isRecorded, recordTransfers, saveReading, searchedThrough, startSearch, type Transfer } from "./history.js";
 import { NodeError, broken, quantity, readBlock, readHead, whole, type BaseNode } from "./node.js";
 import type { OwnWallet } from "./record.js";
+import { BASE, settlePayment } from "./release.js";
 
 const DAY_MS = 86_400_000;
 /** Blocks per search. Nodes allow very different numbers, so a refused or slow search is halved until it works.
@@ -110,5 +111,15 @@ export async function syncWallet(db: Database.Database, wallet: OwnWallet, node:
   const units = whole(await node.call("eth_call", { to: network.usdc, data }, at));
   const wei = quantity(await node.call("eth_getBalance", address, at)).toString();
   const sent = whole(await node.call("eth_getTransactionCount", address, at));
-  keep(saveReading(db, chainId, searched, { block: head.number, blockMs: head.ms, units, wei, pendingIn, pendingOut, sent }));
+  const underway = chainId === BASE ? db.prepare<[], { id: number; nonce: number }>(
+    "SELECT id, nonce FROM wallet_payments WHERE signed_ms IS NOT NULL AND outcome IS NULL").all() : [];
+  const finalSent = underway.length ? whole(await node.call("eth_getTransactionCount", address, toHex(final.number))) : undefined;
+  // The complete reading and each resulting expense/outcome commit together. Transfers found along
+  // the way are already durable; a stopped or failed sync can safely finish settlement next time.
+  db.transaction(() => {
+    keep(saveReading(db, chainId, searched, { block: head.number, blockMs: head.ms, units, wei, pendingIn, pendingOut, sent }));
+    for (const payment of underway) {
+      settlePayment(db, payment.id, finalSent !== undefined && finalSent > payment.nonce ? final.number : undefined);
+    }
+  }).immediate();
 }

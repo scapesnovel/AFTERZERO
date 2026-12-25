@@ -3003,6 +3003,16 @@ contract and acceptance list above stay in force. R28 confirms the scope, not li
 
 ### W1 results
 
+**W1.4b.1 (25.12.2026).** The operator lists/rejects unsigned payments offline. `sync`
+settles signed Base payments only from final transfers or an explained final consumed
+nonce, atomically with the complete reading and expense/commitment settlement. Interrupted
+search progress remains durable. No signing or `pay` command in this slice.
+
+Both strict checks and 160/160 in four targeted files passed (13 new settlement/command
+cases, plus the unchanged payment rules, own-wallet and sync tests). No agreed test edited.
+Pretend node/disposable state only. Full suite and hosted Node 20/22 logs follow this push;
+W1 stays open.
+
 **W1.1 (24.12.2026).** `--own-wallet create`, `verify` and `restore` work offline. Schema 17 keeps the public
 record. The sealed key and its backup are equal files of 85 bytes. The address is shown only after a
 separate run has opened the backup, signed with it and compared it with the record.
@@ -3992,6 +4002,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 24.12.2026 | W1.4 plan | `docs(handoff): record the go for W1.4 and its detail [skip ci]` | Docs only. D9 answered (R27). Clean `c919005` matched GitHub, which passed the same product code in 3,461/3,461 tests on Node 20 and 22. |
 | 24.12.2026 | W1.4a | `feat(wallet): keep the payments the agent proposes, what was signed and how each one ended` | Schema 20. Both strict checks. 80 new tests in `wallet-payments.test.ts`, and 821 others that touch the same tables. No agreed test edited. 49 mistakes made on purpose in the new rules were each found by the new tests. Nothing uses the module yet. Full suite in W1.4d and in CI. |
 | 25.12.2026 | 31, W1 continuation | `docs(handoff): record owner direction and W1 completion plan [skip ci]` | Docs only. Current main, complete handoff, vision, audit and 20 subjects checked before code. |
+| 25.12.2026 | W1.4b.1 | `feat(wallet): reject requests offline and settle final payments in sync` | Both strict checks; 160/160 in four targeted files, 13 new cases. Hosted logs due next. |
 
 ### Session 1 delta log (historical)
 
@@ -4615,3 +4626,12 @@ Taken as permission for that identity only. Fetched main: still `498f4cc`. Check
 and committer independently: both are the approved identity. This documentation commit
 records session 31, the scoped R14 exception and the continuation plan before any code
 commit or push. No author bypass, amend, force-push, workflow edit or visibility change.
+
+**31.4 · Assistant work**
+
+W1.4b.1 implements offline rejection/listing and final settlement in sync, with 13 new
+tests. Before this code push both strict checks and the four targeted files passed;
+no existing test was edited. The earlier new fixture incorrectly placed transfers into
+already-searched blocks and treated a pending nonce as final; corrected those new fixtures,
+not the production contract or agreed tests. Next read this push's hosted logs, then add
+the real Base-USDC pay path with the same test-only authority limits.

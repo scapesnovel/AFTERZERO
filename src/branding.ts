@@ -154,6 +154,7 @@ export function helpText(): string {
     `  ${commandHint("--own-wallet verify /backup --key-file /key")}  In a separate run, before anything is paid in.`,
     `  ${commandHint("--own-wallet restore /backup --key-file /key")}`,
     `  ${commandHint("--own-wallet sync")}  Read its balance and transfers from the Base node in AFTERZERO_RPC_URL.`,
+    `  ${commandHint("--own-wallet reject NUMBER")}  Reject an unsigned payment proposal offline.`,
     "  Keep the backup and the key file in two separate places. Without the key file, or without both",
     "  the sealed key and its backup, the wallet and its money are lost for good.",
     "",

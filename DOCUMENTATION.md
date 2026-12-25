@@ -1054,6 +1054,7 @@ signer. This version makes the wallet, proves its backup and reads what it recei
 | `verify /backup --key-file /key` | Open the backup, sign a test text with it, compare it with the record, then show the address. Changes no file. |
 | `restore /backup --key-file /key` | Do what `verify` does. Also bring back a missing sealed key, or take over a wallet that is not recorded here. |
 | `sync` | [Read the balance](#reading-the-balance) and every transfer from a Base node. Needs a tested backup, not the key file. |
+| `reject NUMBER` | Reject an unsigned payment proposal offline, without changing the books. Repeating the rejection is harmless; a signed payment cannot be rejected. |
 
 Example for an initialized local installation, with Bash from the repository root:
 
@@ -1118,6 +1119,14 @@ The result of every form is one JSON document: `wallet` (`none`, `backup_not_tes
 something is left to do.
 Without the key file only the size and header of the sealed key are checked. Refusals go to stderr
 with exit code 1 and never repeat a path.
+
+`--own-wallet` also lists proposed outgoing payments, separately identifying the agent's words as
+`agentSays`. It never prints signed transaction bytes. `sync` settles a signed payment only on Base:
+a matching final transfer confirms it and books one `payment:N` expense, closing a still-open
+matching commitment in the same transaction. A final consumed nonce without its transfer is failed
+only when searched records explain the balance. Pending money never establishes an outcome.
+The complete reading, outcome and expense commit together; an interrupted sync can resume.
+The command for releasing a proposal is the next W1.4b slice, not present in this one.
 
 ### Proposed entries
 

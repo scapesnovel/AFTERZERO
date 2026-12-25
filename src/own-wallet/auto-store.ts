@@ -644,12 +644,13 @@ export class AutomaticStore {
   /** AP1f.3: the agent's mirror row of a signed payment is void, closed or taken by another row: the
    * payment gets a fresh mirror row under the free id the caller found, with the same identity text (the
    * private chain view keeps its row). Protected facts (bytes, charge, outcome) are untouched; only the
-   * mirror pointer moves. */
+   * mirror pointer moves. F10: the id is only a pointer. The free id the caller found has no row, so a release
+   * still pointing there is stale and loses its pointer; it gets a fresh one at its own turn. */
   remapMirror(releaseId: number, paymentId: number): AutomaticRelease {
     this.#write(() => {
       const release = this.release(releaseId);
-      if (!release.signed || !["signed", "confirmed", "failed"].includes(release.state) || !Number.isSafeInteger(paymentId) || paymentId < 1 ||
-          this.#db.prepare("SELECT 1 FROM releases WHERE paymentId=?").get(paymentId)) automaticRefusal();
+      if (!release.signed || !["signed", "confirmed", "failed"].includes(release.state) || !Number.isSafeInteger(paymentId) || paymentId < 1) automaticRefusal();
+      this.#db.prepare("UPDATE releases SET paymentId=NULL WHERE paymentId=? AND id<>?").run(paymentId, releaseId);
       this.#db.prepare("UPDATE releases SET paymentId=? WHERE id=?").run(paymentId, releaseId);
     });
     return this.release(releaseId);
@@ -858,6 +859,9 @@ export class AutomaticStore {
       // A recovered bill is signed again only with the nonce its interrupted signing recorded.
       if (release.recovered && (nonce === undefined || nonce !== release.signingNonce)) automaticRefusal();
       this.#eligible(release, now);
+      // F10: the mirror row the caller just made for this bill is the one at this id; a release still pointing
+      // there is stale (its own row was lost) and gets a fresh pointer at its own turn. Never a hold for that.
+      this.#db.prepare("UPDATE releases SET paymentId=NULL WHERE paymentId=? AND id<>?").run(paymentId, id);
       this.#db.prepare("UPDATE releases SET state='signing', paymentId=?, signingNonce=? WHERE id=?").run(paymentId, nonce ?? null, id);
       return true;
     });

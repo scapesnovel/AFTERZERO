@@ -3855,6 +3855,19 @@ row under its payment's identity). Seeds 1 to 6 pass; 2 of 24 workbench seeds fo
 
 Both get their own test and fix in the next pushes. Reproduce: `node --import tsx scripts/debug/ap1f-soak.ts --seeds 14,15 --verbose`.
 
+**F10 fixed (25.12.2026, session 32.14).** The service tick now mirrors signed payments into the agent's records in nonce
+order only (`#mirrorInOrder`, also for the projection inside the tick's release, which no longer goes first): while an
+earlier payment is not in (its turn failed, or the database was busy), the later ones wait; payments themselves go on. A
+mirror id is only a pointer: `remapMirror` and `beginSigning` take the id they need and the release that pointed there
+loses its pointer and gets a fresh row at its own turn, so no bill is held for the owner because of a mirror id. A signed
+payment without a pointer gets a fresh row. Only a row the agent's records cannot take (a forged signed row with a higher
+nonce) leaves a payment unbooked, with one `mirror-trouble` notice. The strict public `sync()`/`release()` are unchanged.
+New `automatic-restore-order.test.ts` (3: later nonce with the older release after a checkpoint, two lost rows with swapped
+ids, a busy moment between two payments without a restore); all three fail without the fix, the swapped-id one also with
+the fix but without the pointer hand-over. Also in this push: bills arrive at even seeded gaps (ab04551's seed 6 had only 5
+bills and failed the suite's floor: that push's hosted run is red for that reason), the soak reads `STALL_MS` with a
+fallback so it loads on `0c28f8f`, and `scripts/debug/diag.ts` (pushed by mistake in ab04551 without a header) has its header.
+
 **Direction versus authority.** 31.10 requests ordinary autonomous decisions/payments;
 31.11 answers the limits/security/accounts question. The main chat takes that answer as
 the go to build AP1, then AC1/E4, **code and tests with pretend money/services only**.
@@ -5268,6 +5281,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | AP1f.6a node troubles | `test(wallet): node troubles in the payment soak` | Strict test typecheck; soak suite 6/6; script seeds 1-24 clean. No existing test edited. |
 | 25.12.2026 | AP1f.6a kills | `test(wallet): hard kills at every release boundary in the payment soak` | Strict test typecheck; soak suite 6/6; script seeds 1-24 clean. No existing test edited. Hosted run 51821809380 (`323f9cb`) read: 3,914/3,914 each on Node 20/22, audit clean. |
 | 25.12.2026 | AP1f.6a agent's records | `test(wallet): agent records troubles in the payment soak` | Strict test typecheck; soak suite 6/6; script seeds 1-24: 22 clean, seeds 14 and 15 find F10 and F11 (recorded, fixes next). No existing test edited. |
+| 25.12.2026 | F10 | `fix(wallet): mirror automatic payments in nonce order and treat mirror ids as pointers` | Both strict checks; 31 wallet/automatic/account/books files pass; soak suite 6/6; script seeds 1-24 clean; 3 new tests fail on the code before. No existing test edited. |
 
 ### Session 1 delta log (historical)
 
@@ -6267,3 +6281,8 @@ AP1f.6a: hard kills at every release boundary and between ticks, witness one beh
 
 AP1f.6a: the agent's records troubled in the soak (busy, checkpoint restore, closed and forged rows, suggestions). Two
 faults found and recorded as F10 and F11 before any fix. See §5, “AP1f.6a agent's records”. No new User exchange. AP1 remains open.
+
+**32.14 · 25.12.2026 · Assistant work**
+
+F10 fixed with its own test (§5, “F10 fixed”); the soak's bills now arrive evenly (the suite floor failed on ab04551's seed 6).
+No new User exchange. AP1 remains open.

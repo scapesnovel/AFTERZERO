@@ -10,7 +10,8 @@ import path from "node:path";
 import Database from "better-sqlite3";
 import { decodeFunctionData, erc20Abi, getAddress, keccak256, parseTransaction, toHex, type Address, type Hex, type PrivateKeyAccount } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { AUTOMATIC_LIMITS, STALL_MS, type CanonicalObligation } from "../own-wallet/auto-policy.js";
+import * as autoPolicy from "../own-wallet/auto-policy.js";
+import { AUTOMATIC_LIMITS, type CanonicalObligation } from "../own-wallet/auto-policy.js";
 import { AutomaticReleaser } from "../own-wallet/auto-releaser.js";
 import * as autoStore from "../own-wallet/auto-store.js";
 import { AutomaticStore } from "../own-wallet/auto-store.js";
@@ -50,6 +51,8 @@ type Boundary = NonNullable<ConstructorParameters<typeof AutomaticReleaser>[4]> 
 const BOUNDARIES: readonly Boundary[] = ["reserved", "before_signing", "after_signature", "protected_commit", "private_projection",
   "shared_projection", "before_broadcast", "after_broadcast"];
 const MINUTE = 60_000, HOUR = 3_600_000, DAY = 86_400_000;
+/** Read with a fallback, so that the same soak also loads on code from before AP1f.4 (the bite proof). */
+const STALL_MS = (autoPolicy as Partial<typeof autoPolicy>).STALL_MS ?? 1_800_000;
 /** Blocks are 200 ms apart, as on Base and in the pretend node. */
 const BLOCK_MS = 200;
 const ATTEMPT_LIMIT = 6;
@@ -318,7 +321,8 @@ class World {
   arrivals(): void {
     while (this.nextArrival <= this.clock) { this.arrive(); this.nextArrival += this.gap(); }
   }
-  gap(): number { return Math.max(MINUTE, Math.round(-Math.log(1 - this.random()) * DAY / this.billsPerDay)); }
+  /** Between half and one and a half of the mean gap: every seed gets about the same number of bills. */
+  gap(): number { return Math.round((0.5 + this.random()) * DAY / this.billsPerDay); }
   arrive(): void {
     const bill = this.newBill(); this.queue(bill); this.count("bills");
     if (this.chance(0.15)) { this.queue(bill); this.count("queued-twice"); }

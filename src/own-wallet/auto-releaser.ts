@@ -162,9 +162,11 @@ export class AutomaticReleaser {
   /** Strict: any mirror conflict throws. The service tick uses the resilient form (AP1f.3). */
   async sync(): Promise<void> { return this.#sync(false); }
   /** Whether the agent's mirror row of this signed payment can still be its mirror: absent (it is written
-   * again), or the same identity, not void or closed, and the same signed bytes if any. */
+   * again), or the same identity, not void or closed, and the same signed bytes if any. A signed payment whose
+   * mirror id was taken by another release (F10) has none and needs a fresh one. */
   #mirrorUsable(release: AutomaticRelease): boolean {
-    if (release.paymentId === null || !release.signed) return true;
+    if (!release.signed) return true;
+    if (release.paymentId === null) return false;
     try {
       const row = readPayment(this.#shared, release.paymentId);
       // A lost row comes back under its own id only as the next number; the agent's records allow no gap.
@@ -176,19 +178,30 @@ export class AutomaticReleaser {
     } catch { return false; }
   }
   /** One payment's mirror in the agent's records, for the service tick: a busy database waits for the next
-   * tick; an unusable mirror row is replaced by a fresh one; anything else leaves the mirror alone with
-   * one notice naming the payment. Never ends the tick, never holds another bill. */
-  #mirror(release: AutomaticRelease): void {
-    try { this.#sharedProjection(release); return; }
-    catch (error) { if (busy(error)) return; }
+   * tick; an unusable mirror row is replaced by a fresh one under the next id (the release that pointed there
+   * gets its own at its turn, F10); anything else leaves the mirror alone with one notice naming the payment.
+   * Never ends the tick, never holds a bill. True when the mirror is in. */
+  #mirror(release: AutomaticRelease): boolean {
+    if (release.paymentId !== null) {
+      try { this.#sharedProjection(release); return true; }
+      catch (error) { if (busy(error)) return false; }
+    }
     try {
       if (!this.#mirrorUsable(release)) {
         const free = (this.#shared.prepare<[], number>("SELECT coalesce(max(id), 0) FROM wallet_payments").pluck().get() ?? 0) + 1;
         this.#sharedProjection(this.#store.remapMirror(release.id, free));
-        return;
+        return true;
       }
-    } catch (error) { if (busy(error)) return; }
+    } catch (error) { if (busy(error)) return false; }
     this.#store.mirrorTrouble(release.id);
+    return false;
+  }
+  /** F10: the agent's records take signed payments in nonce order only (a signed row there needs a higher
+   * nonce than every other). While an earlier payment is not in, the later ones wait. */
+  #mirrorInOrder(): boolean {
+    const signed = this.#store.releases().filter(each => each.signed).sort((a, b) => a.signed!.nonce - b.signed!.nonce);
+    for (const each of signed) if (!this.#mirror(this.#store.release(each.id))) return false;
+    return true;
   }
   async #sync(resilient: boolean): Promise<void> {
     if (whole(await this.#node.call("eth_chainId")) !== BASE) automaticRefusal();
@@ -202,14 +215,14 @@ export class AutomaticReleaser {
     if (!resilient) this.#closeCancelledMirrors();
     else try { this.#closeCancelledMirrors(); } catch (error) { if (!busy(error)) throw error; }
     for (const release of this.#store.releases()) {
-      if (!release.signed || release.paymentId === null) continue;
+      if (!release.signed || (!resilient && release.paymentId === null)) continue;
       const payment = this.#ensure(this.#chain.raw, release);
       if (release.state === "signed" && (payment.status === "confirmed" || payment.status === "failed")) {
         this.#store.settled(release.id, payment.status);
       }
-      if (resilient) this.#mirror(this.#store.release(release.id));
-      else this.#sharedProjection(this.#store.release(release.id));
+      if (!resilient) this.#sharedProjection(this.#store.release(release.id));
     }
+    if (resilient) this.#mirrorInOrder();
   }
   #asPayment(release: AutomaticRelease): WalletPayment {
     return { id: release.paymentId ?? release.id, to: release.obligation.to, amountCents: release.obligation.amountCents,
@@ -266,7 +279,9 @@ export class AutomaticReleaser {
     const signed = release.signed ?? automaticRefusal();
     await checkSigned(signed, this.#asPayment(release), this.#account.address);
     this.#privateProjection(release); this.#at("private_projection");
-    this.#sharedProjection(release); this.#at("shared_projection");
+    // The tick mirrors in nonce order and never lets a later payment into the agent's records first (F10).
+    if (resilient) this.#mirrorInOrder(); else this.#sharedProjection(release);
+    this.#at("shared_projection");
     this.#at("before_broadcast");
     this.#store.mayBroadcast(release.id);
     // The synchronous final policy/stop boundary is adjacent to dispatch, with no intervening await.

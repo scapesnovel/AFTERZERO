@@ -7,11 +7,13 @@ work, and use the proceeds to cover costs, build reserves and grow independent v
 **This is a development build.** A fresh installation starts locally with no accounts,
 wallet, API key or funds. It keeps a heartbeat and a stable ID in SQLite. A configured
 local model can keep notes, read its books and wallet and
-[propose entries](DOCUMENTATION.md#proposed-entries), not run shell commands, contact customers or
+[propose entries and payments](DOCUMENTATION.md#proposed-entries), not run shell commands, contact customers or
 spend money.
 The optional signed Conway path can run tools and spend funds automatically. Only the
 operator writes to the business journal. The agent can get [its own wallet](DOCUMENTATION.md#own-wallet)
-offline and without Conway; the operator keeps the key and can read its balance. A successful local turn can run at $0 in `bootstrap`; the
+offline and without Conway; the operator keeps the key, reads its balance and can
+[release an exact proposed Base USDC payment](DOCUMENTATION.md#paying-by-operator-approval).
+The model never signs or sends money. A successful local turn can run at $0 in `bootstrap`; the
 [local operating tiers](DOCUMENTATION.md#local-operating-tiers) pace work using parent
 runway, heartbeat and observed capacity.
 
@@ -117,7 +119,7 @@ To enable notes, save both `inferenceModel` and a loopback `ollamaBaseUrl` in th
 | `afterzero --opportunities` | List local evidence and reasons. [Import, assess and draft](DOCUMENTATION.md#offline-opportunities) without starting either backend. |
 | `afterzero --trial` | Inspect [trial history, run or export](DOCUMENTATION.md#offline-cleanup-trial) without starting either backend. |
 | `afterzero --ledger` | Show the parent book on an initialized local installation. [Offline ledger commands](DOCUMENTATION.md#offline-ledger) record entries, not payments. |
-| `afterzero --own-wallet` | Show the state of the agent's own wallet. [Create, verify or restore it](DOCUMENTATION.md#own-wallet) offline with a private key file. `sync` [reads its balance](DOCUMENTATION.md#reading-the-balance) from a Base node that you name. No payments. |
+| `afterzero --own-wallet` | Show the own wallet and payment proposals. [Create, verify or restore](DOCUMENTATION.md#own-wallet) offline; `sync` reads a named Base node and settles final payments. Only the operator can [pay an exact proposal](DOCUMENTATION.md#paying-by-operator-approval) with the private key file, or reject it offline. |
 | `afterzero --proposals` | Show the [book entries that the agent proposes](DOCUMENTATION.md#proposed-entries). `accept NUMBER` books one, `reject NUMBER` books nothing. No payments. |
 | `afterzero pending /absolute/path/to/state.db` | List active requests in an existing database. [Review, approve or deny](DOCUMENTATION.md#operator-approvals) with the root CLI. |
 | `afterzero-cli status` or `logs` | Read the selected history. Neither command migrates the directory. |
@@ -150,7 +152,7 @@ or, after inspection, explicitly choose local mode with `--setup --backend local
 The signed runtime reads `AFTERZERO_CREDITS_BALANCE`, `AFTERZERO_INFERENCE_TASK_TYPE` and
 `AFTERZERO_RPC_URL`. The corresponding `AUTOMATON_` setting is used if the new one is empty
 or absent. Provider-specific names have not changed. Local mode uses only `AFTERZERO_RPC_URL`, and only
-for `--own-wallet sync`. See [environment variables](DOCUMENTATION.md#environment-variables).
+for `--own-wallet sync` and `pay`. See [environment variables](DOCUMENTATION.md#environment-variables).
 
 ## Operating principles and development
 

@@ -200,12 +200,12 @@ origin of a trusted Ollama-compatible service. Do not add credentials.
 ```
 
 Restart with `--run --backend local`. Both fields are required. The client sends the prompt,
-recent local history and five tool definitions to `/v1/chat/completions`. Only HTTP(S)
+recent local history and six tool definitions to `/v1/chat/completions`. Only HTTP(S)
 origins on `127.0.0.1`, `[::1]` or `localhost` (pinned to `127.0.0.1`) are accepted.
 No redirects, model discovery, environment override or provider fallback. The server itself
 can forward data or incur costs: verify its model and settings. Do not use cloud tags or
 sensitive prompts. The only tools are `save_local_note` and `list_local_notes`, which retain at most
-20 notes and list the newest eight, and `read_books`, `read_wallet` and `propose_entry` for the
+20 notes and list the newest eight, and `read_books`, `read_wallet`, `propose_entry` and `propose_payment` for the
 [books](#proposed-entries). What the model reads there goes to that server too. Recorded replies are not
 evidence of income.
 
@@ -280,9 +280,9 @@ also skip directory migration; the remaining state commands attempt it first.
 | `--opportunities [list]` | [Discover and review](#offline-opportunities) on a current local installation. No automatic upgrade, directory move or runtime. |
 | `--ledger [TOOL key=value ...]` | [Offline ledger](#offline-ledger) in existing local state only. No directory move. |
 | `--own-wallet [create, verify or restore /backup --key-file /key]` | [The agent's own wallet](#own-wallet) in existing local state only. Offline, no payments. |
-| `--own-wallet sync` | [Read its balance](#reading-the-balance) from the Base node in `AFTERZERO_RPC_URL`. No payments. |
-| `--own-wallet pay NUMBER RECIPIENT AMOUNT --key-file /key` | [Release an exact stored proposal](#paying-by-operator-approval), a real Base USDC transfer. |
-| `--own-wallet reject NUMBER` | Reject an unsigned payment proposal offline. |
+| `--own-wallet sync` | [Read its balance](#reading-the-balance) from the Base node in `AFTERZERO_RPC_URL`; settle final outgoing payments. |
+| `--own-wallet pay NUMBER RECIPIENT AMOUNT --key-file /key` | [Release a proposed payment](#paying-by-operator-approval), with the exact recipient and whole-cent USDC amount. Real Base transfer. |
+| `--own-wallet reject NUMBER` | Reject an unsigned payment proposal, offline. No money moves. |
 | `--proposals [accept or reject NUMBER]` | [Entries that the agent proposes](#proposed-entries) in existing local state only. Accepting books one, no payments. |
 | `--init` | Create or reuse a local profile and ID, then exit. |
 | `--setup` | Like `--init`, with local setup guidance. No wizard or model request. |
@@ -1047,9 +1047,9 @@ Base**. Making it needs no account, service, network or money. It is not the old
 
 The private key is encrypted with the operator's private 32-byte key file, the same kind of file
 that [checkpoints](#portable-checkpoints) use. The running agent has no way to that file or to a
-signer. Only the operator's explicit `pay` command can sign and send a stored payment proposal.
-It constructs a real Base USDC transfer, not a simulation. Tests use disposable wallets and
-pretend funds on a loopback node; that does not authorize real use.
+signer. The model can propose a payment, but only the operator's explicit command can sign and send it.
+`pay` constructs a real Base USDC transfer; it is not a simulation switch. Development tests use only
+disposable wallets, pretend funds and a loopback node. Passing those tests does not authorize real use.
 
 | Form after `--own-wallet` | Effect |
 |---|---|
@@ -1058,8 +1058,8 @@ pretend funds on a loopback node; that does not authorize real use.
 | `verify /backup --key-file /key` | Open the backup, sign a test text with it, compare it with the record, then show the address. Changes no file. |
 | `restore /backup --key-file /key` | Do what `verify` does. Also bring back a missing sealed key, or take over a wallet that is not recorded here. |
 | `sync` | [Read the balance](#reading-the-balance) and every transfer from a Base node. Needs a tested backup, not the key file. |
-| `reject NUMBER` | Reject an unsigned payment proposal offline, without changing the books. Repeating the rejection is harmless; a signed payment cannot be rejected. |
-| `pay NUMBER RECIPIENT AMOUNT --key-file /key` | Release an exact stored Base USDC proposal with the operator key. Store its signature durably, then send those stored bytes. |
+| `reject NUMBER` | Reject an unsigned payment proposal offline, without booking anything. Repeating it is harmless. |
+| `pay NUMBER RECIPIENT AMOUNT --key-file /key` | Check the exact proposal, open the sealed key, store a real signed Base USDC transfer durably, then send those stored bytes. |
 
 Example for an initialized local installation, with Bash from the repository root:
 
@@ -1125,52 +1125,55 @@ something is left to do.
 Without the key file only the size and header of the sealed key are checked. Refusals go to stderr
 with exit code 1 and never repeat a path.
 
-`--own-wallet` also lists proposed outgoing payments, separately identifying the agent's words as
-`agentSays`. It never prints signed transaction bytes. `sync` settles a signed payment only on Base:
-a matching final transfer confirms it and books one `payment:N` expense, closing a still-open
-matching commitment in the same transaction. A final consumed nonce without its transfer is failed
-only when searched records explain the balance. Pending money never establishes an outcome.
-The complete reading, outcome and expense commit together; an interrupted sync can resume.
-Only the operator can release a proposal, as described below. The model's proposal tool comes in W1.4c.
-
 #### Paying by operator approval
+
+`propose_payment` stores only a request: `to`, `amount_cents` (positive whole cents), an expense
+`category`, a one-line `reason` of at most 200 characters, and optional `settles` naming an open
+commitment of exactly that amount. At most five unsigned requests are open; the same open request
+gets the same number. It sends nothing, creates no approval grant and changes no book.
+`read_wallet` shows `payment_proposals` with decisions, never signed bytes or keys.
 
 Inspect `node dist/index.js --own-wallet`. The reason is the agent's text (`agentSays`), not
 evidence or authority. Independently verify the recipient through a trusted channel, the amount,
 purpose and any commitment. Never use an address copied from an unsolicited transfer.
 
 Only after a separate decision to use real money, a trusted node and tested custody, the operator
-may use this form with the proposal's exact reviewed facts:
+may run the form below. Replace every placeholder with the reviewed proposal's exact facts:
 
 ```sh
 AFTERZERO_RPC_URL='https://…' node dist/index.js --own-wallet pay NUMBER RECIPIENT AMOUNT --key-file /absolute/operator.key
 ```
 
-- Decimal USDC in whole cents, for example `1.23` or `1`; no scientific notation or more than two
-  decimal places. Wrong repeated facts are refused before opening the key or asking the node.
-- Base mainnet only. A tested backup, matching last sync, no unexplained pending outgoing money,
-  latest and pending nonces equal that reading, enough USDC and successful pending simulation
-  are required. No second payment can be signed while another is under way.
-- Twice the current total fee estimate, including L2 execution, L1 data and operator fee, must
-  fit **0.0002 ETH** and the wallet's ETH. Missing any component refuses signing. The signed L2
-  maximum price is twice the current gas price. The chosen node must support the fee-oracle calls.
-  **This is a pre-sign estimate, not a guaranteed ceiling on the mined total fee.** L1/operator
-  prices may change. ETH fees are not counted in the USD books.
-- The signature commits with SQLite `synchronous=FULL`, is read back and checked, and only then
-  is broadcast. `under_way` means signed and possibly sent, even after an error. Run `sync`, or
-  repeat the **same** pay command to resend identical bytes. Never create a replacement or use a
-  second installation. There is no cancellation, speed-up or fee bump; a payment may stay unmined.
-- Only `sync` settles: a matching final transfer books one `payment:N` expense and closes a
-  still-open matching commitment atomically. Do not also book a separate expense proposal for it.
-  An explained final consumed nonce without its transfer becomes `failed`, without an expense.
-- Checkpoint restore voids unsigned requests but retains signed ones under way. Restore the
-  sealed key separately. A newer unknown sent/pending transaction blocks signing until final
-  sync explains the balance and nonce. Never use empty replacement books to bypass a refusal.
-- Before the first real payment, the owner must separately authorize live use and choose a
-  trusted Base RPC node with verified fee-oracle support, independently checked recipient and
-  exact USDC amount/purpose, small starting USDC/ETH budget and acceptable fee risk, and safe
-  custody/independent recovery with one active installation. No model, host, account, live job
-  source or deployment is authorized by this code.
+- **Amount:** decimal USDC in whole cents, such as `1.23` or `1`, never scientific notation or
+  more than two decimal places. Wrong repeated facts are refused before the key or node is opened.
+- **Pre-sign checks:** Base mainnet only; a tested wallet backup; a matching last sync with no
+  unexplained outgoing transfer; latest and pending node nonces equal that reading; enough current
+  USDC; successful pending transfer simulation; and known ETH, gas and all fee components.
+  No second payment can be signed while another is under way.
+- **Fee:** twice the current total estimate, including L2 execution, L1 data and operator fee,
+  must fit both **0.0002 ETH** and the wallet's ETH. Missing any component refuses signing.
+  The L2 maximum price in the signed transaction is twice the current gas price. The oracle
+  calls must be supported by the chosen Base node. **This is a pre-sign estimate, not a guaranteed
+  ceiling on the mined total fee.** L1/operator prices can change; ETH fees do not enter the USD books.
+- **Durability and retries:** the signature is committed with SQLite `synchronous=FULL`, read
+  back and checked before broadcast. `under_way` means signed and possibly sent, even after an error.
+  If interrupted, run `sync`, or repeat the **same** pay command. It sends the same stored bytes.
+  Never propose a replacement, change the nonce or use this wallet in a second installation.
+  There is no cancellation, speed-up or automatic fee bump. An unmined payment may stay under way.
+- **Settlement:** only `sync` settles it. A matching final transfer books one expense under
+  `payment:N`, and closes a still-open matching commitment in the same transaction. Do not also
+  accept a separate expense proposal for it. A final consumed nonce without its transfer becomes
+  `failed` only when searched transfers explain the balance; nothing is booked. Pending money
+  alone never establishes failure or confirmation.
+- **Recovery:** unsigned requests from a restored checkpoint are `void`; signed ones remain
+  `under_way`. Restore the sealed key separately. A newer unknown sent or pending transaction
+  blocks signing. Keep running `sync` until final records explain the balance and nonce.
+  Never replace restored books with empty state to get past a refusal.
+- **Before the first real payment:** the owner must separately authorize live use and choose a
+  trusted Base RPC node (including fee-oracle compatibility), the independently verified recipient
+  and exact USDC amount/purpose, a small starting USDC/ETH budget and acceptable fee risk, and safe
+  custody/independent recovery with one active installation. Models, hosts, accounts, deployment,
+  live job sources and spending beyond that payment each need their own authorization.
 
 ### Proposed entries
 
@@ -1189,13 +1192,14 @@ node dist/index.js --proposals reject 4
 | `expense` | An amount and a category. It can settle an open commitment of the same amount (`settles`). | An expense, and the commitment it settles is closed. |
 | `commitment` | An amount | An open commitment |
 
-The local agent has three tools for this. None of them books, pays or uses the network:
+The local agent has four financial tools (plus two note tools). None books, pays or uses the network:
 
 | Tool | Fields | What the agent gets |
 |---|---|---|
 | `read_books` | None | Income, expenses, cash, commitments, reserves, available cash and runway of the parent book, its open commitments, and its latest proposals with your decisions |
-| `read_wallet` | None | The address once its backup is tested, the last recorded balance with its time, and confirmed payments without a proposal |
+| `read_wallet` | None | The address once its backup is tested, the last recorded balance with its time, confirmed payments without an entry proposal, and outgoing payment proposals with their decisions |
 | `propose_entry` | `kind`, `reason`, and `transfer_id`, `amount_cents`, `category` or `settles` as the kind needs | The number of the proposal |
+| `propose_payment` | `to`, `amount_cents`, `category`, `reason`, optional `settles` | A payment proposal number. Nothing is signed, sent or booked. See [operator release](#paying-by-operator-approval). |
 
 - **`agentSays` is the agent's own text.** Nobody has checked it. Everything else in the list comes from
   the records. A payment shows its amount, sender and transaction, so that you can compare it yourself.

@@ -5,6 +5,7 @@ import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "../ledger/ledger.js";
 import { WorkingMemoryManager } from "../memory/working.js";
 import { MAX_REASON, ProposalError, parseDraft, propose } from "../proposals/store.js";
 import { readBooks, readWallet } from "../proposals/views.js";
+import { MAX_CENTS, parsePayment, proposePayment } from "../own-wallet/payments.js";
 import { sanitizeToolResult } from "./injection-defense.js";
 import { PolicyEngine } from "./policy-engine.js";
 import { createDefaultRules } from "./policy-rules/index.js";
@@ -32,6 +33,12 @@ const localRule: PolicyRule = {
       return parseDraft(args) ? null : {
         rule: "local.tools", action: "deny", reasonCode: "LOCAL_PROPOSAL_ARGUMENTS",
         humanMessage: `Use exactly the fields of one kind, and a reason of one line with at most ${MAX_REASON} characters.`,
+      };
+    }
+    if (tool.name === "propose_payment") {
+      return parsePayment(args) ? null : {
+        rule: "local.tools", action: "deny", reasonCode: "LOCAL_PAYMENT_ARGUMENTS",
+        humanMessage: "Use only a recipient, positive whole cents, an expense category, a one-line reason and an optional commitment.",
       };
     }
     return {
@@ -140,6 +147,31 @@ export function createLocalTools(db: AutomatonDatabase, identity: LocalIdentity)
           const { id, created } = propose(db.raw, draft);
           return created ? `Proposal ${id} waits for the operator.` : `Proposal ${id} already says this and waits for the operator.`;
         }, "The proposal could not be stored.");
+      },
+    },
+    {
+      name: "propose_payment", category: "financial", riskLevel: "caution",
+      description: "Ask the operator to pay USDC on Base. This only stores a proposal: it never signs, sends or books money. " +
+        "Use the independently checked recipient, positive whole cents, an expense category and a one-line reason. " +
+        "settles may name an open commitment of the same amount. Read your payment proposals through read_wallet.",
+      parameters: {
+        type: "object", additionalProperties: false, required: ["to", "amount_cents", "category", "reason"],
+        properties: {
+          to: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" },
+          amount_cents: { type: "integer", minimum: 1, maximum: MAX_CENTS },
+          category: { type: "string", enum: [...EXPENSE_CATEGORIES] },
+          reason: { type: "string", maxLength: MAX_REASON },
+          settles: { type: "string", description: "Reference of an open commitment from read_books." },
+        },
+      },
+      async execute(args) {
+        return answer(() => {
+          const draft = parsePayment(args);
+          if (!draft) throw new Error("Invalid payment proposal.");
+          const { id, created } = proposePayment(db.raw, draft);
+          return created ? `Payment ${id} waits for the operator. Nothing was sent.`
+            : `Payment ${id} already says this. Nothing was sent.`;
+        }, "The payment proposal could not be stored.");
       },
     },
   ];

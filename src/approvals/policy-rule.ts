@@ -6,7 +6,7 @@ const internal = new Set(["sleep", "enter_low_compute", "list_models"]);
 const offline = new Set([
   "create_business", "record_capital", "record_income", "record_expense",
   "record_hold", "release_hold", "financial_report", "save_local_note", "list_local_notes",
-  "read_books", "read_wallet", "propose_entry",
+  "read_books", "read_wallet", "propose_entry", "propose_payment",
 ]);
 
 export function requiresApproval(name: string, local: boolean): boolean {

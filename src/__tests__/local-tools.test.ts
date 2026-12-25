@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 it("advertises five tools and records policy decisions before note access", async () => {
-  expect(tools.definitions.map((item) => item.function.name)).toEqual([save, list, "read_books", "read_wallet", "propose_entry"]);
+  expect(tools.definitions.map((item) => item.function.name)).toEqual([save, list, "read_books", "read_wallet", "propose_entry", "propose_payment"]);
   const [saved, read] = await tools.run([call(save, { content: "first note" }), call(list)]);
   expect(saved.error).toBeUndefined();
   expect(JSON.parse(read.result)).toEqual(["first note"]);

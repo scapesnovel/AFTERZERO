@@ -4,6 +4,7 @@ import type Database from "better-sqlite3";
 import { financialReport } from "../ledger/reports.js";
 import { NETWORKS, decimal } from "../own-wallet/history.js";
 import { readOwnWallet } from "../own-wallet/record.js";
+import { listPayments } from "../own-wallet/payments.js";
 import { countOpen, listProposals, openCommitments, paymentsWithoutProposal } from "./store.js";
 
 const COMMITMENTS_SHOWN = 20;
@@ -49,8 +50,12 @@ export function readWallet(db: Database.Database) {
     if (!wallet) return { wallet: "none" };
     if (wallet.testedMs === null) return { wallet: "backup_not_tested" };
     const { total, oldest } = paymentsWithoutProposal(db, PAYMENTS_SHOWN);
+    const proposals = listPayments(db, 5).map(({ id, status, to, amountCents, category, settles, reason, txHash }) => ({
+      id, status, to, amount_cents: amountCents, category, settles: settles ?? undefined, reason, transaction: txHash ?? undefined,
+    }));
     return {
       wallet: "ready", address: wallet.address, receives: "USDC on Base", balances: balances(db),
+      ...(proposals.length ? { payment_proposals: proposals } : {}),
       payments_without_proposal: { total, oldest: oldest.map(({ id, units, blockMs, counterparty }) => ({
         transfer_id: id, usdc: decimal(units, 6), amount_cents: Math.floor(units / 10_000), at: at(blockMs), from: counterparty })) },
     };

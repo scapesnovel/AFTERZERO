@@ -10,7 +10,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 25.12.2026 09:02 UTC, session 31 |
+| Last updated | 25.12.2026, session 31, W1.4c |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1 closed. W1 (own wallet and books): W1.1 to W1.3 done: the wallet is made offline and reads what it received, and the agent reads its books and proposes entries that the operator decides. W1.4 (payments) is under way, then W1.5 and E4. No verified deployment or income. E3w still blocked. |
 | Where to continue | W1.4 (§5, W1.4 in detail), started on 24.12.2026 (R27): the agent proposes a payment, the operator releases it. Disposable wallets and a pretend node only. Then W1.5. E4 needs its detail pushed before code. Live sources, accounts, real funds, spending, deployment and further CI edits each need a separate yes (R25 covers P1 points 1 and 2 only). GitHub runs the tests only while this repository is public, at least until 01.01.2027 (R26, P1, §9). While it is private, run the whole suite on the workbench for every code push. |
@@ -3027,6 +3027,14 @@ twice the current total must fit 0.0002 ETH and available ETH. This is a pre-sig
 not a guaranteed mined-fee ceiling. No real node/funds used. Live Base oracle compatibility
 and mined fees remain unproven. Next W1.4c; full integrated verification remains due.
 
+**W1.4c (25.12.2026).** The sixth local tool `propose_payment` validates exact fields and
+stores only a request; no approval, signer, node or ledger entry. `read_wallet` shows
+public proposal decisions and hashes, never signed bytes. Prompt/guides separate proposals
+from operator release and final booking. Both strict checks and 74/74 in four local-tool
+files passed, including 27 new cases for strict policy, custody prerequisite, dedup/limit,
+commitment checks, rejected/void visibility, no authority and model-turn rollback/replay.
+Only the three pre-agreed existing test expectations changed. Integrated W1.4d/W1.5 due.
+
 **W1.1 (24.12.2026).** `--own-wallet create`, `verify` and `restore` work offline. Schema 17 keeps the public
 record. The sealed key and its backup are equal files of 85 bytes. The address is shown only after a
 separate run has opened the backup, signed with it and compared it with the record.
@@ -4018,6 +4026,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | 31, W1 continuation | `docs(handoff): record owner direction and W1 completion plan [skip ci]` | Docs only. Current main, complete handoff, vision, audit and 20 subjects checked before code. |
 | 25.12.2026 | W1.4b.1 | `feat(wallet): reject requests offline and settle final payments in sync` | Both strict checks; 160/160 in four targeted files, 13 new cases. Hosted logs due next. |
 | 25.12.2026 | W1.4b.2 | `feat(wallet): durably sign and release exact Base USDC payments` | Both strict checks; 77/77 new send/settlement tests. Guides/help explain estimated fee limit and live-use boundary. |
+| 25.12.2026 | W1.4c | `feat(agent): propose payments without signing or spending authority` | Both strict checks; 74/74 across four local-tool files, 27 new cases. Exactly the three agreed existing test expectations changed. |
 
 ### Session 1 delta log (historical)
 
@@ -4660,3 +4669,11 @@ zero handling, not an agreed test. Known/missing fee components, wrong facts/key
 low balances, simulation, concurrent proposals, persistence/broadcast interruptions, stored
 signer/transaction checks and final outcomes are tested. The guide/help clearly call the
 fee limit a pre-sign estimate, not a guaranteed mined ceiling. No live action was taken.
+
+**31.6 · Assistant work**
+
+Added the proposal-only local model tool, shared argument policy, public decision view,
+prompt and guides. Tests follow the imports to ensure the model cannot reach operator
+commands, signed bytes, key files or a node. Both strict checks and 74 local-tool tests
+passed, including 27 new cases; no agreed test was weakened. W1.4d/W1.5 still require
+integrated Node 20/22 suites, builds, compiled commands, audit and all hosted logs.

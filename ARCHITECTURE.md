@@ -86,7 +86,7 @@ afterzero (src/index.ts)
   --scout -> fixed fictional replay, no installation state or backend, stdout only, exit
   --hosting -> operator reminder, read-only comparison or explicit local reminder updates, exit
   --ledger -> operator command on initialized local books, exit
-  --own-wallet -> operator command for the agent's own sealed wallet, offline except for sync, exit
+  --own-wallet -> operator command for the agent's own sealed wallet, network only for sync/pay, exit
   --proposals -> operator command that shows, books or rejects proposed entries, offline, exit
   --opportunities -> offline evidence and advice on existing local state, exit
   --trial -> local synthetic review packages, no backend or external delivery, exit
@@ -144,7 +144,7 @@ src/
   agent/                   Core agent intelligence
     local-runtime.ts       Sequential process driver with cancellable delay
     local-cycle.ts         Local prompt, heartbeat, optional completion and persistence
-    local-tools.ts         The five local tools and their argument policy
+    local-tools.ts         The six local tools and their argument policy
     loop.ts                ReAct loop (think -> act -> observe -> persist)
     tools.ts               Built-in definitions, signed catalog and executor
     tool-capabilities.ts   Backend, chain, sandbox and optional group checks
@@ -223,12 +223,15 @@ src/
     runway.ts              Recent expense rate and available-cash runway
 
   own-wallet/              The agent's own wallet, operator command only
-    command.ts             Create, verify, restore and sync with fixed refusals
+    command.ts             Create, verify, restore, sync, pay and reject with fixed refusals
     sealed-key.ts          Encrypted key file, written once and read back
     record.ts              Public address and backup test in SQLite
     sync.ts                Balance and USDC transfers from one node, checked
     node.ts                Bounded questions to the node that the operator names
     history.ts             Recorded transfers, search position and last readings
+    payments.ts            Safe proposal parsing and public list; no signature access
+    release.ts             Operator readiness, durable signed records and final settlement
+    send.ts                Real Base USDC signing, all-component fee check and stored-byte broadcast
 
   proposals/               Entries that the agent proposes for the parent book
     store.ts               What can be proposed, the list and the void mark. Never writes to the books
@@ -463,13 +466,13 @@ installed record for extensions. A stale catalog is not authority.
 | `orchestration` | `create_goal`, `list_goals`, `cancel_goal`, `get_plan`, `complete_task`, `orchestrator_status` |
 
 The [local tool list](src/agent/local-tools.ts) contains only `save_local_note`,
-`list_local_notes`, `read_books`, `read_wallet` and `propose_entry`. They share the policy executor with the signed loop but receive only
+`list_local_notes`, `read_books`, `read_wallet`, `propose_entry` and `propose_payment`. They share the policy executor with the signed loop but receive only
 database access. A dedicated rule restricts arguments before writing. The session is scoped
 to the local ID; the note tools do not browse other working memory or any installed tools.
 Each turn is limited to ten calls, each saved note to 1,000 characters. The list returns
-at most eight notes, out of 20 retained. The other three use [`views.ts`](src/proposals/views.ts) and
-[`store.ts`](src/proposals/store.ts): two read recorded figures without arguments, and one stores a
-[proposal](#proposed-entries). Nothing that local mode loads can decide one, post an entry through the
+at most eight notes, out of 20 retained. The four financial tools use [`views.ts`](src/proposals/views.ts),
+[`store.ts`](src/proposals/store.ts) and [`payments.ts`](src/own-wallet/payments.ts): two read recorded figures
+without arguments, and two store proposals. Nothing that local mode loads can decide one, post an entry through the
 operator's tools, open the wallet key or ask a node; a test follows the imports. Unknown names return
 an error without execution.
 
@@ -880,7 +883,8 @@ wallet records. Treasury limits, timeouts and log entries are not human authoriz
 ### Own wallet
 
 **Files:** [`command.ts`](src/own-wallet/command.ts), [`sealed-key.ts`](src/own-wallet/sealed-key.ts), [`record.ts`](src/own-wallet/record.ts),
-[`sync.ts`](src/own-wallet/sync.ts), [`node.ts`](src/own-wallet/node.ts), [`history.ts`](src/own-wallet/history.ts)
+[`sync.ts`](src/own-wallet/sync.ts), [`node.ts`](src/own-wallet/node.ts), [`history.ts`](src/own-wallet/history.ts),
+[`payments.ts`](src/own-wallet/payments.ts), [`release.ts`](src/own-wallet/release.ts), [`send.ts`](src/own-wallet/send.ts)
 
 The local agent's own wallet shares nothing with the signer above: no `wallet.json`, no
 `walletEnabled`, no Conway. Only the root CLI reaches the command, before directory migration
@@ -901,7 +905,7 @@ record and the recorded transfers. See
   without a record, and `restore` takes them over.
 - `verify` opens the backup, signs a random text, checks the signature and compares address and
   time with the record. The address is not shown before that has succeeded once.
-- `sync` is the only operation with a network. `node.ts` asks one node over Node's own client: no
+- Only `sync` and operator `pay` use the network. `node.ts` asks one node over Node's own client: no
   redirect, proxy or second node, 20 seconds and 8 MB for an answer, at most four attempts while the
   node is busy. Its address and its words stay in that file; an error holds at most a number.
 - `sync.ts` first checks the network, the age of the newest and of the final block, then searches the
@@ -914,6 +918,24 @@ record and the recorded transfers. See
   search goes back to the last block at which they did. It loads no crypto library either.
 - Refusals are fixed texts. No path, key or system message leaves the command. Both status views
   show the state without the address.
+- `payments.ts` exposes only the public proposal fields to the model. Its imports cannot reach
+  `release.ts`, `send.ts`, a key file or the node. Rejection is operator-only and offline.
+- `send.ts` checks repeated facts before the operator key is opened, current/pending nonces
+  against the matching sync, current balances, pending simulation and L2 gas/price/tip.
+  It directly requires Base GasPriceOracle L1-data and operator-fee quotes; unsupported or
+  malformed answers fail closed, never become zero. Twice the total must fit 0.0002 ETH and
+  the ETH balance. The signed L2 maximum price is twice the quote. This pre-sign estimate is
+  not a guaranteed mined-total ceiling; ETH fees are not in the books.
+- viem signs a chain-8453 EIP-1559 transfer to Circle's Base USDC contract. Independent library
+  parsing/recovery checks the exact recipient, whole-cent amount, nonce, signer and fee fields.
+  `synchronous=FULL` precedes the immediate signature commit. Only validated bytes read back
+  from that commit are broadcast. A concurrent release uses the winning signature; retries
+  use the identical bytes without a replacement or new fee quote.
+- `sync` records final transfers durably as it searches, then saves the complete reading,
+  outcome and any expense/commitment settlement atomically. A final matching hash/transfer
+  confirms it once; only an explained final consumed nonce without that transfer marks failure.
+  Interrupted finalization can resume. Restored unsigned requests are void; signed ones remain
+  under way. Unknown newer nonces or unexplained pending outgoing money block new signing.
 
 ### Proposed entries
 
@@ -1311,7 +1333,7 @@ find the Phase 1 regressions. The broader suite includes the following examples:
 | Offline scout | `scout-*.test.ts` | Source checks, lifecycle, screening, changes, printable review and [root command isolation](src/__tests__/scout-command.test.ts) |
 | Opportunities | `opportunity-*.test.ts` | Discovery, review, migration, store, operator interface and [CLI recovery without execution](src/__tests__/opportunity-cli.test.ts) |
 | Ledger | `ledger-*.test.ts` | Migration, journal, holds, reports, runway, policy and operator commands |
-| Own wallet | `own-wallet*.test.ts` | Creation, backup proof, recovery, simultaneous commands, secrecy, refusals, record guards and upgrades; transfers and balances from a pretend node on this machine |
+| Own wallet | `own-wallet*.test.ts`, `wallet-payments.test.ts`, `wallet-send.test.ts`, `wallet-settlement.test.ts`, `wallet-recovery.test.ts`, `local-payments.test.ts` | Custody, record guards, proposal-only model access, real signing against a loopback node, fee refusals, durable retries, SIGKILL boundaries, concurrent releases, final-only booking and old/signed checkpoint recovery. Recovery controls also run against compiled commands with `AFTERZERO_TEST_COMPILED=1`. No real node or money. |
 | Proposed payments | `wallet-payments.test.ts` | Upgrade, record guards, what can be proposed, when one may be signed, the first signature only, how each one ends, void after a restore |
 | Proposed entries | `entry-proposals.test.ts`, `proposals-command.test.ts`, `local-books.test.ts` | Upgrade, record guards, what can be proposed, decisions and the books, void after a restore, the operator command, simultaneous decisions, what the agent can read and cannot reach |
 | Financial | `spend-tracker.test.ts` | Spend recording, limit checks, pruning |
@@ -1465,7 +1487,7 @@ index.ts
   +-> approvals/command -> approvals/queue
   +-> runtime-command -> runtime (dispatch)
   |     +-> ledger/command -> ledger/{tools, ledger, reports, runway}
-  |     +-> own-wallet/command -> own-wallet/{sealed-key, record, sync, node, history}, state/{local-installation, private-paths}
+  |     +-> own-wallet/command -> own-wallet/{sealed-key, record, sync, node, history, payments, release, send}, state/{local-installation, private-paths}
   |     +-> proposals/command -> proposals/{store, decide}, own-wallet/history, state/local-installation
   |     |     +-> proposals/decide -> ledger/ledger
   |     +-> state/checkpoint -> checkpoint-{archive, db, files, git}

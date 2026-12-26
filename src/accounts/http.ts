@@ -40,8 +40,8 @@ const PRIVATE4 = new net.BlockList(), PRIVATE6 = new net.BlockList();
 for (const [address, prefix] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12],
   ["192.0.0.0", 24], ["192.0.2.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["198.51.100.0", 24], ["203.0.113.0", 24], ["224.0.0.0", 4],
   ["240.0.0.0", 4]] as const) PRIVATE4.addSubnet(address, prefix, "ipv4");
-for (const [address, prefix] of [["::", 128], ["::1", 128], ["::ffff:0:0", 96], ["64:ff9b::", 96], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8],
-  ["2001:db8::", 32]] as const) PRIVATE6.addSubnet(address, prefix, "ipv6");
+for (const [address, prefix] of [["::", 96], ["::ffff:0:0", 96], ["64:ff9b::", 96], ["64:ff9b:1::", 48], ["100::", 64], ["2001::", 32],
+  ["2002::", 16], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8], ["2001:db8::", 32]] as const) PRIVATE6.addSubnet(address, prefix, "ipv6");
 export function privateAddress(address: string): boolean {
   const family = net.isIP(address);
   return family === 4 ? PRIVATE4.check(address, "ipv4") : family === 6 ? PRIVATE6.check(address, "ipv6") : true;
@@ -83,14 +83,15 @@ export class HttpAccountAdapter implements AccountAdapter {
     if (!KEY.test(idempotencyKey)) return { kind: "not-sent", reason: "invalid-call" };
     const answer = await this.#call("GET", `/v1/accounts/by-key/${idempotencyKey}`, null, null);
     if (answer.kind !== "answer") return answer;
-    if (answer.status === 200) return account(answer.json) ?? { kind: "uncertain", reason: "broken-answer" };
+    if (answer.status === 200) return account(answer.json, false) ?? { kind: "uncertain", reason: "broken-answer" };
     if (answer.status === 404) return { kind: "absent" };
     return { kind: "uncertain", reason: answer.status === 429 ? "rate-limited" : answer.status >= 300 && answer.status < 400 ? "redirect" : `http-${answer.status}` };
   }
   async #call(method: "GET" | "POST", pathname: string, key: string | null, body: Buffer | null): Promise<Answer> {
-    const wait = this.#spacing.lastMs + ACCOUNT_HTTP.spacingMs - Date.now();
+    const at = Math.max(Date.now(), this.#spacing.lastMs + ACCOUNT_HTTP.spacingMs);
+    this.#spacing.lastMs = at;
+    const wait = at - Date.now();
     if (wait > 0) await pause(wait);
-    this.#spacing.lastMs = Date.now();
     const secure = this.#origin.protocol === "https:";
     const name = this.#origin.hostname.replace(/^\[|\]$/g, "");
     // Resolve once, check every answer, and connect to that checked address (no second lookup to rebind).
@@ -147,12 +148,12 @@ export class HttpAccountAdapter implements AccountAdapter {
     });
   }
 }
-function account(json: unknown): { kind: "created"; accountRef: string; token: Buffer | null } | null {
+function account(json: unknown, withToken = true): { kind: "created"; accountRef: string; token: Buffer | null } | null {
   if (!json || typeof json !== "object" || Array.isArray(json)) return null;
   const keys = Object.keys(json).sort().join(",");
-  if (keys !== "accountRef" && keys !== "accountRef,token") return null;
+  if (keys !== "accountRef" && (!withToken || keys !== "accountRef,token")) return null;
   const { accountRef, token } = json as { accountRef: unknown; token?: unknown };
   if (typeof accountRef !== "string" || !ACCOUNT_REF.test(accountRef)) return null;
-  if (token !== undefined && (typeof token !== "string" || !token.length || token.length > 4_096)) return null;
+  if (token !== undefined && (typeof token !== "string" || !token.length || Buffer.byteLength(token) > 4_096)) return null;
   return { kind: "created", accountRef, token: token === undefined ? null : Buffer.from(token) };
 }

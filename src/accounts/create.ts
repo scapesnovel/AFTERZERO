@@ -29,7 +29,8 @@ export class AccountCoordinator {
   }
   #adapter(intent: CreationIntent): AccountAdapter | null {
     if (this.#adapters.has(intent.id)) return this.#adapters.get(intent.id)!;
-    const authorize = (operation: "create" | "status") => this.#store.authorizeDispatch(intent.id, operation);
+    const authorize = (operation: "create" | "status") => this.#store.authorizeDispatch(intent.id,
+      operation === "create" && this.#store.accounts().find(each => each.id === intent.id)?.state === "created" ? "recover" : operation);
     let adapter: AccountAdapter | null;
     if (this.#options.adapter) adapter = this.#options.adapter(intent, authorize);
     else {
@@ -42,25 +43,27 @@ export class AccountCoordinator {
     this.#adapters.set(intent.id, adapter);
     return adapter;
   }
-  #uncertain(intent: CreationIntent, reason: string): void { this.#store.uncertain(intent.id, reason); }
+  #uncertain(intent: CreationIntent, reason: string): void {
+    if (this.#store.accounts().find(each => each.id === intent.id)?.state !== "revoked") this.#store.uncertain(intent.id, reason);
+  }
   async #confirm(intent: CreationIntent, outcome: Extract<CreateOutcome, { kind: "created" }>): Promise<void> {
     let tokenHandle = this.#store.handles(intent.id).token;
+    let credentialsMissing = false;
     try {
       if (outcome.token) {
         tokenHandle = this.#store.reserveToken(intent.id);
         if (!this.#vault.has(tokenHandle)) this.#vault.put(tokenHandle, "token", outcome.token);
         else { const saved = this.#vault.get(tokenHandle, "token"); saved.fill(0); }
       }
-    } catch {
-      this.#uncertain(intent, "credential-unavailable");
-      return;
-    } finally { outcome.token?.fill(0); }
+    } catch { credentialsMissing = true; } finally { outcome.token?.fill(0); }
     await this.#boundary("after-token", intent);
     // Do not swallow protected-store/event failures: a rollback leaves the intent in doubt and
     // an integrity/witness failure must stop this service, rather than permit a later dispatch.
-    this.#store.created(intent.id, outcome.accountRef, tokenHandle);
+    this.#store.created(intent.id, outcome.accountRef, tokenHandle, credentialsMissing);
     if (this.#store.accounts().find(each => each.id === intent.id)?.state === "duplicate") {
-      for (const handle of [intent.secretHandle, tokenHandle]) if (handle) this.#vault.shred(handle);
+      for (const handle of [intent.secretHandle, tokenHandle]) if (handle) {
+        try { this.#vault.shred(handle); } catch { /* A later tick retires terminal handles again. */ }
+      }
     }
   }
   async #send(intent: CreationIntent, adapter: AccountAdapter): Promise<void> {
@@ -92,7 +95,7 @@ export class AccountCoordinator {
       case "created": await this.#confirm(intent, outcome); break;
       case "refused":
         this.#store.refused(intent.id, outcome.code);
-        this.#vault.shred(intent.secretHandle);
+        try { this.#vault.shred(intent.secretHandle); } catch { /* Durable terminal state; retried next tick. */ }
         break;
       case "rate-limited":
         this.#store.retryLater(intent.id, Date.now() + Math.max(1_000, Math.min(outcome.retryAfterMs, 3_600_000)));
@@ -103,6 +106,41 @@ export class AccountCoordinator {
       case "uncertain": this.#uncertain(intent, outcome.reason); break;
     }
   }
+  async #recoverToken(intent: CreationIntent): Promise<void> {
+    const handle = this.#store.handles(intent.id).token;
+    if (!handle) return;
+    let password: Buffer | undefined;
+    try {
+      if (this.#vault.has(handle)) {
+        const token = this.#vault.get(handle, "token"); token.fill(0);
+        return;
+      }
+      // Missing password after registry-only restore is never replaced with a new password.
+      password = this.#vault.get(intent.secretHandle, "password");
+    } catch { password?.fill(0); return; }
+    try {
+      const adapter = this.#adapter(intent);
+      if (!adapter || !this.#store.beginTokenRecovery(intent.id)) return;
+      let outcome: CreateOutcome;
+      try {
+        outcome = await adapter.create({ service: intent.request.service, purpose: intent.request.purpose,
+          idempotencyKey: intent.idempotencyKey, password });
+      } catch { outcome = { kind: "uncertain", reason: "adapter-failure" }; }
+      if (outcome.kind !== "created") {
+        this.#store.finishTokenRecovery(intent.id, "unavailable");
+        return;
+      }
+      try {
+        const reference = this.#store.accounts().find(each => each.id === intent.id)?.accountRef;
+        if (outcome.accountRef !== reference) { this.#store.finishTokenRecovery(intent.id, "unavailable"); return; }
+        if (!outcome.token) { this.#store.finishTokenRecovery(intent.id, "not-needed"); return; }
+        try {
+          this.#vault.put(handle, "token", outcome.token);
+          this.#store.finishTokenRecovery(intent.id, "stored");
+        } catch { this.#store.finishTokenRecovery(intent.id, "unavailable"); }
+      } finally { outcome.token?.fill(0); }
+    } finally { password.fill(0); }
+  }
   async #reconcile(intent: CreationIntent): Promise<void> {
     if (!this.#store.authorizeDispatch(intent.id, "status")) return;
     const adapter = this.#adapter(intent);
@@ -110,8 +148,20 @@ export class AccountCoordinator {
     let outcome: StatusOutcome;
     try { outcome = await adapter.status(intent.idempotencyKey); }
     catch { outcome = { kind: "uncertain", reason: "adapter-failure" }; }
-    if (outcome.kind === "created") await this.#confirm(intent, outcome);
-    else if (outcome.kind === "absent") await this.#send(intent, adapter);
+    if (outcome.kind === "created") {
+      // Status is existence-only. Even a faulty trusted adapter must not turn the plain key into
+      // a credential lookup. Wipe/ignore its token; fetch by password-authenticated replay later.
+      outcome.token?.fill(0);
+      const row = this.#store.accounts().find(each => each.id === intent.id)!;
+      if (row.state === "revoked") { this.#store.created(intent.id, outcome.accountRef, null); return; }
+      const handle = this.#store.handles(intent.id).token ?? this.#store.reserveToken(intent.id);
+      let missing = true;
+      try { const saved = this.#vault.get(handle, "token"); saved.fill(0); missing = false; } catch { /* Later authenticated recovery. */ }
+      this.#store.created(intent.id, outcome.accountRef, handle, missing);
+    }
+    else if (outcome.kind === "absent") {
+      if (this.#store.accounts().find(each => each.id === intent.id)?.state !== "revoked") await this.#send(intent, adapter);
+    }
     else this.#uncertain(intent, outcome.kind === "not-sent" ? "status-unavailable" : outcome.reason);
   }
   /** One serial tick; no per-account ask. Disabled/stopped means no network, even status calls.
@@ -120,11 +170,18 @@ export class AccountCoordinator {
     if (this.#running) throw new AccountError("Account service tick is already running.");
     this.#running = true;
     try {
-      if (signal?.aborted || !this.#store.policy().enabled) return;
+      if (signal?.aborted) return;
+      for (const handle of this.#store.retiredHandles()) {
+        try { this.#vault.shred(handle); } catch { /* Retry local cleanup next tick, never block unrelated work. */ }
+      }
+      if (!this.#store.policy().enabled) return;
       this.#store.clockCheck();
       if (!this.#store.policy().enabled) return;
-      for (const handle of this.#store.revokedHandles()) { try { this.#vault.shred(handle); } catch { /* Retried next tick; status shows pending cleanup. */ } }
       this.#store.ingest();
+      for (const intent of this.#store.pendingTokens()) {
+        if (signal?.aborted || !this.#store.policy().enabled) return;
+        await this.#recoverToken(intent);
+      }
       for (const intent of this.#store.inDoubt()) {
         if (signal?.aborted || !this.#store.policy().enabled) return;
         await this.#reconcile(intent);

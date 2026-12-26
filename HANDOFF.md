@@ -6862,5 +6862,32 @@ checks, 10 affected tests and unfiltered 3,989/3,989 in 200 files pass. No walle
 R2-5 plan before code: repeat all named-file protection checks inside the existing bounded
 read retry; a named inode with nlink 0 is a replacement race, never permission to accept it.
 Wait 2 ms before a retry so four attempts span a write burst. Hard links/unsafe modes remain
-refused. Prove burst and continuous separate-process reads, plus deterministic zero-link and
-four-attempt-bound tests; wallet copy awaits the parent's narrow authorization.
+refused. Only deterministic forced-race and four-attempt-bound tests enter the suite; the
+reviewer's statistical burst probes remain experiments, not pushed tests.
+
+**33.13 · Authenticated recovery and revised push cadence**
+
+The parent authorizes the identical narrow wallet read retry as its own tested commit.
+Before code, also try a forced two-write race between witness and database reads in both
+stores: if proved, read-only readers reread both up to four times, 2 ms apart; writers and
+backwards history still refuse. No other wallet change is authorized.
+
+Protocol/refinement implemented: status is existence-only; later same-key/same-password
+recovery, bounded durably to three attempts with 60-second spacing, ignores only new-account
+caps. Account/event is durable even if token sealing fails; no changed reference is accepted.
+Revoked unknowns reconcile by status only. Refused/cancelled/provider-final-duplicate secrets
+are retried for cleanup per handle, and are not reported as live credentials.
+Append-only migration 2 records the token-recovery budget; base schema is unchanged.
+HTTP status tokens are refused, multibyte tokens use the vault's byte bound, concurrent
+origin slots reserve before waiting, and IPv6 translation/tunnel ranges are refused.
+
+Before this change, the original 12 independent checks plus eight new recovery checks have
+10 failures/10 passes at the integrated head. After: all 20 pass, both strict checks and
+118 affected tests pass; unfiltered **4,009/4,009 in 203 files**, both builds and audit pass.
+The original two review files are published completely, with only the approved dispatch-gate
+adapter in the resend check. All 19 pushed coordinator assertions remain unchanged.
+
+Parent instruction supersedes the earlier sequential-CI gate: push each locally green small
+fix immediately, then read every hosted run before completion. No workflow cancels earlier
+runs. R2-2 `66b089c` and R2-3 `3b48fcc` were pushed individually; their hosted logs are pending.
+Separate review remains open; no live service or daily report is enabled.

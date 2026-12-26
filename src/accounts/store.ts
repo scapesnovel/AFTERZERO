@@ -86,6 +86,9 @@ const migrations: readonly string[] = [`
   INSERT INTO events SELECT * FROM events_v0;
   DROP TABLE events_v0;
   CREATE UNIQUE INDEX account_event_reason ON events(requestId, kind, coalesce(reason, ''));
+`, `
+  ALTER TABLE requests ADD COLUMN tokenAttempts INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE requests ADD COLUMN tokenNotBefore INTEGER;
 `];
 export const ACCOUNT_SCHEMA_VERSION = migrations.length;
 const ACCOUNT_REF = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/;
@@ -360,16 +363,17 @@ export class AccountStore {
   /** Requests whose outcome at the provider is not known: reconciled by status with their own key, never re-created anew. */
   inDoubt(): CreationIntent[] {
     this.#fresh();
-    return this.#db.prepare<[], Row>("SELECT * FROM requests WHERE state IN ('creating','uncertain') ORDER BY id").all()
+    return this.#db.prepare<[], Row>("SELECT * FROM requests WHERE state IN ('creating','uncertain') OR (state='revoked' AND accountRef IS NULL) ORDER BY id").all()
       .map(row => ({ id: row.id, request: JSON.parse(row.facts) as AccountRequest, idempotencyKey: row.idempotencyKey ?? accountRefusal(),
         secretHandle: row.secretHandle ?? accountRefusal() }));
   }
   /** Final dispatch check, repeated after any adapter delay. Status may inspect an existing intent;
    * a new/retried POST must also fit today's scope and caps. A revoked intent never dispatches. */
-  authorizeDispatch(id: number, operation: "create" | "status"): boolean {
+  authorizeDispatch(id: number, operation: "create" | "status" | "recover"): boolean {
     return this.#write(() => {
       const now = this.#now(), row = this.#row(id);
-      if (now < 0 || !this.policy().enabled || !["creating", "uncertain"].includes(row.state)) return false;
+      const allowed = operation === "recover" ? ["created"] : operation === "status" ? ["creating", "uncertain", "revoked"] : ["creating", "uncertain"];
+      if (now < 0 || !this.policy().enabled || !allowed.includes(row.state)) return false;
       const request = JSON.parse(row.facts) as AccountRequest;
       const entry = this.#scope()?.services.find(each => each.origin === request.origin && each.service === request.service);
       if (!entry) {
@@ -377,6 +381,7 @@ export class AccountStore {
         return false;
       }
       if (operation === "status") return true;
+      if (operation === "recover") return classifyAccount(request, this.#scope(), { liveAtOrigin: 0, startedToday: 0 }).state === "eligible";
       const verdict = this.#classify(row, now);
       if (verdict.state !== "eligible") {
         const reason = verdict.state === "duplicate" ? "account-limit" : verdict.reason;
@@ -398,6 +403,39 @@ export class AccountStore {
       return handle;
     });
   }
+  /** Existing accounts with a reserved but potentially missing token. Recovery is a later tick. */
+  pendingTokens(): CreationIntent[] {
+    this.#fresh();
+    return this.#db.prepare<[number], Row>(`SELECT * FROM requests WHERE state='created' AND tokenHandle IS NOT NULL
+      AND tokenAttempts<3 AND coalesce(tokenNotBefore,0)<=? ORDER BY id`).all(Date.now())
+      .map(row => ({ id: row.id, request: JSON.parse(row.facts) as AccountRequest,
+        idempotencyKey: row.idempotencyKey ?? accountRefusal(), secretHandle: row.secretHandle ?? accountRefusal() }));
+  }
+  /** Reserve a bounded password-authenticated replay; never for a missing/restored password. */
+  beginTokenRecovery(id: number): boolean {
+    if (!this.authorizeDispatch(id, "recover")) return false;
+    return this.#write(() => {
+      const now = this.#now();
+      if (now < 0 || !this.policy().enabled) return false;
+      return this.#db.prepare(`UPDATE requests SET tokenAttempts=tokenAttempts+1, tokenNotBefore=? WHERE id=?
+        AND state='created' AND tokenHandle IS NOT NULL AND tokenAttempts<3 AND coalesce(tokenNotBefore,0)<=?`)
+        .run(now + 60_000, id, now).changes === 1;
+    });
+  }
+  finishTokenRecovery(id: number, result: "stored" | "not-needed" | "unavailable"): void {
+    this.#write(() => {
+      if (this.#row(id).state !== "created") return;
+      this.#db.prepare("UPDATE requests SET tokenHandle=CASE WHEN ?='not-needed' THEN NULL ELSE tokenHandle END, reason=? WHERE id=?")
+        .run(result, result === "unavailable" ? "credential-unavailable" : null, id);
+    });
+  }
+  /** Terminal local credentials are retired, also after a crash between transition and shred. */
+  retiredHandles(): string[] {
+    this.#fresh();
+    return this.#db.prepare<[], Row>(`SELECT * FROM requests WHERE state IN ('revoked','refused','cancelled')
+      OR (state='duplicate' AND providerDuplicate=1)`).all()
+      .flatMap(row => [row.secretHandle, row.tokenHandle]).filter((each): each is string => each !== null);
+  }
   /** A completed local revocation must remain retryable if shredding was interrupted. */
   revokedHandles(): string[] {
     this.#fresh();
@@ -405,20 +443,22 @@ export class AccountStore {
       .flatMap(row => [row.secretHandle, row.tokenHandle]).filter((each): each is string => each !== null);
   }
   /** The provider confirmed the account. Its one `created` event is written in the same transaction. */
-  created(id: number, accountRef: string, tokenHandle: string | null): void {
+  created(id: number, accountRef: string, tokenHandle: string | null, credentialsMissing = false): void {
     if (!ACCOUNT_REF.test(accountRef) || !(tokenHandle === null || HANDLE.test(tokenHandle))) accountRefusal();
     this.#write(() => {
       const row = this.#row(id), now = Date.now();
-      if (row.state !== "creating" && row.state !== "uncertain") accountRefusal();
+      if (!["creating", "uncertain", "revoked"].includes(row.state)) accountRefusal();
       const existing = this.#db.prepare<[string, string, number], { id: number }>(
         "SELECT id FROM requests WHERE origin=? AND accountRef=? AND id<>? AND state IN ('created','revoked') ORDER BY id")
         .get(row.origin, accountRef, id);
       if (existing) {
-        this.#db.prepare("UPDATE requests SET state='duplicate', providerDuplicate=1, duplicateOf=?, updatedMs=? WHERE id=?").run(existing.id, now, id);
+        this.#db.prepare("UPDATE requests SET state=?, providerDuplicate=1, duplicateOf=?, accountRef=?, updatedMs=? WHERE id=?")
+          .run(row.state === "revoked" ? "revoked" : "duplicate", existing.id, row.state === "revoked" ? accountRef : null, now, id);
         this.#event(this.#row(id), "duplicate", String(existing.id), now);
         return;
       }
-      this.#db.prepare("UPDATE requests SET state='created', reason=NULL, accountRef=?, tokenHandle=?, updatedMs=? WHERE id=?").run(accountRef, tokenHandle, now, id);
+      this.#db.prepare("UPDATE requests SET state=?, reason=?, accountRef=?, tokenHandle=?, updatedMs=? WHERE id=?")
+        .run(row.state === "revoked" ? "revoked" : "created", credentialsMissing ? "credential-unavailable" : null, accountRef, tokenHandle, now, id);
       this.#event(this.#row(id), "created", null, now);
     });
   }
@@ -481,7 +521,7 @@ export class AccountStore {
   /** Every handle the registry still refers to (revoked accounts excluded). */
   liveHandles(): string[] {
     this.#fresh();
-    return this.#db.prepare<[], Row>("SELECT * FROM requests WHERE state<>'revoked'").all()
+    return this.#db.prepare<[], Row>("SELECT * FROM requests WHERE state IN ('creating','uncertain','created')").all()
       .flatMap(row => [row.secretHandle, row.tokenHandle]).filter((each): each is string => each !== null);
   }
   accounts(): AccountRecord[] {

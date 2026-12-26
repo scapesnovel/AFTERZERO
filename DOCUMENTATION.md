@@ -1255,6 +1255,13 @@ Revoke stops local use and retries interrupted credential shredding; it **does n
 the external account or free a slot for account rotation. Only an owner-raised `maxAccounts`
 permits a further account. Status distinguishes available, missing/unavailable, and pending
 revocation cleanup without displaying credentials/handles.
+A status lookup proves existence only and never returns credentials. An existing account's
+missing token is fetched on a later tick by the original key AND original password, at most
+three authenticated attempts, at least a minute apart. Stop, switch, scope and terms still
+apply; new-account caps do not, because that account already exists. A missing password after
+restore is never regenerated for token recovery. Token-storage failure still records the
+known account and its one created event. Revoked unknown outcomes get status only, never POST.
+Interrupted terminal credential cleanup is retried per handle without starving other work.
 
 For backup, stop first. Keep the latest witness independently; an old backup is refused.
 Restore only into a **new** root, with the independently latest witness and the old writer

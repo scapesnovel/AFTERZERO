@@ -7944,6 +7944,22 @@ are prepared for Node 20 and Node 22. No live action, workflow or old-test edit.
 Adds closed command/result/epoch tables, replacement-safe append guards and exact schema checks on open, backup and restore. Each command reserves one result slot. No operational epoch cap. No old migration, old test, workflow or tool catalog changed. Stores and restore rotation follow separately.
 
 
+**34.23 · Assistant action: E4c.1 command/result/epoch store**
+
+The unwired state-only store queues closed intents inside the caller's savepoint, drains only
+matching committed turn/call rows in the current epoch, records one replay-safe historical result,
+checks chained digests and returns bounded historical reads. A first queue lazily records an epoch;
+ordinary open/migration does not. Test coverage includes the real 100,000-command/result limit,
+rollback, closed types, direct SQL replacement attacks and missing/altered protections.
+
+
+**E4c.1 pre-push concurrency correction.** A new two-real-process test reproduced
+SQLITE_BUSY_SNAPSHOT during simultaneous first queues. Queue/result transactions now acquire
+the immediate writer before reading (nested turn savepoints still work). The new test is retained.
+An initial old-row assertion also wrongly rejected E4b's existing appended restore marker; this
+unpublished new assertion now preserves the old prefix and explicitly requires the marker.
+
+
 **E4c.1 pre-push concurrency correction.** A new two-real-process test reproduced
 SQLITE_BUSY_SNAPSHOT during simultaneous first queues. Queue/result transactions now acquire
 the immediate writer before reading (nested turn savepoints still work). The new test is retained.

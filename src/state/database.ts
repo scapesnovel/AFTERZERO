@@ -62,6 +62,7 @@ import {
   MIGRATION_V20,
   MIGRATION_V21,
   MIGRATION_V22,
+  MIGRATION_V23,
 } from "./schema.js";
 import type {
   RiskLevel,
@@ -171,6 +172,7 @@ export function createDatabase(
     requireProposalSchema(db);
     requirePaymentSchema(db);
     requireWorkSchema(db);
+    requireWorkReadsSchema(db);
   } catch (err) {
     db.close();
     throw err;
@@ -717,7 +719,17 @@ export function requireWorkSchema(db: DatabaseType): void {
     "trigger:work_event_no_delete"], refusal);
   const found = db.prepare<[], string>(`SELECT sql FROM sqlite_schema
     WHERE tbl_name IN ('work_requests', 'work_events') AND sql IS NOT NULL`).pluck().all();
-  if (found.some(sql => !MIGRATION_V22.includes(sql))) throw new Error(refusal);
+  if (found.some(sql => !MIGRATION_V22.includes(sql) && !MIGRATION_V23.includes(sql))) throw new Error(refusal);
+}
+
+/** The log of reads and its guards, word for word. */
+export function requireWorkReadsSchema(db: DatabaseType): void {
+  const refusal = "Incomplete log of paid-work reads or missing protections.";
+  requireObjects(db, "work_reads", ["index:work_read_source", "index:work_read_place", "trigger:work_read_next",
+    "trigger:work_read_no_update", "trigger:work_read_no_delete"], refusal);
+  requireObjects(db, "work_requests", ["index:work_request_task"], refusal);
+  const found = db.prepare<[], string>("SELECT sql FROM sqlite_schema WHERE tbl_name = 'work_reads' AND sql IS NOT NULL").pluck().all();
+  if (found.some(sql => !MIGRATION_V23.includes(sql))) throw new Error(refusal);
 }
 
 export function applyMigrations(db: DatabaseType): void {
@@ -822,6 +834,10 @@ export function applyMigrations(db: DatabaseType): void {
     {
       version: 22,
       apply: () => db.exec(MIGRATION_V22),
+    },
+    {
+      version: 23,
+      apply: () => db.exec(MIGRATION_V23),
     },
   ];
 

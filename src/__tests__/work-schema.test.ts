@@ -199,7 +199,8 @@ it("reopens every stored request and event without changing either history", () 
   step({ sequence: 3, revision: 2, state: "held", reasons: "unknown" });
   const before = rows();
   db.close(); db = createDatabase(file).raw;
-  expect(rows()).toEqual(before);
+  const after = rows(); // A later version may add tables. Every table and row from before stays the same.
+  for (const [table, original] of Object.entries(before)) expect(after[table], table).toEqual(original);
 });
 
 it("refuses an event with no request and refuses skipping a revision's received step", () => {

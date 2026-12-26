@@ -5,7 +5,7 @@
  * The database IS the automaton's memory.
  */
 
-export const SCHEMA_VERSION = 22;
+export const SCHEMA_VERSION = 23;
 
 export const CREATE_TABLES = `
   -- Schema version tracking
@@ -1169,4 +1169,73 @@ export const MIGRATION_V22 = `
     BEGIN SELECT RAISE(ABORT, 'Steps of paid work are immutable'); END;
   CREATE TRIGGER work_event_no_delete BEFORE DELETE ON work_events
     BEGIN SELECT RAISE(ABORT, 'Steps of paid work are immutable'); END;
+`;
+
+/** V23 (E4b): when each approved source of paid requests was read. One row when a read starts, one when it ends, and one without
+ * a source when this database came back from a backup. Only codes, numbers, times and SHA-256 digests. The log only grows, and the
+ * digest of a row covers its other columns and the row before it. A source code stands for one place and a place has one code, for
+ * good. What a later version may widen stands in the `next` guard, which it can replace: the 100,000 rows, of which the last 1,000
+ * are kept for ends and restores, the reasons for an early end, and which row may follow which. The index on requests finds the same
+ * task under other terms. */
+export const MIGRATION_V23 = `
+  CREATE TABLE work_reads (
+    sequence INTEGER PRIMARY KEY CHECK (sequence BETWEEN 1 AND 9007199254740991),
+    owner TEXT NOT NULL CHECK (length(owner) = 36 AND length(CAST(owner AS BLOB)) = 36),
+    state TEXT NOT NULL CHECK (length(CAST(state AS BLOB)) BETWEEN 1 AND 32 AND state NOT GLOB '*[^a-z_]*'),
+    source TEXT CHECK (length(CAST(source AS BLOB)) = 5 AND source GLOB 'o[0-9][0-9][0-9][0-9]'),
+    place_sha256 TEXT CHECK (length(place_sha256) = 64 AND length(CAST(place_sha256 AS BLOB)) = 64 AND
+      place_sha256 NOT GLOB '*[^0-9a-f]*'),
+    rules_sha256 TEXT CHECK (length(rules_sha256) = 64 AND length(CAST(rules_sha256 AS BLOB)) = 64 AND
+      rules_sha256 NOT GLOB '*[^0-9a-f]*'),
+    started INTEGER CHECK (started BETWEEN 1 AND 9007199254740991),
+    reason TEXT CHECK (length(CAST(reason AS BLOB)) BETWEEN 1 AND 32 AND reason NOT GLOB '*[^a-z_]*'),
+    at_ms INTEGER NOT NULL CHECK (at_ms BETWEEN 1 AND 8640000000000000),
+    next_ms INTEGER CHECK (next_ms BETWEEN 1 AND 8640000000000000),
+    failures INTEGER NOT NULL CHECK (failures BETWEEN 0 AND 9007199254740991),
+    pages INTEGER NOT NULL CHECK (pages BETWEEN 0 AND 9007199254740991),
+    listed INTEGER NOT NULL CHECK (listed BETWEEN 0 AND 9007199254740991),
+    created INTEGER NOT NULL CHECK (created BETWEEN 0 AND 9007199254740991),
+    revised INTEGER NOT NULL CHECK (revised BETWEEN 0 AND 9007199254740991),
+    unchanged INTEGER NOT NULL CHECK (unchanged BETWEEN 0 AND 9007199254740991),
+    skipped INTEGER NOT NULL CHECK (skipped BETWEEN 0 AND 9007199254740991),
+    unreadable INTEGER NOT NULL CHECK (unreadable BETWEEN 0 AND 9007199254740991),
+    stuck INTEGER NOT NULL CHECK (stuck BETWEEN 0 AND 9007199254740991),
+    postponed INTEGER NOT NULL CHECK (postponed BETWEEN 0 AND 9007199254740991),
+    digest TEXT NOT NULL CHECK (length(digest) = 64 AND length(CAST(digest AS BLOB)) = 64 AND
+      digest NOT GLOB '*[^0-9a-f]*')
+  ) STRICT;
+  CREATE INDEX work_read_source ON work_reads(source, sequence);
+  CREATE INDEX work_read_place ON work_reads(place_sha256, source);
+  CREATE INDEX work_request_task ON work_requests(task_sha256);
+  CREATE TRIGGER work_read_next BEFORE INSERT ON work_reads WHEN NEW.sequence > 100000 OR
+    NEW.sequence IS NOT (SELECT coalesce(max(sequence), 0) + 1 FROM work_reads) OR
+    EXISTS (SELECT 1 FROM work_reads WHERE sequence = NEW.sequence - 1 AND owner IS NOT NEW.owner) OR
+    NEW.listed IS NOT NEW.created + NEW.revised + NEW.unchanged + NEW.skipped + NEW.unreadable + NEW.stuck + NEW.postponed OR
+    NOT CASE NEW.state
+      WHEN 'restored' THEN (NEW.source, NEW.place_sha256, NEW.rules_sha256, NEW.started, NEW.reason, NEW.next_ms) IS
+        (NULL, NULL, NULL, NULL, NULL, NULL) AND NEW.failures = 0 AND NEW.pages = 0 AND NEW.listed = 0
+      WHEN 'started' THEN NEW.sequence <= 99000 AND NEW.source IS NOT NULL AND NEW.place_sha256 IS NOT NULL AND
+        NEW.rules_sha256 IS NOT NULL AND NEW.started IS NULL AND NEW.reason IS NULL AND NEW.pages = 0 AND NEW.listed = 0 AND
+        NEW.next_ms IS NOT NULL AND NEW.next_ms > NEW.at_ms AND
+        NOT EXISTS (SELECT 1 FROM work_reads WHERE place_sha256 = NEW.place_sha256 AND source <> NEW.source) AND
+        NOT EXISTS (SELECT 1 FROM work_reads WHERE sequence = (SELECT max(sequence) FROM work_reads WHERE source = NEW.source) AND
+          (place_sha256 IS NOT NEW.place_sha256 OR at_ms > NEW.at_ms OR next_ms > NEW.at_ms OR failures <> NEW.failures)) AND
+        (NEW.failures = 0 OR EXISTS (SELECT 1 FROM work_reads WHERE source = NEW.source)) AND
+        NOT EXISTS (SELECT 1 FROM work_reads WHERE at_ms > NEW.at_ms AND
+          sequence = (SELECT max(sequence) FROM work_reads WHERE source IS NULL))
+      WHEN 'ended' THEN NEW.next_ms IS NOT NULL AND
+        EXISTS (SELECT 1 FROM work_reads WHERE sequence = NEW.started AND state = 'started' AND at_ms <= NEW.at_ms AND
+          next_ms <= NEW.next_ms AND (source, place_sha256, rules_sha256) IS (NEW.source, NEW.place_sha256, NEW.rules_sha256)) AND
+        NEW.started IS (SELECT max(sequence) FROM work_reads WHERE source = NEW.source) AND
+        NEW.started > (SELECT coalesce(max(sequence), 0) FROM work_reads WHERE source IS NULL) AND
+        NEW.failures IS CASE WHEN NEW.reason IS NULL OR NEW.reason IN ('page_limit', 'day_limit', 'places_full') THEN 0
+          WHEN NEW.reason IN ('stopped', 'rules', 'clock') THEN (SELECT failures FROM work_reads WHERE sequence = NEW.started)
+          WHEN NEW.reason IN ('unreachable', 'timeout', 'lost_reply', 'too_large', 'redirect', 'wait', 'refused', 'broken',
+            'repeated_cursor') THEN (SELECT failures + 1 FROM work_reads WHERE sequence = NEW.started) END
+      ELSE 0 END
+    BEGIN SELECT RAISE(ABORT, 'Expected the next start, end or restore in the log of reads, within the limits'); END;
+  CREATE TRIGGER work_read_no_update BEFORE UPDATE ON work_reads
+    BEGIN SELECT RAISE(ABORT, 'The log of reads is immutable'); END;
+  CREATE TRIGGER work_read_no_delete BEFORE DELETE ON work_reads
+    BEGIN SELECT RAISE(ABORT, 'The log of reads is immutable'); END;
 `;

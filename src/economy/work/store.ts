@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import type Database from "better-sqlite3";
 import { readLocalIdentity } from "../../identity/local.js";
-import { requireWorkSchema } from "../../state/database.js";
+import { requireWorkReadsSchema, requireWorkSchema } from "../../state/database.js";
 import { SCHEMA_VERSION } from "../../state/schema.js";
 import { assess, FACTS, parseRequest, type State, type WorkFacts } from "./request.js";
 
@@ -49,20 +49,20 @@ export interface WorkRecord {
 const REQUEST = ["ref", "revision", "owner", "receivedMs", ...FACTS] as const;
 const STEP = ["ref", "sequence", "revision", "state", "reasons", "atMs", "linkSha256"] as const;
 const column = (name: string) => name.replace(/[A-Z]/g, letter => "_" + letter.toLowerCase());
-const select = (names: readonly string[], table: string) =>
+export const select = (names: readonly string[], table: string) =>
   `SELECT ${[...names, "digest"].map(name => `${column(name)} AS ${name}`).join(", ")} FROM ${table}`;
-const insert = (names: readonly string[], table: string) => `INSERT INTO ${table} (${[...names, "digest"].map(column).join(", ")})
+export const insert = (names: readonly string[], table: string) => `INSERT INTO ${table} (${[...names, "digest"].map(column).join(", ")})
   VALUES (${[...names, "digest"].map(name => "@" + name).join(", ")})`;
-const sha256 = (values: unknown[]) => createHash("sha256").update(JSON.stringify(values)).digest("hex");
+export const sha256 = (values: unknown[]) => createHash("sha256").update(JSON.stringify(values)).digest("hex");
 const requestDigest = (row: Omit<Revision, "digest">) => sha256(["work-request-1", ...REQUEST.map(name => row[name])]);
 const stepDigest = (row: Omit<Step, "digest">, request: Revision, before: Step | undefined) =>
   sha256(["work-step-1", before?.digest ?? null, request.digest, ...STEP.map(name => row[name])]);
 
-function damaged(): never { throw new Error("Damaged paid-work records. Nothing was changed; inspect the state database."); }
+export function damaged(): never { throw new Error("Damaged paid-work records. Nothing was changed; inspect the state database."); }
 const numbered = (n: number) => "r" + String(n).padStart(6, "0");
 
 /** One snapshot, or one locked write, over the records of this installation. The clock is read after the lock. */
-function inside<T>(db: Db, write: boolean, work: (owner: string, now: number) => T): T {
+export function inside<T>(db: Db, write: boolean, work: (owner: string, now: number) => T): T {
   if (db.inTransaction) throw new Error("Paid-work operations require a separate transaction.");
   const run = db.transaction(() => {
     const identity = readLocalIdentity({ raw: db });
@@ -70,6 +70,7 @@ function inside<T>(db: Db, write: boolean, work: (owner: string, now: number) =>
       throw new Error("Current local installation required.");
     }
     requireWorkSchema(db);
+    requireWorkReadsSchema(db);
     return work(identity.id, Date.now());
   });
   return write ? run.immediate() : run();

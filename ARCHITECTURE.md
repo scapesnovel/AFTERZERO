@@ -1154,6 +1154,8 @@ v21 (F12) replaces one payment guard: a mirror row of the automatic payment serv
 order (refused only for a hash another signed row has); every other payment keeps the v20 guard.
 v22 (E4a) adds `work_requests` and `work_events` for paid requests and their steps. The limits and the allowed steps stand
 in the guards `work_request_next` and `work_event_next`, so a version that adds states replaces a guard, not a table.
+v23 (E4b) adds `work_reads`, the log of when each source of paid requests is read. Its limits and what may follow what stand in `work_read_next`.
+An index on `work_requests` finds the same task under other terms.
 Add a new numbered migration rather than editing a shipped one.
 
 **Tables on a fresh database** (excluding SQLite internals):
@@ -1163,6 +1165,7 @@ Add a new numbered migration rather than editing a shipped one.
 | `schema_version` | v1 | Migration tracking |
 | `work_requests` | v22 | One row per paid request and revision: codes, numbers, times and digests, never customer text. At most 10,000 requests of 256 revisions, never changed or deleted |
 | `work_events` | v22 | Numbered steps of each paid request with their reasons: received, ready, held or excluded |
+| `work_reads` | v23 | One row when a read of an approved source starts, one when it ends and one after a restore: digests of place and rules, times, counts and the reason for an early end. At most 100,000 rows, never changed or deleted |
 | `wallet_payments` | v20, guard v21 | Proposed payments from the own wallet. Signed once and one at a time, never changed otherwise; a confirmed one must already have its transfer and its entry. Since v21 the automatic service's mirror rows may be written late or out of order |
 | `entry_proposals` | v19 | Proposed income, expenses and commitments for the parent book. Decided once; an accepted one must already have its entry |
 | `wallet_transfers` | v18 | Final USDC transfers of the own wallet, each once, never changed or deleted |

@@ -25,10 +25,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 26.12.2026, session 34: E4a closed on `9bcecb2`: one lasting record for each paid request. GitHub's run is read: 4,611/4,611 tests plus the 325 selected ones on Node 20.20.2 and on Node 22.24.0, clean audit. Pretend requests only. |
+| Last updated | 26.12.2026, session 34: the owner approved the E4b plan and its one old-test update (R37). E4b.1 is built: the log of reads in schema 23, with its checks when opened, backed up and restored. Pretend requests only. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. |
-| Where to continue | Build E4b.1 (§5, E4b plan). The plan and its one old-test update were put to the owner in one card before this push; record the answer with E4b.1. Small direct-to-main pushes, pretend services only; no daily report. Every live part needs separate explicit authorization. |
+| Where to continue | Build E4b.2 to E4b.5 (§5, E4b plan). Small direct-to-main pushes, pretend services only; no daily report. Every live part needs separate explicit authorization. |
 
 ---
 
@@ -213,7 +213,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Closed 25.12.2026. All W1.4/W1.5 checks passed; local and hosted Node 20/22 full suites 3,652/3,652. No live use authorized. |
 | AP1 | Bounded autonomous payments through a separate releaser | Closed on `671d57b`, reopened for AP1f and closed again 25.12.2026 (§5, AP1f.6d). Pretend money only; default off, no live authority. Manual `pay` unchanged except refusing a bill with an automatic twin. |
 | AC1 | Autonomous eligible ordinary account creation and durable account registry | Closed 26.12.2026 on `990bc02`: AC1a to AC1d built and checked, hosted Node 20/22 full suites 4,266/4,266. No per-account ask inside legitimate standing scope; human/financial/identity/restricted cases stop. Pretend services only; no daily report or live activation. Points to settle before live use: §9. |
-| E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | E4a closed 26.12.2026 on `9bcecb2` (§5, R36), hosted Node 20/22 full suites 4,611/4,611. E4b planned in §5, not built. Code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
+| E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | E4a closed 26.12.2026 on `9bcecb2` (§5, R36), hosted Node 20/22 full suites 4,611/4,611. E4b planned in §5 and approved (R37); E4b.1 built. Code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -4974,7 +4974,7 @@ show that the tests notice when a protection is taken away.
 0.14 s, the list 0.45 s, a backup 0.26 s, a restore 1.1 s. A later sweep over many requests (E4c)
 should decide them in one transaction instead of one call each.
 
-### E4b plan — find paid requests at a source the owner approved (26.12.2026, session 34; not built)
+### E4b plan — find paid requests at a source the owner approved (26.12.2026, session 34; approved in 34.13)
 
 **Goal.** AFTERZERO looks at a source the owner approved and puts the requests it finds there into the
 E4a record by itself. What a source says is data, never an instruction. E4b reads a pretend source on
@@ -5121,6 +5121,27 @@ updates agreed in R31 wait for the slice that adds the tools.
 **Stop** if another pushed test would have to change, if a customer's text would have to be kept, or if AC1
 would behave differently.
 
+**Changes to this plan, settled while building and before any push of the code.** None widens it.
+
+1. **The task text is the title and the text together**, because a condition can stand in either.
+2. **The rules also say what a source takes up front and as a deposit.** The plan counts the larger of
+   the rules and the request, but its table left the owner's side out.
+3. **The day limit is counted from the records of the last 24 hours**, not from the log, so requests from
+   a read that broke off count too.
+4. **The last 1,000 rows of the log are kept for ends and restores.** After row 99,000 no read starts, so
+   every read that has started can also end.
+5. **A restore is a row of its own in the log.** That is how every source waits one full interval, also one
+   that the copy does not know.
+6. **An interval is at most 7 days**, like the longest wait.
+7. **Rules that change or a clock that is set back end a running read.** The next one starts under the new
+   rules, or once the clock has caught up.
+8. **The same task with the same input is a possible duplicate under other terms too.** E4a looked only
+   under the same terms. Migration 23 adds one index to E4a's table for this.
+9. **"No input" has a digest of its own**, because the source said so. Two orders with the same text and no
+   input are then one job. An input that is not known still has none.
+10. **The guard of the log also checks why a read ended and how many failures there are in a row.** The
+    database then takes no row that the program would later call damaged.
+
 ## 6. Decisions
 
 ### Made
@@ -5162,6 +5183,7 @@ would behave differently.
 | R34 | **32.4 (user's rule, restates R12):** push every small change at once and then continue; nothing has to be finished first, and nothing may stay only in a session. Written as rule one at the top of this file, in §1 rule 3, in `AGENTS.md` and on the front page. Cause: the AP1f review soak, its reproductions T1–T18 and two two-user scripts were kept outside the repo and are lost with their session. | 25.12.2026 | In force. No per-commit OK is needed for small commits to `main`. A yes is still needed for live parts, workflow files and existing tests outside the agreed list. |
 | R35 | **32.4 (user's direction, restates 31.10/R29/R30):** AFTERZERO pays by itself. Releasing each payment by hand is the older fallback (W1), never the goal, and must not be presented as how the product works. | 25.12.2026 | In force. Changes no limit (R30) and enables nothing live. |
 | R36 | **34.8:** the owner approved the E4a plan in §5 and, by name, the exact update of `src/__tests__/automatic-schema21.test.ts` printed there. | 26.12.2026 | In force. Code and tests with pretend requests only. No other pushed test, no workflow file, nothing live. |
+| R37 | **34.13:** the owner approved the E4b plan in §5 and, by name, the exact update of `src/__tests__/work-schema.test.ts` printed there. | 26.12.2026 | In force. Code and tests with a pretend source on the same machine only. No other pushed test, no workflow file, nothing live. |
 
 ### Open (needed from the user)
 No development blocker remains for the scoped AP1 → AC1 → E4 work. The five named existing-test
@@ -5784,13 +5806,14 @@ The local heartbeat reconciles only its own row. No global change is included in
 | Schema 22 in `src/state/schema.ts`, `requireWorkSchema`, `src/__tests__/work-schema.test.ts` | Two tables that only grow, for paid requests and their steps, with their guards and the checks when opened, backed up and restored | Session 34, E4a.1 |
 | `src/economy/work/{request,store}.ts`, `src/__tests__/work-request.test.ts` | A typed paid request without customer text; received, revised, checked, read and listed in a record that is never changed. No command or tool reaches it | Session 34, E4a.2 |
 | `checkWork` and `holdRestoredWork` in `src/state/checkpoint-db.ts`, `src/__tests__/work-{check,process,recovery,review}.test.ts`, `work-child.ts`, `scripts/debug/e4a-*` | Requests on backup and restore, every reason, races, real process kills, damaged rows, the separate review, and scripts for speed and for tests that must notice | Session 34, E4a.3 |
+| Schema 23 in `src/state/schema.ts`, `requireWorkReadsSchema`, `src/economy/work/reads.ts`, `src/__tests__/work-reads{-schema,}.test.ts`, `scripts/debug/next-schema-trial.py` | A log that only grows of when each source was read, when it may be read again, and that the database came back from a backup; and a script that tries the next database version before a push | Session 34, E4b.1 |
 
 ---
 
 ## 9. Next actions
 
 **Assistant**
-1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is closed (§5, 34.10). E4b is planned in §5 and not built; E4b.1 is next. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is closed (§5, 34.10). E4b.1 is built (§5); E4b.2 to E4b.5 are next. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -6152,6 +6175,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 26.12.2026 | E4a.3 | `feat(work): check paid requests on backup and hold them after a restore` | Every request checked before a backup and a restore; received and ready ones held as `restored`; guides; separate review; full 4,611 on Node 20 and 22 |
 | 26.12.2026 | E4a closed | `docs(handoff): close E4a on the green run of its last commit [skip ci]` | Docs only. All three hosted logs of `9bcecb2` read, 34.10 |
 | 26.12.2026 | E4b plan | `docs(handoff): plan E4b, finding paid requests at an approved source [skip ci]` | Docs only. Names one old-test update for agreement |
+| 26.12.2026 | E4b.1 | `feat(state): add the log of when each request source is read` | Migration 23 and its guards, the log of reads, its checks on open, backup and restore; the one agreed old-test update (R37) |
 
 ### Session 1 delta log (historical)
 
@@ -7680,3 +7704,13 @@ Read the E4a record, the E1 and E3 code, the closed pilot reader, AC1's connecti
 **One pushed test needs an update.** A trial version 23 on a throwaway copy left 4,610 of 4,611 tests passing. `work-schema.test.ts`, written for E4a today, compares the whole list of tables in one place, so any new table breaks it. That check should have been made before E4a was pushed. The plan now asks for it with every database step: a trial of the next version has to leave every test passing. The update was tried on version 22 (passes), on the trial version 23 (passes) and on a trial that loses one stored step (fails, as it should).
 
 The trial code is not product code; none was written. This plan, the exact old-test update and both commits were put to the owner in one card, and pushed only after approval. The answer is recorded with E4b.1.
+
+**34.13 · 26.12.2026, 11:39 UTC · User**
+
+Pressed "Approve" on the card of 34.12. It named three things: the note that closes E4a, the E4b plan, and the exact update of `src/__tests__/work-schema.test.ts`. Recorded as R37.
+
+**34.13 · Assistant action: push, then E4b.1**
+
+`153bad1` and `b27546a` went to `main` at 11:39 UTC; GitHub returned the same hashes as the local commits.
+
+E4b.1 follows the plan in §5 with the changes listed under it. The agreed test update is applied word for word. No other pushed test and no workflow file was edited.

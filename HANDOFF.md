@@ -4488,6 +4488,13 @@ New `accounts-owner.test.ts` has 7 passing tests. After AP1g.1, both strict chec
 and **177/177 in 13 affected files** pass. The earlier owner full run passed 3,963/3,963 before
 AP1g.1. Round-one fixes remain open; AC1c is not yet called built/closed. No real adapter/report.
 
+**AC1 owner restart refinement (26.12.2026, before code).** SIGINT/SIGTERM are service lifecycle
+signals, not the owner's persistent `stop`. Reproduce the current latch behavior, then use an
+abortable run/wait that finishes the current durable request, exits cleanly, and leaves enablement
+unchanged. Test signal during idle wait and during an in-flight pretend request; restart without
+enable and finish exactly once. A real owner stop must still survive restart. New tests only;
+one documentation line. Separate review remains open.
+
 ### E4 plan — a bounded autonomous paid-work loop (revised 25.12.2026; not implemented)
 
 **Status and goal.** W1 is closed; AP1 and AC1 precede E4. Revised after 31.10/31.11: AFTERZERO

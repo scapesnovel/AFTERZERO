@@ -6907,3 +6907,18 @@ R2-6 plan before code: status reconciliation of a revoked in-doubt row must reta
 previously reserved token handle, even while shred fails. Preserve pending cleanup visibility
 and future retries; never overwrite that handle with the status path's null token argument.
 Add the reviewer's deterministic crash/revoke/bad-mode regression unchanged.
+
+**33.15 · R2-6 revoked credential reference retained**
+
+The reviewer's new forced crash/sealed-token/revoke regression fails before, passes after.
+Reconciliation now preserves the revoked row's old token handle, so bad-mode sealed files
+remain visible/pending and retryable. Both strict checks and 11 affected tests pass;
+full 4,048/4,048 in 206 files pass. No pushed test changed.
+
+R2-7 plan before code: atomic lock-note publication can leave a private `.replace-<uuid>`
+inside an installing/restoring root after a kill. Permit ONLY that strict temporary-name
+pattern with all ordinary private-file protections; after BOTH locks are held, remove only
+those unpublished temporaries and fsync the root. Never admit unknown names or delete DBs.
+Prove original marker-lock regression plus interrupted restore lock-note publication.
+Hosted logs now read: lifecycle 51909304705, cleanup 51909649496, fixed refusal 51909664199,
+protocol 51909781987 all pass Node 20/22 full+324 selected and clean audit.

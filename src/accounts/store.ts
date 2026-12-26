@@ -543,7 +543,7 @@ export class AccountStore {
         this.#event(this.#row(id), "duplicate", String(existing.id), now);
         return;
       }
-      this.#db.prepare("UPDATE requests SET state=?, reason=?, accountRef=?, tokenHandle=?, updatedMs=? WHERE id=?")
+      this.#db.prepare("UPDATE requests SET state=?, reason=?, accountRef=?, tokenHandle=CASE WHEN state='revoked' THEN tokenHandle ELSE ? END, updatedMs=? WHERE id=?")
         .run(row.state === "revoked" ? "revoked" : "created", credentialsMissing ? "credential-unavailable" : null, accountRef, tokenHandle, now, id);
       this.#event(this.#row(id), "created", null, now);
     });

@@ -1,0 +1,29 @@
+AC1d two-OS-user proof — 2026-12-26
+
+Observed local disposable Linux worker run:
+  pnpm run build
+  bash -n scripts/debug/ac1-two-users.sh
+  bash scripts/debug/ac1-two-users.sh
+Exit: 0
+Node: v22.23.5
+
+PASS service identity: compiled init/scope, registry/vault/key/scope/config/witness reads and inbox write
+PASS model denied read: registry
+PASS model denied read: key
+PASS model denied read: scope
+PASS model denied read: config
+PASS model denied read: witness
+PASS model denied read: vault
+PASS model denied vault listing
+PASS model denied inbox write
+PASS model denied protected file writes
+PASS two distinct real unprivileged OS users; disposable local run only, not a hosted CI result
+
+The script created two different unprivileged OS identities, exercised compiled owner
+init/scope and actual sealed-vault/inbox positive controls as the service identity,
+then attempted real reads/writes as the model identity. Its EXIT trap removed both
+identities and all disposable state. No production identity, credential, endpoint,
+funds or deployment was used. Host/root/admin remains trusted and can defeat DAC.
+
+This is LOCAL evidence only. The script is deliberately outside the test suite;
+hosted tests do not create users or acquire new privileges. No workflow was changed.

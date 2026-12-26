@@ -1289,6 +1289,30 @@ not invented, and created accounts are not re-created. Loss/rollback of both ind
 histories or provider failure to honor durable idempotency is outside this guarantee.
 No real adapter/signup, always-on deployment or daily-report sender is authorized here.
 
+#### Reproducing account integration checks
+
+Use disposable homes and pretend services only. After `pnpm run build`, the normal
+`pnpm test` suite exercises source process/root-command recovery. Repeat against built
+account modules and the compiled root owner command with:
+
+```sh
+AFTERZERO_TEST_COMPILED=1 pnpm exec vitest run \
+  src/__tests__/accounts-integration-process.test.ts \
+  src/__tests__/accounts-integration-command.test.ts
+```
+
+On a disposable Linux worker with root authority to create/remove temporary OS users:
+
+```sh
+bash scripts/debug/ac1-two-users.sh
+```
+
+This actually creates separate unprivileged service/model users, checks positive service
+access and kernel-denied model reads/writes, and removes its users/state. The adjacent
+`ac1-two-users.proof.txt` retains a local observation only. The script is outside the
+hosted suite and changes no workflow privilege. Neither this proof nor pretend services
+verify a live provider/host, and root/host administrators remain trusted.
+
 ### Automatic payments
 
 Automatic payment is **off by default**. Development approval and passing pretend-service

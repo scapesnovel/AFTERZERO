@@ -4617,11 +4617,32 @@ fault. Limits: interrupted restore in the middle of copying was read and covered
 forced partial-copy/kill-boundary tests, not attacked separately; own wallet `--init` was not
 covered. These limits do not claim live-host or total storage-loss protection.
 
-**AC1d first item, not started:** if authenticated replay names a different account
-(`create.ts` mismatch branch), append a distinct owner-readable event with that other safe
-reference. Keep the current state, `credential-unavailable` reason and original reference,
-preserving the pushed recovery test. This is evidence that a second provider account may
-exist and must not be hidden behind a generic credential notice.
+**AC1d first item built:** authenticated replay naming a different account now appends
+`recovery-reference-mismatch` with the other safe reference, deduplicated per distinct
+reference. Original state, reason, reference and handles remain unchanged; the returned
+credential is erased. New mismatch and malformed-reference tests preserve all pushed
+recovery assertions. This warns that a second provider account may exist; it does not
+replace the original account.
+
+**AC1d integration built; one combined narrow review and final hosted logs pending.**
+
+| AC1d acceptance point (both plan rows above) | Passing proof |
+|---|---|
+| Reuse protected owner policy/secret boundary; model cannot read/write authority | Existing account registry/vault/owner/import-boundary tests unchanged; actual two-user compiled script and retained `scripts/debug/ac1-two-users.proof.txt` |
+| Genuine process loss at creation intent/vault/send/token boundaries, then resume once | `accounts-integration-process.test.ts`: six real SIGKILL cases, stable idempotency key/handles, one remote account and created event |
+| Event transaction and witness boundaries; partial restore copy | Same file: before/after event INSERT and postcommit witness replacement (four cases), plus half-written/fsynced backup copy killed and resumed from its verified prefix; watchdog kills explicitly cannot count as boundary evidence |
+| Source and compiled owner commands in disposable homes | `accounts-integration-command.test.ts`; `AFTERZERO_TEST_COMPILED=1` repeats the process and root-command files against the build (12 cases) |
+| Trusted eligible need creates without per-account ask; human-required need waits | Real trusted `requestAccount` inbox in process tests; root command flow creates one pretend account with no intervening approval, while CAPTCHA remains `needs-human`/`captcha` |
+| Reporter-readable redacted events after restart and restore, with no daily report | Process/root-command tests and `accounts-integration-mismatch.test.ts`; registry-only recovery honestly reports missing credentials and makes no replacement account |
+| Two genuine OS users; deny model registry/vault/key/scope/config reads and inbox writes | `scripts/debug/ac1-two-users.sh`: real separate unprivileged service/model users, positive service controls and actual kernel-denied reads/writes; local observed output retained, not represented as hosted CI |
+| Existing tests stay; strict production/test checks, builds, full Node 20/22 and audit | New files only plus one runtime string guard; local integrated checks and all hosted logs are recorded in session 33 before closure |
+
+The two-user script is deliberately outside the ordinary suite: it needs disposable root
+administration to create OS users. No workflow permission was changed; hosted tests do not
+claim to have run it. Host/root compromise, real-service behavior and simultaneous loss of
+both registry and witness remain outside the guarantee. AC1c's former mid-copy-restore
+review limit is now exercised by a real killed child here; its independent attack remains
+part of the single final combined review.
 
 **Before real services, item 4:** lost-token recovery intentionally stops permanently after
 three tries (60-second spacing, about three minutes), with no command to reset it. A provider
@@ -5744,6 +5765,12 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 26.12.2026 | Snapshot pairs | `fix(state): reread overtaken read-only witness snapshots safely` | 20 new deterministic checks; full 4,111 |
 | 26.12.2026 | R2-7 | `fix(accounts): retire interrupted installation lock notes under both locks` | Six crash/protection guards; full 4,117, strict/build/audit |
 | 26.12.2026 | AC1c closed | `docs(accounts): close AC1c after independent review` | Coverage matrix, all hosted logs, current state reconciled; independent review finished with explicit limits |
+| 26.12.2026 | AP1 maintenance plan | `docs(payments): plan marked store recovery and fixed refusals` | AP1g.3/g.4 plan before code; interrupted init/restore reproduced |
+| 26.12.2026 | AP1g.3 | `fix(payments): resume only marked pristine installs and exact restores` | 35 new cases, eleven actual kill points; full 4,152; strict/build/audit |
+| 26.12.2026 | AP1g.4 | `fix(payments): keep private file failures path free` | Three new before/after failures; full 4,155; no retry/check relaxation |
+| 26.12.2026 | AC1d first event | `feat(accounts): record mismatched replay references for owner` | New mismatch event, one per safe other ref, original record preserved; full 4,156 |
+| 26.12.2026 | AP1g.5 | `fix(wallet): publish complete private keys without replacement` | 20 new cases, eight actual kills, both chain types; full 4,176; compiled init/repeat |
+| 26.12.2026 | AC1d integration | `test(accounts): prove process recovery compiled controls and OS isolation` | Source/compiled SIGKILL and root-command tests, real two-user proof; final review remains open |
 
 ### Session 1 delta log (historical)
 
@@ -7130,3 +7157,7 @@ New mismatch event regression fails before, passes after; original state/reason/
 **33.26 · AP1g.5 atomic standalone signer initialization**
 
 Root `--init --wallet` (the standalone signer, not the separate USDC own-wallet record) now fsyncs a UUID 0600 temporary and publishes exclusively. Unlike check-then-rename, atomic link publication cannot replace a competing final wallet; a kill may leave two names of the same complete private inode, and retry validates then removes only the temporary. Existing damaged/valid wallets and unsafe/unknown files are never replaced/deleted. The new 20 tests fail before (13 failures), pass after, including eight actual SIGKILL boundaries over both chains, forced partial writes, competing publication and unsafe leftovers. 66 affected tests, both strict checks, builds, unfiltered 4,176/4,176 in 217 files and audit clean. Compiled root init and repeat actually ran in two throwaway homes (EVM/Solana): same wallet, 0600, no temporary leftovers. No pushed test edited. Hosted logs and the combined narrow review with AC1d remain open.
+
+**33.27 · AC1d built, narrow review open**
+
+The two AC1d acceptance rows now map to published tests/proof in §5. Builder integrated production/test strict checks, root/CLI builds, 194/194 account/private source cases and 12/12 compiled process/root-command cases all pass. Builder actually reran the two-real-unprivileged-user script: all positive service controls pass and every model read/list/inbox/protected write is kernel-denied; path-free local proof is retained. User creation stays outside hosted tests, with no workflow change or skipped-as-passed claim. Helper exact integrated 59fe452 plus the final patch: unfiltered 4,189/4,189 in 220 files (zero pending); complete output/JSON retained, strict/build/audit clean. Eleven new SIGKILL cases include mid-copy restore and event transaction/witness boundaries; watchdog kills reject and cannot pass for a requested boundary. No pushed test edited. Full hosted Node 20/22 logs and the single combined narrow independent review (AP1g.3–g.5 plus AC1d) remain open. E4/daily report/live actions remain unstarted.

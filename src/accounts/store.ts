@@ -543,7 +543,7 @@ export class AccountStore {
   /** Authenticated replay may reveal another external account. Preserve the original record,
    * but notify the owner once for each safe reference; never store the returned credential. */
   tokenRecoveryMismatch(id: number, accountRef: string): void {
-    if (!ACCOUNT_REF.test(accountRef)) accountRefusal();
+    if (typeof accountRef !== "string" || !ACCOUNT_REF.test(accountRef)) accountRefusal();
     this.#write(() => {
       const row = this.#row(id);
       if (row.state !== "created" || row.accountRef === accountRef) accountRefusal();

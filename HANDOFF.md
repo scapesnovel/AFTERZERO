@@ -25,10 +25,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 26.12.2026, session 33: AC1c closed; AC1d authorized and building alongside AP1g.3–g.5 maintenance, pretend services only. R3-1 fix pushed with the three owner-approved test edits; 4,201 tests green on hosted Node 20 and 22 at 068cbce. One final narrow review remains open. |
+| Last updated | 26.12.2026, session 34: the independent round-4 check of 4a9165c, 5dd191f and 068cbce is finished. All three fixes hold. It found one gap of the same kind as R3-2 (R4-1); the repair is planned in §5, before code. 4,201 tests green on Node 20 and 22, hosted at 068cbce and in this session's own runs of 93aa93b. Pretend services only. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1a/b/c built; AC1c independent review finished and AC1c closed. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. |
-| Where to continue | AC1d (§5) and AP1g.3–g.5 are built and green at 068cbce. Missing before AC1d closes: one narrow independent check of 4a9165c, 5dd191f and 068cbce (33.30 to 33.32). E4 is not started. Small direct-to-main pushes, pretend services only; no daily report. Every live part needs separate explicit authorization. |
+| Where to continue | Push the R4-1 repair planned in §5 and read its hosted result; AC1d then closes. After that E4a, with its own plan push first. E4 is not started. Small direct-to-main pushes, pretend services only; no daily report. Every live part needs separate explicit authorization. |
 
 ---
 
@@ -212,7 +212,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | M1 | Dependency fixes, before anything new is added | Done, 0 findings (24.12.2026). |
 | W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Closed 25.12.2026. All W1.4/W1.5 checks passed; local and hosted Node 20/22 full suites 3,652/3,652. No live use authorized. |
 | AP1 | Bounded autonomous payments through a separate releaser | Closed on `671d57b`, reopened for AP1f and closed again 25.12.2026 (§5, AP1f.6d). Pretend money only; default off, no live authority. Manual `pay` unchanged except refusing a bill with an automatic twin. |
-| AC1 | Autonomous eligible ordinary account creation and durable account registry | AC1a/b/c built; AC1c closed after separate review, AC1d authorized and building. No per-account ask inside legitimate standing scope; human/financial/identity/restricted cases stop. Pretend services only; no daily report or live activation. |
+| AC1 | Autonomous eligible ordinary account creation and durable account registry | AC1a/b/c built; AC1c closed after separate review. AC1d built; its last check found R4-1, repair planned (§5). No per-account ask inside legitimate standing scope; human/financial/identity/restricted cases stop. Pretend services only; no daily report or live activation. |
 | E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | After AP1/AC1, code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
@@ -4660,6 +4660,28 @@ The machine-speed-dependence rule missed this startup aggregate; never call a sk
 timed-out integration test passed. The owner approved the exact three pushed-test edits
 on 26.12.2026; the root-command test now has 120 seconds. One final reviewer check covers only these fixes.
 
+**R4-1 repair, before code (round-4 check, 26.12.2026).** The independent check of 4a9165c,
+5dd191f and 068cbce passed on what they set out to do (34.3). It found one gap of the same kind
+as R3-2. An in-process adapter that returns nothing, a token that is not a buffer, free text
+where a code belongs, or an answer meant for the other call still throws out of the tick:
+unrelated requests are not served and a running service ends. In credential recovery this can
+happen three times per account; on first creation and reconciliation it repeats at every later
+tick. An undefined or null reference also passed `AccountStore.created()`, because its pattern test turns the value into
+text, and was recorded as a created account without a reference. The built-in HTTP adapter
+validates its answers and cannot cause any of this; it is the only adapter wired up, for
+loopback pretend services. Repair:
+
+- Check every adapter answer once, where the coordinator obtains its adapter. An answer that is
+  missing, unknown, unsafe or meant for the other call becomes `uncertain`/`broken-answer` for
+  that account only. A token is wiped unless it comes with an accepted creation. This replaces the
+  two inline reference checks of 4a9165c and 5dd191f. Protected-store failures still stop the
+  service.
+- `created()` refuses a reference that is not text.
+- `DOCUMENTATION.md` gets the status check before a repeat and the end of recovery after a
+  mismatch, which 5dd191f and 068cbce left out.
+
+No pushed test is edited. A reviewer who did not write the repair checks it before the push.
+
 | AC1d acceptance point (both plan rows above) | Passing proof |
 |---|---|
 | Reuse protected owner policy/secret boundary; model cannot read/write authority | Existing account registry/vault/owner/import-boundary tests unchanged; actual two-user compiled script and retained `scripts/debug/ac1-two-users.proof.txt` |
@@ -4684,6 +4706,9 @@ may forget an idempotency key; a much later repeat could then create a second ac
 its actual retention guarantee before any live use, then spread attempts within that window
 and design a protected owner command for another bounded round if appropriate. The pushed
 `accounts-token-recovery.test.ts` fixes the current three-attempt/60-second rule; no edit here.
+Round 4 adds a bound to this item: a provider that ignores the repeat key, loses every reply and
+whose status keeps naming the first account can still open up to three extra accounts, because
+no mismatch is ever seen.
 
 ### E4 plan — a bounded autonomous paid-work loop (revised 25.12.2026; not implemented)
 
@@ -5455,7 +5480,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. AC1c is closed after its finished independent review (§5/session 33). Finish separately authorized AC1d (different-account-reference owner event, destructive process/compiled integration and actual two-user proof) alongside AP1g.3–g.5, then their one narrow review and all hosted logs. E4 is not started. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, host fit, key risk and protected-store recovery. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. AC1d and AP1g.3–g.5 are built and their narrow review is finished (§5, sessions 33 and 34). Push the R4-1 repair planned in §5 and read its hosted result; AC1d then closes. E4 is not started; E4a is next, with its own plan push first. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, host fit, key risk and protected-store recovery. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -5805,6 +5830,10 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 26.12.2026 | AC1d first event | `feat(accounts): record mismatched replay references for owner` | New mismatch event, one per safe other ref, original record preserved; full 4,156 |
 | 26.12.2026 | AP1g.5 | `fix(wallet): publish complete private keys without replacement` | 20 new cases, eight actual kills, both chain types; full 4,176; compiled init/repeat |
 | 26.12.2026 | AC1d integration | `test(accounts): prove process recovery compiled controls and OS isolation` | Source/compiled SIGKILL and root-command tests, real two-user proof; final review remains open |
+| 26.12.2026 | R3-A | `fix(accounts): isolate malformed credential replay replies` | Reviewer's test fails before, passes after (33.30) |
+| 26.12.2026 | R3-B | `fix(accounts): verify existing account status before credential replay` | Ten new cases fail before, pass after (33.31) |
+| 26.12.2026 | R3-1 | `fix(accounts): stop credential replay after the first different account` | Three owner-approved test edits; hosted 4,201 on Node 20 and 22 (33.32) |
+| 26.12.2026 | R4-1 plan | `docs(handoff): record the round-4 check and plan its repair [skip ci]` | Docs only. Check result and evidence in 34.3 |
 
 ### Session 1 delta log (historical)
 
@@ -5858,6 +5887,7 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 31 | 25.12.2026 | Resumed at `498f4cc`. W1.4b through W1.5 closed after every hosted log was read. After 31.10–12, AP1 capped-payment → AC1 autonomous-account → E4 plans pushed before pretend-only code; exactly five old-test edits agreed. No automatic/live code in this plan commit. AP1a/b/c built (`a4789d2`, `d6f32cd`, `19bdb51`), all hosted logs read. Interrupted at 10:37 UTC and resumed at 10:38 UTC; AP1 review (G1–G9) and revised plan, records corrected. [Session 31 audit](#session-31-audit). |
 | 32 | 25.12.2026 | Resumed at `4a1a02d` in a new workspace, without the earlier session. Rules, plan, code and hosted logs reviewed. The push rule highlighted (R34). Next AP1f.6. [Session 32 audit](#session-32-audit). |
 | 33 | 26.12.2026 | Resumed at `24b263d` in a new workspace, without the earlier sessions. Rules, plan and hosted logs reviewed; AC1c started with a separate review beside it. [Session 33 audit](#session-33-audit). |
+| 34 | 26.12.2026 | Resumed at `93aa93b` in a new workspace, without the earlier sessions. Rules and plan reviewed; independent round-4 check of the last three account fixes, one finding (R4-1). [Session 34 audit](#session-34-audit). |
 
 ### Session 28 audit
 
@@ -7215,3 +7245,43 @@ After reserving a recovery try, the coordinator now checks status with the same 
 **33.32 · R3-1 closed in code with three owner-approved test edits**
 
 Owner, 26.12.2026: "Yes, change all three", "Yes, finish the fix" and "please push the current state first". The first different account reference now spends the whole recovery budget in the same transaction as its warning, so no further credential repeat is sent for that account; ordinary outages keep three tries. Test edits, every other line unchanged: accounts-token-recovery 4 to 2 requests; accounts-integration-mismatch one event plus a check that requests stay at 2; accounts-integration-command limit 30 to 120 seconds. The reviewer's mismatch-replay regression is added unchanged. Evidence before this push: the reviewer ran the same one-line fix over the account files at 0373bd9 (183 pass; only the two named tests failed, on their old numbers). It was not run locally after 33.31; the hosted logs of 068cbce were read: 4,201/4,201 plus 324 selected on both Node 20 and 22, clean audit. AC1d stays open only until 33.30, 33.31 and this fix have had their one narrow independent check.
+
+### Session 34 audit
+
+New assistant, new workspace, no access to the earlier chats. Times are UTC.
+
+**34.1 · 26.12.2026, 09:15 UTC · User**
+
+> I want you to give me link to connect my project repo via PAT
+
+**34.1 · Assistant action**
+
+Gave a connection form for a token limited to this repository. The User saved the token there; it never entered the chat, a file or a command. Reading worked. Writing was not tried.
+
+**34.2 · 26.12.2026, 09:30 UTC · User**
+
+> now i want you to read afterzero and undrstand all rules then tell me where we stand and the next step
+
+**34.2 · Assistant review and reply**
+
+Read AGENTS.md, `docs/VISION.md`, §0 to §3, §6 and §9 in full, and from §5 and §11 the overview, the current AC1d and E4 plans and the end of session 33. The older step records were not read line by line, and the reply said so. GitHub shows all jobs of 068cbce green; this connection cannot download hosted logs, so the test count came from this file. Named the narrow check of 4a9165c, 5dd191f and 068cbce as the next step. Asked whether the User is the owner named at the top, and asked for the other session to be closed.
+
+**34.3 · 26.12.2026, before 09:38 UTC (exact time not recorded) · User**
+
+Pressed "Start the check" under that proposal.
+
+**34.4 · 26.12.2026, 09:38 UTC · User**
+
+> yea am wisdom sifa, the other session is clossed
+
+**34.3 and 34.4 · Assistant action: round-4 check**
+
+`main` was still at 93aa93b, so nobody else had done the check. Own runs of 93aa93b on two fresh machines: 4,201/4,201 on Node 22.23.5 and on Node 20.20.2, both strict checks, both builds, no known vulnerabilities.
+
+- **33.30 to 33.32 hold.** The three fixes were undone or weakened in ten ways; the pushed tests caught all ten. New tests show that recovery stays ended after a restart, a stop and `enable`, a new scope and a week, whether the repeat or the status names the other account; that the warning is not recorded if the spent budget cannot be; that an account held for another service is untouched; and, over real loopback HTTP, that six kinds of unusable status answer and an owner stop while the POST waits its turn keep the credential off the wire.
+- **The three pushed-test edits** are exactly those the owner approved in 33.32.
+- **Finding R4-1**, planned in §5 before code: other faulty in-process answers still end the tick for unrelated requests, and a missing reference could be recorded as created. Not reachable with the built-in HTTP adapter.
+- **Two smaller points:** `DOCUMENTATION.md` had not followed 5dd191f and 068cbce, and the three fixes had no §10 row. The rows are added here; the guide is updated with the repair.
+- **Bound recorded** with the pre-live item 4 in §5: lost replies plus a status that keeps naming the first account.
+
+AC1d stays open until the repair is pushed and its hosted run is read. No account, provider, money or live service was touched.

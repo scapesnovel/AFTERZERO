@@ -27,10 +27,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 26.12.2026, session 34: E4c.1 closed on `f8621aa`; schema 24, unwired command/result/epoch storage and restore rotation. Final local and hosted suites: 5,483/5,483 on Node 20 and 22; hosted logs read. E4c.2 is next, not authorized by the first-part answer. |
+| Last updated | 26.12.2026, session 34: E4c.1 closed on `f8621aa`; schema 24, unwired command/result/epoch storage and restore rotation. Final local and hosted suites: 5,483/5,483 on Node 20 and 22; hosted logs read. Paused by the owner after E4c.1 (34.27); E4c.2 is next and starts when the owner says "continue". |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4c.1 closed; E4c.2 awaits the owner's next word. |
-| Where to continue | Await the owner's word for E4c.2, then start `src/economy/work/policy.ts` with `parseWorkPolicy(value: unknown)` and the first rejection test in `src/__tests__/work-policy.test.ts` described in the E4c.1 resume note in §5. E4c.2–3 stay unwired; E4c.4 still needs the named old-test approval. Each checked small change goes straight to `main` with this file (R38/R39). Nothing live. |
+| Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4c.1 closed; work paused by the owner, E4c.2 starts on "continue" (34.27, R41). |
+| Where to continue | When the owner says "continue" (or names E4c.2), start `src/economy/work/policy.ts` with `parseWorkPolicy(value: unknown)` and the first rejection test in `src/__tests__/work-policy.test.ts` described in the E4c.1 resume note in §5. E4c.2–3 stay unwired; E4c.4 still needs the named old-test approval. Each checked small change goes straight to `main` with this file (R38/R39). Nothing live. |
 
 ---
 
@@ -5299,7 +5299,8 @@ The command/result cap is 100,000 each; epoch history has no operational cap.
 assessment/acceptance/reservation authority, work tools, source wiring, scheduler, execution,
 delivery, payment or income. The existing tool catalog and old tests are unchanged.
 
-**Next session, only after the owner says to start E4c.2:** read the E4c plan above and R40;
+**Next session, once the owner says "continue" or names E4c.2 (34.27, R41):** that is the go, so do
+not ask for a second one. Read the E4c plan above and R40;
 make the first small pure-policy change in `src/economy/work/policy.ts`, exporting
 `parseWorkPolicy(value: unknown): WorkPolicy`. First create `src/__tests__/work-policy.test.ts`
 with a complete valid zero-cost, loopback-only fixture; assert rejection of any extra key,
@@ -5314,6 +5315,22 @@ No source/tool/runtime imports or old-test edits belong in that first commit.
 
 Before E4c.4, obtain the owner's yes for the exact `work-find-boundary.test.ts` lines already
 printed in the plan. E3w and all live gates remain closed.
+
+**What session 34 learned about tests and migrations, for whoever resumes:**
+
+- Run tests with a fresh home directory (`export HOME=$(mktemp -d)`): the suite writes into it.
+- To switch between Node 22 and 20, delete `node_modules` and `packages/*/node_modules` and install
+  again. The SQLite module is built for one Node version.
+- Before a new migration goes in, try the version after it with `scripts/debug/next-schema-trial.py`
+  in a throwaway clone. A pushed test that breaks on the next version needs the owner's yes to change.
+- Compare old rows table by table, never the whole list of tables: a later version adds tables.
+- What a later version may widen belongs in a trigger, not in a table CHECK. Do not widen
+  `requireWorkSchema`: pushed tests call it on a version 22 database.
+- Prove every guard by taking it away (`scripts/debug/e4c-bite.py`). An insert trigger hides a table
+  CHECK, so drop the trigger in the fixture to test the CHECK by itself.
+- A write that reads first needs `.immediate()`. Otherwise two programs writing at once fail with
+  SQLITE_BUSY_SNAPSHOT.
+- `pnpm audit` cannot fail its job, so read its line in the log of a green run too.
 
 ## 6. Decisions
 
@@ -5360,6 +5377,7 @@ printed in the plan. E3w and all live gates remain closed.
 | R38 | **34.15:** every small change goes to `main` as soon as it is checked, with its note in this file. No step is held back until it is whole. | 26.12.2026 | In force; it repeats rule one and R34. A card for each change is no longer needed (R39). Live parts, workflow files and changes to existing tests still need the owner's yes by name. |
 | R39 | **34.17:** enough with approvals. Every push goes straight to `main`; the owner is told afterwards what went in. | 26.12.2026 | In force, now part of rule one and of §1, rule 3. It is about pushes: live parts, workflow files and changes to existing tests outside an agreed list still need a yes. |
 | R40 | **34.21:** “Build the first part” approves E4c.1 only: schema 24, state-only command/result/epoch storage and recovery rotation. | 26.12.2026 | E4c.1 closed on `f8621aa`; E4c.2 awaits a new go. No live part, workflow or old-test change approved. |
+| R41 | **34.27:** “just push everything so i can resume next time”: work pauses after E4c.1 with everything on `main`. The owner's next “continue” is the go for E4c.2. | 26.12.2026 | In force. E4c.4 still needs its named old-test yes; workflow files and live parts stay closed. |
 
 ### Open (needed from the user)
 E4c.1 is complete. The current first-part answer does not start E4c.2; await the owner's next go. The earlier scoped AP1 → AC1 → E4 direction remains the development plan, not live permission. The five named existing-test
@@ -5993,7 +6011,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is closed (§5, 34.10). E4b is closed (§5, 34.18). E4c.1 is closed on `f8621aa` (schema 24, storage and restore epochs); E4c.2 is next only after the owner's word. Follow the concrete resume note in §5. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is closed (§5, 34.10). E4b is closed (§5, 34.18). E4c.1 is closed on `f8621aa` (schema 24, storage and restore epochs); E4c.2 is next; the owner's "continue" starts it (34.27, R41). Follow the concrete resume note in §5. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -6363,6 +6381,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 26.12.2026 | Rule one | `docs(handoff): push straight to main without an approval [skip ci]` | Docs only. The owner's rule in three places (R39); the last paragraph of 34.16 corrected, 34.17 |
 | 26.12.2026 | E4b closed | `docs(handoff): close E4b on the green run of its last commit [skip ci]` | Docs only. All three hosted logs of `3d0dc17` read, 34.18 |
 | 26.12.2026 | E4c plan | `docs(handoff): plan E4c, deciding which requests to accept [skip ci]` | Docs only. Names one more old test that needs the owner's yes before E4c.4 |
+| 26.12.2026 | E4c | `docs(handoff): record the pause and how to resume E4c.2 [skip ci]` | Docs only |
 
 ### Session 1 delta log (historical)
 
@@ -8058,3 +8077,18 @@ authority. Nothing live was touched.
 
 **Stop here.** E4c.1 is complete; E4c.2 awaits the owner's next word. The top table, §5 resume
 note, R40 and §9 say exactly where to begin without any chat or workbench.
+
+**34.27 · 26.12.2026 · User**
+
+> just push everything so i can resume next time
+
+**34.27 · Assistant action: pause after E4c.1**
+
+Read as a pause: nothing of E4c.2 is started. The files of session 34 on the workbench were compared
+with `main`. The unpushed commits there are earlier versions of what is already pushed. One piece was
+missing, the probe script of the separate E4c.1 review; it goes in as the next commit (34.28).
+
+To resume, in this or any other tool, the owner says "continue" or sends the line in §0. That is the
+go for E4c.2. The resume note in §5 names the first test and the first function, and now also says
+what this session learned about tests and migrations. Still closed without a new yes: the lines of
+`work-find-boundary.test.ts` for E4c.4, workflow files and everything live.

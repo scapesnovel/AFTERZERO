@@ -204,7 +204,8 @@ export class AccountStore {
         files.directory(root); files.regular(file); files.readText(witness);
         this.#readOnly = true;
         opened = this.#db = new Database(file, { readonly: true, fileMustExist: true, timeout: 1_000 });
-        if (this.#db.pragma("user_version", { simple: true }) !== migrations.length) accountRefusal();
+        const version = this.#db.pragma("user_version", { simple: true }) as number;
+        if (!Number.isSafeInteger(version) || version < 0 || version > migrations.length) accountRefusal();
         this.#fresh();
         if (this.#meta().modelUid !== options.modelUid) accountRefusal();
         return;

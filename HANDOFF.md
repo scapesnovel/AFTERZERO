@@ -6922,3 +6922,11 @@ those unpublished temporaries and fsync the root. Never admit unknown names or d
 Prove original marker-lock regression plus interrupted restore lock-note publication.
 Hosted logs now read: lifecycle 51909304705, cleanup 51909649496, fixed refusal 51909664199,
 protocol 51909781987 all pass Node 20/22 full+324 selected and clean audit.
+
+**33.16 · R2-4 status across append-only migrations**
+
+Read-only opens now accept only known nonnegative schema versions up to current, without
+migrating/writing. Status/events use base columns; future/invalid schema stays refused.
+The full independent five-test migration/duplicate file is published: two fail before at
+migration 2, all five pass after. Both strict checks, 54 affected tests and unfiltered
+4,053/4,053 in 207 files pass. No pushed test changed.

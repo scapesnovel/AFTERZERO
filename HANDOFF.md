@@ -27,10 +27,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 26.12.2026, session 34: E4b closed on `3d0dc17`, hosted run read: 5,337/5,337 on Node 20.20.2 and 22.24.0. E4c, deciding which requests to accept, is planned in §5 and not built. Pretend requests only. |
+| Last updated | 26.12.2026, session 34: E4c.1 closed on `f8621aa`; schema 24, unwired command/result/epoch storage and restore rotation. Final local and hosted suites: 5,483/5,483 on Node 20 and 22; hosted logs read. E4c.2 is next, not authorized by the first-part answer. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. |
-| Where to continue | Have the E4c plan (§5) checked by a reader who did not write it, push the corrections, then build E4c.1. Its first three slices change no old test; before E4c.4 the owner's yes is needed for the exact lines in `src/__tests__/work-find-boundary.test.ts`. One small change at a time, each pushed straight to `main` as soon as it is checked (R38, R39). Pretend services only; no daily report. Every live part needs separate explicit authorization. |
+| Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4c.1 closed; E4c.2 awaits the owner's next word. |
+| Where to continue | Await the owner's word for E4c.2, then start `src/economy/work/policy.ts` with `parseWorkPolicy(value: unknown)` and the first rejection test in `src/__tests__/work-policy.test.ts` described in the E4c.1 resume note in §5. E4c.2–3 stay unwired; E4c.4 still needs the named old-test approval. Each checked small change goes straight to `main` with this file (R38/R39). Nothing live. |
 
 ---
 
@@ -5277,6 +5277,44 @@ draining must join both committed rows with matching turn ID. Ordinary open/migr
 epoch row. No old test may change in E4c.1. If restored-row comparisons block this, stop with
 the exact test lines for the owner's decision. Nothing is wired to a tool, command or source.
 
+
+### E4c.1 closed / self-contained resume note (26.12.2026)
+
+**On `main`:** `5ec8639` adds migration 24 and exact schema checks on open/checkpoint;
+`72e0b49` adds `src/economy/work/commands.ts`; `bf4ad8d` rotates epochs in
+`src/state/checkpoint-db.ts:prepareRecoveredDatabase`; `f8621aa` retains the final proof tests
+and `scripts/debug/e4c-bite.py`. Each has its own note below. Never edit migration 24 now.
+
+`commands.ts` exports `queueWorkCommand`, `committedWorkCommands`, `recordWorkResult`,
+`readWorkResults`, `currentWorkEpoch`, `rotateWorkEpoch` and `checkCommands`. Queue writes may
+nest in the turn savepoint; drain **must run outside an existing transaction** and owns its read
+snapshot. E4c.3 must select committed intents before its coordinated writer transaction, then
+revalidate their bindings/current epoch while holding that transaction before any protected
+decision. Every stored command reserves exactly one historical result; retries must match.
+Writes use indexed newest/touched-row checks; drain/backup/restore replay all three histories.
+Random epochs rotate in private restore staging before publication, including pre-24 backups.
+The command/result cap is 100,000 each; epoch history has no operational cap.
+
+**Not built or wired:** no protected work policy/registry/owner controls, coordinator,
+assessment/acceptance/reservation authority, work tools, source wiring, scheduler, execution,
+delivery, payment or income. The existing tool catalog and old tests are unchanged.
+
+**Next session, only after the owner says to start E4c.2:** read the E4c plan above and R40;
+make the first small pure-policy change in `src/economy/work/policy.ts`, exporting
+`parseWorkPolicy(value: unknown): WorkPolicy`. First create `src/__tests__/work-policy.test.ts`
+with a complete valid zero-cost, loopback-only fixture; assert rejection of any extra key,
+any nonzero reading/inference/work/upfront/deposit ceiling, and a non-loopback source/model.
+Then implement the exact-key parser against the plan's policy table (1 MiB/50 sources,
+480 minutes/250 outstanding, 1–89% resource bounds, whole-cent floor, reviewed digests and
+one pinned loopback model). Keep it unwired. Follow AC1's `src/accounts/policy.ts` and
+`src/accounts/store.ts` patterns; use `src/state/protected-files.ts` for the subsequent protected
+registry, single writer, FULL synchronization, stop/witness checks and owner-only private config.
+Missing/damaged history must stop, never initialize itself on open. E4c.2 starts off.
+No source/tool/runtime imports or old-test edits belong in that first commit.
+
+Before E4c.4, obtain the owner's yes for the exact `work-find-boundary.test.ts` lines already
+printed in the plan. E3w and all live gates remain closed.
+
 ## 6. Decisions
 
 ### Made
@@ -5321,9 +5359,10 @@ the exact test lines for the owner's decision. Nothing is wired to a tool, comma
 | R37 | **34.13:** the owner approved the E4b plan in §5 and, by name, the exact update of `src/__tests__/work-schema.test.ts` printed there. | 26.12.2026 | In force. Code and tests with a pretend source on the same machine only. No other pushed test, no workflow file, nothing live. |
 | R38 | **34.15:** every small change goes to `main` as soon as it is checked, with its note in this file. No step is held back until it is whole. | 26.12.2026 | In force; it repeats rule one and R34. A card for each change is no longer needed (R39). Live parts, workflow files and changes to existing tests still need the owner's yes by name. |
 | R39 | **34.17:** enough with approvals. Every push goes straight to `main`; the owner is told afterwards what went in. | 26.12.2026 | In force, now part of rule one and of §1, rule 3. It is about pushes: live parts, workflow files and changes to existing tests outside an agreed list still need a yes. |
+| R40 | **34.21:** “Build the first part” approves E4c.1 only: schema 24, state-only command/result/epoch storage and recovery rotation. | 26.12.2026 | E4c.1 closed on `f8621aa`; E4c.2 awaits a new go. No live part, workflow or old-test change approved. |
 
 ### Open (needed from the user)
-No development blocker remains for the scoped AP1 → AC1 → E4 work. The five named existing-test
+E4c.1 is complete. The current first-part answer does not start E4c.2; await the owner's next go. The earlier scoped AP1 → AC1 → E4 direction remains the development plan, not live permission. The five named existing-test
 edits are agreed in R31; any other old-test change stops for agreement. Start only after
 this plan push. Live activation, actual host/key-risk choices
 and human-required/out-of-scope connections remain separate (§5/§9).
@@ -5954,7 +5993,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is closed (§5, 34.10). E4b is closed (§5, 34.18). E4c is planned in §5 and not built: a second reader checks the plan, then E4c.1. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is closed (§5, 34.10). E4b is closed (§5, 34.18). E4c.1 is closed on `f8621aa` (schema 24, storage and restore epochs); E4c.2 is next only after the owner's word. Follow the concrete resume note in §5. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -7987,3 +8026,35 @@ the write. The migration SQL is unchanged by these corrections.
 **34.25 · Assistant action: isolate the remaining store checks**
 
 The independent review found five more protections whose removal was not noticed: drain snapshot ownership, requested-row identity, touched-row continuity, newest-command ownership and result-to-command ownership. Five new tests now isolate these, and all five deliberate removals are noticed. Together with the reviewer's earlier results, all 84 mutations are noticed. The complete independent script is retained as `scripts/debug/e4c-bite.py`. No old test changed. Full final checks and the hosted log remain to close E4c.1.
+
+
+**34.26 · Assistant action: E4c.1 checked, pushed and closed**
+
+The independent reviewer cleared exact migration `5ec8639` before its push and final code
+`f8621aa` after all repairs. All four small code/test commits are on `main` with their own notes.
+The initial plan lacked replacement protection, guaranteed result room, safe epoch exhaustion
+and exact closed identifiers; §5 records the corrected design. Review additionally found weak
+tests, uncommitted-turn visibility, repeated full-history write scans and writer contention;
+the retained tests now catch those repairs being removed. All **84/84** mutation cases were
+noticed in incremental runs on unchanged production code, not claimed as one fresh combined run.
+
+Final local checks on Node **20.20.2** and **22.23.5**: both strict checks, both builds,
+**5,483/5,483 tests in 246 files**, the **325** selected security/policy/money tests, and audit
+with no known vulnerabilities. Trial schema **25** passed all **5,478** then-current tests;
+the five later additions test store checks only and do not change production code or migration SQL.
+An earlier affected-only run was interrupted by SIGHUP, not counted as a pass; its required checks
+were re-run successfully. No old test, old migration or workflow changed.
+
+GitHub's final code run [51953797627](https://github.com/scapesnovel/AFTERZERO/actions/runs/51953797627)
+is green. Its Node 20/22 full-suite and selected-suite logs and audit log were read, as were
+the earlier code-push logs. No test run was silently cut short.
+
+**Limits:** the tests use pretend/local services only. They include two real writers, actual
+SIGKILL around recovery preparation, the 100,000-command cap and final reserved result, and
+repeated restores; the reviewer also prepared every supported older schema 13–23 twice for
+local and signed identities (44 distinct epochs). A real power cut was not tested. Digests
+detect damage, not a wholesale rewrite of data and digests together. Public results grant no
+authority. Nothing live was touched.
+
+**Stop here.** E4c.1 is complete; E4c.2 awaits the owner's next word. The top table, §5 resume
+note, R40 and §9 say exactly where to begin without any chat or workbench.

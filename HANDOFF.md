@@ -3321,6 +3321,34 @@ themselves held: 50.00, then 100.00 and 200.00 to the cent.
 | G8 | Nothing outside the tests calls `register()`. | Today it cannot pay any bill by itself. |
 | G9 | `enable()` can erase a stop requested at the same moment; the shared database has never been used by two real OS users. | Stop could be lost in a race; the separation is untested. |
 
+#### AP1g.3/g.4 — authorized post-AC1c maintenance plan (26.12.2026)
+
+AC1c is already closed independently. The main chat authorized only these two payment
+repairs, each its own code commit with new failing-before/passing-after tests:
+
+1. **AP1g.3 marked init/restore retry.** Publish an atomic sibling installation marker
+   before root creation; every normal writer, read-only opener, stop and intake helper
+   refuses while any install/restore marker exists. Resume only a strictly pristine
+   disabled/stopped wallet store with the same wallet, creation time, UID, initial
+   generation/revision/default budgets and no other records or unknown schema. Build the
+   schema/migrations/meta atomically, never reset or delete history. A missing witness
+   without this marker is never a new installation. Both persistent writer locks protect
+   retries and narrowly allowlisted `.witness-UUID` lock-note temporary cleanup; never
+   unlink persistent lock databases. Restore uses a source-bound marker, verified-prefix
+   temporary copy, durable stop and marker retirement before normal opening/migration;
+   changed/used destinations are refused, never overwritten. Prove init and restore
+   interruption boundaries, including partial copy and lock-note leftovers.
+2. **AP1g.4 fixed private-file refusals.** Normalize directory/regular-file lookup and
+   private-file open failures to the existing fixed automatic-payment refusal. Preserve
+   every permission/link check and the bounded unlinked-inode reread. New deterministic
+   cases cover missing root, missing database and witness removal before open.
+
+Inspect root wallet-only `--init --wallet` separately; if interrupted initialization locks
+it out, retain a failing report-only probe and report without changing that code. Existing
+pushed tests, signing/payment policy, workflows and AC1d are outside this authorization.
+After both code commits, the existing reviewer attacks only their init/restore kill points
+and whether used payment history can pass as new. No extra helpers or broad review round.
+
 #### AP1 rules for held bills, resumption and duplicates (main-chat direction, 25.12.2026)
 
 Under 31.10/31.11 ("approval only when absolutely necessary") the main chat settled these
@@ -7063,3 +7091,7 @@ was green, and subsequent deterministic cause fixes were pushed, not hidden by m
 | `dd48e6a` / `cff7715` | 51910690030 / 51910913584 | 4,053 / 4,065 |
 | `7a907c3` / `52d0992` | 51911135993 / 51911343845 | 4,091 / 4,111 |
 | `c595d10` | 51911621788 | 4,117 |
+
+**33.22 · Post-close payment maintenance authorized and planned**
+
+AC1c remains closed. The main chat authorized AP1g.3 interrupted automatic-store init/restore retry and AP1g.4 fixed private-file diagnostics; their plan is now in AP1 §5 before code. The reviewer wallet-init probe fails at the closed AC1c head. No old test, workflow, real service or AC1d change is authorized.

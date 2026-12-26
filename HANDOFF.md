@@ -25,10 +25,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 26.12.2026, session 34: E4b.1 and E4b.2 are built: the log of reads, and one page of a pretend source over the guarded connection that account creation uses too. Pretend requests only. |
+| Last updated | 26.12.2026, session 34: E4b.1 to E4b.3 are built: the log of reads, one page of a pretend source, and what a request comes to under the owner's rules. Pretend requests only. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. |
-| Where to continue | Build E4b.3 to E4b.5 (§5, E4b plan). Small direct-to-main pushes, pretend services only; no daily report. Every live part needs separate explicit authorization. |
+| Where to continue | Build E4b.4 and E4b.5 (§5, E4b plan). Small direct-to-main pushes, pretend services only; no daily report. Every live part needs separate explicit authorization. |
 
 ---
 
@@ -213,7 +213,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Closed 25.12.2026. All W1.4/W1.5 checks passed; local and hosted Node 20/22 full suites 3,652/3,652. No live use authorized. |
 | AP1 | Bounded autonomous payments through a separate releaser | Closed on `671d57b`, reopened for AP1f and closed again 25.12.2026 (§5, AP1f.6d). Pretend money only; default off, no live authority. Manual `pay` unchanged except refusing a bill with an automatic twin. |
 | AC1 | Autonomous eligible ordinary account creation and durable account registry | Closed 26.12.2026 on `990bc02`: AC1a to AC1d built and checked, hosted Node 20/22 full suites 4,266/4,266. No per-account ask inside legitimate standing scope; human/financial/identity/restricted cases stop. Pretend services only; no daily report or live activation. Points to settle before live use: §9. |
-| E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | E4a closed 26.12.2026 on `9bcecb2` (§5, R36), hosted Node 20/22 full suites 4,611/4,611. E4b planned in §5 and approved (R37); E4b.1 and E4b.2 built. Code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
+| E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | E4a closed 26.12.2026 on `9bcecb2` (§5, R36), hosted Node 20/22 full suites 4,611/4,611. E4b planned in §5 and approved (R37); E4b.1 to E4b.3 built. Code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -5808,13 +5808,14 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `checkWork` and `holdRestoredWork` in `src/state/checkpoint-db.ts`, `src/__tests__/work-{check,process,recovery,review}.test.ts`, `work-child.ts`, `scripts/debug/e4a-*` | Requests on backup and restore, every reason, races, real process kills, damaged rows, the separate review, and scripts for speed and for tests that must notice | Session 34, E4a.3 |
 | Schema 23 in `src/state/schema.ts`, `requireWorkReadsSchema`, `src/economy/work/reads.ts`, `src/__tests__/work-reads{-schema,}.test.ts`, `scripts/debug/next-schema-trial.py` | A log that only grows of when each source was read, when it may be read again, and that the database came back from a backup; and a script that tries the next database version before a push | Session 34, E4b.1 |
 | `src/net/guarded-call.ts` (moved out of `src/accounts/http.ts`), `src/economy/work/source.ts`, `src/__tests__/{guarded-call,work-source}.test.ts`, `work-source-server.ts` | One guarded call to one exact origin for accounts and sources, and the page protocol `work-http-v1` of a pretend source | Session 34, E4b.2 |
+| `src/economy/work/rules.ts`, `src/__tests__/work-{rules,facts}.test.ts`, `work-rules-fixture.ts` | What the owner settled about a source, and a request turned into facts that its source can only make worse; its words end as digests | Session 34, E4b.3 |
 
 ---
 
 ## 9. Next actions
 
 **Assistant**
-1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is closed (§5, 34.10). E4b.1 and E4b.2 are built (§5); E4b.3 to E4b.5 are next. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is closed (§5, 34.10). E4b.1 to E4b.3 are built (§5); E4b.4 and E4b.5 are next. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -6178,6 +6179,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 26.12.2026 | E4b plan | `docs(handoff): plan E4b, finding paid requests at an approved source [skip ci]` | Docs only. Names one old-test update for agreement |
 | 26.12.2026 | E4b.1 | `feat(state): add the log of when each request source is read` | Migration 23 and its guards, the log of reads, its checks on open, backup and restore; the one agreed old-test update (R37) |
 | 26.12.2026 | E4b.2 | `feat(work): read one page of a pretend source over the guarded connection` | The network part of AC1 in its own file, with a stop signal; no AC1 test changed; one page read and checked for its form |
+| 26.12.2026 | E4b.3 | `feat(work): turn a listed request into facts under the owner's rules` | The owner's rules with their limits and the 90-day review; every fact from the stricter side; no word of a source is kept |
 
 ### Session 1 delta log (historical)
 

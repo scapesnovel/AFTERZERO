@@ -117,13 +117,14 @@ function histories(db: Db, owner: string | undefined): Map<string, History> {
   }));
 }
 
-/** The oldest other request for the same terms and task that is not excluded. One demand is not counted twice. */
-function duplicateOf(db: Db, { kind, termsSha256, taskSha256, ref }: Revision): string | null {
-  return db.prepare<[string, string | null, string | null, string], string>(`SELECT r.ref FROM work_requests r
-    WHERE r.kind = ? AND r.terms_sha256 = ? AND r.task_sha256 = ? AND r.ref < ? AND
+/** The oldest other request for the same task under the same terms, or with the same input under any terms, that is not excluded.
+ * One demand is not counted twice. */
+function duplicateOf(db: Db, { kind, termsSha256, taskSha256, inputSha256, ref }: Revision): string | null {
+  return db.prepare<[string, string | null, string | null, string | null, string], string>(`SELECT r.ref FROM work_requests r
+    WHERE r.kind = ? AND r.task_sha256 = ? AND (r.terms_sha256 = ? OR r.input_sha256 = ?) AND r.ref < ? AND
       r.revision = (SELECT max(revision) FROM work_requests WHERE ref = r.ref) AND
       (SELECT state FROM work_events WHERE ref = r.ref ORDER BY sequence DESC LIMIT 1) IS NOT 'excluded'
-    ORDER BY r.ref LIMIT 1`).pluck().get(kind, termsSha256, taskSha256, ref) ?? null;
+    ORDER BY r.ref LIMIT 1`).pluck().get(kind, taskSha256, termsSha256, inputSha256, ref) ?? null;
 }
 
 function append(db: Db, request: Revision, before: Step | undefined, now: number, state: State, reasons: string | null): Step {

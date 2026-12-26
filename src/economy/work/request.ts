@@ -54,6 +54,14 @@ const shapes: Record<keyof WorkFacts, Rule> = {
 };
 export const FACTS = Object.keys(shapes) as (keyof WorkFacts)[];
 
+/** A request whose source says nothing that can be read. E3's own check holds it, so no later decision can make it ready. */
+export const nothingKnown = (source: string, sourceRefSha256: string): WorkFacts => ({
+  kind: "synthetic", source, sourceRefSha256, evidence: "unknown", termsSha256: null, observed: "unknown", skill: "unknown",
+  scope: "unknown", taskSha256: null, inputSha256: null, rights: "unknown", ai: "unknown", access: "unknown", due: "unknown",
+  minutes: null, maxMinutes: null, grossCents: null, feeBps: null, feesCents: null, minimumCents: null, delayMinutes: null,
+  payout: "unknown", upfrontCents: null, balanceCents: null,
+});
+
 function invalid(): never { throw new Error("Invalid paid request. Check its fields, codes and limits."); }
 
 /** The request as one line of E3's batch, so that E3 checks and compares it as it does every other request. */

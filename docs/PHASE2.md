@@ -616,7 +616,7 @@ the pay, exactly as for `--earn`. The record adds:
 | `need_ai` | Not known whether AI is allowed | `held` |
 | `need_exact_terms`, `need_exact_task` | No digest of the exact terms or task | `held` |
 | `need_time_limit`, `over_time_limit` | Most minutes allowed not known, or less than the work needs | `held` |
-| `duplicate` | The same terms and task as an older request that is not excluded | `held` |
+| `duplicate` | The same task as an older request that is not excluded, under the same terms or with the same input | `held` |
 | `restored` | The database came from a backup | `held` until checked again |
 
 From E3, denied rights, a closed request and a passed deadline exclude; every other reason holds.

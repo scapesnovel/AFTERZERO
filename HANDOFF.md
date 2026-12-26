@@ -25,10 +25,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 26.12.2026, session 34: round-4 check of 4a9165c, 5dd191f and 068cbce finished; all three hold. The gap it found (R4-1) is repaired: 4,266 tests green on Node 20 and 22 in this session's own runs, hosted run of this commit still to be read. Pretend services only. |
+| Last updated | 26.12.2026, session 34: AC1 closed on `990bc02`. GitHub's run of its last repair (R4-1) is read: 4,266/4,266 tests plus the 324 selected ones on Node 20.20.2 and on Node 22.24.0, clean audit. Pretend services only. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1a/b/c built; AC1c independent review finished and AC1c closed. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. |
-| Where to continue | Read the hosted run of the R4-1 repair. If it is green, record it and close AC1d. Then E4a, with its own plan push first. E4 is not started. Small direct-to-main pushes, pretend services only; no daily report. Every live part needs separate explicit authorization. |
+| Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. |
+| Where to continue | E4a, with its own plan push first (§5). E4 is not started. Small direct-to-main pushes, pretend services only; no daily report. Every live part needs separate explicit authorization. |
 
 ---
 
@@ -212,7 +212,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | M1 | Dependency fixes, before anything new is added | Done, 0 findings (24.12.2026). |
 | W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Closed 25.12.2026. All W1.4/W1.5 checks passed; local and hosted Node 20/22 full suites 3,652/3,652. No live use authorized. |
 | AP1 | Bounded autonomous payments through a separate releaser | Closed on `671d57b`, reopened for AP1f and closed again 25.12.2026 (§5, AP1f.6d). Pretend money only; default off, no live authority. Manual `pay` unchanged except refusing a bill with an automatic twin. |
-| AC1 | Autonomous eligible ordinary account creation and durable account registry | AC1a/b/c built; AC1c closed after separate review. AC1d built and checked; it closes when the hosted run of the R4-1 repair is read. No per-account ask inside legitimate standing scope; human/financial/identity/restricted cases stop. Pretend services only; no daily report or live activation. |
+| AC1 | Autonomous eligible ordinary account creation and durable account registry | Closed 26.12.2026 on `990bc02`: AC1a to AC1d built and checked, hosted Node 20/22 full suites 4,266/4,266. No per-account ask inside legitimate standing scope; human/financial/identity/restricted cases stop. Pretend services only; no daily report or live activation. Points to settle before live use: §9. |
 | E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | After AP1/AC1, code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
@@ -4277,7 +4277,7 @@ review fixes. Every code push gets both strict checks and affected tests; shared
 the full suite. Read hosted logs, retain failures, and have the separate reviewer examine both
 wallet fixes. AP1's earlier pretend-only payment evidence remains historical, not proof of these changes.
 
-### AC1 plan — eligible autonomous accounts after AP1 (AC1a/b/c built; AC1c closed after separate review 26.12.2026, AC1d next)
+### AC1 plan — eligible autonomous accounts after AP1 (closed 26.12.2026 on `990bc02`)
 
 **AC1d execution plan, authorized 26.12.2026 07:09 UTC.** The owner selected
 "Start AC1d". First add an owner-readable different-account-reference event on authenticated
@@ -4683,8 +4683,8 @@ loopback pretend services. Repair:
 No pushed test is edited. A reviewer who did not write the repair checks it before the push.
 
 **R4-1 built (34.5).** `checked()` in `src/accounts/create.ts` sees every adapter answer once;
-`accounts-review-round4.test.ts` covers recovery, first creation and reconciliation. The hosted
-run of this commit is still to be read.
+`accounts-review-round4.test.ts` covers recovery, first creation and reconciliation. Hosted run
+51931568099 of `990bc02` is read and green (34.6). AC1d is closed, and AC1 with it.
 
 | AC1d acceptance point (both plan rows above) | Passing proof |
 |---|---|
@@ -5484,7 +5484,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. AC1d and AP1g.3–g.5 are built and their narrow review is finished (§5, sessions 33 and 34). Read the hosted run of the R4-1 repair (§5); if it is green, AC1d closes. E4 is not started; E4a is next, with its own plan push first. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk and protected-store recovery. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4 is not started; E4a is next, with its own plan push first. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk and protected-store recovery. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -5839,6 +5839,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 26.12.2026 | R3-1 | `fix(accounts): stop credential replay after the first different account` | Three owner-approved test edits; hosted 4,201 on Node 20 and 22 (33.32) |
 | 26.12.2026 | R4-1 plan | `docs(handoff): record the round-4 check and plan its repair [skip ci]` | Docs only. Check result and evidence in 34.3 |
 | 26.12.2026 | R4-1 | `fix(accounts): keep a faulty adapter answer to its own account` | 31 of 65 new cases fail before, all pass after; full 4,266 on Node 20 and 22; strict checks, builds, audit; separate review |
+| 26.12.2026 | AC1 closed | `docs(handoff): close AC1 on the green run of its last repair [skip ci]` | Docs only. All three hosted logs of `990bc02` read, 34.6 |
 
 ### Session 1 delta log (historical)
 
@@ -7300,3 +7301,13 @@ A separate reviewer who had not written the repair tried to break it. Its first 
 **Follow-up, not repaired here (already on 93aa93b):** if the registry fails exactly once while a recovered token is recorded as stored, the recovery path catches that failure and records `credential-unavailable` instead. The service goes on, and `status` shows that reason beside credentials `available`. Settle it before live use (§9).
 
 This connection asks the owner before every write, so both commits were shown to the owner first and pushed only after approval. The approval itself is recorded with the hosted result.
+
+**34.6 · 26.12.2026, 09:58 UTC · User**
+
+Pressed "Approve" on the card for the two commits of 34.5. The card named the check result, the gap, the repair with its test counts, the public log of this chat and the two points to settle before live use (lost replies; the hidden registry failure).
+
+**34.6 · Assistant action: push and hosted result**
+
+`0b9b632` and `990bc02` went to `main` at 09:59 UTC through the token connection. GitHub returned the same hashes as the tested local commits, so what runs there is what was tested. Hosted run 51931568099 of `990bc02` is green and its three logs were read: 224 files and 4,266/4,266 tests, then the 324 selected security and money tests, on Node 20.20.2 and on Node 22.24.0; `pnpm audit` found no known vulnerabilities. AC1d is closed, and AC1 with it. No account, provider, money or live service was touched.
+
+**Correction to 34.2:** this connection can read hosted logs. It does not follow GitHub's redirect to a log, but it does return the short-lived address, and the log is read from there. The log of 068cbce was read the same way: 4,201/4,201 plus 324 on both versions, as recorded in 33.32.

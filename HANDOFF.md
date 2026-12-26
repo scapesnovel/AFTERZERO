@@ -5260,6 +5260,23 @@ Other assertions stay, including backup's no-network graph. Today I would test l
 
 The empty-version-24 trial is not proof of this migration: run all old tests first; stop for any further necessary edit. Each push: both strict checks and affected tests; each slice: full suite. Closure: Node 20/22 suites, builds, audit, every hosted code-push log, independent review. E3w remains blocked.
 
+
+### E4c.1 review corrections (26.12.2026)
+
+The independent review found details the plan had not settled. Commands and results each stop at
+100,000 rows; exactly one final result belongs to each command, reserving publication room.
+Recovery epochs are the exception to the proposed cap: their append-only history has no operational
+row cap, so a full command/result log cannot prevent recovery. Each epoch is a fresh random
+32-byte value, never a counter or a timestamp. The existing private recovery transaction records it
+before the staged file can be published, including backups from older schemas.
+
+All replacement conflicts are refused by insert guards even with recursive triggers off.
+Strings are fixed-format identifiers/digests, not free text; kinds, codes, bounds and argument
+shapes belong in replaceable triggers. Queue writes have no immediate turn/call foreign key:
+draining must join both committed rows with matching turn ID. Ordinary open/migration adds no
+epoch row. No old test may change in E4c.1. If restored-row comparisons block this, stop with
+the exact test lines for the owner's decision. Nothing is wired to a tool, command or source.
+
 ## 6. Decisions
 
 ### Made
@@ -7908,3 +7925,15 @@ The connection now takes both kinds of write that a push needs without asking. `
 A helper session read the code at `3d0dc17` and wrote the E4c plan in §5. Four slices; the first three change no old test. Nobody who did not write it has checked it yet, and that comes before the first code, because a migration can never be edited after its push.
 
 **One old test will need an update.** `work-find-boundary.test.ts`, written for E4b today, forbids every way from the program to the owner's rules, also the owner's own command. The exact lines are in the plan. They need the owner's yes before E4c.4, and nothing waits for that until then.
+
+
+**34.21 · 26.12.2026 · User**
+
+> Build the first part
+
+**34.21 · Assistant action: start E4c.1**
+
+Only E4c.1 is authorized here. The independent plan review is reflected in §5 before code:
+fresh random recovery epochs, an uncapped epoch history, one reserved result per command,
+replacement guards, closed storage and committed turn/call binding. Two separate machines
+are prepared for Node 20 and Node 22. No live action, workflow or old-test edit.

@@ -57,6 +57,7 @@ export const CLI_FLAGS: readonly HelpEntry[] = [
   { name: "--ledger", description: "Report the local parent book; optional TOOL key=value ..." },
   { name: "--own-wallet", description: "Own wallet: show, create, verify, restore, sync, pay, reject or isolated auto controls" },
   { name: "--proposals", description: "Show, accept or reject the book entries that the agent proposes" },
+  { name: "--accounts", description: "Protected ordinary-account controls; pretend services only, no daily report" },
   { name: "--snapshot", description: "Seal offline state: /archive --key-file /key" },
   { name: "--restore", description: "Recover to a fresh HOME: /archive --key-file /key" },
   { name: "--version", description: "Show version" },

@@ -1195,6 +1195,70 @@ write. The created state and its single redacted event commit together; event fa
 recoverable intent rather than inviting a replacement account. Registry-only restore keeps existing
 accounts, but missing credentials must be re-established legitimately at the provider.
 
+#### Protected account controls
+
+`afterzero --accounts` prints the closed grammar without reading/writing any state. These
+commands do not run profile migration or start the model, wallet, payments or a scheduler:
+
+```text
+afterzero --accounts status /absolute/private-config
+afterzero --accounts events /absolute/private-config
+afterzero --accounts init /absolute/private-config
+afterzero --accounts scope /absolute/private-config /absolute/private-scope.json
+afterzero --accounts enable /absolute/private-config
+afterzero --accounts stop /absolute/private-config
+afterzero --accounts add /absolute/private-config /absolute/private-request.json
+afterzero --accounts cancel /absolute/private-config ID
+afterzero --accounts revoke /absolute/private-config ID
+afterzero --accounts once /absolute/private-config
+afterzero --accounts run /absolute/private-config
+afterzero --accounts backup /absolute/private-config /absolute/new-backup.db
+afterzero --accounts restore /absolute/private-config /absolute/backup.db --latest-exclusive
+```
+
+Run as the dedicated trusted service/owner identity, **not the model UID**. Use a private
+HOME, 0700 parent directories, 0600 single-link files, canonical absolute paths outside
+checkouts and agent state. The six-field config is exact; substitute the model's actual UID
+and your private paths (the numeric UID below is illustrative, not a default):
+
+```json
+{"version":1,"modelUid":1001,"accountsRoot":"/private/ac1/registry","witness":"/private/ac1/witness","vault":"/private/ac1/vault","keyFile":"/private/ac1/key"}
+```
+
+Keep witness, registry, vault, key and config at distinct nonnested paths. Before `init`,
+create a random 32-byte key in the private key file, exclusively, with umask 077; never
+print or paste its value. `init` creates the registry and vault, starts **off**, and never
+replaces existing history/key. The model must not be able to read the config, policy,
+registry, inbox, vault or key. Software isolation does not protect against root/host admins.
+
+Scope JSON is exact: `{"version":1,"maxPerDay":3,"services":[{"service":"pretend",
+"origin":"http://127.0.0.1:PORT","terms":["64-lowercase-hex-reviewed-terms-hash"],
+"purposes":["work"],"maxAccounts":1}]}`. Replace PORT and the hash with actual pretend-service
+values. No service/origin aliases. Every scope application creates a revision. Requests are
+exact version-1 objects with `key`, `service`, `origin`, `purpose`, `job`, `category`,
+`automation`, `termsSha256`, `costCents`, `verification`; safe references only, no source prose.
+An eligible ordinary request uses category `ordinary`, automation `permitted`, a reviewed
+terms hash, cost `0`, and verification `[]`. Unknown facts hold; paid plans, human identity,
+financial accounts, CAPTCHA, email/phone verification and prohibited automation never proceed.
+
+`add` queues a private trusted request even while `run` holds the writer lock. `once` performs
+one tick; `run` repeats at minute cadence and checks owner stop every second. Stop blocks
+status calls as well as creation; already-sent signups may still exist. `status`/`events` are
+read-only and work while the writer runs. Other mutations require the service to exit first;
+use `stop`, wait for its process to exit, then change scope/cancel/revoke/enable.
+Revoke stops local use and retries interrupted credential shredding; it **does not delete**
+the external account or free a slot for account rotation. Only an owner-raised `maxAccounts`
+permits a further account. Status distinguishes available, missing/unavailable, and pending
+revocation cleanup without displaying credentials/handles.
+
+For backup, stop first. Keep the latest witness independently; an old backup is refused.
+Restore only into a **new** root, with the independently latest witness and the old writer
+retired (`--latest-exclusive` is the owner's assertion, not distributed fencing). Restore
+starts stopped. The registry backup excludes the vault/key: missing credentials are reported,
+not invented, and created accounts are not re-created. Loss/rollback of both independent
+histories or provider failure to honor durable idempotency is outside this guarantee.
+No real adapter/signup, always-on deployment or daily-report sender is authorized here.
+
 ### Automatic payments
 
 Automatic payment is **off by default**. Development approval and passing pretend-service

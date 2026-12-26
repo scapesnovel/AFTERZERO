@@ -11,6 +11,7 @@ import { parseOpportunityCommand, type OpportunityCommand } from "./economy/comm
 import { parseLedgerCommand, type LedgerCommand } from "./ledger/command.js";
 import { parseOwnWalletCommand, type OwnWalletCommand } from "./own-wallet/command.js";
 import { parseProposalsCommand, type ProposalsCommand } from "./proposals/command.js";
+import { parseAccountCommand, type AccountCommand } from "./accounts/owner.js";
 import { loadRuntimeConfig, saveNewLocalConfig } from "./config.js";
 import { getWallet, readStoredWallet } from "./identity/wallet.js";
 import type { ChainType } from "./identity/chain.js";
@@ -18,7 +19,7 @@ import { WALLET_FILENAME, type StateDirMigration } from "./state-dir.js";
 import type { ConwayConfig, RuntimeConfig } from "./types.js";
 
 type Startup = { action: "--init" | "--setup" | "--run"; explicitLocal: boolean };
-export type RuntimeCommand = Startup | LedgerCommand | OpportunityCommand | TrialCommand | HostingCommand | EarnCommand | ScoutCommand | CheckpointCommand | OwnWalletCommand | ProposalsCommand | {
+export type RuntimeCommand = Startup | LedgerCommand | OpportunityCommand | TrialCommand | HostingCommand | EarnCommand | ScoutCommand | CheckpointCommand | OwnWalletCommand | ProposalsCommand | AccountCommand | {
   action: "usage" | "--help" | "--version" | "--status" | "--configure" | "--pick-model"
     | "--provision" | "init-wallet" | "setup-conway";
 };
@@ -38,6 +39,7 @@ export function parseRuntimeCommand(args: readonly string[]): RuntimeCommand {
   if (action === "--ledger") return parseLedgerCommand(options);
   if (action === "--own-wallet") return parseOwnWalletCommand(options);
   if (action === "--proposals") return parseProposalsCommand(options);
+  if (action === "--accounts") return parseAccountCommand(options);
   if (action === "--snapshot" || action === "--restore") return parseCheckpoint(action, options);
   if (action === "--init" && options.length === 1 && options[0] === "--wallet") {
     return { action: "init-wallet" };

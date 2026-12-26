@@ -16,6 +16,7 @@ import { EarnCommandError } from "./economy/earn/command.js";
 import { ScoutCommandError } from "./economy/scout/command.js";
 import { OwnWalletError } from "./own-wallet/command.js";
 import { ProposalError } from "./proposals/store.js";
+import { AccountError } from "./accounts/policy.js";
 import { parseRuntimeCommand } from "./runtime-command.js";
 import { runCommand } from "./runtime.js";
 import { createSignedInference } from "./inference/signed-runtime.js";
@@ -332,7 +333,7 @@ function sleep(ms: number): Promise<void> {
 main().catch((err) => {
   if (err instanceof StateDirError || err instanceof ScoutCommandError ||
       err instanceof EarnCommandError || err instanceof HostingCommandError || err instanceof OwnWalletError ||
-      err instanceof ProposalError) {
+      err instanceof ProposalError || err instanceof AccountError) {
     console.error(err.message);
   } else {
     logger.error(`Fatal: ${err.message}`);

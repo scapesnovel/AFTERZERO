@@ -4479,6 +4479,15 @@ Only the exact R31 import-guard addition changed an existing test. Documentation
 Owner grammar/root help are still missing; AC1c is not yet built/closed. Hosted logs wait for
 PAT saving to open. Separate review and AC1d remain open.
 
+**AC1c.2 owner controls (26.12.2026, session 33).** `accounts/owner.ts`, root parser/runner,
+fixed error dispatch, `--accounts` help and DOCUMENTATION now cover the exact protected owner
+grammar. Default help touches no state and does not migrate/start a profile. Status/events are
+read-only during a writer; stop/add work without its writer lock. Status shows credential
+availability without handles/values, including registry-only restore with no vault/key.
+New `accounts-owner.test.ts` has 7 passing tests. After AP1g.1, both strict checks, both builds
+and **177/177 in 13 affected files** pass. The earlier owner full run passed 3,963/3,963 before
+AP1g.1. Round-one fixes remain open; AC1c is not yet called built/closed. No real adapter/report.
+
 ### E4 plan — a bounded autonomous paid-work loop (revised 25.12.2026; not implemented)
 
 **Status and goal.** W1 is closed; AP1 and AC1 precede E4. Revised after 31.10/31.11: AFTERZERO

@@ -13,6 +13,7 @@ import { runOpportunityCommand } from "./economy/command.js";
 import { runLedgerCommand } from "./ledger/command.js";
 import { runOwnWalletCommand } from "./own-wallet/command.js";
 import { runProposalsCommand } from "./proposals/command.js";
+import { runAccountCommand } from "./accounts/owner.js";
 import { provision, saveProvisioning } from "./identity/provision.js";
 import { createLogger } from "./observability/logger.js";
 import {
@@ -69,6 +70,9 @@ export async function runCommand(command: RuntimeCommand, runSigned: RunSigned):
     }
     case "--proposals":
       process.stdout.write(JSON.stringify(runProposalsCommand(command)) + "\n");
+      return;
+    case "--accounts":
+      process.stdout.write(JSON.stringify(await runAccountCommand(command)) + "\n");
       return;
     case "usage":
       logger.info(`Run "${commandHint("--help")}" for usage information.`);

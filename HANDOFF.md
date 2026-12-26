@@ -8,11 +8,13 @@
 > [!CAUTION]
 > ## RULE ONE: PUSH EVERY SMALL CHANGE THE MOMENT IT IS MADE, THEN CONTINUE
 >
-> Set by the owner on 13.12.2026 and again on 25.12.2026, after a session was lost together with
-> work it had never pushed.
+> Set by the owner on 13.12.2026, again on 25.12.2026, after a session was lost together with
+> work it had never pushed, and twice more on 26.12.2026.
 >
 > - **One small change, push it to `main`, go on.** Do not wait for the step to be finished. Do not
 >   ask first.
+> - **No approval for a push.** No card, no "may I push?", no waiting for a yes. Push straight to
+>   `main`, then say what went in. If a connection asks before every write, have that switched off.
 > - **Everything counts, not only the product's code:** tests, scripts, reproductions, measurements,
 >   findings and plans, also those made only for a review, also unfinished ones (say what is missing).
 > - **If it is not on GitHub, it does not exist.** Nothing this file relies on may live only in a
@@ -25,7 +27,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 26.12.2026, session 34: E4b is built and separately reviewed: AFTERZERO finds paid requests at a source the owner approved. 5,337/5,337 tests green on Node 20 and 22 in this session's own runs; the hosted run of this commit is still to be read. Pretend requests only. |
+| Last updated | 26.12.2026, session 34: pushes go straight to `main` without an approval (R39). E4b is on `main`, `3d0dc17` its last commit: AFTERZERO finds paid requests at a source the owner approved. 5,337/5,337 tests green on Node 20 and 22 in this session's own runs; the hosted run is still to be read. Pretend requests only. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. |
 | Where to continue | Read the hosted run of E4b.5. If it is green, record it and close E4b. Then E4c, with its own plan push first. Small direct-to-main pushes, pretend services only; no daily report. Every live part needs separate explicit authorization. |
@@ -80,6 +82,8 @@ depend on the note.
    (rule 4), with a line saying what is missing. Nothing may be named here as evidence or as a
    closing condition while it exists only outside the repo. No push waits for the owner's OK; what
    still needs a yes is unchanged (live parts, workflow files, existing tests outside the agreed list).
+   **Again 26.12.2026 (R39):** no approval card and no question before a push, also when the connection
+   in use could ask for one.
 4. **`main` stays healthy.** Every code commit is typechecked and has its affected tests run on
    the assistant's workbench before it is pushed. The full suite runs at the end of each plan
    step. A result is only reported as passing when it was actually observed.
@@ -5201,7 +5205,8 @@ between two calls. The list takes 0.5 s.
 | R35 | **32.4 (user's direction, restates 31.10/R29/R30):** AFTERZERO pays by itself. Releasing each payment by hand is the older fallback (W1), never the goal, and must not be presented as how the product works. | 25.12.2026 | In force. Changes no limit (R30) and enables nothing live. |
 | R36 | **34.8:** the owner approved the E4a plan in §5 and, by name, the exact update of `src/__tests__/automatic-schema21.test.ts` printed there. | 26.12.2026 | In force. Code and tests with pretend requests only. No other pushed test, no workflow file, nothing live. |
 | R37 | **34.13:** the owner approved the E4b plan in §5 and, by name, the exact update of `src/__tests__/work-schema.test.ts` printed there. | 26.12.2026 | In force. Code and tests with a pretend source on the same machine only. No other pushed test, no workflow file, nothing live. |
-| R38 | **34.15:** every small change goes to `main` as soon as it is checked, with its note in this file. No step is held back until it is whole. | 26.12.2026 | In force; it repeats rule one and R34. While this connection asks the owner before a push, each small change is a card of its own. Live parts, workflow files and changes to existing tests still need the owner's yes by name. |
+| R38 | **34.15:** every small change goes to `main` as soon as it is checked, with its note in this file. No step is held back until it is whole. | 26.12.2026 | In force; it repeats rule one and R34. A card for each change is no longer needed (R39). Live parts, workflow files and changes to existing tests still need the owner's yes by name. |
+| R39 | **34.17:** enough with approvals. Every push goes straight to `main`; the owner is told afterwards what went in. | 26.12.2026 | In force, now part of rule one and of §1, rule 3. It is about pushes: live parts, workflow files and changes to existing tests outside an agreed list still need a yes. |
 
 ### Open (needed from the user)
 No development blocker remains for the scoped AP1 → AC1 → E4 work. The five named existing-test
@@ -6202,6 +6207,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 26.12.2026 | E4b.3 | `feat(work): turn a listed request into facts under the owner's rules` | The owner's rules with their limits and the 90-day review; every fact from the stricter side; no word of a source is kept |
 | 26.12.2026 | E4b.4 | `feat(work): find paid requests at an approved source` | New, changed, unreadable and unchanged requests; page, day and place limits; real kills and two real programs; E3's own batch |
 | 26.12.2026 | E4b.5 | `docs(work): explain how paid requests are found and record the review` | Guides; separate review; 60 weakened protections all noticed; a trial version 24 passes; full 5,337 on Node 20 and 22 |
+| 26.12.2026 | Rule one | `docs(handoff): push straight to main without an approval [skip ci]` | Docs only. The owner's rule in three places (R39); the last paragraph of 34.16 corrected, 34.17 |
 
 ### Session 1 delta log (historical)
 
@@ -7775,3 +7781,13 @@ Two more came up while the tests were written: a stop did not end a name lookup 
 **Limits.** Only pretend sources on the same machine were read. Processes were really killed at seven points of a read; a power cut was not tested. The digests find damage, but not a rewrite of rows and digests together. No provider, account, money, customer or live service was touched.
 
 Each of the five commits passed both strict checks, the build and the tests it touches on its own. This connection still asks the owner before a push, so all five were shown to the owner in one card and are pushed only after approval. The approval itself is recorded with the hosted result.
+
+**34.17 · 26.12.2026, 12:23 UTC · User**
+
+> ooh man enough with apporval just be pushing straight to main, add that to rules
+
+**34.17 · Assistant action: the rule, and a correction**
+
+The rule stands in rule one at the top, in §1, rule 3, and as R39.
+
+**Correction to 34.16.** Its last paragraph says that the five commits of E4b waited for a card. They did not: at 12:17 UTC the connection ran the writes at once, although its setting still said that it asks first. The owner had asked for every small change to be pushed (34.15), so `4d54912`, `8bafdd8`, `b0d83c4`, `70a6111` and `3d0dc17` stayed on `main`, with the same hashes as the tested local commits. The owner was told right away.

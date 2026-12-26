@@ -1,14 +1,17 @@
 /** The lasting record of paid requests (E4a): one row per revision and one numbered step per decision, never changed or
- * dropped. Nothing here finds, accepts, does or sends work, and no command or tool reaches it. */
+ * dropped. Nothing here asks a source, accepts, does or sends work, and no command or tool reaches it. */
 import { createHash } from "node:crypto";
 import type Database from "better-sqlite3";
 import { readLocalIdentity } from "../../identity/local.js";
 import { requireWorkReadsSchema, requireWorkSchema } from "../../state/database.js";
 import { SCHEMA_VERSION } from "../../state/schema.js";
-import { assess, FACTS, parseRequest, type State, type WorkFacts } from "./request.js";
+import { MAX_ROWS } from "../discovery.js";
+import { EARN_HEADER } from "../earn/register.js";
+import type { Counts } from "./reads.js";
+import { assess, earnLine, FACTS, nothingKnown, parseRequest, type State, type WorkFacts } from "./request.js";
 
 type Db = Database.Database;
-const MAX_REQUESTS = 10_000, MAX_REVISIONS = 256;
+const MAX_REQUESTS = 10_000, MAX_REVISIONS = 256, DAY = 86_400_000;
 
 interface Revision extends WorkFacts {
   readonly ref: string; readonly revision: number; readonly owner: string; readonly receivedMs: number; readonly digest: string;
@@ -153,6 +156,8 @@ const receipt = (created: boolean, { request: { ref, revision }, last }: History
 
 const factsOf = (request: Revision) => Object.fromEntries(FACTS.map(name => [name, request[name]])) as unknown as WorkFacts;
 const same = (a: WorkFacts, b: WorkFacts) => FACTS.every(name => a[name] === b[name]);
+/** The same but for when it was last seen. */
+const alike = (a: WorkFacts, b: WorkFacts) => same(a, { ...b, observed: a.observed });
 
 function describe(db: Db, { request, last }: History, now: number): WorkRecord {
   const facts = factsOf(request), duplicate = duplicateOf(db, request);
@@ -211,13 +216,70 @@ export function reviseRequest(db: Db, ref: string, step: number, input: unknown)
 /** Decide with the current clock: ready, held or excluded. An unchanged answer adds no step. Excluded is final here. */
 export function checkRequest(db: Db, ref: string, step: number): WorkRecord {
   return inside(db, true, (owner, now) => {
-    const history = known(histories(db, owner).get(ref)), { request, last } = history;
+    const history = known(histories(db, owner).get(ref));
     expect(history, step);
-    const record = describe(db, history, now), { state, reasons } = record.now;
-    const text = reasons.join(",") || null;
-    if (last.state === "excluded" || (last.state === state && last.reasons === text)) return record;
-    return describe(db, { request, last: append(db, request, last, now, state, text) }, now);
+    return decide(db, history, now);
   });
+}
+
+function decide(db: Db, history: History, now: number): WorkRecord {
+  const { request, last } = history, record = describe(db, history, now), { state, reasons } = record.now;
+  const text = reasons.join(",") || null;
+  if (last.state === "excluded" || (last.state === state && last.reasons === text)) return record;
+  return describe(db, { request, last: append(db, request, last, now, state, text) }, now);
+}
+
+/** Every request that is not excluded, with the current clock and inside the caller's transaction. The oldest comes first, so that
+ * one that falls away frees its twin at once. */
+export function decideOpen(db: Db, owner: string, now: number): { readonly open: number; readonly ready: number } {
+  const states = [...histories(db, owner).values()].filter(({ last }) => last.state !== "excluded").map(history => decide(db, history, now).state);
+  return { open: states.filter(state => state !== "excluded").length, ready: states.filter(state => state === "ready").length };
+}
+
+/** One request as a source lists it. Null facts say that its answer could not be read. */
+export interface Found { readonly sourceRefSha256: string; readonly facts: WorkFacts | null }
+const NOT_OURS = ["skill_gap", "closed", "past_due"], REFRESH = 3 * DAY;
+
+/** One page of a source, inside the caller's transaction: a new request is received, a changed one gets a revision, an unchanged one
+ * stays as it is. One that cannot take another revision does not stop the others. `limit` says why a new one had to wait. */
+export function recordPage(db: Db, owner: string, now: number, source: string, found: readonly Found[], newPerDay: number) {
+  const counts: Omit<Counts, "pages"> = {
+    listed: found.length, created: 0, revised: 0, unchanged: 0, skipped: 0, unreadable: 0, stuck: 0, postponed: 0,
+  };
+  const load = loader(db, owner);
+  const refOf = db.prepare<[string, string], string>(
+    "SELECT ref FROM work_requests WHERE source = ? AND source_ref_sha256 = ? AND revision = 1",
+  ).pluck();
+  let places = MAX_REQUESTS - Number(db.prepare<[], string>("SELECT max(ref) FROM work_requests").pluck().get()?.slice(1) ?? 0);
+  // Counted from the records, so that a read that broke off is not forgotten. A clock set back only makes it stricter.
+  let today = newPerDay - (db.prepare<[string, number], number>(
+    "SELECT count(*) FROM work_requests WHERE source = ? AND revision = 1 AND received_ms > ?",
+  ).pluck().get(source, now - DAY) ?? 0);
+  let limit: "day_limit" | "places_full" | null = null;
+  for (const { sourceRefSha256, facts: given } of found) {
+    const facts = given && parseRequest(given), unknown = nothingKnown(source, sourceRefSha256);
+    if (facts && (facts.source !== source || facts.sourceRefSha256 !== sourceRefSha256)) throw new Error("A request keeps its source and number.");
+    const ref = refOf.get(source, sourceRefSha256);
+    if (ref === undefined) {
+      if (!facts) counts.unreadable++;
+      else if (assess(numbered(1), facts, now, false).reasons.some(reason => NOT_OURS.includes(reason))) counts.skipped++;
+      else if (places <= 0 || today <= 0) { counts.postponed++; limit = places <= 0 ? "places_full" : "day_limit"; }
+      else {
+        add(db, owner, now, numbered(MAX_REQUESTS - places + 1), facts);
+        counts.created++; places--; today--;
+      }
+      continue;
+    }
+    const history = load(ref), { request, last } = history;
+    // The last revision is kept for this: a request that changes too often stays held for good.
+    const next = request.revision < MAX_REVISIONS - 1 ? facts ?? unknown : unknown;
+    const seen = request.observed === "unknown" ? null : now - Date.parse(request.observed);
+    const old = seen !== null && last.state !== "excluded" && (seen < 0 || seen >= REFRESH);
+    if (alike(request, facts ?? unknown) && !old) counts.unchanged++;
+    else if (request.revision >= MAX_REVISIONS || alike(request, next) && !old) counts.stuck++;
+    else { add(db, owner, now, ref, next, history); counts.revised++; }
+  }
+  return { counts, limit };
 }
 
 export function readRequest(db: Db, ref: string): WorkRecord {
@@ -226,6 +288,13 @@ export function readRequest(db: Db, ref: string): WorkRecord {
 
 export function listRequests(db: Db): WorkRecord[] {
   return inside(db, false, (owner, now) => [...histories(db, owner).values()].map(history => describe(db, history, now)));
+}
+
+/** What is ready now as E3's own batch: one line per request, the oldest first, nothing merged, and how many had no room. E1 never
+ * hears of it, because pretend requests must not look like demand. */
+export function readyBatch(db: Db): { readonly csv: string | null; readonly left: number } {
+  const ready = listRequests(db).filter(record => record.ready), lines = ready.slice(0, MAX_ROWS).map(({ ref, facts }) => earnLine(ref, facts));
+  return { csv: lines.length ? [EARN_HEADER, ...lines].join("\n") : null, left: ready.length - lines.length };
 }
 
 /** Backup and restore: every request in the caller's snapshot, also when that is not the current installation yet. */

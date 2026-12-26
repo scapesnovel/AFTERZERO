@@ -65,7 +65,7 @@ export const nothingKnown = (source: string, sourceRefSha256: string): WorkFacts
 function invalid(): never { throw new Error("Invalid paid request. Check its fields, codes and limits."); }
 
 /** The request as one line of E3's batch, so that E3 checks and compares it as it does every other request. */
-function earnLine(ref: string, facts: WorkFacts): string {
+export function earnLine(ref: string, facts: WorkFacts): string {
   return [facts.source, ref, facts.observed, facts.skill, facts.evidence, facts.scope, facts.rights, facts.access, facts.payout,
     facts.grossCents, facts.upfrontCents, facts.balanceCents, facts.feeBps, facts.feesCents, facts.minimumCents, facts.minutes,
     facts.delayMinutes, facts.due].map(value => value ?? "unknown").join(",");

@@ -5490,6 +5490,10 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | F13 plan | `docs(handoff): F13, the owner cannot enable after an interrupted signing` | Seed 53 `--steady` reproduced and traced; seeds 1, 25, 79, 102 and 123 `--steady` explained. No code. |
 | 25.12.2026 | F13 | `fix(wallet): let the owner enable again after an interrupted signing` | Both strict checks; new tests 5/5, 5 fail without the fix; release, resume, recovery and lifelike test files pass. No existing test edited. |
 | 25.12.2026 | AP1f.6a soak after F13 | `test(wallet): prove F13 in the bite script` | Strict test typecheck; soak suite 6/6; seeds 1-24 clean, F13 reached in every second seed; seed 53 `--steady` clean. No existing test edited. |
+| 25.12.2026 | Missing history row, `94a2630` | `docs(handoff): move the AP1f.6b and AP1f.6c rows into the change log [skip ci]` | Documentation only; restored to this log in session 33. |
+| 25.12.2026 | Missing history row, `3baa160` | `docs(handoff): plan the agent schema 21 fix for F12 [skip ci]` | Documentation only; restored to this log in session 33. |
+| 25.12.2026 | Missing history row, `bd99b7c` | `test(wallet): a failed payment is explained only by her payment at the same nonce` | Hosted logs read in session 33: 3,934/3,934 on both Node versions; 324 selected tests each; no known vulnerabilities. |
+| 25.12.2026 | Missing history row, `24b263d` | `docs(handoff): AP1 closed again (AP1f.6d)` | Hosted logs read in session 33: 3,934/3,934 on both Node versions; 324 selected tests each; no known vulnerabilities. |
 
 ### Session 1 delta log (historical)
 
@@ -5542,6 +5546,7 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 30 | 24.12.2026 | Resumed at `e0f6309`. Project review, the CI decision (R25), W1.3, then the CI edit (P1) with its hosted run, and a status report. [Session 30 audit](#session-30-audit). |
 | 31 | 25.12.2026 | Resumed at `498f4cc`. W1.4b through W1.5 closed after every hosted log was read. After 31.10–12, AP1 capped-payment → AC1 autonomous-account → E4 plans pushed before pretend-only code; exactly five old-test edits agreed. No automatic/live code in this plan commit. AP1a/b/c built (`a4789d2`, `d6f32cd`, `19bdb51`), all hosted logs read. Interrupted at 10:37 UTC and resumed at 10:38 UTC; AP1 review (G1–G9) and revised plan, records corrected. [Session 31 audit](#session-31-audit). |
 | 32 | 25.12.2026 | Resumed at `4a1a02d` in a new workspace, without the earlier session. Rules, plan, code and hosted logs reviewed. The push rule highlighted (R34). Next AP1f.6. [Session 32 audit](#session-32-audit). |
+| 33 | 26.12.2026 | Resumed at `24b263d` in a new workspace, without the earlier sessions. Rules, plan and hosted logs reviewed; AC1c started with a separate review beside it. [Session 33 audit](#session-33-audit). |
 
 ### Session 28 audit
 
@@ -6562,3 +6567,51 @@ that cause. No new User exchange. AP1 remains open until the hosted logs of this
 **32.28 · 25.12.2026 · Assistant work**
 
 AP1 closed again as AP1f.6d on the evidence in §5. No new User exchange. Next AC1c; nothing live is enabled.
+
+### Session 33 audit
+
+New assistant, new workspace, no access to the earlier chats. The pointer note of §0 does not exist here. Times are UTC.
+
+**33.1 · 26.12.2026, 05:02 UTC · User**
+
+> I want you to give me link to connect my project repo via PAT
+
+**33.1 · Assistant action**
+
+Gave a connection form for a token limited to this repository and advised the standard GitHub connection instead. The User used the token. It never entered the chat, a file or a command. Reading worked; writing was not tried. Reported what the repository is and offered two ways on: build AC1c, or review the code first. Said that the code could not be downloaded with this token if the repository went private; corrected in 33.2.
+
+**33.2 · 26.12.2026, 05:23 UTC · User**
+
+> i want you to read and understand rules and tell me where we stand and next step.. that should not take long
+
+**33.2 · Assistant review and reply**
+
+Read AGENTS.md, §0 to §4, the overview of §5, the AC1 and E4 plans, §6, §9 and session 32 in full, and the AP1 plan and §7 in part. The records of the finished steps were not read yet, and the reply said so. Read the hosted logs of `bd99b7c` and `24b263d`: 3,934 of 3,934 tests on Node 20 and on Node 22, 324 selected security tests each, no known vulnerabilities. Compared the last 25 commits with §10: `24b263d`, `bd99b7c`, `3baa160` and `94a2630` have no row.
+
+Reported: automatic payments are built and switched off, account creation is half built, everything runs on pretend money and services, nothing is live or earned, E3w waits for one genuine request, and AC1c is next. Corrected 33.1: the download should also work for a private repository (tested only while it is public). Asked for two things: leave to start AC1c and to save to this repository without an OK for each push, and whether the User is the owner this file names. The second question is still open.
+
+**33.3 · 26.12.2026, about 05:30 UTC · User (button)**
+
+> Start, push without asking
+
+**33.3 · Decision**
+
+AC1c starts. Pushes to `main` need no OK each time, as R34 already says. Nothing else is approved by this: no live part, no workflow file, no existing test outside R31.
+
+**33.4 · 26.12.2026, 05:34 UTC · User**
+
+> give the very best my man, as a senior dev would
+
+**33.4 · Assistant action**
+
+One assistant builds AC1c. A second one, separate from it, tries to break the code AC1c stands on (AC1a, AC1b) and its design, and afterwards AC1c itself. Only the builder pushes. AC1c is called closed only after that review.
+
+**33.4 · Workbench and history read**
+
+Before code edits, the builder and four read-only assistants read the whole 6,564-line handoff
+(including completed-step records); the builder read the rules and AC1 design, and received all
+history findings. No overlapping pull request exists. Public checkout: `24b263d`, dated
+25.12.2026. Baseline on a separate Linux worker: `bash scripts/colab/setup.sh` (frozen lockfile),
+both strict typechecks and the unfiltered suite **3,934/3,934 in 190 files** passed with a fresh
+private HOME. No lint script exists. PAT writing is not yet approved/open; small commits are
+kept locally in order until it is, without changing connection settings. No live action is enabled.

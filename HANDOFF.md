@@ -27,10 +27,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 26.12.2026, session 34: E4b closed on `3d0dc17`: AFTERZERO finds paid requests at a source the owner approved. GitHub's run is read: 5,337/5,337 tests plus the 325 selected ones on Node 20.20.2 and on Node 22.24.0, clean audit. Pretend requests only. |
+| Last updated | 26.12.2026, session 34: E4b closed on `3d0dc17`, hosted run read: 5,337/5,337 on Node 20.20.2 and 22.24.0. E4c, deciding which requests to accept, is planned in §5 and not built. Pretend requests only. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. |
-| Where to continue | Plan E4c, deciding which requests to accept, in §5 and push the plan before any code. Then one small change at a time, each pushed straight to `main` as soon as it is checked (R38, R39). Pretend services only; no daily report. Every live part needs separate explicit authorization. |
+| Where to continue | Have the E4c plan (§5) checked by a reader who did not write it, push the corrections, then build E4c.1. Its first three slices change no old test; before E4c.4 the owner's yes is needed for the exact lines in `src/__tests__/work-find-boundary.test.ts`. One small change at a time, each pushed straight to `main` as soon as it is checked (R38, R39). Pretend services only; no daily report. Every live part needs separate explicit authorization. |
 
 ---
 
@@ -217,7 +217,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Closed 25.12.2026. All W1.4/W1.5 checks passed; local and hosted Node 20/22 full suites 3,652/3,652. No live use authorized. |
 | AP1 | Bounded autonomous payments through a separate releaser | Closed on `671d57b`, reopened for AP1f and closed again 25.12.2026 (§5, AP1f.6d). Pretend money only; default off, no live authority. Manual `pay` unchanged except refusing a bill with an automatic twin. |
 | AC1 | Autonomous eligible ordinary account creation and durable account registry | Closed 26.12.2026 on `990bc02`: AC1a to AC1d built and checked, hosted Node 20/22 full suites 4,266/4,266. No per-account ask inside legitimate standing scope; human/financial/identity/restricted cases stop. Pretend services only; no daily report or live activation. Points to settle before live use: §9. |
-| E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | E4a closed 26.12.2026 on `9bcecb2` (§5, R36), hosted Node 20/22 full suites 4,611/4,611. E4b closed 26.12.2026 on `3d0dc17` (§5, R37), hosted Node 20/22 full suites 5,337/5,337. E4c is next, plan first. Code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
+| E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | E4a closed 26.12.2026 on `9bcecb2` (§5, R36), hosted Node 20/22 full suites 4,611/4,611. E4b closed 26.12.2026 on `3d0dc17` (§5, R37), hosted Node 20/22 full suites 5,337/5,337. E4c planned in §5, not built. Code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -5163,6 +5163,103 @@ takes away 60 protections one by one, and the tests notice every one.
 rows in the log, a read of ten pages with 500 known requests takes 2.7 s of work, without the second
 between two calls. The list takes 0.5 s.
 
+### E4c plan — decide which ordinary requests to accept (26.12.2026, session 34; not built)
+
+**Goal.** Automatically assess, plan and accept ordinary pretend requests. Acceptance reserves work; it never contacts customers, executes, delivers, books income or pays. Nothing live.
+
+**Today**, checked at `3d0dc17`: E4a keeps revisions/decisions; `ready` accepts nothing. E4b drops text into digests, reads loopback sources and receives rules from tests. `decideOpen` already sweeps one transaction. E3 supplies economics/liquidity and sequential planning for 250 candidates/480 minutes. Local tools run inside a turn savepoint; work operations require separate transactions.
+
+**Choice.** Direct calls mix network effects with rollback; model-database rules are model-editable. Use committed intents and AP1/AC1-style protected coordination. No payment/account authority.
+
+**Owner rules.** `work/{policy,protected-store,owner}.ts` reuse `state/protected-files.ts`. Outside the model home, a protected SQLite registry keeps immutable numbered policies, processed commands, decisions and reservations. Follow AC1's single writer, FULL sync, schema checks, stop markers and witness. Missing/damaged/rolled-back history stops; opening never replaces it. Separate backup/restore starts stopped and retires unused acceptances.
+
+The policy has exact keys, at most 1 MiB:
+
+| Rule | Meaning |
+|---|---|
+| Sources | At most 50 complete E4b `SourceRules`; retain their existing limits and loopback restriction |
+| Ordinary scope | For each approved task digest: capability `orders-cleanup-v1`, all-in minutes, approved request-terms digests, fixed channel `pretend-local`, and confirmation that these are ordinary repeat orders under the reviewed agreement, without §11 requirements |
+| Time and quantity | One absolute free window, at most 480 minutes; per-job minutes no greater than the source limit; at most 250 outstanding accepted jobs; production remains sequential |
+| Resources | Maximum memory/disk use, each 1–89%; minimum uncommitted cash in whole cents; all reading, inference, work, upfront and deposit cost ceilings fixed at zero |
+| Model | One owner-selected loopback model and model name; no fallback |
+
+Policy starts off. Owner-only `--work` controls: `init`, `scope`, `enable`, `stop`, `status`, `once`, `cancel`, `backup`, `restore --latest-exclusive`, with AC1-style private config. Scope changes stop work and invalidate acceptances. Status separates automatic and owner-required holds. Missing accounts wait for AC1; this coordinator opens none.
+
+**Unreviewed text.** A digest cannot explain an `unclear` task: keep it held. After the owner adds its task digest and capability/minutes to protected rules, the next permitted E4b listing read computes new facts and a new revision. No retained text, model judgment, extra endpoint, early reread or rate-limit bypass. Covered ordinary work needs no per-job click.
+
+**One assessment and plan.**
+
+1. `once` drains committed commands. E4b retains its reading boundaries and never accepts. An optional trusted listing observer retains only reviewed task-text digest and input-present flag, bound to source/rules/facts digests. Missing provenance/input holds; E4a's combined task/input digest cannot identify templates. Recompute every history's E4a/E3 reasons, duplicates and protected scope. Old `ready`/model claims grant nothing. Unknowns hold; denied rights/AI, closed/expired requests remain excluded. Unsupported capabilities, changed terms, hiring, sensitive data and §11 cases wait. Owner-required records bind identity, request revision/facts digest, policy revision and reason; no bypass grant.
+2. Before planning, make one bounded, non-private readiness call through existing local inference to the protected model configuration; ignore its prose. Failure, 429 or cancellation holds, without fallback. Measure current capacity; unknown or above-limit readings hold. Read `financialReport` inside the current database snapshot and validate it with E3 liquidity. A broken book, shortfall or cash below the owner's floor holds. Zero cash can qualify only for an explicitly zero-floor, zero-cost policy. Forecast receipts never fund the plan; ledger commitments and reserves are untouched.
+3. Revalidate existing reservations first. Subtract their full minutes and queue places. Order remaining candidates by deadline then reference; compare the first 250 that fit the remaining queue places with E3, using the remaining window after existing accepted work. Report candidates left outside that bound as deferred. Record E3's conditional pay, sequence and finish times, never earnings. Each accepted job reserves its whole all-in estimate; no completion or automatic budget replenishment exists in E4c.
+4. Commit the whole sweep and its reservations in one protected immediate transaction, while holding the main database's immediate transaction. Lock order is protected writer, then main database; owner scope changes use the same writer. Recheck policy, stop, clock, identity, epoch, facts, books and probe age at commit; a probe older than 60 seconds requires another sweep. Two processes cannot each spend the same time or queue place.
+
+**History is not permission.** Acceptance binds identity, recovery epoch, request revision/digest, policy revision, book-row digest (not generated report timestamps), model/capacity observation and window/deadline. Protected status/use rechecks everything and the schedule; mismatch immediately withholds permission. Clock reversal needs owner re-enable. Expiry/restart/restore renews nothing. Cancellation/invalidation releases reservations once. Public results grant nothing.
+
+**Tools and recovery.** Migration 24 adds append-only `work_commands`, `work_results` and recovery-epoch rows, with replaceable guards for limits and command kinds, not permanent restrictive table checks. Commands carry identity, epoch, turn/call ID and closed arguments; results carry only codes, counts, references and digests. Cap each log at 100,000 rows, stopping before exhaustion without deletion. New schema checks run on open, backup and restore; migrations 1–23 and existing work-state guards remain unchanged. Every restore appends a fresh epoch, also from older schemas.
+
+`read_work` takes no arguments and returns at most 50 records plus counts; acceptance is labelled historical/unconfirmed. `find_work` takes one protected source code; `assess_work` one reference/revision/last-step; `plan_work` no arguments. The three queue commands inside the turn savepoint, never call a source or coordinator there. Allocate turn ID before tools; pass turn/call IDs to queue writes. Drain only commands whose turn and call committed together. The owner's `once` processes them outside the turn and decides ordinary acceptance itself. No scheduler is added. Protected command IDs make retries idempotent. Commit protected outcomes first, then public results; interrupted publication repeats the same outcome, never acceptance. Refuse old-epoch commands. Register `run_work` and `prepare_delivery` only as argument-free “not implemented” refusals, preserving R31's six-name catalog without doing E4d/E4e.
+
+**Slices.** Each small checked change is pushed immediately with this handoff; do not wait for the whole row.
+
+| Slice | Change | Proof |
+|---|---|---|
+| E4c.1 | Migration 24, command/result/epoch stores and recovery hooks | Fresh/older upgrades preserve every row; direct SQL abuse, damaged guards, limits, backup/restore and trial version 25 |
+| E4c.2 | Protected policy, registry and unwired owner controls, inside `economy/work` | Separate-UID denial; private-file attacks; off/stop/scope changes; witness loss/rollback; independent restore; no network by default |
+| E4c.3 | Coordinator assessment, E3 plan and ordinary reservation | Automatic ordinary acceptance; every hold boundary; stale ready/rules/books/clock/capacity; changed revision; 10,000-request sweep; two real processes; SIGKILL before/after both commits and safe replay |
+| E4c.4 | Only after the named test edit is agreed: wire owner entry point and queued tools; guides/closure | Compiled fake-model/source flow; turn rollback; restart/restore; hostile-text privacy; no execution/delivery/payment; independent review and tests that notice removed guards |
+
+**Existing tests.** E4c.1–3 leave old tests untouched; production imports outside `economy/work` reach only state-only helpers. E4c.4 makes R31's three catalog updates:
+
+```diff
+--- a/src/__tests__/local-cycle.test.ts
++++ b/src/__tests__/local-cycle.test.ts
+@@
+-  expect(requests[0].tools.map((t) => t.function.name)).toEqual(["save_local_note", "list_local_notes", "read_books", "read_wallet", "propose_entry", "propose_payment"]);
++  expect(requests[0].tools.map((t) => t.function.name)).toEqual(["save_local_note", "list_local_notes", "read_books", "read_wallet", "propose_entry", "propose_payment", "read_work", "find_work", "assess_work", "plan_work", "run_work", "prepare_delivery"]);
+--- a/src/__tests__/local-tools.test.ts
++++ b/src/__tests__/local-tools.test.ts
+@@
+-it("advertises five tools and records policy decisions before note access", async () => {
+-  expect(tools.definitions.map((item) => item.function.name)).toEqual([save, list, "read_books", "read_wallet", "propose_entry", "propose_payment"]);
++it("advertises twelve bounded tools and records policy decisions before note access", async () => {
++  expect(tools.definitions.map((item) => item.function.name)).toEqual([save, list, "read_books", "read_wallet", "propose_entry", "propose_payment", "read_work", "find_work", "assess_work", "plan_work", "run_work", "prepare_delivery"]);
+--- a/src/__tests__/local-payments.test.ts
++++ b/src/__tests__/local-payments.test.ts
+@@
+-it("appends exactly one strictly bounded tool, with no release authority", () => {
++it("keeps payment proposals strictly bounded beside work tools, with no release authority", () => {
+@@
+     "save_local_note", "list_local_notes", "read_books", "read_wallet", "propose_entry", "propose_payment",
++    "read_work", "find_work", "assess_work", "plan_work", "run_work", "prepare_delivery",
+```
+
+**One additional test needs the owner's yes before E4c.4.** It currently forbids even owner entry points. Exempt only three existing command roots through `work/owner.ts`; expand model-side prohibitions:
+
+```diff
+--- a/src/__tests__/work-find-boundary.test.ts
++++ b/src/__tests__/work-find-boundary.test.ts
+@@
+-function reachable(start: string): Set<string> {
++function reachable(start: string, stop?: string): Set<string> {
+@@
+-  function walk(file: string) { if (found.has(file)) return; found.add(file); edges(file).forEach(walk); }
++  function walk(file: string) { if (file === stop || found.has(file)) return; found.add(file); edges(file).forEach(walk); }
+@@
+-it("no production file outside work can reach intake, source protocol or owner rules", () => {
+-  const forbidden = ["find.ts", "source.ts", "rules.ts"].map(file => resolve(work, file));
++it("only owner command roots through work/owner can reach protected work authority", () => {
++  const forbidden = ["find.ts", "source.ts", "rules.ts", "owner.ts", "policy.ts", "protected-store.ts", "coordinator.ts"].map(file => resolve(work, file));
++  const roots = new Set(["index.ts", "runtime.ts", "runtime-command.ts"].map(file => resolve(root, file)));
+@@
+-    const graph = reachable(file);
++    const graph = reachable(file, roots.has(file) ? resolve(work, "owner.ts") : undefined);
+```
+
+Other assertions stay, including backup's no-network graph. Today I would test lasting owner/model authority boundaries, not E4b's missing entry points; this avoids repeating the exception for E4d–g.
+
+The empty-version-24 trial is not proof of this migration: run all old tests first; stop for any further necessary edit. Each push: both strict checks and affected tests; each slice: full suite. Closure: Node 20/22 suites, builds, audit, every hosted code-push log, independent review. E3w remains blocked.
+
 ## 6. Decisions
 
 ### Made
@@ -5840,7 +5937,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is closed (§5, 34.10). E4b is closed (§5, 34.18). E4c is next, with its own plan push first. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is closed (§5, 34.10). E4b is closed (§5, 34.18). E4c is planned in §5 and not built: a second reader checks the plan, then E4c.1. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -6209,6 +6306,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 26.12.2026 | E4b.5 | `docs(work): explain how paid requests are found and record the review` | Guides; separate review; 60 weakened protections all noticed; a trial version 24 passes; full 5,337 on Node 20 and 22 |
 | 26.12.2026 | Rule one | `docs(handoff): push straight to main without an approval [skip ci]` | Docs only. The owner's rule in three places (R39); the last paragraph of 34.16 corrected, 34.17 |
 | 26.12.2026 | E4b closed | `docs(handoff): close E4b on the green run of its last commit [skip ci]` | Docs only. All three hosted logs of `3d0dc17` read, 34.18 |
+| 26.12.2026 | E4c plan | `docs(handoff): plan E4c, deciding which requests to accept [skip ci]` | Docs only. Names one more old test that needs the owner's yes before E4c.4 |
 
 ### Session 1 delta log (historical)
 
@@ -7796,3 +7894,17 @@ The rule stands in rule one at the top, in §1, rule 3, and as R39.
 **34.18 · Assistant action: hosted result of E4b**
 
 Hosted run 51946532904 of `3d0dc17` is green and its three logs were read: 239 files and 5,337/5,337 tests, then the 325 selected security and money tests, on Node 20.20.2 and on Node 22.24.0; `pnpm audit` found no known vulnerabilities. E4b is closed. No provider, account, money, customer or live service was touched.
+
+**34.19 · 26.12.2026, 12:28 UTC · User**
+
+Pressed "Approve" on a card that switches off the approval the connection asked for before each push.
+
+**34.19 · Assistant action: pushes without asking**
+
+The connection now takes both kinds of write that a push needs without asking. `f88f288` and `e21f683` went straight to `main` at 12:29 UTC.
+
+**34.20 · Assistant action: E4c plan**
+
+A helper session read the code at `3d0dc17` and wrote the E4c plan in §5. Four slices; the first three change no old test. Nobody who did not write it has checked it yet, and that comes before the first code, because a migration can never be edited after its push.
+
+**One old test will need an update.** `work-find-boundary.test.ts`, written for E4b today, forbids every way from the program to the owner's rules, also the owner's own command. The exact lines are in the plan. They need the owner's yes before E4c.4, and nothing waits for that until then.

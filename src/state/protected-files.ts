@@ -36,13 +36,19 @@ export function protectedFiles(fail: () => never) {
     syncDir(path.dirname(file));
   }
   function readPrivate(file: string, max = 4_096): Buffer {
-    regular(file);
-    const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
-    try {
-      const stat = fs.fstatSync(fd);
-      if (!stat.isFile() || stat.uid !== uid() || (stat.mode & 0o077) || stat.nlink !== 1 || stat.size > max) fail();
-      return fs.readFileSync(fd);
-    } finally { fs.closeSync(fd); }
+    for (let attempt = 0; attempt < 4; attempt++) {
+      regular(file);
+      const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+      try {
+        const stat = fs.fstatSync(fd);
+        // A fully written replacement may unlink this opened witness between open and fstat.
+        // Never relax checks on it: reopen the current name and repeat every check, boundedly.
+        if (stat.nlink === 0) continue;
+        if (!stat.isFile() || stat.uid !== uid() || (stat.mode & 0o077) || stat.nlink !== 1 || stat.size > max) fail();
+        return fs.readFileSync(fd);
+      } finally { fs.closeSync(fd); }
+    }
+    return fail();
   }
   const readText = (file: string, max = 4_096) => readPrivate(file, max).toString("utf8");
   function privateDirectory(dir: string): void {

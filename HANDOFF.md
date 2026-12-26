@@ -4227,8 +4227,14 @@ any live authority or expand the payment plan. Only these two wallet fixes are i
 
 | ID | Change and proof | Status |
 |---|---|---|
-| AP1g.1 | In wallet `readPrivate` and account protected-file `readPrivate`, if an atomically replaced witness's opened inode has zero links, close and reopen, repeating all ownership/mode/type/link/size checks, at most four attempts. Never accept two links. New tests swap the witness between open and fstat, and check hard-link refusal/retry exhaustion. | planned; first, while main's hosted run is red |
+| AP1g.1 | In wallet `readPrivate` and account protected-file `readPrivate`, if an atomically replaced witness's opened inode has zero links, close and reopen, repeating all ownership/mode/type/link/size checks, at most four attempts. Never accept two links. New tests swap the witness between open and fstat, and check hard-link refusal/retry exhaustion. | built: before 3 failed/1 passed; after 4/4; strict checks, 74 affected tests and 3,960/3,960 full pass; hosted logs due next |
 | AP1g.2 | Fix the wallet's separate partial stop-file publication fault (round-one fault 4): fully write/fsync a temporary file, then publish by rename under the existing trusted-name/writer-lock contract, never a hard-link window. New partial-write/rename-boundary tests. No other wallet changes or old-test edits. | planned, separate code commit after AP1g.1 |
+
+AP1g.1 proof: `private-read-races.test.ts` swaps the real witness inode after open and before fstat
+for both stores, forces repeated swaps to the four-attempt bound, and retains hard-link refusal.
+No old test edited. The originally requested rerun of `2a5b86b` completed clean on attempt 2:
+3,956/3,956 and 324 selected on both Node 20/22; audit clean. Attempt 1 remains a recorded failure,
+not erased or used as proof that the race was fixed.
 
 The owner command slice already passed locally and waits behind AP1g.1; then remaining account
 review fixes. Every code push gets both strict checks and affected tests; shared-file changes get
@@ -6731,3 +6737,11 @@ reruns to hide this fault. AP1g.1 fixes/proves the cause before the next code pu
 
 Owner slice before shelving: both strict checks, 173/173 affected tests, both builds, full
 3,963/3,963 in 194 files, audit clean. Its source is not yet committed/pushed; it follows AP1g.1.
+
+**33.6 · AP1g.1 witness-read race repaired**
+
+New deterministic filesystem tests reproduce 3 failures before the fix; four pass after.
+Both strict checks, 74 affected tests and the unfiltered 3,960/3,960 in 194 files pass.
+The same-SHA hosted rerun of `2a5b86b` is clean (attempt 2, both full and selected suites,
+audit); the initial failure stays recorded. Race fix pushed separately before owner commands.
+No old test changed. Separate review and the other round-one findings remain open.

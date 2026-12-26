@@ -7953,6 +7953,15 @@ ordinary open/migration does not. Test coverage includes the real 100,000-comman
 rollback, closed types, direct SQL replacement attacks and missing/altered protections.
 
 
+**34.24 · Assistant action: E4c.1 restore rotation**
+
+The existing private immediate recovery transaction now appends a fresh random epoch after
+migration and before final validation/publication. Backups/restores check all three chains.
+The same backup restored twice gets different epochs, older schemas get one too, and old commands
+cannot drain. Tests really SIGKILL a process before commit and after preparation, keeping the
+live database untouched; an uncommitted staging file must be prepared again before publication.
+
+
 **E4c.1 pre-push concurrency correction.** A new two-real-process test reproduced
 SQLITE_BUSY_SNAPSHOT during simultaneous first queues. Queue/result transactions now acquire
 the immediate writer before reading (nested turn savepoints still work). The new test is retained.

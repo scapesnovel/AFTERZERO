@@ -10,6 +10,7 @@ import { retireRestoredApprovals } from "../approvals/queue.js";
 import { voidOpenPayments } from "../own-wallet/payments.js";
 import { readOwnWallet } from "../own-wallet/record.js";
 import { voidOpenProposals } from "../proposals/store.js";
+import { checkCommands, rotateWorkEpoch } from "../economy/work/commands.js";
 import { checkReads, markRestored } from "../economy/work/reads.js";
 import { checkWork, holdRestoredWork } from "../economy/work/store.js";
 import {
@@ -74,7 +75,7 @@ function validate(db: Database.Database, backend: CheckpointOwner["backend"]): C
     requireWorkReadsSchema(db);
     checkReads(db);
   }
-  if (version >= 24) requireWorkCommandSchema(db);
+  if (version >= 24) { requireWorkCommandSchema(db); checkCommands(db); }
   financialReport(db);
   const children = db.prepare<[], string>("SELECT id FROM ledger_entities WHERE id <> 'parent'").pluck().all();
   for (const id of children) financialReport(db, id);
@@ -149,6 +150,7 @@ export function prepareRecoveredDatabase(file: string, expected: CheckpointOwner
       voidOpenPayments(db);
       holdRestoredWork(db);
       markRestored(db);
+      rotateWorkEpoch(db);
       validate(db, expected.backend);
       return retired;
     }).immediate();

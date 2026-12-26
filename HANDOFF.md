@@ -25,10 +25,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 26.12.2026, session 34: the owner approved the E4a plan and its one old-test update (R36). E4a.1 is built: the two tables of schema 22 with their guards. Pretend requests only. |
+| Last updated | 26.12.2026, session 34: E4a.1 and E4a.2 are built: the two tables of schema 22, and the typed request with its revisions, duplicates and checks. Pretend requests only. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. |
-| Where to continue | Build E4a.2 and E4a.3 (§5, E4a plan). Small direct-to-main pushes, pretend services only; no daily report. Every live part needs separate explicit authorization. |
+| Where to continue | Build E4a.3 (§5, E4a plan). Small direct-to-main pushes, pretend services only; no daily report. Every live part needs separate explicit authorization. |
 
 ---
 
@@ -213,7 +213,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Closed 25.12.2026. All W1.4/W1.5 checks passed; local and hosted Node 20/22 full suites 3,652/3,652. No live use authorized. |
 | AP1 | Bounded autonomous payments through a separate releaser | Closed on `671d57b`, reopened for AP1f and closed again 25.12.2026 (§5, AP1f.6d). Pretend money only; default off, no live authority. Manual `pay` unchanged except refusing a bill with an automatic twin. |
 | AC1 | Autonomous eligible ordinary account creation and durable account registry | Closed 26.12.2026 on `990bc02`: AC1a to AC1d built and checked, hosted Node 20/22 full suites 4,266/4,266. No per-account ask inside legitimate standing scope; human/financial/identity/restricted cases stop. Pretend services only; no daily report or live activation. Points to settle before live use: §9. |
-| E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | E4a planned in §5 and approved (R36); E4a.1 built. Code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
+| E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | E4a planned in §5 and approved (R36); E4a.1 and E4a.2 built. Code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -4955,6 +4955,8 @@ cannot be kept without customer text.
    newer one asks for the same. Receiving and revising check only their own request and answer with a
    receipt (number, revision, last step), never with a verdict.
 6. **The same request again includes a late copy of an older revision.** It changes nothing.
+7. **`checkRequest` comes with E4a.2**, because the tests of revisions and duplicates need it. E4a.3
+   keeps the tests of every reason, and adds what happens to requests on backup, restore and a crash.
 
 ## 6. Decisions
 
@@ -5617,13 +5619,14 @@ The local heartbeat reconciles only its own row. No global change is included in
 | Local tool/prompt/public wallet view, `local-payments.test.ts` | Proposal only, no signer/node/key/book authority; public decisions | Session 31, W1.4c |
 | `src/__tests__/wallet-recovery.test.ts` | Real process-kill/concurrency/checkpoint/root-model controls, source and compiled | Session 31, W1.4d/W1.5 |
 | Schema 22 in `src/state/schema.ts`, `requireWorkSchema`, `src/__tests__/work-schema.test.ts` | Two tables that only grow, for paid requests and their steps, with their guards and the checks when opened, backed up and restored | Session 34, E4a.1 |
+| `src/economy/work/{request,store}.ts`, `src/__tests__/work-request.test.ts` | A typed paid request without customer text; received, revised, checked, read and listed in a record that is never changed. No command or tool reaches it | Session 34, E4a.2 |
 
 ---
 
 ## 9. Next actions
 
 **Assistant**
-1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a.1 is built (§5); E4a.2 and E4a.3 are next. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk and protected-store recovery. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a.1 and E4a.2 are built (§5); E4a.3 is next. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk and protected-store recovery. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -5981,6 +5984,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 26.12.2026 | AC1 closed | `docs(handoff): close AC1 on the green run of its last repair [skip ci]` | Docs only. All three hosted logs of `990bc02` read, 34.6 |
 | 26.12.2026 | E4a plan | `docs(handoff): plan E4a, one lasting record for each paid request [skip ci]` | Docs only. Names one old-test update for agreement |
 | 26.12.2026 | E4a.1 | `feat(state): add lasting records for paid requests and their steps` | Migration 22, both guards, schema checks on open, backup and restore; the one agreed old-test update (R36) |
+| 26.12.2026 | E4a.2 | `feat(work): record typed paid requests, their revisions and duplicates` | Closed codes and digests only; `real` refused; E3's own check decides codes and pay; two processes cannot both take a step |
 
 ### Session 1 delta log (historical)
 

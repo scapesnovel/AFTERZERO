@@ -184,12 +184,14 @@ function pristineInstallation(db: Database.Database, modelUid: number, initial: 
   }
 }
 function directory(dir: string): void {
-  if (!absolute(dir) || fs.realpathSync(dir) !== dir) automaticRefusal();
-  const stat = fs.lstatSync(dir);
+  let real: string, stat: fs.Stats;
+  try { real = fs.realpathSync(dir); stat = fs.lstatSync(dir); } catch { return automaticRefusal(); }
+  if (!absolute(dir) || real !== dir) automaticRefusal();
   if (!stat.isDirectory() || stat.uid !== process.getuid?.() || (stat.mode & 0o077)) automaticRefusal();
 }
 function regular(file: string): void {
-  const stat = fs.lstatSync(file);
+  let stat: fs.Stats;
+  try { stat = fs.lstatSync(file); } catch { return automaticRefusal(); }
   if (!stat.isFile() || stat.uid !== process.getuid?.() || (stat.mode & 0o077) || stat.nlink !== 1) automaticRefusal();
 }
 function syncDir(dir: string): void {
@@ -214,13 +216,15 @@ function privateWrite(file: string, content: string, replace = false): void {
 function readPrivate(file: string): string {
   for (let attempt = 0; attempt < 4; attempt++) {
     if (attempt) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2);
-    const named = fs.lstatSync(file);
+    let named: fs.Stats;
+    try { named = fs.lstatSync(file); } catch { return automaticRefusal(); }
     if (!named.isFile() || named.uid !== process.getuid?.() || (named.mode & 0o077) ||
         (named.nlink !== 0 && named.nlink !== 1) || named.size > 4_096) automaticRefusal();
     // Replacement can unlink either the named inode or the opened one. Retry only that race;
     // every other defect refuses immediately, including defects on an unlinked inode.
     if (named.nlink === 0) continue;
-    const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+    let fd: number;
+    try { fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK); } catch { return automaticRefusal(); }
     try {
       const stat = fs.fstatSync(fd);
       if (!stat.isFile() || stat.uid !== process.getuid?.() || (stat.mode & 0o077) ||

@@ -7118,3 +7118,7 @@ AC1c remains closed. The main chat authorized AP1g.3 interrupted automatic-store
 **33.23 · AP1g.3 marked payment initialization and restore**
 
 Init and forced partial-copy restore failed before changes. The retained reviewer init probe and 34 new deterministic installation tests now pass, including eleven real SIGKILL boundaries, pristine-only retry, missing-witness/used-history refusal, both persistent locks and narrowly checked lock-note temporaries. Both strict checks, root/CLI builds, full 4,152/4,152 in 214 files and audit clean on Node 22; no lint script exists. GitHub logs and the one final narrow independent review are pending. No pushed test edited. AP1g.4 and the newly authorized separate AP1g.5 follow; the root-wallet report-only probe demonstrated the torn direct key-write refusal and no identity-wallet code changed in this commit. AC1d was separately authorized at 07:09 UTC and its plan is recorded in §5 before code.
+
+**33.24 · AP1g.4 fixed private-file diagnostics**
+
+Three new tests fail before (raw system errors for missing root/database and witness removed between stat/open), pass after. Directory/regular lookup and readPrivate named stat/open now return the same fixed automatic-payment refusal; ownership/mode/link/size checks and bounded unlinked-inode retries are unchanged. Both strict checks, root/CLI builds, full 4,155/4,155 in 215 files and audit clean on Node 22. No pushed test edited. GitHub logs and final narrow review pending.

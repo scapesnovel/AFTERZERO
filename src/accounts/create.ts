@@ -123,7 +123,7 @@ export class AccountCoordinator {
       if (signal?.aborted || !this.#store.policy().enabled) return;
       this.#store.clockCheck();
       if (!this.#store.policy().enabled) return;
-      for (const handle of this.#store.revokedHandles()) this.#vault.shred(handle);
+      for (const handle of this.#store.revokedHandles()) { try { this.#vault.shred(handle); } catch { /* Retried next tick; status shows pending cleanup. */ } }
       this.#store.ingest();
       for (const intent of this.#store.inDoubt()) {
         if (signal?.aborted || !this.#store.policy().enabled) return;

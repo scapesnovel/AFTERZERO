@@ -125,7 +125,7 @@ export async function runAccountCommand(command: AccountCommand): Promise<unknow
         const handles = store.revoke(control.id);
         try {
           vault = new AccountVault(config.vault, config.keyFile);
-          for (const handle of handles) vault.shred(handle);
+          for (const handle of handles) { try { vault.shred(handle); } catch { /* Keep trying other handles; status exposes pending cleanup. */ } }
         } catch { /* Revocation is already durable; status explicitly exposes pending local cleanup. */ }
         return { action: "revoke", ...ownerView(store, config) };
       }

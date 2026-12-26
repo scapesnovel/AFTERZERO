@@ -6844,3 +6844,11 @@ R2-4 plan before code: accept older known schema versions on read-only opens bec
 status/event queries use only base columns; newer/invalid versions remain refused. Mutation
 still applies every appended migration atomically. Add the independent old-registry status
 regression and preserve the remaining four migration/duplicate guards.
+
+**33.11 · R2-2 independent per-handle cleanup**
+
+Two new owner-facing regressions fail before the fix: a bad-mode password kept a valid token,
+and blocked later unrelated work. Each handle is now attempted independently by revoke and
+service retry; failed handles stay visible as pending and are retried. Both strict checks,
+35 affected tests and unfiltered 3,986/3,986 in 199 files pass. No pushed test changed.
+The original five round-two tests will also be published unfiltered after init is repaired.

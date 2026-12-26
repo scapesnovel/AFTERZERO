@@ -27,7 +27,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 26.12.2026, session 34: E4c.1 closed on `f8621aa`; schema 24, unwired command/result/epoch storage and restore rotation. Final local and hosted suites: 5,483/5,483 on Node 20 and 22; hosted logs read. Paused by the owner after E4c.1 (34.27); E4c.2 is next and starts when the owner says "continue". |
+| Last updated | 26.12.2026, session 34: E4c.1 closed on `f8621aa`; schema 24, unwired command/result/epoch storage and restore rotation. Final local and hosted suites: 5,483/5,483 on Node 20 and 22; hosted logs read. Paused by the owner after E4c.1, with everything on `main` (34.27, 34.28); E4c.2 is next and starts when the owner says "continue". |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4c.1 closed; work paused by the owner, E4c.2 starts on "continue" (34.27, R41). |
 | Where to continue | When the owner says "continue" (or names E4c.2), start `src/economy/work/policy.ts` with `parseWorkPolicy(value: unknown)` and the first rejection test in `src/__tests__/work-policy.test.ts` described in the E4c.1 resume note in §5. E4c.2–3 stay unwired; E4c.4 still needs the named old-test approval. Each checked small change goes straight to `main` with this file (R38/R39). Nothing live. |
@@ -6382,6 +6382,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 26.12.2026 | E4b closed | `docs(handoff): close E4b on the green run of its last commit [skip ci]` | Docs only. All three hosted logs of `3d0dc17` read, 34.18 |
 | 26.12.2026 | E4c plan | `docs(handoff): plan E4c, deciding which requests to accept [skip ci]` | Docs only. Names one more old test that needs the owner's yes before E4c.4 |
 | 26.12.2026 | E4c | `docs(handoff): record the pause and how to resume E4c.2 [skip ci]` | Docs only |
+| 26.12.2026 | E4c.1 | `test(work): keep the probes of the E4c.1 review [skip ci]` | Ran at its new place on Node 22, exit 0; both type checks pass |
 
 ### Session 1 delta log (historical)
 
@@ -8092,3 +8093,19 @@ To resume, in this or any other tool, the owner says "continue" or sends the lin
 go for E4c.2. The resume note in §5 names the first test and the first function, and now also says
 what this session learned about tests and migrations. Still closed without a new yes: the lines of
 `work-find-boundary.test.ts` for E4c.4, workflow files and everything live.
+
+**34.28 · Assistant action: keep the probes of the E4c.1 review**
+
+`scripts/debug/e4c-probes.ts` is the review's own script, now with a clear pass or fail for each
+probe. It ran at its new place on Node 22.23.5, on the code of `f8621aa`:
+
+- Reading the queue inside an unfinished turn is refused, and the rollback leaves no command.
+- 1,000 commands were queued in under 0.2 seconds. During the review this took about 1.6 seconds until
+  the writes checked only the newest rows.
+- Two programs queuing at once left all 1,040 commands in one intact chain.
+
+The review's restore of every older version is already a test (`work-command-adversarial.test.ts`,
+versions 13 to 23). Both type checks pass. No product code and no test changed, so GitHub's green run
+of `f8621aa` still covers all of it.
+
+**Everything of session 34 is on `main`.** Resume from the note in §5.

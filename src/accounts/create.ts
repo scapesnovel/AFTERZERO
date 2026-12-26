@@ -30,7 +30,7 @@ export class AccountCoordinator {
   #adapter(intent: CreationIntent): AccountAdapter | null {
     if (this.#adapters.has(intent.id)) return this.#adapters.get(intent.id)!;
     const authorize = (operation: "create" | "status") => this.#store.authorizeDispatch(intent.id,
-      operation === "create" && this.#store.accounts().find(each => each.id === intent.id)?.state === "created" ? "recover" : operation);
+      this.#store.accounts().find(each => each.id === intent.id)?.state === "created" ? "recover" : operation);
     let adapter: AccountAdapter | null;
     if (this.#options.adapter) adapter = this.#options.adapter(intent, authorize);
     else {
@@ -121,6 +121,22 @@ export class AccountCoordinator {
     try {
       const adapter = this.#adapter(intent);
       if (!adapter || !this.#store.beginTokenRecovery(intent.id)) return;
+      let status: StatusOutcome;
+      try { status = await adapter.status(intent.idempotencyKey); }
+      catch { status = { kind: "uncertain", reason: "adapter-failure" }; }
+      if (status.kind === "created") status.token?.fill(0);
+      if (status.kind !== "created" || typeof status.accountRef !== "string" ||
+          !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(status.accountRef)) {
+        this.#store.finishTokenRecovery(intent.id, "unavailable");
+        return;
+      }
+      const reference = this.#store.accounts().find(each => each.id === intent.id)?.accountRef;
+      if (status.accountRef !== reference) {
+        this.#store.tokenRecoveryMismatch(intent.id, status.accountRef);
+        return;
+      }
+      // The status await (and HTTP adapter spacing) cannot carry old stop/scope authority.
+      if (!this.#store.authorizeDispatch(intent.id, "recover")) return;
       let outcome: CreateOutcome;
       try {
         outcome = await adapter.create({ service: intent.request.service, purpose: intent.request.purpose,

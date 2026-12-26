@@ -4626,6 +4626,17 @@ replace the original account.
 
 **AC1d integration built; one combined narrow review and final hosted logs pending.**
 
+**R3-1 safety refinement, before code (final narrow review).** A provider returning a
+different reference has disproved reliable repeat-key behavior. The reviewer's new regression
+reproduces three additional pretend accounts because the remaining token-recovery POSTs
+continue. Planned correction: atomically record the mismatch warning and exhaust that
+request's recovery-attempt budget; no later restart, enable or token tick may POST it again.
+Keep the original account state/reason/reference/handles and erase the returned token.
+This conflicts with pushed assertions in `accounts-token-recovery.test.ts` (four POSTs)
+and `accounts-integration-mismatch.test.ts` (a later third-account replay). They remain
+untouched pending the owner's named authorization. No live provider is enabled; AC1d stays
+open until this safety fault and its authorized tests are settled.
+
 | AC1d acceptance point (both plan rows above) | Passing proof |
 |---|---|
 | Reuse protected owner policy/secret boundary; model cannot read/write authority | Existing account registry/vault/owner/import-boundary tests unchanged; actual two-user compiled script and retained `scripts/debug/ac1-two-users.proof.txt` |
@@ -7161,3 +7172,7 @@ Root `--init --wallet` (the standalone signer, not the separate USDC own-wallet 
 **33.27 · AC1d built, narrow review open**
 
 The two AC1d acceptance rows now map to published tests/proof in §5. Builder integrated production/test strict checks, root/CLI builds, 194/194 account/private source cases and 12/12 compiled process/root-command cases all pass. Builder actually reran the two-real-unprivileged-user script: all positive service controls pass and every model read/list/inbox/protected write is kernel-denied; path-free local proof is retained. User creation stays outside hosted tests, with no workflow change or skipped-as-passed claim. Helper exact integrated 59fe452 plus the final patch: unfiltered 4,189/4,189 in 220 files (zero pending); complete output/JSON retained, strict/build/audit clean. Eleven new SIGKILL cases include mid-copy restore and event transaction/witness boundaries; watchdog kills reject and cannot pass for a requested boundary. No pushed test edited. Full hosted Node 20/22 logs and the single combined narrow independent review (AP1g.3–g.5 plus AC1d) remain open. E4/daily report/live actions remain unstarted.
+
+**33.28 · Final narrow review R3-1 blocks closure**
+
+Reviewer regression reproduced unchanged at 0373bd9: a provider forgetting the repeat key opens three extra pretend accounts after one lost reply; the mismatch warning alone does not stop later recovery POSTs. Safety correction is planned in §5 before code: warning and exhausted recovery budget in one transaction, original row/handles retained. Two pushed tests encode continued mismatch replay and remain untouched while the parent obtains named owner authorization. No new implementation or live action in this plan commit; AC1d is not closed. All three payment-repair hosted logs are read/green; final integrated hosted logs and review continue.

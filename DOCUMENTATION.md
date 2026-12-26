@@ -1262,6 +1262,9 @@ apply; new-account caps do not, because that account already exists. A missing p
 restore is never regenerated for token recovery. Token-storage failure still records the
 known account and its one created event. Revoked unknown outcomes get status only, never POST.
 Interrupted terminal credential cleanup is retried per handle without starving other work.
+If an authenticated repeat names a different account, `events` records
+`recovery-reference-mismatch` with the other safe reference. The original account's state,
+reason and reference stay unchanged; the returned credential is wiped, never adopted.
 
 For backup, stop first. Keep the latest witness independently; an old backup is refused.
 If first `init` is interrupted, rerun the same command/config. A private sibling

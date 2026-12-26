@@ -22,7 +22,7 @@ export type AccountState =
 const WAITING = "('requested','eligible','held','duplicate')";
 /** Accounts that exist or may exist at the provider. */
 const LIVE = "('creating','uncertain','created','revoked')";
-export type AccountEventKind = "created" | "revoked" | "needs-human" | "held" | "uncertain" | "refused" | "duplicate" | "intake-refused";
+export type AccountEventKind = "created" | "revoked" | "needs-human" | "held" | "uncertain" | "refused" | "duplicate" | "intake-refused" | "recovery-reference-mismatch";
 export interface AccountRecord {
   readonly id: number; readonly key: string; readonly service: string; readonly origin: string; readonly purpose: string;
   readonly job: string; readonly state: AccountState; readonly reason: string | null; readonly waitsForOwner: boolean;
@@ -540,6 +540,19 @@ export class AccountStore {
         .run(now + 60_000, id, now).changes === 1;
     });
   }
+  /** Authenticated replay may reveal another external account. Preserve the original record,
+   * but notify the owner once for each safe reference; never store the returned credential. */
+  tokenRecoveryMismatch(id: number, accountRef: string): void {
+    if (!ACCOUNT_REF.test(accountRef)) accountRefusal();
+    this.#write(() => {
+      const row = this.#row(id);
+      if (row.state !== "created" || row.accountRef === accountRef) accountRefusal();
+      // The safe reference is also the deduplication reason under the existing event index.
+      // Only the event receives it: state, reason, original reference and handles stay intact.
+      this.#event({ ...row, accountRef }, "recovery-reference-mismatch", accountRef, Date.now());
+    });
+  }
+
   finishTokenRecovery(id: number, result: "stored" | "not-needed" | "unavailable"): void {
     this.#write(() => {
       if (this.#row(id).state !== "created") return;

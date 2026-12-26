@@ -132,7 +132,10 @@ export class AccountCoordinator {
       }
       try {
         const reference = this.#store.accounts().find(each => each.id === intent.id)?.accountRef;
-        if (outcome.accountRef !== reference) { this.#store.finishTokenRecovery(intent.id, "unavailable"); return; }
+        if (outcome.accountRef !== reference) {
+          this.#store.tokenRecoveryMismatch(intent.id, outcome.accountRef);
+          return;
+        }
         if (!outcome.token) { this.#store.finishTokenRecovery(intent.id, "not-needed"); return; }
         try {
           this.#vault.put(handle, "token", outcome.token);

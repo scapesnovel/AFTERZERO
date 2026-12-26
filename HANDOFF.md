@@ -25,10 +25,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 26.12.2026, session 33: AC1c closed after independent review and hosted verification, pretend services only. AC1d is next; authorized payment-store maintenance comes first. |
+| Last updated | 26.12.2026, session 33: AC1c closed; AC1d authorized and building alongside AP1g.3–g.5 maintenance, pretend services only. One final narrow review remains open. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1a/b/c built; AC1c independent review finished and AC1c closed. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. |
-| Where to continue | AC1d (§5) is next, but do not start it yet: first the two newly authorized automatic-payment store repairs and their narrow independent review. Then AC1d and E4, small direct-to-main pushes, pretend services only. No daily report. Every live part needs separate explicit authorization. |
+| Where to continue | Finish authorized AC1d (§5) and AP1g.3–g.5, then their one narrow independent review and all hosted logs. E4 is not started. Small direct-to-main pushes, pretend services only; no daily report. Every live part needs separate explicit authorization. |
 
 ---
 
@@ -212,7 +212,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | M1 | Dependency fixes, before anything new is added | Done, 0 findings (24.12.2026). |
 | W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Closed 25.12.2026. All W1.4/W1.5 checks passed; local and hosted Node 20/22 full suites 3,652/3,652. No live use authorized. |
 | AP1 | Bounded autonomous payments through a separate releaser | Closed on `671d57b`, reopened for AP1f and closed again 25.12.2026 (§5, AP1f.6d). Pretend money only; default off, no live authority. Manual `pay` unchanged except refusing a bill with an automatic twin. |
-| AC1 | Autonomous eligible ordinary account creation and durable account registry | AC1a/b/c built; AC1c closed after separate review, AC1d next (not started). No per-account ask inside legitimate standing scope; human/financial/identity/restricted cases stop. Pretend services only; no daily report or live activation. |
+| AC1 | Autonomous eligible ordinary account creation and durable account registry | AC1a/b/c built; AC1c closed after separate review, AC1d authorized and building. No per-account ask inside legitimate standing scope; human/financial/identity/restricted cases stop. Pretend services only; no daily report or live activation. |
 | E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | After AP1/AC1, code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
@@ -5400,7 +5400,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. AC1c is closed after its finished independent review (§5/session 33). AC1d is next but not started: first complete the two newly authorized automatic-payment store repairs (safe marked init/restore retry and fixed private-path refusals), then their narrow separate review. AC1d starts with the different-account-reference owner event. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, host fit, key risk and protected-store recovery. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. AC1c is closed after its finished independent review (§5/session 33). Finish separately authorized AC1d (different-account-reference owner event, destructive process/compiled integration and actual two-user proof) alongside AP1g.3–g.5, then their one narrow review and all hosted logs. E4 is not started. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, host fit, key risk and protected-store recovery. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -7122,3 +7122,7 @@ Init and forced partial-copy restore failed before changes. The retained reviewe
 **33.24 · AP1g.4 fixed private-file diagnostics**
 
 Three new tests fail before (raw system errors for missing root/database and witness removed between stat/open), pass after. Directory/regular lookup and readPrivate named stat/open now return the same fixed automatic-payment refusal; ownership/mode/link/size checks and bounded unlinked-inode retries are unchanged. Both strict checks, root/CLI builds, full 4,155/4,155 in 215 files and audit clean on Node 22. No pushed test edited. GitHub logs and final narrow review pending.
+
+**33.25 · AC1d first slice: replay disagreement is owner-visible**
+
+New mismatch event regression fails before, passes after; original state/reason/reference and token handles stay untouched, replay credentials are wiped, one warning per distinct safe other reference survives restart and registry restore. Nine targeted tests including all eight untouched recovery tests pass. Both strict checks, root/CLI builds, unfiltered 4,156/4,156 in 216 files and audit clean. A first local rehearsal included the unimplemented future wallet-init probe and failed its 13 expected cases; it was removed from this slice before the clean unfiltered proof, not hidden by a rerun. No pushed test edited. AP1g.3 hosted run 51913712813: actual logs read, Node 20/22 each 4,152 full and 324 selected, audit clean. AC1d process/compiled/two-user proof and one narrow review remain open.

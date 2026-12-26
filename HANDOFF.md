@@ -6852,3 +6852,15 @@ and blocked later unrelated work. Each handle is now attempted independently by 
 service retry; failed handles stay visible as pending and are retried. Both strict checks,
 35 affected tests and unfiltered 3,986/3,986 in 199 files pass. No pushed test changed.
 The original five round-two tests will also be published unfiltered after init is repaired.
+
+**33.12 · R2-3 fixed refusal**
+
+Three deterministic new regressions fail before, pass after: absent directory, absent regular
+file and disappearance between stat/open now use the caller's fixed refusal. Both strict
+checks, 10 affected tests and unfiltered 3,989/3,989 in 200 files pass. No wallet change.
+
+R2-5 plan before code: repeat all named-file protection checks inside the existing bounded
+read retry; a named inode with nlink 0 is a replacement race, never permission to accept it.
+Wait 2 ms before a retry so four attempts span a write burst. Hard links/unsafe modes remain
+refused. Prove burst and continuous separate-process reads, plus deterministic zero-link and
+four-attempt-bound tests; wallet copy awaits the parent's narrow authorization.

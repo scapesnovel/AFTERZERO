@@ -15,12 +15,14 @@ export const INBOX_FILE = /^[0-9]{15}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
 export function protectedFiles(fail: () => never) {
   const uid = () => process.getuid?.();
   function directory(dir: string): void {
-    if (!absolute(dir) || fs.realpathSync(dir) !== dir) fail();
-    const stat = fs.lstatSync(dir);
+    let real: string, stat: fs.Stats;
+    try { real = fs.realpathSync(dir); stat = fs.lstatSync(dir); } catch { return fail(); }
+    if (!absolute(dir) || real !== dir) fail();
     if (!stat.isDirectory() || stat.uid !== uid() || (stat.mode & 0o077)) fail();
   }
   function regular(file: string): void {
-    const stat = fs.lstatSync(file);
+    let stat: fs.Stats;
+    try { stat = fs.lstatSync(file); } catch { return fail(); }
     if (!stat.isFile() || stat.uid !== uid() || (stat.mode & 0o077) || stat.nlink !== 1) fail();
   }
   function syncDir(dir: string): void {
@@ -46,7 +48,8 @@ export function protectedFiles(fail: () => never) {
   function readPrivate(file: string, max = 4_096): Buffer {
     for (let attempt = 0; attempt < 4; attempt++) {
       regular(file);
-      const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+      let fd: number;
+      try { fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK); } catch { return fail(); }
       try {
         const stat = fs.fstatSync(fd);
         // A fully written replacement may unlink this opened witness between open and fstat.

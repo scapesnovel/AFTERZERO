@@ -7982,3 +7982,8 @@ independent insert clause. Draining refuses an already-open transaction and owns
 Writes check only their newest/touched rows and predecessors under the immediate writer, without
 a cache; full-history replay remains on drain, backup and restore. A damaged newest row refuses
 the write. The migration SQL is unchanged by these corrections.
+
+
+**34.25 · Assistant action: isolate the remaining store checks**
+
+The independent review found five more protections whose removal was not noticed: drain snapshot ownership, requested-row identity, touched-row continuity, newest-command ownership and result-to-command ownership. Five new tests now isolate these, and all five deliberate removals are noticed. Together with the reviewer's earlier results, all 84 mutations are noticed. The complete independent script is retained as `scripts/debug/e4c-bite.py`. No old test changed. Full final checks and the hosted log remain to close E4c.1.

@@ -7937,3 +7937,23 @@ Only E4c.1 is authorized here. The independent plan review is reflected in §5 b
 fresh random recovery epochs, an uncapped epoch history, one reserved result per command,
 replacement guards, closed storage and committed turn/call binding. Two separate machines
 are prepared for Node 20 and Node 22. No live action, workflow or old-test edit.
+
+
+**34.22 · Assistant action: E4c.1 migration 24**
+
+Adds closed command/result/epoch tables, replacement-safe append guards and exact schema checks on open, backup and restore. Each command reserves one result slot. No operational epoch cap. No old migration, old test, workflow or tool catalog changed. Stores and restore rotation follow separately.
+
+
+**E4c.1 pre-push concurrency correction.** A new two-real-process test reproduced
+SQLITE_BUSY_SNAPSHOT during simultaneous first queues. Queue/result transactions now acquire
+the immediate writer before reading (nested turn savepoints still work). The new test is retained.
+An initial old-row assertion also wrongly rejected E4b's existing appended restore marker; this
+unpublished new assertion now preserves the old prefix and explicitly requires the marker.
+
+**Independent review correction before push.** The first candidate was not cleared: individual
+SQL protections survived removal, draining could see an uncommitted turn, and appends repeatedly
+hashed full histories. New isolated direct-SQL tests cover each representation CHECK and each
+independent insert clause. Draining refuses an already-open transaction and owns one read snapshot.
+Writes check only their newest/touched rows and predecessors under the immediate writer, without
+a cache; full-history replay remains on drain, backup and restore. A damaged newest row refuses
+the write. The migration SQL is unchanged by these corrections.

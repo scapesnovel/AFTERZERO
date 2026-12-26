@@ -5,7 +5,7 @@
  * The database IS the automaton's memory.
  */
 
-export const SCHEMA_VERSION = 23;
+export const SCHEMA_VERSION = 24;
 
 export const CREATE_TABLES = `
   -- Schema version tracking
@@ -1238,4 +1238,85 @@ export const MIGRATION_V23 = `
     BEGIN SELECT RAISE(ABORT, 'The log of reads is immutable'); END;
   CREATE TRIGGER work_read_no_delete BEFORE DELETE ON work_reads
     BEGIN SELECT RAISE(ABORT, 'The log of reads is immutable'); END;
+`;
+
+/** V24 (E4c.1): closed committed intents, one historical result each, and fresh recovery epochs.
+ * Representation is permanent; kinds, codes, argument shapes and operational limits live in replaceable guards.
+ * Epoch history has no operational cap: recovery must remain possible when command/result logs are full. */
+export const MIGRATION_V24 = `
+  CREATE TABLE work_epochs (
+    sequence INTEGER PRIMARY KEY CHECK (sequence BETWEEN 1 AND 9007199254740991),
+    epoch TEXT NOT NULL CHECK (length(epoch) = 64 AND length(CAST(epoch AS BLOB)) = 64 AND epoch NOT GLOB '*[^0-9a-f]*'),
+    at_ms INTEGER NOT NULL CHECK (at_ms BETWEEN 1 AND 8640000000000000),
+    digest TEXT NOT NULL CHECK (length(digest) = 64 AND length(CAST(digest AS BLOB)) = 64 AND digest NOT GLOB '*[^0-9a-f]*'),
+    UNIQUE(epoch)
+  ) STRICT;
+  CREATE TABLE work_commands (
+    sequence INTEGER PRIMARY KEY CHECK (sequence BETWEEN 1 AND 9007199254740991),
+    owner TEXT NOT NULL CHECK (length(owner) = 36 AND length(CAST(owner AS BLOB)) = 36 AND substr(owner, 9, 1) = '-' AND substr(owner, 14, 1) = '-' AND substr(owner, 19, 1) = '-' AND substr(owner, 24, 1) = '-' AND length(replace(owner, '-', '')) = 32 AND replace(owner, '-', '') NOT GLOB '*[^0-9a-f]*'),
+    epoch TEXT NOT NULL CHECK (length(epoch) = 64 AND length(CAST(epoch AS BLOB)) = 64 AND epoch NOT GLOB '*[^0-9a-f]*'),
+    turn_id TEXT NOT NULL CHECK (length(turn_id) = 26 AND length(CAST(turn_id AS BLOB)) = 26 AND turn_id NOT GLOB '*[^0123456789ABCDEFGHJKMNPQRSTVWXYZ]*'),
+    call_sha256 TEXT NOT NULL CHECK (length(call_sha256) = 64 AND length(CAST(call_sha256 AS BLOB)) = 64 AND call_sha256 NOT GLOB '*[^0-9a-f]*'),
+    kind INTEGER NOT NULL CHECK (kind BETWEEN 1 AND 9007199254740991),
+    source TEXT CHECK (length(CAST(source AS BLOB)) = 5 AND source GLOB 'o[0-9][0-9][0-9][0-9]'),
+    ref TEXT CHECK (length(CAST(ref AS BLOB)) = 7 AND ref GLOB 'r[0-9][0-9][0-9][0-9][0-9][0-9]'),
+    revision INTEGER CHECK (revision BETWEEN 1 AND 9007199254740991),
+    last_step INTEGER CHECK (last_step BETWEEN 1 AND 9007199254740991),
+    at_ms INTEGER NOT NULL CHECK (at_ms BETWEEN 1 AND 8640000000000000),
+    digest TEXT NOT NULL CHECK (length(digest) = 64 AND length(CAST(digest AS BLOB)) = 64 AND digest NOT GLOB '*[^0-9a-f]*'),
+    UNIQUE(turn_id, call_sha256)
+  ) STRICT;
+  CREATE INDEX work_command_epoch ON work_commands(epoch, sequence);
+  CREATE TABLE work_results (
+    sequence INTEGER PRIMARY KEY CHECK (sequence BETWEEN 1 AND 9007199254740991),
+    command INTEGER NOT NULL CHECK (command BETWEEN 1 AND 9007199254740991),
+    epoch TEXT NOT NULL CHECK (length(epoch) = 64 AND length(CAST(epoch AS BLOB)) = 64 AND epoch NOT GLOB '*[^0-9a-f]*'),
+    code INTEGER NOT NULL CHECK (code BETWEEN 1 AND 9007199254740991),
+    ref TEXT CHECK (length(CAST(ref AS BLOB)) = 7 AND ref GLOB 'r[0-9][0-9][0-9][0-9][0-9][0-9]'),
+    outcome_sha256 TEXT CHECK (length(outcome_sha256) = 64 AND length(CAST(outcome_sha256 AS BLOB)) = 64 AND outcome_sha256 NOT GLOB '*[^0-9a-f]*'),
+    outcome_digest TEXT CHECK (length(outcome_digest) = 64 AND length(CAST(outcome_digest AS BLOB)) = 64 AND outcome_digest NOT GLOB '*[^0-9a-f]*'),
+    total INTEGER NOT NULL CHECK (total BETWEEN 0 AND 9007199254740991),
+    accepted INTEGER NOT NULL CHECK (accepted BETWEEN 0 AND 9007199254740991),
+    held INTEGER NOT NULL CHECK (held BETWEEN 0 AND 9007199254740991),
+    deferred INTEGER NOT NULL CHECK (deferred BETWEEN 0 AND 9007199254740991),
+    at_ms INTEGER NOT NULL CHECK (at_ms BETWEEN 1 AND 8640000000000000),
+    digest TEXT NOT NULL CHECK (length(digest) = 64 AND length(CAST(digest AS BLOB)) = 64 AND digest NOT GLOB '*[^0-9a-f]*'),
+    UNIQUE(command)
+  ) STRICT;
+
+  CREATE TRIGGER work_epoch_next BEFORE INSERT ON work_epochs WHEN
+    NEW.sequence IS NOT (SELECT coalesce(max(sequence), 0) + 1 FROM work_epochs) OR
+    EXISTS (SELECT 1 FROM work_epochs WHERE epoch = NEW.epoch)
+    BEGIN SELECT RAISE(ABORT, 'Expected a fresh next recovery epoch'); END;
+  CREATE TRIGGER work_command_next BEFORE INSERT ON work_commands WHEN
+    NEW.sequence > 100000 OR NEW.sequence IS NOT (SELECT coalesce(max(sequence), 0) + 1 FROM work_commands) OR
+    EXISTS (SELECT 1 FROM work_commands WHERE turn_id = NEW.turn_id AND call_sha256 = NEW.call_sha256) OR
+    NEW.owner IS NOT (SELECT value FROM identity WHERE key = 'localId') OR
+    NEW.epoch IS NOT (SELECT epoch FROM work_epochs ORDER BY sequence DESC LIMIT 1) OR
+    CASE NEW.kind
+      WHEN 1 THEN NEW.source IS NOT NULL AND (NEW.ref, NEW.revision, NEW.last_step) IS (NULL, NULL, NULL)
+      WHEN 2 THEN NEW.source IS NULL AND NEW.ref IS NOT NULL AND NEW.revision BETWEEN 1 AND 256 AND NEW.last_step IS NOT NULL
+      WHEN 3 THEN (NEW.source, NEW.ref, NEW.revision, NEW.last_step) IS (NULL, NULL, NULL, NULL)
+      ELSE 0 END IS NOT 1
+    BEGIN SELECT RAISE(ABORT, 'Expected the next closed work command within the limit'); END;
+  CREATE TRIGGER work_result_next BEFORE INSERT ON work_results WHEN
+    NEW.sequence > 100000 OR NEW.sequence IS NOT (SELECT coalesce(max(sequence), 0) + 1 FROM work_results) OR
+    EXISTS (SELECT 1 FROM work_results WHERE command = NEW.command) OR
+    NOT EXISTS (SELECT 1 FROM work_commands WHERE sequence = NEW.command AND epoch = NEW.epoch) OR
+    NEW.code NOT IN (1, 2, 3, 4) OR
+    (NEW.outcome_sha256 IS NULL) IS NOT (NEW.outcome_digest IS NULL) OR
+    NEW.total > 100000 OR NEW.accepted + NEW.held + NEW.deferred > NEW.total
+    BEGIN SELECT RAISE(ABORT, 'Expected one closed historical result for a work command'); END;
+  CREATE TRIGGER work_epoch_no_update BEFORE UPDATE ON work_epochs
+    BEGIN SELECT RAISE(ABORT, 'Work coordination history is immutable'); END;
+  CREATE TRIGGER work_epoch_no_delete BEFORE DELETE ON work_epochs
+    BEGIN SELECT RAISE(ABORT, 'Work coordination history is immutable'); END;
+  CREATE TRIGGER work_command_no_update BEFORE UPDATE ON work_commands
+    BEGIN SELECT RAISE(ABORT, 'Work coordination history is immutable'); END;
+  CREATE TRIGGER work_command_no_delete BEFORE DELETE ON work_commands
+    BEGIN SELECT RAISE(ABORT, 'Work coordination history is immutable'); END;
+  CREATE TRIGGER work_result_no_update BEFORE UPDATE ON work_results
+    BEGIN SELECT RAISE(ABORT, 'Work coordination history is immutable'); END;
+  CREATE TRIGGER work_result_no_delete BEFORE DELETE ON work_results
+    BEGIN SELECT RAISE(ABORT, 'Work coordination history is immutable'); END;
 `;

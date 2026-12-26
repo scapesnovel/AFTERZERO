@@ -1175,6 +1175,9 @@ Add a new numbered migration rather than editing a shipped one.
 | `schema_version` | v1 | Migration tracking |
 | `work_requests` | v22 | One row per paid request and revision: codes, numbers, times and digests, never customer text. At most 10,000 requests of 256 revisions, never changed or deleted |
 | `work_events` | v22 | Numbered steps of each paid request with their reasons: received, ready, held or excluded |
+| `work_commands` | v24 | Closed commands bound to identity, recovery epoch and turn/call; at most 100,000, append-only |
+| `work_results` | v24 | One historical result per command, codes/counts/references/digests only; at most 100,000, append-only |
+| `work_epochs` | v24 | Fresh random recovery epochs, append-only without an operational cap so recovery always has room |
 | `work_reads` | v23 | One row when a read of an approved source starts, one when it ends and one after a restore: digests of place and rules, times, counts and the reason for an early end. At most 100,000 rows, never changed or deleted |
 | `wallet_payments` | v20, guard v21 | Proposed payments from the own wallet. Signed once and one at a time, never changed otherwise; a confirmed one must already have its transfer and its entry. Since v21 the automatic service's mirror rows may be written late or out of order |
 | `entry_proposals` | v19 | Proposed income, expenses and commitments for the parent book. Decided once; an accepted one must already have its entry |

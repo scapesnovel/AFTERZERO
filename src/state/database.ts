@@ -63,6 +63,7 @@ import {
   MIGRATION_V21,
   MIGRATION_V22,
   MIGRATION_V23,
+  MIGRATION_V24,
 } from "./schema.js";
 import type {
   RiskLevel,
@@ -173,6 +174,7 @@ export function createDatabase(
     requirePaymentSchema(db);
     requireWorkSchema(db);
     requireWorkReadsSchema(db);
+    requireWorkCommandSchema(db);
   } catch (err) {
     db.close();
     throw err;
@@ -732,6 +734,19 @@ export function requireWorkReadsSchema(db: DatabaseType): void {
   if (found.some(sql => !MIGRATION_V23.includes(sql))) throw new Error(refusal);
 }
 
+/** Closed command/result/epoch storage, including exact guard definitions. No repair on open. */
+export function requireWorkCommandSchema(db: DatabaseType): void {
+  const refusal = "Incomplete work coordination history or missing protections.";
+  for (const name of ["epoch", "command", "result"]) {
+    requireObjects(db, `work_${name}s`, ["next", "no_update", "no_delete"]
+      .map(guard => `trigger:work_${name}_${guard}`), refusal);
+  }
+  requireObjects(db, "work_commands", ["index:work_command_epoch"], refusal);
+  const found = db.prepare<[], string>(`SELECT sql FROM sqlite_schema
+    WHERE tbl_name IN ('work_epochs', 'work_commands', 'work_results') AND sql IS NOT NULL`).pluck().all();
+  if (found.some(sql => !MIGRATION_V24.includes(sql))) throw new Error(refusal);
+}
+
 export function applyMigrations(db: DatabaseType): void {
   const versionRow = db
     .prepare("SELECT MAX(version) as v FROM schema_version")
@@ -838,6 +853,10 @@ export function applyMigrations(db: DatabaseType): void {
     {
       version: 23,
       apply: () => db.exec(MIGRATION_V23),
+    },
+    {
+      version: 24,
+      apply: () => db.exec(MIGRATION_V24),
     },
   ];
 

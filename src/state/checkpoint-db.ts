@@ -14,7 +14,7 @@ import { checkReads, markRestored } from "../economy/work/reads.js";
 import { checkWork, holdRestoredWork } from "../economy/work/store.js";
 import {
   applyMigrations, requireOpportunitySchema, requirePaymentSchema, requireProposalSchema, requireTrialSchema,
-  requireWalletHistorySchema, requireWalletSchema, requireWorkReadsSchema, requireWorkSchema,
+  requireWalletHistorySchema, requireWalletSchema, requireWorkCommandSchema, requireWorkReadsSchema, requireWorkSchema,
 } from "./database.js";
 import { SCHEMA_VERSION } from "./schema.js";
 
@@ -74,6 +74,7 @@ function validate(db: Database.Database, backend: CheckpointOwner["backend"]): C
     requireWorkReadsSchema(db);
     checkReads(db);
   }
+  if (version >= 24) requireWorkCommandSchema(db);
   financialReport(db);
   const children = db.prepare<[], string>("SELECT id FROM ledger_entities WHERE id <> 'parent'").pluck().all();
   for (const id of children) financialReport(db, id);

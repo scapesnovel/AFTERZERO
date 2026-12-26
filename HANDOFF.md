@@ -27,10 +27,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 26.12.2026, session 34: pushes go straight to `main` without an approval (R39). E4b is on `main`, `3d0dc17` its last commit: AFTERZERO finds paid requests at a source the owner approved. 5,337/5,337 tests green on Node 20 and 22 in this session's own runs; the hosted run is still to be read. Pretend requests only. |
+| Last updated | 26.12.2026, session 34: E4b closed on `3d0dc17`: AFTERZERO finds paid requests at a source the owner approved. GitHub's run is read: 5,337/5,337 tests plus the 325 selected ones on Node 20.20.2 and on Node 22.24.0, clean audit. Pretend requests only. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. |
-| Where to continue | Read the hosted run of E4b.5. If it is green, record it and close E4b. Then E4c, with its own plan push first. Small direct-to-main pushes, pretend services only; no daily report. Every live part needs separate explicit authorization. |
+| Where to continue | Plan E4c, deciding which requests to accept, in §5 and push the plan before any code. Then one small change at a time, each pushed straight to `main` as soon as it is checked (R38, R39). Pretend services only; no daily report. Every live part needs separate explicit authorization. |
 
 ---
 
@@ -217,7 +217,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Closed 25.12.2026. All W1.4/W1.5 checks passed; local and hosted Node 20/22 full suites 3,652/3,652. No live use authorized. |
 | AP1 | Bounded autonomous payments through a separate releaser | Closed on `671d57b`, reopened for AP1f and closed again 25.12.2026 (§5, AP1f.6d). Pretend money only; default off, no live authority. Manual `pay` unchanged except refusing a bill with an automatic twin. |
 | AC1 | Autonomous eligible ordinary account creation and durable account registry | Closed 26.12.2026 on `990bc02`: AC1a to AC1d built and checked, hosted Node 20/22 full suites 4,266/4,266. No per-account ask inside legitimate standing scope; human/financial/identity/restricted cases stop. Pretend services only; no daily report or live activation. Points to settle before live use: §9. |
-| E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | E4a closed 26.12.2026 on `9bcecb2` (§5, R36), hosted Node 20/22 full suites 4,611/4,611. E4b built and reviewed (§5, R37); it closes when its hosted run is read. E4c is next, plan first. Code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
+| E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | E4a closed 26.12.2026 on `9bcecb2` (§5, R36), hosted Node 20/22 full suites 4,611/4,611. E4b closed 26.12.2026 on `3d0dc17` (§5, R37), hosted Node 20/22 full suites 5,337/5,337. E4c is next, plan first. Code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -4978,7 +4978,7 @@ show that the tests notice when a protection is taken away.
 0.14 s, the list 0.45 s, a backup 0.26 s, a restore 1.1 s. A later sweep over many requests (E4c)
 should decide them in one transaction instead of one call each.
 
-### E4b plan — find paid requests at a source the owner approved (26.12.2026, session 34; approved in 34.13, built, hosted run still to be read)
+### E4b plan — find paid requests at a source the owner approved (26.12.2026, session 34; approved in 34.13, closed in 34.18)
 
 **Goal.** AFTERZERO looks at a source the owner approved and puts the requests it finds there into the
 E4a record by itself. What a source says is data, never an instruction. E4b reads a pretend source on
@@ -5146,8 +5146,8 @@ would behave differently.
 10. **The guard of the log also checks why a read ended and how many failures there are in a row.** The
     database then takes no row that the program would later call damaged.
 
-**Built (34.16).** 726 new cases in nine files; 5,337 tests in all, on Node 22.23.5 and 20.20.2. A trial
-version 24 (`scripts/debug/next-schema-trial.py`) leaves all of them passing.
+**Built (34.16), closed (34.18).** 726 new cases in nine files; 5,337 tests in all, on Node 22.23.5 and
+20.20.2, and in hosted run 51946532904 on Node 20.20.2 and 22.24.0. A trial version 24 (`scripts/debug/next-schema-trial.py`) leaves all of them passing.
 
 | Slice | Where | What the tests show |
 |---|---|---|
@@ -5840,7 +5840,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is closed (§5, 34.10). E4b is built and reviewed (§5, 34.16): read its hosted run, then close it. E4c is next, with its own plan push first. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is closed (§5, 34.10). E4b is closed (§5, 34.18). E4c is next, with its own plan push first. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -6208,6 +6208,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 26.12.2026 | E4b.4 | `feat(work): find paid requests at an approved source` | New, changed, unreadable and unchanged requests; page, day and place limits; real kills and two real programs; E3's own batch |
 | 26.12.2026 | E4b.5 | `docs(work): explain how paid requests are found and record the review` | Guides; separate review; 60 weakened protections all noticed; a trial version 24 passes; full 5,337 on Node 20 and 22 |
 | 26.12.2026 | Rule one | `docs(handoff): push straight to main without an approval [skip ci]` | Docs only. The owner's rule in three places (R39); the last paragraph of 34.16 corrected, 34.17 |
+| 26.12.2026 | E4b closed | `docs(handoff): close E4b on the green run of its last commit [skip ci]` | Docs only. All three hosted logs of `3d0dc17` read, 34.18 |
 
 ### Session 1 delta log (historical)
 
@@ -7791,3 +7792,7 @@ Each of the five commits passed both strict checks, the build and the tests it t
 The rule stands in rule one at the top, in §1, rule 3, and as R39.
 
 **Correction to 34.16.** Its last paragraph says that the five commits of E4b waited for a card. They did not: at 12:17 UTC the connection ran the writes at once, although its setting still said that it asks first. The owner had asked for every small change to be pushed (34.15), so `4d54912`, `8bafdd8`, `b0d83c4`, `70a6111` and `3d0dc17` stayed on `main`, with the same hashes as the tested local commits. The owner was told right away.
+
+**34.18 · Assistant action: hosted result of E4b**
+
+Hosted run 51946532904 of `3d0dc17` is green and its three logs were read: 239 files and 5,337/5,337 tests, then the 325 selected security and money tests, on Node 20.20.2 and on Node 22.24.0; `pnpm audit` found no known vulnerabilities. E4b is closed. No provider, account, money, customer or live service was touched.

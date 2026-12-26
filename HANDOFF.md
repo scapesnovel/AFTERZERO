@@ -4221,6 +4221,20 @@ or disguise a required additional agreed-test change. E4's proposed operator roo
 `--work` status/control grammar with its own new tests; current dynamic help/parser consistency
 checks must keep passing, not be relaxed.
 
+**AP1g narrow follow-up plan (26.12.2026, session 33; before code).** The first AC1c hosted
+run found an existing wallet status race, not a payment dispatch failure. This does not grant
+any live authority or expand the payment plan. Only these two wallet fixes are included:
+
+| ID | Change and proof | Status |
+|---|---|---|
+| AP1g.1 | In wallet `readPrivate` and account protected-file `readPrivate`, if an atomically replaced witness's opened inode has zero links, close and reopen, repeating all ownership/mode/type/link/size checks, at most four attempts. Never accept two links. New tests swap the witness between open and fstat, and check hard-link refusal/retry exhaustion. | planned; first, while main's hosted run is red |
+| AP1g.2 | Fix the wallet's separate partial stop-file publication fault (round-one fault 4): fully write/fsync a temporary file, then publish by rename under the existing trusted-name/writer-lock contract, never a hard-link window. New partial-write/rename-boundary tests. No other wallet changes or old-test edits. | planned, separate code commit after AP1g.1 |
+
+The owner command slice already passed locally and waits behind AP1g.1; then remaining account
+review fixes. Every code push gets both strict checks and affected tests; shared-file changes get
+the full suite. Read hosted logs, retain failures, and have the separate reviewer examine both
+wallet fixes. AP1's earlier pretend-only payment evidence remains historical, not proof of these changes.
+
 ### AC1 plan — eligible autonomous accounts after AP1 (25.12.2026; AC1a and AC1b built, AC1c is next)
 
 **Owner direction, not a real signup grant.** In 31.11 the owner says accounts AFTERZERO
@@ -4387,6 +4401,23 @@ order as soon as PAT saving opens; every code push's hosted logs are read before
   dishonest provider behavior cannot be repaired by inventing a new account.
 - Owner status reports credential availability without revealing handles/values. Registry-only
   restore does not create credentials or replay creation for an already-created account.
+
+**AC1 round-one recovery refinement (26.12.2026, before fixes).** Preserve every pushed test.
+Status is existence-only: never a credential lookup by the plain registry key. HTTP status with
+a token is broken; a token returned by another trusted adapter is erased and ignored.
+Record a status-confirmed account and its one created event immediately, with a reserved missing
+token handle. At the start of a later tick, recover that token through one bounded authenticated
+POST using the same key AND the same stored password, only under current stop/switch/scope/terms.
+Creation caps do not block recovery of an already-existing account. A provider must refuse a
+known key with another password without returning a token. No password after restore means no
+recovery POST. Bound attempts; absent-token success clears the placeholder handle; a different
+account reference is never accepted. Vault failure does not keep an externally created account
+in doubt forever. Revoked uncertain accounts may be reconciled by status only, never POST.
+
+Registry fixes precede vault/files and protocol recovery: append a migration for distinct owner
+reasons with NULL-safe uniqueness, distinguish provider-final duplicates from waiting ones,
+canonicalize request comparison, and let explicit enable accept the current clock. Retired secrets
+are swept after terminal states, without describing nonexistent accounts as credential-missing.
 
 **AC1a implementation record (25.12.2026).** New `src/state/protected-files.ts` (private-file
 helpers with the caller's own fixed refusal), `src/accounts/policy.ts` (exact request and scope
@@ -6663,3 +6694,40 @@ kept locally in order until it is, without changing connection settings. No live
 Implemented and verified the coordinator/recovery slice; evidence and the one initial failed
 strict check are recorded in §5, AC1c.1. No live service or daily report. The protected owner
 command slice follows. The separate review remains open; this is not a closure claim.
+
+**33.5 · Separate AC1 review, round one (26.12.2026)**
+
+Reviewed AC1a/b at `24b263d`; each fault has an independent failing test. At `2a5b86b`,
+resend gates and revoked-origin counting were already covered. The remaining fixes are planned
+above before code, with every review test retained (resend test adapted to the existing dispatch gate).
+
+| # | Proven fault | Status at review intake |
+|---|---|---|
+| 1 | Resend after absent status bypasses owner/scope gates | Covered by `authorizeDispatch`; retain independent test |
+| 2 | Plain status key can fetch a token | Open; two-step existence then authenticated token recovery |
+| 3 | Token character limit exceeds vault's byte limit | Open; byte-count protocol limit |
+| 4 | Partial exclusive private writes poison vault/stop files | Open; temporary write then rename, no hard-link window |
+| 5 | Concurrent HTTP calls violate origin spacing | Open; reserve slots before waiting |
+| 6 | A pending duplicate never resumes after the first account is definitely refused | Open; distinguish waiting versus provider-final duplicates |
+| 7 | Later owner-hold reasons are omitted | Open; append migration with NULL-safe reason uniqueness; keep created once |
+| 8 | Enable cannot recover from a forward/back clock jump | Open; explicitly accept current clock |
+| 9 | Reordered identical request keys are refused | Open; canonical field comparison including legacy rows |
+| 10 | IPv6 translation/tunnel forms bypass address refusal | Open; expand defensive address ranges |
+| 11 | Revoke frees an external-account slot | Fixed in `2a5b86b`; retain independent test |
+
+Integration checks A–F also remain explicit: no two-link publication interval; never replay a
+provider-final duplicate; NULL created-event reason remains unique; repeated revoke cannot
+contradict its first event; wrong-password replays return no token; terminal credential cleanup
+survives interruption. A lost token write must still record the known account as created;
+revocation in doubt permits only status reconciliation, never another signup.
+
+**Outside-account finding AP1g.2:** wallet `privateWrite` has fault 4's stop-file lockout too
+(code-read finding, not yet run at intake). It fails safe but can lock the owner out. Narrow plan
+above; no other wallet change. **Additional AP1g.1 finding:** hosted run 51905241966 fails in
+`automatic-process.test.ts` at line 123: an atomically replaced witness can have nlink 0 between
+open/fstat. Node 22: 3,955 passed/1 failed; Node 20: full 3,956/3,956 then matrix-cancelled selected
+stage. Audit clean. One same-SHA rerun was requested before the cause was identified; no further
+reruns to hide this fault. AP1g.1 fixes/proves the cause before the next code push.
+
+Owner slice before shelving: both strict checks, 173/173 affected tests, both builds, full
+3,963/3,963 in 194 files, audit clean. Its source is not yet committed/pushed; it follows AP1g.1.

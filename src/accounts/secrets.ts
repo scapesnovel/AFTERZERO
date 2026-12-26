@@ -23,10 +23,11 @@ export function newPassword(): Buffer {
 export class AccountVault {
   readonly #dir: string;
   readonly #key: Buffer;
+  readonly #readOnly: boolean;
   #closed = false;
   /** `create` makes the vault directory on first installation only; opening never creates it otherwise. */
-  constructor(dir: string, keyFile: string, options: { readonly create?: boolean } = {}) {
-    if (!absolute(dir) || !absolute(keyFile) || keyFile.startsWith(dir + path.sep)) accountRefusal();
+  constructor(dir: string, keyFile: string, options: { readonly create?: boolean; readonly readOnly?: boolean } = {}) {
+    if (!absolute(dir) || !absolute(keyFile) || keyFile.startsWith(dir + path.sep) || (options.create && options.readOnly)) accountRefusal();
     let key: Buffer;
     try {
       external(dir, privateHome()); external(keyFile, privateHome());
@@ -34,9 +35,18 @@ export class AccountVault {
       if (options.create && !fs.existsSync(dir)) { fs.mkdirSync(dir, { mode: 0o700 }); files.syncDir(path.dirname(dir)); }
       files.directory(dir);
       key = readCheckpointKey(keyFile);
+      if (!options.readOnly) {
+        // Only a trusted writer opening the vault sweeps unpublished leftovers. Owner status is
+        // read-only and must never delete a currently active writer's temporary file.
+        for (const name of fs.readdirSync(dir).filter(each => /^\.replace-[0-9a-f-]{36}$/.test(each))) {
+          const temporary = path.join(dir, name); files.regular(temporary); fs.unlinkSync(temporary);
+        }
+        files.syncDir(dir);
+      }
     } catch { accountRefusal(); }
     this.#key = key;
     this.#dir = dir;
+    this.#readOnly = !!options.readOnly;
   }
   #file(handle: string): string {
     if (this.#closed || !HANDLE.test(handle)) accountRefusal();
@@ -45,6 +55,7 @@ export class AccountVault {
   has(handle: string): boolean { return fs.existsSync(this.#file(handle)); }
   /** Exclusive: a handle is written once, never replaced. */
   put(handle: string, kind: SecretKind, value: Buffer): void {
+    if (this.#readOnly) accountRefusal();
     const file = this.#file(handle);
     if (!value.length || value.length > MAX_SECRET) accountRefusal();
     const iv = randomBytes(12), cipher = createCipheriv("aes-256-gcm", this.#key, iv);
@@ -65,6 +76,7 @@ export class AccountVault {
   }
   /** Overwrites and deletes; a handle that is already gone is fine. Not proof against copies made earlier. */
   shred(handle: string): void {
+    if (this.#readOnly) accountRefusal();
     const file = this.#file(handle);
     if (!fs.existsSync(file)) return;
     files.regular(file);

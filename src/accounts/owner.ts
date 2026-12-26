@@ -61,7 +61,7 @@ export function readAccountOwnerConfig(file: string): AccountOwnerConfig {
 function ownerView(store: AccountStore, config: AccountOwnerConfig) {
   let vault: AccountVault | undefined;
   try {
-    try { vault = new AccountVault(config.vault, config.keyFile); } catch { /* Registry-only restore must remain inspectable. */ }
+    try { vault = new AccountVault(config.vault, config.keyFile, { readOnly: true }); } catch { /* Registry-only restore must remain inspectable. */ }
     return { policy: store.policy(), historyGeneration: store.binding().generation,
       accounts: store.accounts().map(each => {
         const handles = store.handles(each.id);
@@ -106,6 +106,7 @@ export async function runAccountCommand(command: AccountCommand): Promise<unknow
       return control.kind === "status" ? ownerView(store, config) : { events: store.events() };
     }
     if (control.kind === "init") {
+      if (fs.lstatSync(config.accountsRoot, { throwIfNoEntry: false }) || fs.lstatSync(config.witness, { throwIfNoEntry: false })) accountRefusal();
       vault = new AccountVault(config.vault, config.keyFile, { create: true });
       store = new AccountStore(config.accountsRoot, config.witness, { modelUid: config.modelUid, initialize: true });
       return { action: "init", ...ownerView(store, config), next: "Off by default. Set reviewed scope, then enable for pretend services only." };

@@ -135,10 +135,18 @@ function syncDir(dir: string): void {
   try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
 }
 function privateWrite(file: string, content: string, replace = false): void {
-  const temporary = replace ? path.join(path.dirname(file), `.witness-${randomUUID()}`) : file;
+  const temporary = path.join(path.dirname(file), `.witness-${randomUUID()}`);
   const fd = fs.openSync(temporary, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | fs.constants.O_NOFOLLOW, 0o600);
-  try { fs.writeFileSync(fd, content); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-  if (replace) fs.renameSync(temporary, file);
+  try {
+    try { fs.writeFileSync(fd, content); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    // Names are random or held by the existing writer lock in an owner-only directory.
+    // Publish only complete, single-link files: no partial final name or hard-link crash window.
+    if (!replace && fs.lstatSync(file, { throwIfNoEntry: false })) automaticRefusal();
+    fs.renameSync(temporary, file);
+  } catch (error) {
+    fs.rmSync(temporary, { force: true });
+    throw error;
+  }
   syncDir(path.dirname(file));
 }
 function readPrivate(file: string): string {

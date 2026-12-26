@@ -29,10 +29,18 @@ export function protectedFiles(fail: () => never) {
   }
   /** Creates `file` exclusively, or replaces it atomically through a fresh temporary name. */
   function privateWrite(file: string, content: string | Buffer, replace = false): void {
-    const temporary = replace ? path.join(path.dirname(file), `.replace-${randomUUID()}`) : file;
+    const temporary = path.join(path.dirname(file), `.replace-${randomUUID()}`);
     const fd = fs.openSync(temporary, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | fs.constants.O_NOFOLLOW, 0o600);
-    try { fs.writeFileSync(fd, content); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-    if (replace) fs.renameSync(temporary, file);
+    try {
+      try { fs.writeFileSync(fd, content); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+      // These names are random or held under the service writer lock in an owner-only directory.
+      // A rename publishes one complete single-link inode; link/unlink would leave a crash window.
+      if (!replace && fs.lstatSync(file, { throwIfNoEntry: false })) fail();
+      fs.renameSync(temporary, file);
+    } catch (error) {
+      fs.rmSync(temporary, { force: true });
+      throw error;
+    }
     syncDir(path.dirname(file));
   }
   function readPrivate(file: string, max = 4_096): Buffer {

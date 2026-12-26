@@ -4488,6 +4488,25 @@ New `accounts-owner.test.ts` has 7 passing tests. After AP1g.1, both strict chec
 and **177/177 in 13 affected files** pass. The earlier owner full run passed 3,963/3,963 before
 AP1g.1. Round-one fixes remain open; AC1c is not yet called built/closed. No real adapter/report.
 
+**AC1/AP1g.2 atomic publication proof (26.12.2026).** Both private-write copies publish a
+fully written/fsynced temporary inode by rename, never a partial final file or a hard-link
+interval. Writer vault opens sweep only verified retired temporary names; read-only status
+never sweeps a writer's active temporary file. Three new tests fail before and pass after;
+86 affected tests, both strict checks and unfiltered **3,977/3,977 in 197 files** pass. The
+wallet change is limited to the authorized private-write copy. Other findings remain open.
+
+**AC1 round-two refinement before code (26.12.2026).** R2-1: make a durable private
+installation marker beside the root BEFORE any root/registry/lock creation; only explicitly
+marked, pristine, stopped/unscoped/history-free initialization may resume under both writer
+locks. Never delete a used registry or lock DB. Missing witness after completed installation
+stays withheld. Keep the marker through witness and vault preparation; all normal opens refuse
+it, including a crash after witness publication before marker retirement. Refuse any existing
+sealed vault handles beside missing/empty registry. Read back the published witness before
+retiring the marker. R2-2: attempt every retired secret independently, retaining and exposing
+failed cleanup for retry rather than blocking unrelated accounts. R2-3: missing protected
+paths and open failures must use the fixed AccountError refusal, never a raw path-bearing
+system error. Each fault gets new regression evidence and a separate small commit.
+
 **AC1 owner restart refinement (26.12.2026, before code).** SIGINT/SIGTERM are service lifecycle
 signals, not the owner's persistent `stop`. Reproduce the current latch behavior, then use an
 abortable run/wait that finishes the current durable request, exits cleanly, and leaves enablement
@@ -6697,7 +6716,7 @@ Gave a connection form for a token limited to this repository and advised the st
 
 Read AGENTS.md, §0 to §4, the overview of §5, the AC1 and E4 plans, §6, §9 and session 32 in full, and the AP1 plan and §7 in part. The records of the finished steps were not read yet, and the reply said so. Read the hosted logs of `bd99b7c` and `24b263d`: 3,934 of 3,934 tests on Node 20 and on Node 22, 324 selected security tests each, no known vulnerabilities. Compared the last 25 commits with §10: `24b263d`, `bd99b7c`, `3baa160` and `94a2630` have no row.
 
-Reported: automatic payments are built and switched off, account creation is half built, everything runs on pretend money and services, nothing is live or earned, E3w waits for one genuine request, and AC1c is next. Corrected 33.1: the download should also work for a private repository (tested only while it is public). Asked for two things: leave to start AC1c and to save to this repository without an OK for each push, and whether the User is the owner this file names. The second question is still open.
+Reported: automatic payments are built and switched off, account creation is half built, everything runs on pretend money and services, nothing is live or earned, E3w waits for one genuine request, and AC1c is next. Corrected 33.1: the download should also work for a private repository (tested only while it is public). Asked for two things: leave to start AC1c and to save to this repository without an OK for each push, and whether the User is the owner this file names. The second question was answered in 33.8 below.
 
 **33.3 · 26.12.2026, about 05:30 UTC · User (button)**
 
@@ -6787,3 +6806,18 @@ Registry repair/evidence in §5: seven new integration tests plus 44 affected te
 independent six registry checks pass, remaining private-write/protocol checks stay open.
 The two complete independent test files are retained for full unfiltered publication after
 those faults are fixed; they are not skipped to close the step. All pushed tests unchanged.
+
+**33.8 · 26.12.2026, 06:12 UTC · User**
+
+> yes am the owner wisdom sifa
+
+This confirms the owner named in this file. No live part, workflow change or additional
+existing-test edit is approved by that confirmation.
+
+**33.9 · Atomic publication and review intake**
+
+Owner-command hosted run 51907145855: Node 20/22 each 3,967/3,967 and 324 selected;
+registry run 51907811024: each 3,974/3,974 and 324 selected. Actual logs read; audits clean.
+AP1g.2 proof is in §5. R2-1 interrupted init, R2-2 per-handle cleanup and R2-3 fixed
+path-free refusal are accepted with the narrow plans above; separate review remains open.
+All pushed tests unchanged. Nothing live enabled.

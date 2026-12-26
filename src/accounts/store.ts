@@ -21,7 +21,7 @@ export type AccountState =
 /** Nothing has been sent for these yet; they are classified again at every tick. */
 const WAITING = "('requested','eligible','held')";
 /** Accounts that exist or may exist at the provider. */
-const LIVE = "('creating','uncertain','created')";
+const LIVE = "('creating','uncertain','created','revoked')";
 export type AccountEventKind = "created" | "revoked" | "needs-human" | "held" | "uncertain" | "refused" | "duplicate" | "intake-refused";
 export interface AccountRecord {
   readonly id: number; readonly key: string; readonly service: string; readonly origin: string; readonly purpose: string;
@@ -345,12 +345,60 @@ export class AccountStore {
       .map(row => ({ id: row.id, request: JSON.parse(row.facts) as AccountRequest, idempotencyKey: row.idempotencyKey ?? accountRefusal(),
         secretHandle: row.secretHandle ?? accountRefusal() }));
   }
+  /** Final dispatch check, repeated after any adapter delay. Status may inspect an existing intent;
+   * a new/retried POST must also fit today's scope and caps. A revoked intent never dispatches. */
+  authorizeDispatch(id: number, operation: "create" | "status"): boolean {
+    return this.#write(() => {
+      const now = this.#now(), row = this.#row(id);
+      if (now < 0 || !this.policy().enabled || !["creating", "uncertain"].includes(row.state)) return false;
+      const request = JSON.parse(row.facts) as AccountRequest;
+      const entry = this.#scope()?.services.find(each => each.origin === request.origin && each.service === request.service);
+      if (!entry) {
+        this.#db.prepare("UPDATE requests SET reason='out-of-scope', updatedMs=? WHERE id=?").run(now, id);
+        return false;
+      }
+      if (operation === "status") return true;
+      const verdict = this.#classify(row, now);
+      if (verdict.state !== "eligible") {
+        const reason = verdict.state === "duplicate" ? "account-limit" : verdict.reason;
+        this.#db.prepare("UPDATE requests SET state='uncertain', reason=?, updatedMs=? WHERE id=?").run(reason, now, id);
+        this.#event(this.#row(id), "uncertain", reason, now);
+        return false;
+      }
+      this.#db.prepare("UPDATE requests SET scopeRevision=?, updatedMs=? WHERE id=?").run(this.#meta().scopeRevision, now, id);
+      return true;
+    });
+  }
+  /** Reserve before the separate vault write; a crash cannot orphan a received token's association. */
+  reserveToken(id: number): string {
+    return this.#write(() => {
+      const row = this.#row(id);
+      if (!["creating", "uncertain"].includes(row.state)) accountRefusal();
+      const handle = row.tokenHandle ?? randomUUID();
+      this.#db.prepare("UPDATE requests SET tokenHandle=? WHERE id=?").run(handle, id);
+      return handle;
+    });
+  }
+  /** A completed local revocation must remain retryable if shredding was interrupted. */
+  revokedHandles(): string[] {
+    this.#fresh();
+    return this.#db.prepare<[], Row>("SELECT * FROM requests WHERE state='revoked'").all()
+      .flatMap(row => [row.secretHandle, row.tokenHandle]).filter((each): each is string => each !== null);
+  }
   /** The provider confirmed the account. Its one `created` event is written in the same transaction. */
   created(id: number, accountRef: string, tokenHandle: string | null): void {
     if (!ACCOUNT_REF.test(accountRef) || !(tokenHandle === null || HANDLE.test(tokenHandle))) accountRefusal();
     this.#write(() => {
       const row = this.#row(id), now = Date.now();
       if (row.state !== "creating" && row.state !== "uncertain") accountRefusal();
+      const existing = this.#db.prepare<[string, string, number], { id: number }>(
+        "SELECT id FROM requests WHERE origin=? AND accountRef=? AND id<>? AND state IN ('created','revoked') ORDER BY id")
+        .get(row.origin, accountRef, id);
+      if (existing) {
+        this.#db.prepare("UPDATE requests SET state='duplicate', duplicateOf=?, updatedMs=? WHERE id=?").run(existing.id, now, id);
+        this.#event(this.#row(id), "duplicate", String(existing.id), now);
+        return;
+      }
       this.#db.prepare("UPDATE requests SET state='created', reason=NULL, accountRef=?, tokenHandle=?, updatedMs=? WHERE id=?").run(accountRef, tokenHandle, now, id);
       this.#event(this.#row(id), "created", null, now);
     });
@@ -396,7 +444,7 @@ export class AccountStore {
   revoke(id: number): string[] {
     return this.#write(() => {
       const row = this.#row(id), now = Date.now();
-      if (!["created", "uncertain", "creating"].includes(row.state)) accountRefusal();
+      if (!["created", "uncertain", "creating", "revoked"].includes(row.state)) accountRefusal();
       this.#db.prepare("UPDATE requests SET state='revoked', updatedMs=? WHERE id=?").run(now, id);
       this.#event(this.#row(id), "revoked", row.state === "created" ? "still-exists-at-provider" : "may-exist-at-provider", now);
       return [row.secretHandle, row.tokenHandle].filter((each): each is string => each !== null);

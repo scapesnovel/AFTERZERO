@@ -4427,6 +4427,21 @@ or workflow edited. Hosted logs are due next.
 and 22.24.0**, each **3,883/3,883 in 180 files**; 324 selected security tests each; audit: no
 known vulnerabilities. AC1c waited for AP1, which is closed again (AP1f.6d, §5).
 
+**AC1c.1 coordinator (26.12.2026, session 33).** Added `accounts/create.ts`: intent before vault
+and send, serial ticks, uncertain-first reconciliation, same-key retries, bounded rate-limit
+deadlines, fixed failure reasons, no per-account ask, no real-service adapter. Created state/event
+remain one transaction; token association precedes vault write. Stop/current scope are rechecked
+at the transport dispatch after waits. Revoked external accounts count against origin limits;
+interrupted local shredding is retryable. Same provider reference at one origin resolves once.
+
+New tests: `accounts-create.test.ts` (19), `accounts-revocation.test.ts` (2) and
+`accounts-dispatch.test.ts` (1). Revocation regression reproduced on the old code (1 failed/1 passed),
+then passed with the fix. Both strict checks and **82/82 in 9 affected files** passed on Node
+22.23.5. An initial patch placement failed the typecheck; corrected before the passing checks.
+Only the exact R31 import-guard addition changed an existing test. Documentation updated.
+Owner grammar/root help are still missing; AC1c is not yet built/closed. Hosted logs wait for
+PAT saving to open. Separate review and AC1d remain open.
+
 ### E4 plan — a bounded autonomous paid-work loop (revised 25.12.2026; not implemented)
 
 **Status and goal.** W1 is closed; AP1 and AC1 precede E4. Revised after 31.10/31.11: AFTERZERO
@@ -5519,6 +5534,8 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | Missing history row, `3baa160` | `docs(handoff): plan the agent schema 21 fix for F12 [skip ci]` | Documentation only; restored to this log in session 33. |
 | 25.12.2026 | Missing history row, `bd99b7c` | `test(wallet): a failed payment is explained only by her payment at the same nonce` | Hosted logs read in session 33: 3,934/3,934 on both Node versions; 324 selected tests each; no known vulnerabilities. |
 | 25.12.2026 | Missing history row, `24b263d` | `docs(handoff): AP1 closed again (AP1f.6d)` | Hosted logs read in session 33: 3,934/3,934 on both Node versions; 324 selected tests each; no known vulnerabilities. |
+
+| 26.12.2026 | AC1c.1 | `feat(accounts): coordinate durable pretend account creation` | Both strict checks; 82/82 affected tests. Revocation before/after regression. Owner commands/help, full step verification and independent review remain open. |
 
 ### Session 1 delta log (historical)
 
@@ -6640,3 +6657,9 @@ history findings. No overlapping pull request exists. Public checkout: `24b263d`
 both strict typechecks and the unfiltered suite **3,934/3,934 in 190 files** passed with a fresh
 private HOME. No lint script exists. PAT writing is not yet approved/open; small commits are
 kept locally in order until it is, without changing connection settings. No live action is enabled.
+
+**33.4 · AC1c.1 action**
+
+Implemented and verified the coordinator/recovery slice; evidence and the one initial failed
+strict check are recorded in §5, AC1c.1. No live service or daily report. The protected owner
+command slice follows. The separate review remains open; this is not a closure claim.

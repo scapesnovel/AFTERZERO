@@ -1176,6 +1176,25 @@ AFTERZERO_RPC_URL='https://…' node dist/index.js --own-wallet pay NUMBER RECIP
   custody/independent recovery with one active installation. Models, hosts, accounts, deployment,
   live job sources and spending beyond that payment each need their own authorization.
 
+### Automatic ordinary accounts (AC1c coordinator)
+
+The trusted account coordinator is separate from model tools and automatic payments. Within an
+enabled owner scope it opens eligible ordinary accounts without a per-account click; it never buys
+a plan, bypasses verification or automates a forbidden signup. Only literal-loopback pretend
+services have an executable adapter here. No real signup or daily report is enabled.
+
+An intent, one provider idempotency key and one vault handle are durably recorded before sending.
+Lost replies, process loss and uncertain results are reconciled by status; retries use that same
+key. This depends on the reviewed protocol providing durable idempotency and authoritative status.
+Stop disables all calls, including status. Current scope is checked again at dispatch after waits.
+A revoked account is not deleted externally and still counts against its origin's account limit.
+
+Passwords and session tokens live only in the separate sealed service vault, never in model
+tools, registry events, logs or backups. A returned token's handle is recorded before its vault
+write. The created state and its single redacted event commit together; event failure leaves a
+recoverable intent rather than inviting a replacement account. Registry-only restore keeps existing
+accounts, but missing credentials must be re-established legitimately at the provider.
+
 ### Automatic payments
 
 Automatic payment is **off by default**. Development approval and passing pretend-service

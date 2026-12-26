@@ -51,19 +51,24 @@ export class HttpAccountAdapter implements AccountAdapter {
   readonly #origin: URL;
   readonly #lookup: Lookup;
   readonly #timeoutMs: number;
-  #last = 0;
+  readonly #spacing: { lastMs: number };
+  readonly #authorize: (operation: "create" | "status") => boolean;
   /** `resolve` and a shorter `timeoutMs` exist for tests; the defaults are the system resolver and 10 seconds. */
-  constructor(origin: string, options: { readonly resolve?: Lookup; readonly timeoutMs?: number } = {}) {
+  constructor(origin: string, options: { readonly resolve?: Lookup; readonly timeoutMs?: number;
+    readonly authorize?: (operation: "create" | "status") => boolean; readonly spacing?: { lastMs: number } } = {}) {
     if (!accountOrigin(origin)) throw new Error("Not an account origin.");
     this.#origin = new URL(origin);
     this.#timeoutMs = Math.min(options.timeoutMs ?? ACCOUNT_HTTP.timeoutMs, ACCOUNT_HTTP.timeoutMs);
+    this.#authorize = options.authorize ?? (() => true);
+    this.#spacing = options.spacing ?? { lastMs: 0 };
     this.#lookup = options.resolve ?? ((host, opts, done) => dns.lookup(host, opts, done));
   }
   async create(call: CreateCall): Promise<CreateOutcome> {
     if (!reference(call.service) || !reference(call.purpose) || !KEY.test(call.idempotencyKey) || !call.password.length) return { kind: "not-sent", reason: "invalid-call" };
     const body = Buffer.from(JSON.stringify({ service: call.service, purpose: call.purpose, password: call.password.toString("utf8") }));
-    const answer = await this.#call("POST", "/v1/accounts", call.idempotencyKey, body);
-    body.fill(0);
+    let answer: Answer;
+    try { answer = await this.#call("POST", "/v1/accounts", call.idempotencyKey, body); }
+    finally { body.fill(0); }
     if (answer.kind !== "answer") return answer;
     const { status, json, retryAfter } = answer;
     if (status === 200 || status === 201 || status === 409) return account(json) ?? { kind: "uncertain", reason: "broken-answer" };
@@ -83,9 +88,9 @@ export class HttpAccountAdapter implements AccountAdapter {
     return { kind: "uncertain", reason: answer.status === 429 ? "rate-limited" : answer.status >= 300 && answer.status < 400 ? "redirect" : `http-${answer.status}` };
   }
   async #call(method: "GET" | "POST", pathname: string, key: string | null, body: Buffer | null): Promise<Answer> {
-    const wait = this.#last + ACCOUNT_HTTP.spacingMs - Date.now();
+    const wait = this.#spacing.lastMs + ACCOUNT_HTTP.spacingMs - Date.now();
     if (wait > 0) await pause(wait);
-    this.#last = Date.now();
+    this.#spacing.lastMs = Date.now();
     const secure = this.#origin.protocol === "https:";
     const name = this.#origin.hostname.replace(/^\[|\]$/g, "");
     // Resolve once, check every answer, and connect to that checked address (no second lookup to rebind).
@@ -99,6 +104,9 @@ export class HttpAccountAdapter implements AccountAdapter {
       if (found.some(each => privateAddress(each.address))) return { kind: "not-sent", reason: "private-address" };
       address = found[0].address;
     }
+    // Last synchronous action before constructing/ending a request: stop/scope changes during
+    // rate spacing or DNS resolution cannot leak a delayed POST or status call.
+    if (!this.#authorize(method === "POST" ? "create" : "status")) return { kind: "not-sent", reason: "dispatch-withheld" };
     return new Promise(resolve => {
       let connected = false, settled = false, timer: NodeJS.Timeout | undefined;
       const finish = (value: Answer) => { if (!settled) { settled = true; clearTimeout(timer); resolve(value); } };

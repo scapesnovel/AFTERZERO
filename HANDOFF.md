@@ -25,10 +25,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 25.12.2026, session 32: AP1 closed again after AP1f (faults F1 to F13 fixed; soak, kill, suite and audit proofs in §5, AP1f.6d) |
+| Last updated | 26.12.2026, session 33: AC1c closed after independent review and hosted verification, pretend services only. AC1d is next; authorized payment-store maintenance comes first. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f (first closed on `671d57b`, reopened the same day). AC1a/b built (`b638ae2`, `2dbd28f`); AC1c is next. Automatic mode stays off until separately enabled after live checks. R30/R31 limits unchanged. No verified deployment, real payment or income. E3w blocked. |
-| Where to continue | AC1c, then AC1d (§5, AC1 plan), then E4: small steps, each pushed at once, pretend services only. Every live part needs the owner's separate yes. |
+| Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1a/b/c built; AC1c independent review finished and AC1c closed. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. |
+| Where to continue | AC1d (§5) is next, but do not start it yet: first the two newly authorized automatic-payment store repairs and their narrow independent review. Then AC1d and E4, small direct-to-main pushes, pretend services only. No daily report. Every live part needs separate explicit authorization. |
 
 ---
 
@@ -212,7 +212,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | M1 | Dependency fixes, before anything new is added | Done, 0 findings (24.12.2026). |
 | W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Closed 25.12.2026. All W1.4/W1.5 checks passed; local and hosted Node 20/22 full suites 3,652/3,652. No live use authorized. |
 | AP1 | Bounded autonomous payments through a separate releaser | Closed on `671d57b`, reopened for AP1f and closed again 25.12.2026 (§5, AP1f.6d). Pretend money only; default off, no live authority. Manual `pay` unchanged except refusing a bill with an automatic twin. |
-| AC1 | Autonomous eligible ordinary account creation and durable account registry | AC1a/b built, AC1c is next (AP1 is closed). No per-account ask if the system can legitimately complete it within standing scope; human/financial/identity/restricted cases stop. Pretend services only; daily report later, not built here. |
+| AC1 | Autonomous eligible ordinary account creation and durable account registry | AC1a/b/c built; AC1c closed after separate review, AC1d next (not started). No per-account ask inside legitimate standing scope; human/financial/identity/restricted cases stop. Pretend services only; no daily report or live activation. |
 | E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | After AP1/AC1, code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
@@ -4241,7 +4241,7 @@ review fixes. Every code push gets both strict checks and affected tests; shared
 the full suite. Read hosted logs, retain failures, and have the separate reviewer examine both
 wallet fixes. AP1's earlier pretend-only payment evidence remains historical, not proof of these changes.
 
-### AC1 plan — eligible autonomous accounts after AP1 (25.12.2026; AC1a and AC1b built, AC1c is next)
+### AC1 plan — eligible autonomous accounts after AP1 (AC1a/b/c built; AC1c closed after separate review 26.12.2026, AC1d next)
 
 **Owner direction, not a real signup grant.** In 31.11 the owner says accounts AFTERZERO
 can fully create should be opened on its own, with a heads-up recorded for a daily report
@@ -4540,6 +4540,48 @@ R2-7 retire strictly named unpublished lock notes only under both locks. Snapsho
 refinement: read-only same-history rereads, at most four attempts/2 ms, monotonic observed
 head; writers/backwards history still refuse. These refinements were recorded before their
 code in §11; this index reconciles their placement into §5 without rewriting that audit.
+
+**AC1c closed after separate review (26.12.2026, session 33).** Coordinator, protected
+owner controls, `--accounts` root help and DOCUMENTATION are built on pretend services only.
+Every AC1c acceptance case has passing durable-state tests:
+
+| AC1c acceptance case | Published passing proof |
+|---|---|
+| Intent precedes any dispatch; crash before/after intent, vault, send and token confirmation | Six forced crash/reopen cases in `accounts-create.test.ts`; same durable key/handles, one remote account/event |
+| Remote acceptance/lost reply; repeated status outages; duplicate retry | `accounts-create.test.ts`, `accounts-token-recovery.test.ts`: status existence first, later bounded original-password/key replay, never a new key |
+| Durable 429 deadline and definite refusal | `accounts-create.test.ts`; terminal cleanup and cancellation-after-429 in `accounts-token-recovery.test.ts` |
+| Process/host loss and registry-only recovery; old checkpoint refusal | Crash/reopen and new-host restore cases in `accounts-create.test.ts`; `accounts-owner.test.ts` and `accounts-registry.test.ts` |
+| Two writers and concurrent tick | `accounts-registry.test.ts` and `accounts-create.test.ts`; kernel writer locks retained through all recovery |
+| Owner stop/revoke before send and during adapter delay | `accounts-create.test.ts`, `accounts-dispatch.test.ts`, `accounts-revocation.test.ts`, `accounts-review-registry.test.ts` |
+| Failed created-event write; exactly one event per actual account/ref | `accounts-create.test.ts` rolls back state/event together; duplicate-ref and NULL-safe uniqueness guards in `accounts-registry-round1.test.ts` |
+| Redacted durable event with service/purpose/time/reference; no token/handle in status | `accounts-create.test.ts`, `accounts-owner.test.ts`; report-readable events survive restore, no report sender |
+| Restart signals are not owner stop; incomplete init/restore safely retry | `accounts-signals.test.ts`, `accounts-initialization.test.ts`, `accounts-review-marker.test.ts`, `accounts-installation-temp.test.ts` |
+
+Final code `c595d10`: both strict checks, root+CLI builds, **4,117/4,117 in 212 files** locally;
+actual hosted Node 20 and 22 full suites plus 324 selected tests each pass, audit clean.
+All code-push logs have been read; the initial transient red attempt and its repairs remain
+explicit in session 33. Only the exact R31 import-guard change touched an old test; pushed
+new tests were never rewritten. No workflow, real adapter, deployment or funds touched.
+AC1d's full compiled/process-kill/separate-OS-user integration remains a separate step.
+
+Independent review at `c595d10` finished: all seven round-two faults fixed, all 12 round-one
+tests pass, independent Node 22 full 4,117/4,117 and both strict checks pass. No open account
+fault. Limits: interrupted restore in the middle of copying was read and covered by builder
+forced partial-copy/kill-boundary tests, not attacked separately; own wallet `--init` was not
+covered. These limits do not claim live-host or total storage-loss protection.
+
+**AC1d first item, not started:** if authenticated replay names a different account
+(`create.ts` mismatch branch), append a distinct owner-readable event with that other safe
+reference. Keep the current state, `credential-unavailable` reason and original reference,
+preserving the pushed recovery test. This is evidence that a second provider account may
+exist and must not be hidden behind a generic credential notice.
+
+**Before real services, item 4:** lost-token recovery intentionally stops permanently after
+three tries (60-second spacing, about three minutes), with no command to reset it. A provider
+may forget an idempotency key; a much later repeat could then create a second account. Review
+its actual retention guarantee before any live use, then spread attempts within that window
+and design a protected owner command for another bounded round if appropriate. The pushed
+`accounts-token-recovery.test.ts` fixes the current three-attempt/60-second rule; no edit here.
 
 ### E4 plan — a bounded autonomous paid-work loop (revised 25.12.2026; not implemented)
 
@@ -5311,7 +5353,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. W1 and AP1 are closed (§5, AP1f.6d). Next AC1c–AC1d per its pushed design, then E4, in small steps under R30's pretend-only code go. R31 permits only the five named old-test edits with the code that needs them. Before live activation, host fit, key-risk acceptance and independent protected-store restore are required. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w real-request gate. No real signup, source/node/provider/funds, deployment or daily report.
+1. AC1c is closed after its finished independent review (§5/session 33). AC1d is next but not started: first complete the two newly authorized automatic-payment store repairs (safe marked init/restore retry and fixed private-path refusals), then their narrow separate review. AC1d starts with the different-account-reference owner event. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, host fit, key risk and protected-store recovery. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -5635,6 +5677,26 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 25.12.2026 | Missing history row, `24b263d` | `docs(handoff): AP1 closed again (AP1f.6d)` | Hosted logs read in session 33: 3,934/3,934 on both Node versions; 324 selected tests each; no known vulnerabilities. |
 
 | 26.12.2026 | AC1c.1 | `feat(accounts): coordinate durable pretend account creation` | Both strict checks; 82/82 affected tests. Revocation before/after regression. Owner commands/help, full step verification and independent review remain open. |
+| 26.12.2026 | Session 33 | `docs(handoff): open session 33 and reconcile recent history [skip ci]` | Rules/history read; four missing prior rows restored |
+| 26.12.2026 | AC1c plan | `docs(accounts): detail AC1c recovery and revocation safeguards [skip ci]` | Plan before coordinator |
+| 26.12.2026 | Round-one plan | `docs(handoff): plan round-one account and narrow wallet repairs [skip ci]` | Eleven faults plus integration checks recorded |
+| 26.12.2026 | AP1g.1 | `fix(state): reopen atomically replaced protected witnesses` | Four deterministic tests; full 3,960; strict checks |
+| 26.12.2026 | AC1c owner | `feat(accounts): add protected owner controls and root help` | Seven owner tests, 177 affected, strict checks/builds |
+| 26.12.2026 | Restart plan | `docs(accounts): separate lifecycle signals from owner stop [skip ci]` | Lifecycle refinement before code |
+| 26.12.2026 | Registry review | `fix(accounts): preserve registry reason history and duplicate recovery` | Seven new tests; 51 affected, strict checks |
+| 26.12.2026 | AP1g.2 | `fix(state): publish private files atomically without partial finals` | Three new, 86 affected, full 3,977, strict checks |
+| 26.12.2026 | Restart | `fix(accounts): preserve enablement across service restart signals` | Seven real-signal tests; full 3,984 |
+| 26.12.2026 | R2-2 | `fix(accounts): retire each revoked credential independently` | Two fail before, pass after; full 3,986 |
+| 26.12.2026 | R2-3 | `fix(accounts): normalize protected filesystem refusals` | Three fail before, pass after; full 3,989 |
+| 26.12.2026 | Protocol/recovery | `fix(accounts): recover tokens only through bounded authenticated replay` | All 12 original review + eight new recovery tests; full 4,009, strict/build/audit |
+| 26.12.2026 | R2-1 | `fix(accounts): safely resume explicitly unfinished installation and restore` | 33 new + five independent tests; full 4,047 |
+| 26.12.2026 | R2-6 | `fix(accounts): retain revoked token handles until cleanup succeeds` | New independent regression; full 4,048 |
+| 26.12.2026 | R2-4 | `fix(accounts): read known older registries without a migration write` | Five independent guards; full 4,053 |
+| 26.12.2026 | R2-5 account | `fix(accounts): retry named witness replacement with bounded spacing` | 12 new deterministic checks; full 4,065 |
+| 26.12.2026 | R2-5 wallet | `fix(wallet): retry only replaced private witness inodes boundedly` | 26 new deterministic checks; full 4,091 |
+| 26.12.2026 | Snapshot pairs | `fix(state): reread overtaken read-only witness snapshots safely` | 20 new deterministic checks; full 4,111 |
+| 26.12.2026 | R2-7 | `fix(accounts): retire interrupted installation lock notes under both locks` | Six crash/protection guards; full 4,117, strict/build/audit |
+| 26.12.2026 | AC1c closed | `docs(accounts): close AC1c after independent review` | Coverage matrix, all hosted logs, current state reconciled; independent review finished with explicit limits |
 
 ### Session 1 delta log (historical)
 
@@ -6973,3 +7035,31 @@ Original four marker review tests plus two new protection/restore-publication ca
 three fail before/three pass, then all six pass. Both strict checks, 39 affected tests and
 full **4,117/4,117 in 212 files** pass, both builds pass, audit reports no vulnerabilities.
 The independent reviewer is still checking this series; AC1c is not called closed.
+
+**33.21 · AC1c closed after independent review**
+
+Final code `c595d10` passes both strict checks, both builds, all 4,117 local tests and audit.
+Compiled `--accounts` usage and root `--help` advertise the controls without state writes.
+All original round-one tests and every deterministic round-two regression are published;
+statistical burst probes are deliberately excluded from the immutable regression suite.
+The separate reviewer reports no open account fault at `c595d10`: all seven round-two faults
+fixed, original 12 tests pass, its own Node 22 full 4,117/4,117 plus both typechecks pass.
+AC1c is **closed** on that review and the hosted proof below. Independent coverage excludes
+mid-copy restore kill (builder tests/code read only) and own wallet `--init`. AC1d/E4/live/report
+are not built by this update. Current sections/§10 reconciled; old audit remains historical.
+Next: the two authorized automatic-payment store repairs, each separately tested/pushed/
+reviewed. Do not start AC1d. Own wallet `--init` may be probed, not changed without a new go.
+
+Actual hosted logs read, each Node 20 AND Node 22 passed the listed full total and 324 selected
+tests; each audit clean. Initial `2a5b86b` attempt 1's red race remains in 33.5–33.6; attempt 2
+was green, and subsequent deterministic cause fixes were pushed, not hidden by more reruns.
+
+| Code | Hosted run | Full tests per Node version |
+|---|---|---|
+| `b121cb7` / `3714e07` / `b2deb94` | 51906501223 / 51907145855 / 51907811024 | 3,960 / 3,967 / 3,974 |
+| `3486307` / `9f5f4aa` | 51908676911 / 51909304705 | 3,977 / 3,984 |
+| `66b089c` / `3b48fcc` / `18ac8f7` | 51909649496 / 51909664199 / 51909781987 | 3,986 / 3,989 / 4,009 |
+| `e3468ee` / `08d1063` | 51910133960 / 51910415916 | 4,047 / 4,048 |
+| `dd48e6a` / `cff7715` | 51910690030 / 51910913584 | 4,053 / 4,065 |
+| `7a907c3` / `52d0992` | 51911135993 / 51911343845 | 4,091 / 4,111 |
+| `c595d10` | 51911621788 | 4,117 |

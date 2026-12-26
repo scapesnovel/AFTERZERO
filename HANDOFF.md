@@ -6939,3 +6939,11 @@ other than unlink refuses immediately, even on an unlinked inode. Twelve new det
 tests: three fail before; twelve pass after, including exact bound and no wait on defects.
 Both strict checks, 22 affected tests and unfiltered 4,065/4,065 in 208 files pass.
 No statistical test was pushed. Wallet counterpart is a separate narrow commit next.
+
+**33.18 · R2-5 narrow wallet counterpart**
+
+Only wallet private reading changes: named/opened nlink 0 retries at most four times,
+2 ms apart; every other protection failure remains immediate. New deterministic wallet
+suite: 13 fail before/13 pass, then all 26 pass. Both strict checks, 30 integrated affected
+tests and unfiltered 4,091/4,091 in 209 files pass. No old test, signing/payment behavior,
+path-refusal follow-up or other wallet method changed. Separate review remains open.

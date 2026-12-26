@@ -151,13 +151,19 @@ function privateWrite(file: string, content: string, replace = false): void {
 }
 function readPrivate(file: string): string {
   for (let attempt = 0; attempt < 4; attempt++) {
-    regular(file);
+    if (attempt) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2);
+    const named = fs.lstatSync(file);
+    if (!named.isFile() || named.uid !== process.getuid?.() || (named.mode & 0o077) ||
+        (named.nlink !== 0 && named.nlink !== 1) || named.size > 4_096) automaticRefusal();
+    // Replacement can unlink either the named inode or the opened one. Retry only that race;
+    // every other defect refuses immediately, including defects on an unlinked inode.
+    if (named.nlink === 0) continue;
     const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
     try {
       const stat = fs.fstatSync(fd);
-      // A replaced witness's old inode is unlinked, not multiply linked. Reopen and recheck.
+      if (!stat.isFile() || stat.uid !== process.getuid?.() || (stat.mode & 0o077) ||
+          (stat.nlink !== 0 && stat.nlink !== 1) || stat.size > 4_096) automaticRefusal();
       if (stat.nlink === 0) continue;
-      if (!stat.isFile() || stat.uid !== process.getuid?.() || (stat.mode & 0o077) || stat.nlink !== 1 || stat.size > 4_096) automaticRefusal();
       return fs.readFileSync(fd, "utf8");
     } finally { fs.closeSync(fd); }
   }

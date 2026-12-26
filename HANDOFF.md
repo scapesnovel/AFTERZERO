@@ -7203,3 +7203,7 @@ Reviewer regression reproduced unchanged at 0373bd9: a provider forgetting the r
 **33.29 · Separate A/B repairs planned; exact test edits await owner**
 
 The main chat authorizes A (isolate malformed replay references) and B (status before any authenticated repeat), each its own code/test commit; §5 records the design before code. Three exact pushed-test edits remain pending owner yes and are prepared only as an unapplied patch outside the checkout. Process-heavy tests now require at least 120-second whole-test budgets from creation, with bounded child watchdogs. Hosted 0373bd9 Node 22 passed 4,189; Node 20 timed out only the 30-second root-command case. The already-triggered 08f8589 plan run likewise timed out that case on Node 22 and cancelled Node 20 via matrix failure. These failures are retained, not hidden by reruns; no protected test edited or rerun locally.
+
+**33.30 · R3-A/R3-2 malformed recovery isolated**
+
+The unchanged reviewer unsafe-reference regression failed before and passes after. The coordinator validates an in-process replay reference before entering the strict store mutation; malformed/missing values finish only that token recovery as unavailable and unrelated requests proceed. Store refusal and integrity-error propagation remain unchanged. New reviewer regression plus unchanged strict-ref/create tests: 21/21; both strict checks, builds and audit clean. Full suite and the three protected tests are held locally pending owner authorization; no pushed test edited. This separate repair was explicitly authorized by the main chat.

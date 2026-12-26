@@ -131,6 +131,12 @@ export class AccountCoordinator {
         return;
       }
       try {
+        // A faulty trusted adapter is a per-account failure, not permission to abort unrelated
+        // work or send unvalidated data into the protected store's strict mutation methods.
+        if (typeof outcome.accountRef !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(outcome.accountRef)) {
+          this.#store.finishTokenRecovery(intent.id, "unavailable");
+          return;
+        }
         const reference = this.#store.accounts().find(each => each.id === intent.id)?.accountRef;
         if (outcome.accountRef !== reference) {
           this.#store.tokenRecoveryMismatch(intent.id, outcome.accountRef);

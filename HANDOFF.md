@@ -4363,6 +4363,31 @@ config holds `version`, `modelUid`, `accountsRoot`, `witness`, `vault`, `keyFile
 | AC1c | `create.ts`, `owner.ts`, `--accounts` in the root parser and help, DOCUMENTATION | Crash before/after intent, after vault write, after send, lost reply, duplicate retry with the same key, 429, refusal, stop before send, revoke (external account not claimed deleted), two writers, old backup refused, restore without vault, created event exactly once. |
 | AC1d | Child-process and compiled tests; `scripts/debug/ac1-two-users.sh` | SIGKILL at each boundary then resume; compiled owner commands in disposable homes; two real OS users: the model cannot read the registry, vault, key, scope or config or write the inbox; an eligible need from a trusted coordinator creates a pretend account without a per-account ask; a human-required need waits with its reason; events readable after restart and restore. Both strict checks/builds, unfiltered Node 20/22, audit, hosted logs. |
 
+**AC1c refinement before code (26.12.2026, session 33).** The existing concrete plan stands.
+Two small implementation slices follow: coordinator/recovery and its tests, then protected owner
+commands/root help/documentation and their tests. Each commit carries this file and is sent in
+order as soon as PAT saving opens; every code push's hosted logs are read before the next.
+
+- A revoked account still exists or may exist at its origin: count it toward `maxAccounts`.
+  Revocation cannot be used for account rotation. Only a separately raised owner limit allows
+  another account there. Cover revoke followed by a new key and explicit higher limit.
+- Persist an opaque token handle before sealing a returned token, so a crash between the vault
+  write and registry confirmation does not lose its association. State plus the created event
+  remain one registry transaction; a failed event write leaves the intent for reconciliation,
+  not a replacement account. Duplicate provider references at one origin resolve to the original
+  record and never emit another created event.
+- Check stop/current scope immediately before each network dispatch, including after adapter
+  spacing/DNS waits. Reconciliation never sends a fresh key. If status says absent, revalidate
+  current scope and caps before retrying the same intent. A broken vault or individual adapter
+  failure withholds that account but does not block unrelated requests; protected registry
+  integrity failure still stops the service.
+- The default executable adapter is restricted to literal loopback pretend services. No real
+  service adapter/activation is authorized here. The guarantee relies on the reviewed provider
+  honoring persistent idempotency and authoritative status; loss of both history and witness or
+  dishonest provider behavior cannot be repaired by inventing a new account.
+- Owner status reports credential availability without revealing handles/values. Registry-only
+  restore does not create credentials or replay creation for an already-created account.
+
 **AC1a implementation record (25.12.2026).** New `src/state/protected-files.ts` (private-file
 helpers with the caller's own fixed refusal), `src/accounts/policy.ts` (exact request and scope
 validation; the fixed classification order of the design) and `src/accounts/store.ts` (the protected

@@ -550,6 +550,7 @@ export class AccountStore {
       // The safe reference is also the deduplication reason under the existing event index.
       // Only the event receives it: state, reason, original reference and handles stay intact.
       this.#event({ ...row, accountRef }, "recovery-reference-mismatch", accountRef, Date.now());
+      this.#db.prepare("UPDATE requests SET tokenAttempts=3 WHERE id=?").run(id);
     });
   }
 

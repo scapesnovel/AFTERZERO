@@ -43,7 +43,7 @@ it("retains original state/reason/reference and persists each different safe rep
     expect(store.handles(1)).toEqual(handles); expect(vault.has(handles.token!)).toBe(false);
     expect(tokens.every(token => token.every(byte => byte === 0))).toBe(true);
     const events = store.events().filter(event => event.kind === "recovery-reference-mismatch");
-    expect(events.map(event => event.accountRef)).toEqual(["other-account", "third-account"]);
+    expect(events.map(event => event.accountRef)).toEqual(["other-account"]);
     expect(events.every(event => event.service === "pretend" && event.purpose === "work" && event.atMs > 0)).toBe(true);
     expect(store.events().filter(event => event.kind === "created")).toHaveLength(1);
     store.close(); store = new AccountStore(registry, witness, { modelUid, repairWitness: true });
@@ -54,5 +54,6 @@ it("retains original state/reason/reference and persists each different safe rep
     expect(JSON.stringify(store.events())).not.toContain("private-replay-token");
     expect(JSON.stringify(store.events())).not.toContain(handles.secret);
     expect(JSON.stringify(store.events())).not.toContain(handles.token);
+    expect(posts).toBe(2);
   } finally { vi.restoreAllMocks(); store.close(); vault.close(); vi.unstubAllEnvs(); fs.rmSync(root, { recursive: true, force: true }); }
 });

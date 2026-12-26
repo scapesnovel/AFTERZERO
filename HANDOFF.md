@@ -25,7 +25,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 26.12.2026, session 33: AC1c closed; AC1d authorized and building alongside AP1g.3–g.5 maintenance, pretend services only. One final narrow review remains open. |
+| Last updated | 26.12.2026, session 33: AC1c closed; AC1d authorized and building alongside AP1g.3–g.5 maintenance, pretend services only. R3-1 fix pushed with the three owner-approved test edits; its hosted runs and one final narrow review remain open. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1a/b/c built; AC1c independent review finished and AC1c closed. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. |
 | Where to continue | Finish authorized AC1d (§5) and AP1g.3–g.5, then their one narrow independent review and all hosted logs. E4 is not started. Small direct-to-main pushes, pretend services only; no daily report. Every live part needs separate explicit authorization. |
@@ -4657,8 +4657,8 @@ Hosted process-starting tests have taken about twice the worker time (the 30-sec
 root-command test timed out on Node 20, then on Node 22). New such tests receive at least
 120 seconds for the whole test from the start, while bounded per-child watchdogs remain.
 The machine-speed-dependence rule missed this startup aggregate; never call a skipped or
-timed-out integration test passed. The pushed 30-second timeout stays unchanged pending
-the owner's exact authorization. One final reviewer check covers only these fixes.
+timed-out integration test passed. The owner approved the exact three pushed-test edits
+on 26.12.2026; the root-command test now has 120 seconds. One final reviewer check covers only these fixes.
 
 | AC1d acceptance point (both plan rows above) | Passing proof |
 |---|---|
@@ -7211,3 +7211,7 @@ The unchanged reviewer unsafe-reference regression failed before and passes afte
 **33.31 · R3-B checks status before each credential repeat**
 
 After reserving a recovery try, the coordinator now checks status with the same key and wipes any status token. Only the exact recorded account allows POST; absent/uncertain/error/unsafe status means unavailable, while another safe reference yields its warning without POST. Authority is rechecked after the await and by HTTP dispatch after spacing. Created-row HTTP checks use recovery authority, not the in-doubt-only status gate. Ten new cases failed before, pass after: forgotten requests over six ticks, changed reference, lost extra-account reply, stop during status, successful recovery including real loopback HTTP, and exactly three ordinary-outage recovery tries. All 185 permitted account cases in 25 files pass, both strict checks/build/audit clean. The three named protected tests remain unchanged and were not rerun locally; no other pushed test failed or was edited. Full integrated proof follows exact owner approval for the pending three-test patch, which now dry-applies cleanly.
+
+**33.32 · R3-1 closed in code with three owner-approved test edits**
+
+Owner, 26.12.2026: "Yes, change all three", "Yes, finish the fix" and "please push the current state first". The first different account reference now spends the whole recovery budget in the same transaction as its warning, so no further credential repeat is sent for that account; ordinary outages keep three tries. Test edits, every other line unchanged: accounts-token-recovery 4 to 2 requests; accounts-integration-mismatch one event plus a check that requests stay at 2; accounts-integration-command limit 30 to 120 seconds. The reviewer's mismatch-replay regression is added unchanged. Evidence before this push: the reviewer ran the same one-line fix over the account files at 0373bd9 (183 pass; only the two named tests failed, on their old numbers). It was not run locally after 33.31: the hosted Node 20/22 runs of this commit are the proof and still have to be read. AC1d stays open until they are green and 33.30, 33.31 and this fix have had their one narrow independent check.

@@ -70,7 +70,7 @@ it("bounds authenticated replay attempts to three, preserving the existing refer
   const now = Date.now(); let clock = now; vi.spyOn(Date, "now").mockImplementation(() => clock);
   provider.mode = "different";
   for (let tick = 0; tick < 8; tick++) { clock += 60_001; await engine(provider).runOnce(); }
-  expect(provider.posts).toBe(4); // Original send plus at most three authenticated recovery attempts.
+  expect(provider.posts).toBe(2); // Original send plus one replay; the first reference mismatch stops further attempts.
   expect(store.accounts()[0]).toMatchObject({ state: "created", accountRef: "known-account", reason: "credential-unavailable" });
   expect(vault.has(store.handles(1).token!)).toBe(false);
   expect(store.events().filter(each => each.kind === "created")).toHaveLength(1);

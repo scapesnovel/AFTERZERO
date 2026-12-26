@@ -79,4 +79,4 @@ it("owner commands automatically fulfill a trusted eligible need, bound a human 
   } finally {
     server.closeAllConnections(); await new Promise<void>(done => server.close(() => done())); fs.rmSync(root, { recursive: true, force: true });
   }
-}, 30_000);
+}, 120_000);

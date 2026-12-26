@@ -288,7 +288,7 @@ also skip directory migration; the remaining state commands attempt it first.
 | `--setup` | Like `--init`, with local setup guidance. No wizard or model request. |
 | `--run` | Run the saved profile. Fresh installations default to local. A signed run may spend money at startup. |
 | `--init --backend local`, `--setup --backend local`, `--run --backend local` | Require local mode. Can create a missing profile after inspection of earlier state. Never switch a saved profile. |
-| `--init --wallet` | Create or reuse a standalone Conway signer, not the own wallet, a profile or a Conway key. No other files except an optional `genesis.json` (chain hint for creation). |
+| `--init --wallet` | Create or reuse a standalone Conway signer, not the own wallet, a profile or a Conway key. No other files except optional `genesis.json` (chain hint) and strictly checked private `.wallet-init-UUID` leftovers from interrupted creation. A new `wallet.json` is published complete, exclusively and mode `0600`; retry cleans only those safe temporaries. Existing wallets, including damaged ones, are never deleted or replaced. |
 | `--setup --backend conway --wallet` | Fresh signed wizard only, then exit. |
 | `--provision` | Signed profile and matching wallet only. Request a key and write `config.json` without printing the key. Can replace provisioning data, not a key in `automaton.json`. |
 | `--status` | Show backend and stored status. Can create or migrate a configured database. |

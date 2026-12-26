@@ -13,7 +13,7 @@ import { parseOwnWalletCommand, type OwnWalletCommand } from "./own-wallet/comma
 import { parseProposalsCommand, type ProposalsCommand } from "./proposals/command.js";
 import { parseAccountCommand, type AccountCommand } from "./accounts/owner.js";
 import { loadRuntimeConfig, saveNewLocalConfig } from "./config.js";
-import { getWallet, readStoredWallet } from "./identity/wallet.js";
+import { clearWalletInitializationTemporaries, getWallet, isWalletInitializationTemporary, readStoredWallet } from "./identity/wallet.js";
 import type { ChainType } from "./identity/chain.js";
 import { WALLET_FILENAME, type StateDirMigration } from "./state-dir.js";
 import type { ConwayConfig, RuntimeConfig } from "./types.js";
@@ -94,9 +94,10 @@ export function requireFreshSetup(migration: StateDirMigration): void {
 /** Wallet-only initialization is not recovery, provisioning or permission to use a backend. */
 export async function initWalletOnly(migration: StateDirMigration) {
   const files = entries(migration.dir);
-  if (ambiguous(migration) || files.some((name) => name !== WALLET_FILENAME && name !== "genesis.json")) {
+  if (ambiguous(migration) || files.some((name) => name !== WALLET_FILENAME && name !== "genesis.json" && !isWalletInitializationTemporary(name))) {
     throw new Error("Wallet-only initialization requires a separate installation without an existing profile or database.");
   }
+  clearWalletInitializationTemporaries(migration.dir);
   if (files.includes(WALLET_FILENAME)) {
     const wallet = readStoredWallet();
     if (!wallet) throw new Error("Missing wallet. Restore the original file.");

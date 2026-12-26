@@ -13,6 +13,7 @@ import nacl from "tweetnacl";
 import bs58 from "bs58";
 import fs from "fs";
 import path from "path";
+import { randomUUID } from "node:crypto";
 import type { WalletData } from "../types.js";
 import type { ChainType } from "./chain.js";
 import { EvmChainIdentity, SolanaChainIdentity } from "./chain.js";
@@ -58,6 +59,58 @@ export function getAutomatonDir(): string {
 /** The wallet file in the state directory that is in use. */
 export function getWalletPath(): string {
   return path.join(getAutomatonDir(), WALLET_FILENAME);
+}
+
+/** Only our exact, private initialization leftovers are exempt from wallet-only grammar. */
+export function isWalletInitializationTemporary(name: string): boolean {
+  return /^\.wallet-init-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(name);
+}
+function syncWalletDirectory(dir: string): void {
+  const fd = fs.openSync(dir, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+  try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+}
+/** No final wallet is removed, repaired or replaced, including a damaged one. */
+export function clearWalletInitializationTemporaries(dir: string): void {
+  try {
+    if (!fs.lstatSync(dir, { throwIfNoEntry: false })) return;
+    const names = fs.readdirSync(dir).filter(isWalletInitializationTemporary);
+    const final = fs.lstatSync(path.join(dir, WALLET_FILENAME), { throwIfNoEntry: false });
+    // Validate all before deleting any; a second link is ours only when it is the final wallet.
+    for (const name of names) {
+      const stat = fs.lstatSync(path.join(dir, name));
+      if (!stat.isFile() || stat.uid !== process.getuid?.() || (stat.mode & 0o777) !== 0o600 ||
+          (stat.nlink !== 1 && !(stat.nlink === 2 && final?.isFile() && stat.ino === final.ino && stat.dev === final.dev))) {
+        throw new Error();
+      }
+    }
+    for (const name of names) fs.unlinkSync(path.join(dir, name));
+    if (names.length) syncWalletDirectory(dir);
+  } catch {
+    throw new Error("Wallet initialization leftovers are not private owned files. Inspect them before continuing.");
+  }
+}
+/** Fsync a private temporary, then atomically publish without replacement.
+ * Unlike rename, link is exclusive even if another creator wins between check and publication.
+ * A kill after linking leaves two names for the SAME complete 0600 inode; retry removes only
+ * the checked temporary name. The final wallet is never unlinked or overwritten. */
+function publishWallet(file: string, data: WalletData): void {
+  const dir = path.dirname(file), temporary = path.join(dir, `.wallet-init-${randomUUID()}`);
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(temporary, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | fs.constants.O_NOFOLLOW, 0o600);
+    fs.fchmodSync(fd, 0o600);
+    fs.writeFileSync(fd, JSON.stringify(data, null, 2));
+    fs.fsyncSync(fd); fs.closeSync(fd); fd = undefined;
+    syncWalletDirectory(dir);
+    fs.linkSync(temporary, file);
+    syncWalletDirectory(dir);
+    fs.unlinkSync(temporary);
+    syncWalletDirectory(dir);
+  } catch {
+    if (fd !== undefined) { try { fs.closeSync(fd); } catch { /* Refuse below. */ } }
+    try { fs.unlinkSync(temporary); syncWalletDirectory(dir); } catch { /* A safe leftover is retryable. */ }
+    throw new Error("Wallet initialization stopped. Existing wallets are never replaced. Retry after checking the installation.");
+  }
 }
 
 /**
@@ -134,9 +187,7 @@ export async function getWallet(chainType?: ChainType): Promise<StoredWallet & {
       createdAt: new Date().toISOString(),
     };
 
-    fs.writeFileSync(walletFile, JSON.stringify(walletData, null, 2), {
-      flag: "wx", mode: 0o600,
-    });
+    publishWallet(walletFile, walletData);
 
     const account = createSolanaStubAccount(address);
     return { account, chainIdentity: solanaIdentity, chainType: "solana", isNew: true };
@@ -152,9 +203,7 @@ export async function getWallet(chainType?: ChainType): Promise<StoredWallet & {
     createdAt: new Date().toISOString(),
   };
 
-  fs.writeFileSync(walletFile, JSON.stringify(walletData, null, 2), {
-    flag: "wx", mode: 0o600,
-  });
+  publishWallet(walletFile, walletData);
 
   return { account, chainIdentity: new EvmChainIdentity(account), chainType: "evm", isNew: true };
 }

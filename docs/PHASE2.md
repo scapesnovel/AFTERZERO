@@ -587,8 +587,9 @@ A separate calculation over all 231 nonempty feasible orders in the dated demo a
 ## Paid requests: one lasting record
 
 Schema 22 keeps one record for each independent request for paid work (E4a). It is the base for
-finding, accepting, doing and delivering work, and does none of that itself. No command, model
-tool, source, account or network call uses it, and code refuses every request marked `real`.
+finding, accepting, doing and delivering work, and does none of that itself. No command or model
+tool uses it. Only [one approved pretend source](#finding-paid-requests-one-approved-source) can fill
+it, and code refuses every request marked `real`.
 
 **One row per revision.** `work_requests` holds our own number (`r000001` onwards), the revision,
 the local identity, the source code with a digest of the source's own number, and the facts below.
@@ -639,3 +640,68 @@ on a machine with four cores, one check or read takes about 0.15 seconds, the li
 and a restore one second ([measure it](../scripts/debug/e4a-speed.ts)). This finds damage, but not
 a rewrite of rows and digests together, nor the loss of the very last step. The next check then
 decides again from the same facts.
+
+## Finding paid requests: one approved source
+
+[`readSource`](../src/economy/work/find.ts) reads one source of paid requests and puts what it finds
+into the record above (E4b). Only a pretend source on the same machine can be read:
+`http://127.0.0.1` or `http://[::1]` with a port. No command, model tool, setting or schedule starts
+a read, and only tests hand in rules. It accepts, does, sends and pays nothing.
+
+**Rules first.** The owner's [rules](../src/economy/work/rules.ts) for a source name its place, the
+digest of its own terms with the review that covers them (at most 90 days), whether reading by a
+program is allowed and free, how much may be read, what its terms settle, and which kinds of work,
+task texts and request terms the owner has reviewed. Without complete rules in force nothing is
+sent, not even a name lookup. They are checked again before every page and every write, so a rule
+taken back counts at once.
+
+**One read.** Its start is recorded before anything is sent, so a crash counts as a read. Then it asks
+for one page after the other, one call a second, and records each page in one transaction. At the end
+it decides every open request again and records what it found and when the next read may start. An
+interrupted read starts again at the first page: a request that is already recorded changes nothing.
+Only the newest read of a source counts. An older one that wakes up late sends and writes nothing.
+
+| How it ended | When | The next read |
+|---|---|---|
+| `complete` | The last page was read and no request had to wait | after the interval, at least 15 minutes |
+| `page_limit`, `day_limit`, `places_full` | The source has more than one read, one day or the record takes | after the interval |
+| `stopped`, `rules`, `clock` | It was stopped, the rules changed, ran out or were taken back, or the clock was set back | after the interval |
+| `wait` | The source answered 429 or 503 | after the time it asked for, up to 7 days, and never before the wait below |
+| `unreachable`, `timeout`, `lost_reply`, `too_large`, `redirect`, `refused`, `broken`, `repeated_cursor` | The call or its answer failed | after twice the interval, doubled with every failure in a row, up to one day |
+| `superseded` | A newer read has taken over | nothing is recorded for the older one |
+
+These start nothing and send nothing: `no_rules`, `not_permitted`, `not_free`, `not_yet` and `run_out`
+(the review), `too_early`, `clock` (the clock is behind the last read), `place` (this code or this
+place belongs to another) and `log_full`.
+
+**What a source can say.** [`work-http-v1`](../src/economy/work/source.ts) answers
+`GET /v1/requests` with `requests` (at most 50) and `next` (a cursor or null), at most 256 KB. Each
+request has a number and exactly the fields of `SourceRequest`. One with a missing, extra or wrong
+field is unreadable, because a field we do not know may hold a condition: a new one is only counted,
+a known one is held until a readable answer comes. A request without a readable number, or a page
+that breaks the form, ends the read as failed.
+
+**A source can make a request look worse, never better.** Only its price and its deadline count as it
+states them. The skill comes from our own list, `match` and the minutes only from a title and task the
+owner reviewed word for word, written terms only from reviewed ones. For rights, AI, access, payout,
+fees, minimum, waiting time, money up front and deposit the worse of the rules and the request counts,
+and what is not known stays unknown, so the request is held.
+
+**No word is kept.** Title, task, input, terms and the source's own number become digests and are
+dropped. They are never stored, logged, returned or shown to a model. An order to the agent in a
+request changes a digest and nothing else.
+
+**Counted, not recorded.** A new request that is closed, past its deadline or of a kind AFTERZERO
+cannot do. An unchanged request gets a new revision only when it was last seen three days ago or more.
+The last of its 256 revisions is kept to hold it for good, so a request that changes all the time ends
+up held.
+
+**The log.** `work_reads` has one row when a read starts, one when it ends and one after a restore, with
+digests, times and counts. It only grows, and a source code and its place belong together for good. A
+damaged row stops reading, backup and restore. After row 99,000 no read starts any more; the last
+1,000 of its 100,000 rows are kept for ends and restores. After a restore every source waits one full
+interval, because the copy misses what was read since the backup.
+
+**Speed.** With 10,000 requests and 98,000 rows in the log, on a machine with four cores, a read of ten
+pages with 500 known requests takes about 3 seconds of work, without the second between two calls
+([measure it](../scripts/debug/e4b-speed.ts)).

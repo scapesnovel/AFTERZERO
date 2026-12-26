@@ -583,3 +583,59 @@ Compiled stdout SHA-256, including terminal LF:
 - `--earn samples`: `1a1b2b4a4211953a6660538bc9d68db651013cc64e30d6e62d5332721469a1f4` (8,525 bytes).
 
 A separate calculation over all 231 nonempty feasible orders in the dated demo agreed with both choices. Independent checks of all six work files agreed with the source and hashes. The static page showed nine products with no horizontal overflow at 320, 390, 768 and 1280 pixels, and made no page requests. No live customer capability, demand, payout forecast, account access or revenue demonstrated. The register is complete for each valid batch but not saved between runs. A future pilot or persistent queue needs its own plan and authorization.
+
+## Paid requests: one lasting record
+
+Schema 22 keeps one record for each independent request for paid work (E4a). It is the base for
+finding, accepting, doing and delivering work, and does none of that itself. No command, model
+tool, source, account or network call uses it, and code refuses every request marked `real`.
+
+**One row per revision.** `work_requests` holds our own number (`r000001` onwards), the revision,
+the local identity, the source code with a digest of the source's own number, and the facts below.
+A request keeps its identity, kind and source for good. Changed facts are a new revision that
+starts from the beginning, also when only the input arrives later. Only codes, numbers, times and
+SHA-256 digests are stored: keep the texts and files elsewhere, under the rights that came with
+them. A digest of something short can be guessed, so never make one from a name, an address or an
+account number.
+
+**One numbered step per decision.** `work_events` holds each step with its time and reasons.
+
+| State | What it says | Can become |
+|---|---|---|
+| `received` | Recorded, not checked yet | `ready`, `held`, `excluded` |
+| `ready` | Nothing stood in the way at that moment. Not an acceptance | `held`, `excluded` |
+| `held` | Something is missing, unknown or in the way | `ready`, `held` for other reasons, `excluded` |
+| `excluded` | Not for us. Ends this revision | a new revision |
+
+**Reasons.** [E3's register](../src/economy/earn/register.ts) checks its 18 facts and works out
+the pay, exactly as for `--earn`. The record adds:
+
+| Reason | When | State |
+|---|---|---|
+| `ai_denied` | The customer or source does not allow AI | `excluded` |
+| `need_ai` | Not known whether AI is allowed | `held` |
+| `need_exact_terms`, `need_exact_task` | No digest of the exact terms or task | `held` |
+| `need_time_limit`, `over_time_limit` | Most minutes allowed not known, or less than the work needs | `held` |
+| `duplicate` | The same terms and task as an older request that is not excluded | `held` |
+| `restored` | The database came from a backup | `held` until checked again |
+
+From E3, denied rights, a closed request and a passed deadline exclude; every other reason holds.
+A missing input does not hold a request: the record shows it as missing.
+
+**An old `ready` proves nothing.** Every read checks the facts again with the current clock and
+says whether a recorded `ready` still counts. Terms that are seven days old or a deadline that is
+too close take it away without a new step.
+
+**Safe to repeat.** Receiving and revising answer with a receipt (number, revision, last step),
+never with a verdict. The same request again returns the record that exists, also as a late copy
+of an older revision. Each change names the last step it saw, so of two processes one wins and the
+other writes nothing. A process that is killed leaves either the whole step or none of it.
+
+**Limits.** 10,000 requests with 256 revisions each. A full history refuses new ones and drops
+nothing. The database refuses changes, deletions, gaps and steps that are not allowed. Whatever
+can call a request `ready`, a backup and a restore first check the digests of every request, and
+stop at the first row, table or guard that is not as it was written. At the full 10,000 requests,
+on a machine with four cores, one check or read takes about 0.15 seconds, the list half a second
+and a restore one second ([measure it](../scripts/debug/e4a-speed.ts)). This finds damage, but not
+a rewrite of rows and digests together, nor the loss of the very last step. The next check then
+decides again from the same facts.

@@ -10,6 +10,7 @@ import { retireRestoredApprovals } from "../approvals/queue.js";
 import { voidOpenPayments } from "../own-wallet/payments.js";
 import { readOwnWallet } from "../own-wallet/record.js";
 import { voidOpenProposals } from "../proposals/store.js";
+import { checkWork, holdRestoredWork } from "../economy/work/store.js";
 import {
   applyMigrations, requireOpportunitySchema, requirePaymentSchema, requireProposalSchema, requireTrialSchema,
   requireWalletHistorySchema, requireWalletSchema, requireWorkSchema,
@@ -64,7 +65,10 @@ function validate(db: Database.Database, backend: CheckpointOwner["backend"]): C
   if (version >= 18) requireWalletHistorySchema(db);
   if (version >= 19) requireProposalSchema(db);
   if (version >= 20) requirePaymentSchema(db);
-  if (version >= 22) requireWorkSchema(db);
+  if (version >= 22) {
+    requireWorkSchema(db);
+    checkWork(db);
+  }
   financialReport(db);
   const children = db.prepare<[], string>("SELECT id FROM ledger_entities WHERE id <> 'parent'").pluck().all();
   for (const id of children) financialReport(db, id);
@@ -137,6 +141,7 @@ export function prepareRecoveredDatabase(file: string, expected: CheckpointOwner
       const retired = retireRestoredApprovals(db);
       voidOpenProposals(db);
       voidOpenPayments(db);
+      holdRestoredWork(db);
       validate(db, expected.backend);
       return retired;
     }).immediate();

@@ -753,6 +753,18 @@ cannot replace existing names. A checkpoint carries the DB copy, not the exporte
 See [limits and trust model](docs/PHASE2.md#isolation-boundary) and the
 [operator example](DOCUMENTATION.md#offline-cleanup-trial).
 
+### Paid-request path
+
+The [record store](src/economy/work/store.ts) keeps one lasting record for each independent
+request for paid work. No command, tool, prompt or schedule reaches it yet: only the backup and
+restore checks call it. A [typed request](src/economy/work/request.ts) holds closed codes,
+numbers, times and SHA-256 digests, never customer text. E3's [register](src/economy/earn/register.ts)
+stays the only place that knows its codes and works out what a request would pay. Changed facts
+are a new revision. Each step names the last one it saw, in one immediate transaction, so of two
+processes one wins and the other writes nothing. A digest per row and per step stops the work
+when a row was changed: everything that can call a request `ready` checks all of them first. Only `synthetic` requests are
+accepted. See the [states, reasons and limits](docs/PHASE2.md#paid-requests-one-lasting-record).
+
 ### Business journal
 
 `--ledger` dispatches [one operator request](src/ledger/command.ts) before directory
@@ -1338,6 +1350,7 @@ find the Phase 1 regressions. The broader suite includes the following examples:
 | Public fit study | `pilot-*.test.ts` | [Bounded projection](src/economy/pilot/sample.ts), synthetic controls, suppression and aggregate-only results |
 | Offline scout | `scout-*.test.ts` | Source checks, lifecycle, screening, changes, printable review and [root command isolation](src/__tests__/scout-command.test.ts) |
 | Opportunities | `opportunity-*.test.ts` | Discovery, review, migration, store, operator interface and [CLI recovery without execution](src/__tests__/opportunity-cli.test.ts) |
+| Paid requests | `work-*.test.ts` | Upgrade, limits and guards of both tables, typed requests, revisions and duplicates, every reason to hold or exclude, damaged rows, races, real process kills, backup and restore |
 | Ledger | `ledger-*.test.ts` | Migration, journal, holds, reports, runway, policy and operator commands |
 | Own wallet | `own-wallet*.test.ts`, `wallet-payments.test.ts`, `wallet-send.test.ts`, `wallet-settlement.test.ts`, `wallet-recovery.test.ts`, `local-payments.test.ts` | Custody, record guards, proposal-only model access, real signing against a loopback node, fee refusals, durable retries, SIGKILL boundaries, concurrent releases, final-only booking and old/signed checkpoint recovery. Recovery controls also run against compiled commands with `AFTERZERO_TEST_COMPILED=1`. No real node or money. |
 | Proposed payments | `wallet-payments.test.ts` | Upgrade, record guards, what can be proposed, when one may be signed, the first signature only, how each one ends, void after a restore |

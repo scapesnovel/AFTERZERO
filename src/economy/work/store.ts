@@ -225,3 +225,16 @@ export function readRequest(db: Db, ref: string): WorkRecord {
 export function listRequests(db: Db): WorkRecord[] {
   return inside(db, false, (owner, now) => [...histories(db, owner).values()].map(history => describe(db, history, now)));
 }
+
+/** Backup and restore: every request in the caller's snapshot, also when that is not the current installation yet. */
+export function checkWork(db: Db): void {
+  histories(db, readLocalIdentity({ raw: db })?.id);
+}
+
+/** After a restore the copy may be old: what was received or ready waits until it is checked again. */
+export function holdRestoredWork(db: Db): number {
+  const open = [...histories(db, readLocalIdentity({ raw: db })?.id).values()]
+    .filter(({ last }) => last.state === "received" || last.state === "ready");
+  for (const { request, last } of open) append(db, request, last, Date.now(), "held", "restored");
+  return open.length;
+}

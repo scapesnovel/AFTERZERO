@@ -4637,6 +4637,29 @@ and `accounts-integration-mismatch.test.ts` (a later third-account replay). They
 untouched pending the owner's named authorization. No live provider is enabled; AC1d stays
 open until this safety fault and its authorized tests are settled.
 
+**R3-A/B additional main-chat direction, before code.** While named test authorization
+for R3-1/hosted timing is pending, two separate repairs are authorized without old-test edits:
+
+- **A (R3-2):** a malformed/missing replay reference from a faulty trusted in-process
+  adapter finishes only that credential recovery as unavailable; continue unrelated work.
+  Keep the store's strict reference refusal and protected-integrity failures unchanged.
+  Preserve the reviewer's unsafe-reference regression as a passing new test.
+- **B (status before repeat):** after reserving each recovery try, ask the adapter's status
+  using the same key and erase/ignore any status token. POST only if status names exactly
+  the recorded account; absent, uncertain, error or malformed status means unavailable
+  without POST. A different safe account yields the mismatch warning, no POST. Revalidate
+  current recovery authority after the await, immediately before POST, including adapter
+  spacing. Test forgotten requests, changed status references, lost mismatch replies,
+  stop during status and normal token recovery. If any pushed test conflicts, do not
+  alter it or push B; retain B under the pre-live item 4 follow-up instead.
+
+Hosted process-starting tests have taken about twice the worker time (the 30-second
+root-command test timed out on Node 20, then on Node 22). New such tests receive at least
+120 seconds for the whole test from the start, while bounded per-child watchdogs remain.
+The machine-speed-dependence rule missed this startup aggregate; never call a skipped or
+timed-out integration test passed. The pushed 30-second timeout stays unchanged pending
+the owner's exact authorization. One final reviewer check covers only these fixes.
+
 | AC1d acceptance point (both plan rows above) | Passing proof |
 |---|---|
 | Reuse protected owner policy/secret boundary; model cannot read/write authority | Existing account registry/vault/owner/import-boundary tests unchanged; actual two-user compiled script and retained `scripts/debug/ac1-two-users.proof.txt` |
@@ -7176,3 +7199,7 @@ The two AC1d acceptance rows now map to published tests/proof in §5. Builder in
 **33.28 · Final narrow review R3-1 blocks closure**
 
 Reviewer regression reproduced unchanged at 0373bd9: a provider forgetting the repeat key opens three extra pretend accounts after one lost reply; the mismatch warning alone does not stop later recovery POSTs. Safety correction is planned in §5 before code: warning and exhausted recovery budget in one transaction, original row/handles retained. Two pushed tests encode continued mismatch replay and remain untouched while the parent obtains named owner authorization. No new implementation or live action in this plan commit; AC1d is not closed. All three payment-repair hosted logs are read/green; final integrated hosted logs and review continue.
+
+**33.29 · Separate A/B repairs planned; exact test edits await owner**
+
+The main chat authorizes A (isolate malformed replay references) and B (status before any authenticated repeat), each its own code/test commit; §5 records the design before code. Three exact pushed-test edits remain pending owner yes and are prepared only as an unapplied patch outside the checkout. Process-heavy tests now require at least 120-second whole-test budgets from creation, with bounded child watchdogs. Hosted 0373bd9 Node 22 passed 4,189; Node 20 timed out only the 30-second root-command case. The already-triggered 08f8589 plan run likewise timed out that case on Node 22 and cancelled Node 20 via matrix failure. These failures are retained, not hidden by reruns; no protected test edited or rerun locally.

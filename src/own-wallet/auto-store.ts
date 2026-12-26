@@ -378,8 +378,30 @@ export class AutomaticStore {
   }
   #fresh(): void {
     if (this.#closed) automaticRefusal();
-    const current = readPrivate(this.#witness), head = this.#head();
-    if (current !== head && !(this.#readOnly && oneBehind(current, head))) automaticRefusal();
+    let observed: Pick<Meta, "store" | "wallet" | "walletCreatedMs" | "generation"> | undefined;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      if (attempt) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2);
+      const current = readPrivate(this.#witness), head = this.#head();
+      if (!this.#readOnly) {
+        if (current !== head) automaticRefusal();
+        break;
+      }
+      const next = JSON.parse(head) as NonNullable<typeof observed>;
+      // A later matching pair must not conceal a rollback or a different DB history.
+      if (observed && (next.store !== observed.store || next.wallet !== observed.wallet || next.walletCreatedMs !== observed.walletCreatedMs ||
+          next.generation < observed.generation)) automaticRefusal();
+      observed = next;
+      if (current === head || oneBehind(current, head)) break;
+      if (attempt === 3) automaticRefusal();
+      let old: Record<string, unknown>;
+      try { old = JSON.parse(current) as typeof old; } catch { return automaticRefusal(); }
+      // Two commits can overtake the captured witness before the head read. Only this
+      // same-history, older-witness case gets a new pair; writers and rollback refuse.
+      if (!old || Object.keys(old).sort().join(",") !== "generation,store,wallet,walletCreatedMs" ||
+          old.store !== next.store || old.wallet !== next.wallet || old.walletCreatedMs !== next.walletCreatedMs ||
+          typeof old.generation !== "number" || !Number.isSafeInteger(old.generation) ||
+          old.generation < 0 || old.generation >= next.generation) automaticRefusal();
+    }
     directory(this.#root);
     regular(path.join(this.#root, "releaser.db"));
   }

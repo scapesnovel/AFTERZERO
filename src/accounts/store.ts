@@ -286,8 +286,30 @@ export class AccountStore {
   }
   #fresh(): void {
     if (this.#closed) accountRefusal();
-    const current = files.readText(this.#witness), head = this.#head();
-    if (current !== head && !(this.#readOnly && oneBehind(current, head))) accountRefusal();
+    let observed: Pick<Meta, "store" | "generation"> | undefined;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      if (attempt) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2);
+      const current = files.readText(this.#witness), head = this.#head();
+      if (!this.#readOnly) {
+        if (current !== head) accountRefusal();
+        break;
+      }
+      const next = JSON.parse(head) as NonNullable<typeof observed>;
+      // A later matching pair must not conceal a rollback or a different DB history.
+      if (observed && (next.store !== observed.store ||
+          next.generation < observed.generation)) accountRefusal();
+      observed = next;
+      if (current === head || oneBehind(current, head)) break;
+      if (attempt === 3) accountRefusal();
+      let old: Record<string, unknown>;
+      try { old = JSON.parse(current) as typeof old; } catch { return accountRefusal(); }
+      // Two commits can overtake the captured witness before the head read. Only this
+      // same-history, older-witness case gets a new pair; writers and rollback refuse.
+      if (!old || Object.keys(old).sort().join(",") !== "generation,store" ||
+          old.store !== next.store ||
+          typeof old.generation !== "number" || !Number.isSafeInteger(old.generation) ||
+          old.generation < 0 || old.generation >= next.generation) accountRefusal();
+    }
     files.directory(this.#root);
     files.regular(path.join(this.#root, "accounts.db"));
   }

@@ -4534,6 +4534,13 @@ Child-process SIGINT/SIGTERM regressions: four fail before; seven pass after, in
 owner stop. On the integrated head, both strict checks, 33 affected tests and unfiltered
 3,984/3,984 in 198 files pass. DOCUMENTATION states the distinction. No pushed test changed.
 
+**AC1 late-review plan index (session 33).** Details/evidence append in §11: R2-4 read-only
+known-schema compatibility; R2-5 bounded named-inode retries; R2-6 retain revoked token handles;
+R2-7 retire strictly named unpublished lock notes only under both locks. Snapshot-pair
+refinement: read-only same-history rereads, at most four attempts/2 ms, monotonic observed
+head; writers/backwards history still refuse. These refinements were recorded before their
+code in §11; this index reconciles their placement into §5 without rewriting that audit.
+
 ### E4 plan — a bounded autonomous paid-work loop (revised 25.12.2026; not implemented)
 
 **Status and goal.** W1 is closed; AP1 and AC1 precede E4. Revised after 31.10/31.11: AFTERZERO
@@ -6947,3 +6954,12 @@ Only wallet private reading changes: named/opened nlink 0 retries at most four t
 suite: 13 fail before/13 pass, then all 26 pass. Both strict checks, 30 integrated affected
 tests and unfiltered 4,091/4,091 in 209 files pass. No old test, signing/payment behavior,
 path-refusal follow-up or other wallet method changed. Separate review remains open.
+
+**33.19 · Read-only witness/head pair race**
+
+Two actual stop commits forced between witness bytes and DB head reproduce the false refusal
+in both stores. Read-only same-history older-witness pairs now reread at most four times,
+2 ms apart. Observed DB head must stay monotonic/same identity even if a later pair matches;
+backward/ahead/unrelated/malformed histories and all writer mismatches still refuse.
+20 new deterministic cases: 10 fail before/10 pass, then 20/20 pass after. Both strict checks,
+66 integrated affected tests and full 4,111/4,111 in 210 files pass. No pushed test changed.

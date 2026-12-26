@@ -60,6 +60,8 @@ interface StoreOptions {
   readonly repairWitness?: boolean;
   /** Present ONLY for explicit first installation by owner; opening never creates missing history. */
   readonly initialize?: { readonly wallet: string; readonly walletCreatedMs: number };
+  /** Internal restore seam: verified copying under both locks, before opening the destination. */
+  readonly restoreInstallation?: () => void;
 }
 interface StoredRelease {
   id: number; obligationId: number; facts: string; policyRevision: number; trusted: number; state: AutomaticRelease["state"];
@@ -121,6 +123,66 @@ const migrations: readonly string[] = [
 ];
 export const PROTECTED_SCHEMA_VERSION = migrations.length;
 
+const present = (file: string) => fs.lstatSync(file, { throwIfNoEntry: false }) !== undefined;
+const installationMarker = (root: string) => root + ".installing";
+const INSTALLATION_TEMPORARY = /^\.witness-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+function restorationMarkers(root: string): string[] {
+  const prefix = path.basename(root) + ".restoring-";
+  return fs.readdirSync(path.dirname(root)).filter(name => name.startsWith(prefix)).map(name => path.join(path.dirname(root), name));
+}
+function requireInstalled(root: string): void {
+  if (present(installationMarker(root)) || restorationMarkers(root).length) automaticRefusal();
+}
+function installationFiles(root: string): void {
+  const allowed = new Set(["releaser.db", "releaser.db-wal", "releaser.db-shm", "releaser.db-journal",
+    "writer.lock", "writer.lock.db", "writer.lock.db-journal"]);
+  for (const name of fs.readdirSync(root)) {
+    if (!allowed.has(name) && !INSTALLATION_TEMPORARY.test(name)) automaticRefusal();
+    regular(path.join(root, name));
+  }
+}
+/** Only after both persistent writer locks and the complete destination allowlist. */
+function clearInstallationTemporaries(root: string): void {
+  const names = fs.readdirSync(root).filter(name => INSTALLATION_TEMPORARY.test(name));
+  for (const name of names) { const file = path.join(root, name); regular(file); fs.unlinkSync(file); }
+  if (names.length) syncDir(root);
+}
+function prepareInstallation(root: string, witness: string): string {
+  if (restorationMarkers(root).length) automaticRefusal();
+  const marker = installationMarker(root);
+  if (witness === marker || witness.startsWith(marker + path.sep)) automaticRefusal();
+  if (present(marker)) {
+    directory(marker); if (fs.readdirSync(marker).length) automaticRefusal();
+  } else {
+    // Missing witness never authorizes replacement of any existing history.
+    if (present(witness)) automaticRefusal();
+    if (present(root)) { directory(root); if (fs.readdirSync(root).length) automaticRefusal(); }
+    fs.mkdirSync(marker, { mode: 0o700 }); syncDir(marker); syncDir(path.dirname(marker));
+  }
+  if (!present(root)) { fs.mkdirSync(root, { mode: 0o700 }); syncDir(path.dirname(root)); }
+  directory(root); installationFiles(root);
+  return marker;
+}
+/** A retry may finish an untouched first install; it never resets even one paid/reserved bill. */
+function pristineInstallation(db: Database.Database, modelUid: number, initial: NonNullable<StoreOptions["initialize"]>): void {
+  if (db.pragma("integrity_check", { simple: true }) !== "ok" ||
+      db.pragma("user_version", { simple: true }) !== migrations.length) automaticRefusal();
+  const objects = db.prepare<[], { type: string; name: string }>(
+    "SELECT type,name FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' AND type<>'index' ORDER BY name").all();
+  const tables = ["approvals", "holds", "meta", "notices", "obligations", "pauses", "releases", "stalls", "trusted_jobs"];
+  if (objects.map(each => `${each.type}:${each.name}`).join(",") !== tables.map(name => `table:${name}`).join(",")) automaticRefusal();
+  const rows = db.prepare<[], Meta>("SELECT * FROM meta").all(), meta = rows[0];
+  if (rows.length !== 1 || !meta || meta.modelUid !== modelUid ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(meta.store) ||
+      meta.wallet !== getAddress(initial.wallet) || meta.walletCreatedMs !== initial.walletCreatedMs ||
+      meta.generation !== migrations.length || meta.revision !== 1 || meta.enabled !== 0 || meta.stopped !== 1 || meta.fault !== 0 ||
+      !Number.isSafeInteger(meta.lastMs) || meta.lastMs < initial.walletCreatedMs || meta.lastMs > Date.now() ||
+      meta.paymentCents !== AUTOMATIC_LIMITS.paymentCents || meta.ordinaryCents !== AUTOMATIC_LIMITS.ordinaryCents ||
+      meta.trustedCents !== AUTOMATIC_LIMITS.trustedCents || meta.feeBudgetWei !== null || meta.attemptLimit !== null) automaticRefusal();
+  for (const table of tables.filter(name => name !== "meta")) {
+    if (db.prepare<[], number>(`SELECT count(*) FROM ${table}`).pluck().get() !== 0) automaticRefusal();
+  }
+}
 function directory(dir: string): void {
   if (!absolute(dir) || fs.realpathSync(dir) !== dir) automaticRefusal();
   const stat = fs.lstatSync(dir);
@@ -172,7 +234,7 @@ function readPrivate(file: string): string {
 /** Owner control can stop a busy releaser WITHOUT opening its locked SQLite store.
  * The service checks this private latch at every signing/dispatch boundary. */
 export function requestAutomaticStop(root: string): void {
-  directory(root);
+  directory(root); requireInstalled(root);
   // Every request is its own file, so enable() can clear exactly the requests it saw and never one
   // made at the same moment.
   privateWrite(path.join(root, `owner-stop.${randomUUID()}`), "stop\n");
@@ -195,7 +257,7 @@ function privateDirectory(dir: string, parent: string): void {
  * identity) queue one canonical bill in the private inbox; the service registers it at its next tick.
  * Needs no writer lock, so it works while the service runs. The model's identity cannot write here. */
 export function submitObligation(root: string, obligation: CanonicalObligation): string {
-  directory(root);
+  directory(root); requireInstalled(root);
   validateObligation(obligation);
   const text = JSON.stringify(obligation);
   if (Buffer.byteLength(text) > 4_096) automaticRefusal();
@@ -226,7 +288,7 @@ function validateOwnerAnswer(value: OwnerAnswer): void {
 }
 /** Queue one owner answer for the running service; needs no writer lock. The model's identity cannot write here. */
 export function submitOwnerAnswer(root: string, answer: OwnerAnswer): string {
-  directory(root);
+  directory(root); requireInstalled(root);
   validateOwnerAnswer(answer);
   const queue = path.join(root, "owner-answers");
   privateDirectory(queue, root);
@@ -276,10 +338,14 @@ export class AutomaticStore {
   constructor(root: string, witness: string, options: StoreOptions) {
     const uid = process.getuid?.();
     if (uid === undefined || !Number.isSafeInteger(options.modelUid) || options.modelUid < 0 || options.modelUid === uid ||
-        !absolute(root) || !absolute(witness) || witness === root || witness.startsWith(root + path.sep)) automaticRefusal();
+        !absolute(root) || !absolute(witness) || witness === root || witness.startsWith(root + path.sep) ||
+        (options.readOnly && (options.initialize || options.repairWitness)) ||
+        (options.restoreInstallation && (options.initialize || options.readOnly || options.repairWitness))) automaticRefusal();
     external(root, privateHome()); external(witness, privateHome());
     directory(path.dirname(root)); directory(path.dirname(witness));
     this.#root = root; this.#witness = witness; this.#wall = Date.now();
+    if (!options.initialize && present(installationMarker(root))) automaticRefusal();
+    if (restorationMarkers(root).length && !options.restoreInstallation) automaticRefusal();
     if (options.readOnly) {
       if (options.initialize || options.repairWitness) automaticRefusal();
       directory(root);
@@ -300,32 +366,47 @@ export class AutomaticStore {
       return;
     }
     if (options.initialize) {
-      if (fs.existsSync(root) || fs.existsSync(witness) || !Number.isSafeInteger(options.initialize.walletCreatedMs) ||
+      if (!Number.isSafeInteger(options.initialize.walletCreatedMs) ||
           options.initialize.walletCreatedMs < 1 || options.initialize.walletCreatedMs > Date.now()) automaticRefusal();
       getAddress(options.initialize.wallet);
-      fs.mkdirSync(root, { mode: 0o700 });
-      syncDir(path.dirname(root));
     }
-    directory(root);
     const file = path.join(root, "releaser.db");
-    if (!options.initialize) { regular(file); readPrivate(witness); }
-    this.#locks.push(claim(path.join(root, "writer.lock")));
-    try { this.#locks.push(claim(witness + ".writer-lock")); }
-    catch { fs.unlinkSync(path.join(root, "writer.lock")); this.#unlock(); automaticRefusal(); }
     let opened: Database.Database | undefined;
+    let marker: string | undefined, locked = false;
     const oldMask = process.umask(0o077);
     try {
+      if (options.initialize) marker = prepareInstallation(root, witness);
+      directory(root);
+      if (!options.initialize) {
+        if (!options.restoreInstallation) regular(file);
+        readPrivate(witness);
+      }
+      this.#locks.push(claim(path.join(root, "writer.lock")));
+      try { this.#locks.push(claim(witness + ".writer-lock")); }
+      catch { fs.unlinkSync(path.join(root, "writer.lock")); this.#unlock(); automaticRefusal(); }
+      locked = true;
+      if (options.initialize) { installationFiles(root); clearInstallationTemporaries(root); }
+      options.restoreInstallation?.();
       opened = this.#db = new Database(file, { fileMustExist: !options.initialize, timeout: 0 });
       this.#db.pragma("journal_mode = WAL");
       this.#db.pragma("synchronous = FULL");
       this.#db.pragma("foreign_keys = ON");
       if (options.initialize) {
         const { wallet, walletCreatedMs } = options.initialize;
-        this.#db.exec(PROTECTED_BASE_SCHEMA);
-        this.#db.prepare("INSERT INTO meta VALUES (1, ?, ?, ?, ?, 0, 1, 0, 1, ?, 0, ?, ?, ?, NULL, NULL)")
-          .run(randomUUID(), getAddress(wallet), walletCreatedMs, options.modelUid, Date.now(),
-            AUTOMATIC_LIMITS.paymentCents, AUTOMATIC_LIMITS.ordinaryCents, AUTOMATIC_LIMITS.trustedCents);
-        privateWrite(witness, this.#head());
+        if (this.#db.prepare<[], number>("SELECT count(*) FROM sqlite_schema").pluck().get() === 0) {
+          if (present(witness) || this.#db.pragma("user_version", { simple: true }) !== 0) automaticRefusal();
+          this.#db.transaction(() => {
+            this.#db.exec(PROTECTED_BASE_SCHEMA);
+            this.#db.prepare("INSERT INTO meta VALUES (1, ?, ?, ?, ?, ?, 1, 0, 1, ?, 0, ?, ?, ?, NULL, NULL)")
+              .run(randomUUID(), getAddress(wallet), walletCreatedMs, options.modelUid, migrations.length, Date.now(),
+                AUTOMATIC_LIMITS.paymentCents, AUTOMATIC_LIMITS.ordinaryCents, AUTOMATIC_LIMITS.trustedCents);
+            for (const migration of migrations) this.#db.exec(migration);
+            this.#db.pragma(`user_version = ${migrations.length}`);
+          }).immediate();
+        }
+        pristineInstallation(this.#db, options.modelUid, options.initialize);
+        if (!present(witness)) privateWrite(witness, this.#head());
+        if (readPrivate(witness) !== this.#head()) automaticRefusal();
         syncDir(root);
       }
       regular(file);
@@ -333,10 +414,15 @@ export class AutomaticStore {
       this.#fresh();
       if (this.#meta().modelUid !== options.modelUid) automaticRefusal();
       this.#migrate();
+      if (marker && options.initialize) {
+        pristineInstallation(this.#db, options.modelUid, options.initialize);
+        installationFiles(root);
+        if (readPrivate(witness) !== this.#head()) automaticRefusal();
+        fs.rmdirSync(marker); syncDir(path.dirname(marker));
+      }
     } catch {
       opened?.close();
-      fs.unlinkSync(path.join(root, "writer.lock"));
-      fs.unlinkSync(witness + ".writer-lock");
+      if (locked) { fs.unlinkSync(path.join(root, "writer.lock")); fs.unlinkSync(witness + ".writer-lock"); }
       this.#unlock();
       automaticRefusal();
     } finally { process.umask(oldMask); }
@@ -1057,28 +1143,85 @@ export class AutomaticStore {
  * The independently retained current witness is mandatory. Starts stopped even when
  * the backup's policy says otherwise; the signing key is restored separately. */
 export function restoreAutomaticStore(root: string, witness: string, backup: string, modelUid: number): AutomaticStore {
-  if (!absolute(root) || !absolute(witness) || !absolute(backup) || fs.existsSync(root) ||
-      witness.startsWith(root + path.sep) || backup.startsWith(root + path.sep)) automaticRefusal();
-  external(root, privateHome()); external(backup, privateHome()); external(witness, privateHome());
-  directory(path.dirname(root)); directory(path.dirname(backup)); directory(path.dirname(witness));
-  regular(backup);
-  const manifest = JSON.parse(readPrivate(backup + ".manifest")) as { format: number; head: string; sha256: string };
-  if (manifest.format !== 1 || manifest.head !== readPrivate(witness) ||
-      manifest.sha256 !== createHash("sha256").update(fs.readFileSync(backup)).digest("hex")) automaticRefusal();
-  const probe = new Database(backup, { readonly: true, fileMustExist: true });
   try {
-    if (probe.pragma("integrity_check", { simple: true }) !== "ok") automaticRefusal();
-    const meta = probe.prepare<[], Meta>("SELECT * FROM meta WHERE id=1").get();
-    if (!meta || meta.modelUid !== modelUid || meta.enabled || !meta.stopped ||
-        JSON.stringify({ store: meta.store, wallet: meta.wallet, walletCreatedMs: meta.walletCreatedMs, generation: meta.generation }) !== manifest.head) automaticRefusal();
-  } finally { probe.close(); }
-  fs.mkdirSync(root, { mode: 0o700 });
-  const file = path.join(root, "releaser.db");
-  fs.copyFileSync(backup, file, fs.constants.COPYFILE_EXCL);
-  fs.chmodSync(file, 0o600);
-  const copied = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
-  try { fs.fsyncSync(copied); } finally { fs.closeSync(copied); }
-  requestAutomaticStop(root);
-  syncDir(root); syncDir(path.dirname(root));
-  return new AutomaticStore(root, witness, { modelUid });
+    if (!absolute(root) || !absolute(witness) || !absolute(backup) || witness === root || backup === root ||
+        witness.startsWith(root + path.sep) || backup.startsWith(root + path.sep)) automaticRefusal();
+    external(root, privateHome()); external(backup, privateHome()); external(witness, privateHome());
+    directory(path.dirname(root)); directory(path.dirname(backup)); directory(path.dirname(witness));
+    if (present(installationMarker(root))) automaticRefusal();
+    regular(backup);
+    const manifest = JSON.parse(readPrivate(backup + ".manifest")) as { format: number; head: string; sha256: string };
+    const source = fs.readFileSync(backup);
+    if (manifest.format !== 1 || manifest.head !== readPrivate(witness) ||
+        manifest.sha256 !== createHash("sha256").update(source).digest("hex")) automaticRefusal();
+    const probe = new Database(backup, { readonly: true, fileMustExist: true });
+    try {
+      const version = probe.pragma("user_version", { simple: true }) as number;
+      if (probe.pragma("integrity_check", { simple: true }) !== "ok" ||
+          !Number.isSafeInteger(version) || version < 0 || version > migrations.length) automaticRefusal();
+      const meta = probe.prepare<[], Meta>("SELECT * FROM meta WHERE id=1").get();
+      if (!meta || meta.modelUid !== modelUid || meta.enabled || !meta.stopped ||
+          JSON.stringify({ store: meta.store, wallet: meta.wallet, walletCreatedMs: meta.walletCreatedMs, generation: meta.generation }) !== manifest.head) automaticRefusal();
+    } finally { probe.close(); }
+    const digest = createHash("sha256").update(JSON.stringify({ backup, modelUid, head: manifest.head, sha256: manifest.sha256 })).digest("hex");
+    const marker = root + ".restoring-" + digest, markers = restorationMarkers(root);
+    if (witness === marker || witness.startsWith(marker + path.sep) || backup === marker || backup.startsWith(marker + path.sep)) automaticRefusal();
+    if (markers.length) {
+      if (markers.length !== 1 || markers[0] !== marker) automaticRefusal();
+      directory(marker); if (fs.readdirSync(marker).length) automaticRefusal();
+    } else {
+      if (present(root)) automaticRefusal();
+      fs.mkdirSync(marker, { mode: 0o700 }); syncDir(marker); syncDir(path.dirname(marker));
+    }
+    if (!present(root)) { fs.mkdirSync(root, { mode: 0o700 }); syncDir(path.dirname(root)); }
+    directory(root);
+    const file = path.join(root, "releaser.db"), temporary = path.join(root, "restore-copy.db");
+    const stopName = `owner-stop.${digest.slice(0, 8)}-${digest.slice(8, 12)}-${digest.slice(12, 16)}-${digest.slice(16, 20)}-${digest.slice(20, 32)}`;
+    return new AutomaticStore(root, witness, { modelUid, restoreInstallation: () => {
+      if (readPrivate(witness) !== manifest.head || !fs.readFileSync(backup).equals(source) ||
+          JSON.stringify(JSON.parse(readPrivate(backup + ".manifest"))) !== JSON.stringify(manifest)) automaticRefusal();
+      for (const name of fs.readdirSync(root)) {
+        if (!["releaser.db", "releaser.db-wal", "releaser.db-shm", "writer.lock", "writer.lock.db",
+          "writer.lock.db-journal", "restore-copy.db", stopName].includes(name) && !INSTALLATION_TEMPORARY.test(name)) automaticRefusal();
+        regular(path.join(root, name));
+      }
+      clearInstallationTemporaries(root);
+      const wal = path.join(root, "releaser.db-wal");
+      if (present(wal) && fs.statSync(wal).size !== 0) automaticRefusal();
+      if (present(file)) {
+        if (present(temporary) || !fs.readFileSync(file).equals(source)) automaticRefusal();
+      } else {
+        if (!present(temporary)) {
+          fs.copyFileSync(backup, temporary, fs.constants.COPYFILE_EXCL);
+          fs.chmodSync(temporary, 0o600);
+        }
+        regular(temporary);
+        const partial = fs.readFileSync(temporary);
+        if (partial.length > source.length || !source.subarray(0, partial.length).equals(partial)) automaticRefusal();
+        const copied = fs.openSync(temporary, fs.constants.O_WRONLY | fs.constants.O_NOFOLLOW);
+        try {
+          let offset = partial.length;
+          while (offset < source.length) {
+            const count = fs.writeSync(copied, source, offset, source.length - offset, offset);
+            if (count <= 0) automaticRefusal();
+            offset += count;
+          }
+          fs.fsyncSync(copied);
+        } finally { fs.closeSync(copied); }
+        fs.renameSync(temporary, file); syncDir(root);
+      }
+      const stop = path.join(root, stopName), text = Buffer.from("stop\n");
+      const prefix = present(stop) ? fs.readFileSync(stop) : Buffer.alloc(0);
+      if (prefix.length > text.length || !text.subarray(0, prefix.length).equals(prefix)) automaticRefusal();
+      const stopped = fs.openSync(stop, fs.constants.O_WRONLY | fs.constants.O_NOFOLLOW |
+        (present(stop) ? 0 : fs.constants.O_CREAT | fs.constants.O_EXCL), 0o600);
+      try {
+        if (prefix.length < text.length) fs.writeSync(stopped, text, prefix.length, text.length - prefix.length, prefix.length);
+        fs.fsyncSync(stopped);
+      } finally { fs.closeSync(stopped); }
+      if (readPrivate(stop) !== "stop\n") automaticRefusal();
+      syncDir(root);
+      fs.rmdirSync(marker); syncDir(path.dirname(marker));
+    } });
+  } catch { return automaticRefusal(); }
 }

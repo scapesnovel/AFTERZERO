@@ -1329,6 +1329,13 @@ kernel drops when its process dies, so a restart after a hard kill works also wh
 numbers repeat; keep the protected files on a local file system and stop an older service
 version before starting this one. Queued bills register in the order queued.
 
+**Interrupted first installation or restore.** Repeat the same `auto init` or `auto restore`
+after a crash. Only a durable, explicitly unfinished installation may resume, and only
+while its wallet/history is still pristine; ordinary controls and service opens refuse
+until it finishes. Restore retries are bound to the same backup and independently current
+witness, preserve all protected history, and finish stopped. Never remove the installation
+marker or initialize a store whose witness disappeared: that could forget earlier payments.
+
 **Automatic pauses and the owner's stop.** A pause the service sets itself is stored apart
 from the owner's stop; status shows `stopped` (not running, for any reason), `ownerStop`
 and `pauses`. A pause never shows as the owner's stop and never clears it. Pauses lift by

@@ -3343,11 +3343,19 @@ repairs, each its own code commit with new failing-before/passing-after tests:
    every permission/link check and the bounded unlinked-inode reread. New deterministic
    cases cover missing root, missing database and witness removal before open.
 
-Inspect root wallet-only `--init --wallet` separately; if interrupted initialization locks
-it out, retain a failing report-only probe and report without changing that code. Existing
-pushed tests, signing/payment policy, workflows and AC1d are outside this authorization.
-After both code commits, the existing reviewer attacks only their init/restore kill points
-and whether used payment history can pass as new. No extra helpers or broad review round.
+3. **AP1g.5 root wallet-only init (subsequently authorized, 26.12.2026).** The report-only
+   probe confirmed a torn direct `wallet.json` write permanently refuses retry. Publish both
+   chain types through an fsynced 0600 UUID temporary and exclusive atomic publication
+   (never replace/delete an existing wallet, even a damaged one). Only the exact own
+   temporary-name pattern is exempt from wallet-only init's unknown-file refusal; validate
+   and clean safe leftovers on retry, including a crash after publication. Force crashes
+   at writing and publication, test both chains and existing-wallet/concurrent publication
+   protection. No pushed test changes.
+
+Existing pushed tests, signing/payment policy, workflows and AC1d remain outside scope.
+After all three code commits, the existing reviewer attacks only their init/restore kill
+points, whether used payment history can pass as new, and existing-wallet replacement or
+key exposure/leftovers. No extra helpers or broad review round.
 
 #### AP1 rules for held bills, resumption and duplicates (main-chat direction, 25.12.2026)
 
@@ -4270,6 +4278,17 @@ the full suite. Read hosted logs, retain failures, and have the separate reviewe
 wallet fixes. AP1's earlier pretend-only payment evidence remains historical, not proof of these changes.
 
 ### AC1 plan — eligible autonomous accounts after AP1 (AC1a/b/c built; AC1c closed after separate review 26.12.2026, AC1d next)
+
+**AC1d execution plan, authorized 26.12.2026 07:09 UTC.** The owner selected
+"Start AC1d". First add an owner-readable different-account-reference event on authenticated
+token replay, retaining the original account reference, state and reason. Then prove the two
+AC1d rows below using source and compiled commands, real SIGKILL/resume at durable boundaries
+(including mid-copy restore), trusted eligible/human-required needs and redacted events
+after restart/restore. Actually run `scripts/debug/ac1-two-users.sh` with two real OS users;
+if hosted tests cannot create users without a workflow change, retain the real local output
+and explicitly do not call that a hosted pass. All services/homes/keys are disposable.
+AP1g.3–g.5 proceed independently. One final narrow review covers those three repairs and AC1d,
+with safety fixes only; other findings remain named follow-ups. No daily report or E4.
 
 **Owner direction, not a real signup grant.** In 31.11 the owner says accounts AFTERZERO
 can fully create should be opened on its own, with a heads-up recorded for a daily report
@@ -7095,3 +7114,7 @@ was green, and subsequent deterministic cause fixes were pushed, not hidden by m
 **33.22 · Post-close payment maintenance authorized and planned**
 
 AC1c remains closed. The main chat authorized AP1g.3 interrupted automatic-store init/restore retry and AP1g.4 fixed private-file diagnostics; their plan is now in AP1 §5 before code. The reviewer wallet-init probe fails at the closed AC1c head. No old test, workflow, real service or AC1d change is authorized.
+
+**33.23 · AP1g.3 marked payment initialization and restore**
+
+Init and forced partial-copy restore failed before changes. The retained reviewer init probe and 34 new deterministic installation tests now pass, including eleven real SIGKILL boundaries, pristine-only retry, missing-witness/used-history refusal, both persistent locks and narrowly checked lock-note temporaries. Both strict checks, root/CLI builds, full 4,152/4,152 in 214 files and audit clean on Node 22; no lint script exists. GitHub logs and the one final narrow independent review are pending. No pushed test edited. AP1g.4 and the newly authorized separate AP1g.5 follow; the root-wallet report-only probe demonstrated the torn direct key-write refusal and no identity-wallet code changed in this commit. AC1d was separately authorized at 07:09 UTC and its plan is recorded in §5 before code.

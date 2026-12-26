@@ -4495,6 +4495,20 @@ unchanged. Test signal during idle wait and during an in-flight pretend request;
 enable and finish exactly once. A real owner stop must still survive restart. New tests only;
 one documentation line. Separate review remains open.
 
+**AC1 round-one registry fixes (26.12.2026).** Appended registry migration 1 (base schema
+untouched): distinct owner-attention reasons with NULL-safe event uniqueness; provider-final
+duplicates distinguished from waiting duplicates. Waiting duplicates resume after definite refusal,
+but provider-final ones never replay. Canonical comparison accepts reordered requests and legacy
+stored field order. Explicit enable accepts the current clock. Repeated revoke preserves the
+first accurate provider-existence event. One uncertainty notification remains per account while
+status carries its latest transient reason; owner-hold reason history is not suppressed.
+
+New `accounts-registry-round1.test.ts`: 7/7, plus 44 existing affected tests (51/51 total);
+both strict checks pass. Independent review reproduced at `3714e07`: 10 failed/2 passed.
+Its six registry cases now pass; its private-write case and five protocol/vault cases remain
+open and will be published in full once repaired, not disabled or declared passed.
+No existing test edited; AC1c/review remain open.
+
 ### E4 plan — a bounded autonomous paid-work loop (revised 25.12.2026; not implemented)
 
 **Status and goal.** W1 is closed; AP1 and AC1 precede E4. Revised after 31.10/31.11: AFTERZERO
@@ -6761,3 +6775,15 @@ Both strict checks, 74 affected tests and the unfiltered 3,960/3,960 in 194 file
 The same-SHA hosted rerun of `2a5b86b` is clean (attempt 2, both full and selected suites,
 audit); the initial failure stays recorded. Race fix pushed separately before owner commands.
 No old test changed. Separate review and the other round-one findings remain open.
+
+**33.7 · Owner push and round-one registry repair**
+
+AP1g.1 `b121cb7`, hosted run 51906501223: actual logs read, Node 20/22 each 3,960/3,960,
+324 selected each, audit clean. Owner controls pushed as `3714e07`; compiled usage/help pass
+without state writes. An initial smoke-command regex was malformed and closed stdout early
+(EPIPE); corrected command writes output to files, then fixed-string checks it successfully.
+
+Registry repair/evidence in §5: seven new integration tests plus 44 affected tests pass;
+independent six registry checks pass, remaining private-write/protocol checks stay open.
+The two complete independent test files are retained for full unfiltered publication after
+those faults are fixed; they are not skipped to close the step. All pushed tests unchanged.

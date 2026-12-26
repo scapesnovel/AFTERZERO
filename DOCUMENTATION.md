@@ -1195,6 +1195,10 @@ write. The created state and its single redacted event commit together; event fa
 recoverable intent rather than inviting a replacement account. Registry-only restore keeps existing
 accounts, but missing credentials must be re-established legitimately at the provider.
 
+Owner-attention holds retain each distinct reason. Transient uncertainty has one notification
+per account plus the latest status reason. Waiting duplicates can resume after a definite
+refusal; a duplicate account reference confirmed by the provider is final and never replayed.
+
 #### Protected account controls
 
 `afterzero --accounts` prints the closed grammar without reading/writing any state. These

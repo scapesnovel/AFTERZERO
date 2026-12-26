@@ -19,7 +19,7 @@ const files = protectedFiles(accountRefusal);
 export type AccountState =
   | "requested" | "eligible" | "held" | "needs-human" | "duplicate" | "creating" | "uncertain" | "created" | "refused" | "cancelled" | "revoked";
 /** Nothing has been sent for these yet; they are classified again at every tick. */
-const WAITING = "('requested','eligible','held')";
+const WAITING = "('requested','eligible','held','duplicate')";
 /** Accounts that exist or may exist at the provider. */
 const LIVE = "('creating','uncertain','created','revoked')";
 export type AccountEventKind = "created" | "revoked" | "needs-human" | "held" | "uncertain" | "refused" | "duplicate" | "intake-refused";
@@ -74,11 +74,24 @@ export const ACCOUNT_BASE_SCHEMA = `
     id INTEGER PRIMARY KEY, requestId INTEGER REFERENCES requests(id), kind TEXT NOT NULL, reason TEXT, service TEXT, origin TEXT,
     purpose TEXT, job TEXT, accountRef TEXT, scopeRevision INTEGER NOT NULL, atMs INTEGER NOT NULL, UNIQUE(requestId, kind)
   ) STRICT;`;
-/** Append-only migrations; none yet. */
-const migrations: readonly string[] = [];
+/** Append-only migrations; preserve existing protected registries. */
+const migrations: readonly string[] = [`
+  ALTER TABLE requests ADD COLUMN providerDuplicate INTEGER NOT NULL DEFAULT 0;
+  UPDATE requests SET providerDuplicate=1 WHERE state='duplicate' AND idempotencyKey IS NOT NULL;
+  ALTER TABLE events RENAME TO events_v0;
+  CREATE TABLE events(
+    id INTEGER PRIMARY KEY, requestId INTEGER REFERENCES requests(id), kind TEXT NOT NULL, reason TEXT, service TEXT, origin TEXT,
+    purpose TEXT, job TEXT, accountRef TEXT, scopeRevision INTEGER NOT NULL, atMs INTEGER NOT NULL
+  ) STRICT;
+  INSERT INTO events SELECT * FROM events_v0;
+  DROP TABLE events_v0;
+  CREATE UNIQUE INDEX account_event_reason ON events(requestId, kind, coalesce(reason, ''));
+`];
 export const ACCOUNT_SCHEMA_VERSION = migrations.length;
 const ACCOUNT_REF = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/;
 const HANDLE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const canonicalRequest = (request: AccountRequest) => JSON.stringify(Object.fromEntries(
+  Object.keys(request).sort().map(key => [key, request[key as keyof AccountRequest]])));
 
 function oneBehind(witness: string, head: string): boolean {
   try {
@@ -221,6 +234,10 @@ export class AccountStore {
     return text === undefined ? null : JSON.parse(text) as AccountScope;
   }
   #event(row: Row | null, kind: AccountEventKind, reason: string | null, now: number): void {
+    // One uncertainty notification per account; the row keeps its latest transient reason.
+    // Distinct owner-attention holds remain individually durable under the reason index.
+    if (row && kind === "uncertain" &&
+        this.#db.prepare("SELECT 1 FROM events WHERE requestId=? AND kind='uncertain'").get(row.id)) return;
     const facts = row ? JSON.parse(row.facts) as AccountRequest : null;
     this.#db.prepare(`INSERT OR IGNORE INTO events(requestId, kind, reason, service, origin, purpose, job, accountRef, scopeRevision, atMs)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(row?.id ?? null, kind, reason, facts?.service ?? null, facts?.origin ?? null,
@@ -275,7 +292,9 @@ export class AccountStore {
     this.#write(() => {
       if (this.#meta().scopeRevision < 1) accountRefusal();
       this.#db.prepare("DELETE FROM pauses").run();
-      this.#db.prepare("UPDATE meta SET enabled=1, stopped=0, lastMs=max(lastMs, ?) WHERE id=1").run(Date.now());
+      const now = Date.now();
+      if (!Number.isSafeInteger(now) || now < 0) accountRefusal();
+      this.#db.prepare("UPDATE meta SET enabled=1, stopped=0, lastMs=? WHERE id=1").run(now);
     });
     for (const file of seen) fs.unlinkSync(file);
     files.syncDir(this.#root);
@@ -284,10 +303,10 @@ export class AccountStore {
   /** One request per key. The same key with the same facts is the same request; with other facts it is refused. */
   register(request: AccountRequest): number {
     validateAccountRequest(request);
-    const facts = JSON.stringify(request);
+    const facts = canonicalRequest(request);
     return this.#write(() => {
       const existing = this.#db.prepare<[string], { id: number; facts: string }>("SELECT id, facts FROM requests WHERE key=?").get(request.key);
-      if (existing) return existing.facts === facts ? existing.id : accountRefusal();
+      if (existing) return canonicalRequest(JSON.parse(existing.facts) as AccountRequest) === facts ? existing.id : accountRefusal();
       const now = Date.now();
       return Number(this.#db.prepare(`INSERT INTO requests(key, facts, origin, state, scopeRevision, receivedMs, updatedMs)
         VALUES (?, ?, ?, 'requested', ?, ?, ?)`).run(request.key, facts, request.origin, this.#meta().scopeRevision, now, now).lastInsertRowid);
@@ -318,7 +337,7 @@ export class AccountStore {
     return this.#write(() => {
       const now = this.#now();
       if (now < 0) return [];
-      const rows = this.#db.prepare<[], Row>(`SELECT * FROM requests WHERE state IN ${WAITING} ORDER BY id`).all();
+      const rows = this.#db.prepare<[], Row>(`SELECT * FROM requests WHERE state IN ${WAITING} AND providerDuplicate=0 ORDER BY id`).all();
       return rows.filter(row => this.#apply(row, this.#classify(row, now), now) === "eligible" && (row.notBefore ?? 0) <= now).map(row => row.id);
     });
   }
@@ -395,7 +414,7 @@ export class AccountStore {
         "SELECT id FROM requests WHERE origin=? AND accountRef=? AND id<>? AND state IN ('created','revoked') ORDER BY id")
         .get(row.origin, accountRef, id);
       if (existing) {
-        this.#db.prepare("UPDATE requests SET state='duplicate', duplicateOf=?, updatedMs=? WHERE id=?").run(existing.id, now, id);
+        this.#db.prepare("UPDATE requests SET state='duplicate', providerDuplicate=1, duplicateOf=?, updatedMs=? WHERE id=?").run(existing.id, now, id);
         this.#event(this.#row(id), "duplicate", String(existing.id), now);
         return;
       }
@@ -445,6 +464,7 @@ export class AccountStore {
     return this.#write(() => {
       const row = this.#row(id), now = Date.now();
       if (!["created", "uncertain", "creating", "revoked"].includes(row.state)) accountRefusal();
+      if (row.state === "revoked") return [row.secretHandle, row.tokenHandle].filter((each): each is string => each !== null);
       this.#db.prepare("UPDATE requests SET state='revoked', updatedMs=? WHERE id=?").run(now, id);
       this.#event(this.#row(id), "revoked", row.state === "created" ? "still-exists-at-provider" : "may-exist-at-provider", now);
       return [row.secretHandle, row.tokenHandle].filter((each): each is string => each !== null);
@@ -479,7 +499,8 @@ export class AccountStore {
     this.#fresh();
     const row = this.#db.prepare<[string], Row>("SELECT * FROM requests WHERE key=?").get(key);
     if (!row) return null;
-    const target = row.state === "duplicate" && row.duplicateOf !== null ? this.#row(row.duplicateOf) : row;
+    const original = row.state === "duplicate" && row.duplicateOf !== null ? this.#row(row.duplicateOf) : row;
+    const target = ["creating", "uncertain", "created", "revoked"].includes(original.state) ? original : row;
     return { key, service: (JSON.parse(row.facts) as AccountRequest).service, state: target.state, reason: target.reason, account: target.accountRef };
   }
   events(): AccountEvent[] {

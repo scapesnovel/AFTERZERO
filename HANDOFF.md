@@ -6963,3 +6963,13 @@ in both stores. Read-only same-history older-witness pairs now reread at most fo
 backward/ahead/unrelated/malformed histories and all writer mismatches still refuse.
 20 new deterministic cases: 10 fail before/10 pass, then 20/20 pass after. Both strict checks,
 66 integrated affected tests and full 4,111/4,111 in 210 files pass. No pushed test changed.
+
+**33.20 · R2-7 unfinished installation lock-note cleanup**
+
+Only verified private `.replace-<uuid>` lock-note temporaries are admitted during marked
+init/restore retry; they are retired only after both writer locks and the full allowlist
+checks. Unknown names/unsafe files refuse, databases/lock databases never reset or unlink.
+Original four marker review tests plus two new protection/restore-publication cases:
+three fail before/three pass, then all six pass. Both strict checks, 39 affected tests and
+full **4,117/4,117 in 212 files** pass, both builds pass, audit reports no vulnerabilities.
+The independent reviewer is still checking this series; AC1c is not called closed.

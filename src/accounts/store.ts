@@ -129,11 +129,20 @@ const present = (file: string) => fs.lstatSync(file, { throwIfNoEntry: false }) 
 function requireInstalled(root: string): void {
   if (present(installationMarker(root)) || restorationMarkers(root).length) accountRefusal();
 }
+const INSTALLATION_TEMPORARY = /^\.replace-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** Called only after both writer locks and the complete installation allowlist are checked. */
+function clearInstallationTemporaries(root: string): void {
+  const names = fs.readdirSync(root).filter(name => INSTALLATION_TEMPORARY.test(name));
+  for (const name of names) {
+    const file = path.join(root, name); files.regular(file); fs.unlinkSync(file);
+  }
+  if (names.length) files.syncDir(root);
+}
 function installationFiles(root: string): void {
   const allowed = new Set(["accounts.db", "accounts.db-wal", "accounts.db-shm", "accounts.db-journal",
     "writer.lock", "writer.lock.db", "writer.lock.db-journal"]);
   for (const name of fs.readdirSync(root)) {
-    if (!allowed.has(name)) accountRefusal();
+    if (!allowed.has(name) && !INSTALLATION_TEMPORARY.test(name)) accountRefusal();
     files.regular(path.join(root, name));
   }
 }
@@ -219,7 +228,7 @@ export class AccountStore {
       this.#locks.push(files.claim(path.join(root, "writer.lock")));
       try { this.#locks.push(files.claim(witness + ".writer-lock")); } catch { fs.unlinkSync(path.join(root, "writer.lock")); this.#unlock(); accountRefusal(); }
       locked = true;
-      if (options.initialize) installationFiles(root);
+      if (options.initialize) { installationFiles(root); clearInstallationTemporaries(root); }
       options.restoreInstallation?.();
       opened = this.#db = new Database(file, { fileMustExist: !options.initialize, timeout: 0 });
       this.#db.pragma("journal_mode = WAL");
@@ -739,10 +748,11 @@ export function restoreAccountStore(root: string, witness: string, backup: strin
           JSON.stringify(JSON.parse(files.readText(backup + ".manifest"))) !== JSON.stringify(manifest)) accountRefusal();
       for (const name of fs.readdirSync(root)) {
         if (!["accounts.db", "accounts.db-wal", "accounts.db-shm", "writer.lock", "writer.lock.db",
-          "writer.lock.db-journal", "restore-copy.db", stopName].includes(name)) accountRefusal();
+          "writer.lock.db-journal", "restore-copy.db", stopName].includes(name) && !INSTALLATION_TEMPORARY.test(name)) accountRefusal();
         files.regular(path.join(root, name));
       }
       // A WAL containing transactions means this destination was used, not just copied.
+      clearInstallationTemporaries(root);
       const wal = path.join(root, "accounts.db-wal");
       if (present(wal) && fs.statSync(wal).size !== 0) accountRefusal();
       if (present(file)) {

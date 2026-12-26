@@ -56,6 +56,10 @@ interface StoreOptions {
   readonly repairWitness?: boolean;
   /** Explicit first installation by the owner; opening never creates missing history. */
   readonly initialize?: boolean;
+  /** Owner installation only; prepare the vault under both locks before publishing a usable registry. */
+  readonly prepareInstallation?: () => void;
+  /** Internal restore seam: verified copying under both locks, before opening the destination. */
+  readonly restoreInstallation?: () => void;
 }
 export const ACCOUNT_BASE_SCHEMA = `
   CREATE TABLE meta(
@@ -104,13 +108,68 @@ function oneBehind(witness: string, head: string): boolean {
   } catch { return false; }
 }
 /** The owner's stop, usable while the service holds the writer lock. */
-export function requestAccountStop(root: string): void { files.requestStop(root); }
+export function requestAccountStop(root: string): void {
+  files.directory(root); requireInstalled(root); files.requestStop(root);
+}
 /** Trusted components (the owner, later the reviewed work coordinator) queue one request; the service
  * registers it at its next tick. Needs no writer lock. The model's identity cannot write here. */
 export function requestAccount(root: string, request: AccountRequest): string {
-  files.directory(root);
+  files.directory(root); requireInstalled(root);
   validateAccountRequest(request);
   return files.queue(path.join(root, "inbox"), JSON.stringify(request));
+}
+
+// A sibling directory is an atomic, untorn marker. It is durable BEFORE root or lock creation.
+const installationMarker = (root: string) => root + ".installing";
+function restorationMarkers(root: string): string[] {
+  const prefix = path.basename(root) + ".restoring-";
+  return fs.readdirSync(path.dirname(root)).filter(name => name.startsWith(prefix)).map(name => path.join(path.dirname(root), name));
+}
+const present = (file: string) => fs.lstatSync(file, { throwIfNoEntry: false }) !== undefined;
+function requireInstalled(root: string): void {
+  if (present(installationMarker(root)) || restorationMarkers(root).length) accountRefusal();
+}
+function installationFiles(root: string): void {
+  const allowed = new Set(["accounts.db", "accounts.db-wal", "accounts.db-shm", "accounts.db-journal",
+    "writer.lock", "writer.lock.db", "writer.lock.db-journal"]);
+  for (const name of fs.readdirSync(root)) {
+    if (!allowed.has(name)) accountRefusal();
+    files.regular(path.join(root, name));
+  }
+}
+function prepareInstallation(root: string, witness: string): string {
+  if (restorationMarkers(root).length) accountRefusal();
+  const marker = installationMarker(root);
+  if (witness === marker || witness.startsWith(marker + path.sep)) accountRefusal();
+  if (present(marker)) {
+    files.directory(marker);
+    if (fs.readdirSync(marker).length) accountRefusal();
+  } else {
+    // No witness is never evidence that used history may be erased. Only an actually empty
+    // directory (or no directory) can precede the durable installation marker.
+    if (present(witness)) accountRefusal();
+    if (present(root)) { files.directory(root); if (fs.readdirSync(root).length) accountRefusal(); }
+    fs.mkdirSync(marker, { mode: 0o700 });
+    files.syncDir(marker); files.syncDir(path.dirname(marker));
+  }
+  if (!present(root)) { fs.mkdirSync(root, { mode: 0o700 }); files.syncDir(path.dirname(root)); }
+  files.directory(root); installationFiles(root);
+  return marker;
+}
+/** A marked installation may be resumed, never reset. Used or unknown history is a refusal. */
+function pristineInstallation(db: Database.Database, modelUid: number): void {
+  if (db.pragma("integrity_check", { simple: true }) !== "ok" ||
+      db.pragma("user_version", { simple: true }) !== migrations.length) accountRefusal();
+  const objects = db.prepare<[], { type: string; name: string }>(
+    "SELECT type,name FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' AND type<>'index' ORDER BY name").all();
+  if (objects.map(each => `${each.type}:${each.name}`).join(",") !==
+      "table:events,table:meta,table:pauses,table:requests,table:scopes") accountRefusal();
+  const meta = db.prepare<[], Meta>("SELECT * FROM meta").all();
+  if (meta.length !== 1 || meta[0].modelUid !== modelUid || !HANDLE.test(meta[0].store) ||
+      meta[0].generation !== 1 || meta[0].enabled !== 0 || meta[0].stopped !== 1 || meta[0].scopeRevision !== 0) accountRefusal();
+  for (const table of ["scopes", "pauses", "requests", "events"]) {
+    if (db.prepare<[], number>(`SELECT count(*) FROM ${table}`).pluck().get() !== 0) accountRefusal();
+  }
 }
 
 export class AccountStore {
@@ -128,14 +187,19 @@ export class AccountStore {
     const uid = process.getuid?.();
     if (uid === undefined || !Number.isSafeInteger(options.modelUid) || options.modelUid < 0 || options.modelUid === uid ||
         !absolute(root) || !absolute(witness) || witness === root || witness.startsWith(root + path.sep) ||
-        (options.readOnly && (options.initialize || options.repairWitness))) accountRefusal();
+        (options.readOnly && (options.initialize || options.repairWitness)) ||
+        (options.prepareInstallation && !options.initialize) ||
+        (options.restoreInstallation && (options.initialize || options.readOnly || options.repairWitness))) accountRefusal();
     external(root, privateHome()); external(witness, privateHome());
     files.directory(path.dirname(root)); files.directory(path.dirname(witness));
     this.#root = root; this.#witness = witness;
     const file = path.join(root, "accounts.db");
     const oldMask = process.umask(0o077);
     let opened: Database.Database | undefined, locked = false;
+    let marker: string | undefined;
     try {
+      if (!options.initialize && present(installationMarker(root))) accountRefusal();
+      if (restorationMarkers(root).length && !options.restoreInstallation) accountRefusal();
       if (options.readOnly) {
         files.directory(root); files.regular(file); files.readText(witness);
         this.#readOnly = true;
@@ -145,23 +209,37 @@ export class AccountStore {
         if (this.#meta().modelUid !== options.modelUid) accountRefusal();
         return;
       }
-      if (options.initialize) {
-        if (fs.existsSync(root) || fs.existsSync(witness)) accountRefusal();
-        fs.mkdirSync(root, { mode: 0o700 }); files.syncDir(path.dirname(root));
-      }
+      if (options.initialize) marker = prepareInstallation(root, witness);
       files.directory(root);
-      if (!options.initialize) { files.regular(file); files.readText(witness); }
+      if (!options.initialize) {
+        if (!options.restoreInstallation) files.regular(file);
+        files.readText(witness);
+      }
       this.#locks.push(files.claim(path.join(root, "writer.lock")));
       try { this.#locks.push(files.claim(witness + ".writer-lock")); } catch { fs.unlinkSync(path.join(root, "writer.lock")); this.#unlock(); accountRefusal(); }
       locked = true;
+      if (options.initialize) installationFiles(root);
+      options.restoreInstallation?.();
       opened = this.#db = new Database(file, { fileMustExist: !options.initialize, timeout: 0 });
       this.#db.pragma("journal_mode = WAL");
       this.#db.pragma("synchronous = FULL");
       this.#db.pragma("foreign_keys = ON");
       if (options.initialize) {
-        this.#db.exec(ACCOUNT_BASE_SCHEMA);
-        this.#db.prepare("INSERT INTO meta VALUES (1, ?, ?, 1, 0, 1, ?, 0)").run(randomUUID(), options.modelUid, Date.now());
-        files.privateWrite(witness, this.#head());
+        const empty = this.#db.prepare<[], number>("SELECT count(*) FROM sqlite_schema").pluck().get() === 0;
+        if (empty) {
+          if (present(witness) || this.#db.pragma("user_version", { simple: true }) !== 0) accountRefusal();
+          // A kill leaves either no schema or the whole pristine installation, never a half schema.
+          this.#db.transaction(() => {
+            this.#db.exec(ACCOUNT_BASE_SCHEMA);
+            this.#db.prepare("INSERT INTO meta VALUES (1, ?, ?, 1, 0, 1, ?, 0)").run(randomUUID(), options.modelUid, Date.now());
+            for (const migration of migrations) this.#db.exec(migration);
+            this.#db.pragma(`user_version = ${migrations.length}`);
+          }).immediate();
+        }
+        pristineInstallation(this.#db, options.modelUid);
+        if (!present(witness)) files.privateWrite(witness, this.#head());
+        // Also validates publication after an atomic write; a matching witness is retryable after a kill.
+        if (files.readText(witness) !== this.#head()) accountRefusal();
         files.syncDir(root);
       }
       files.regular(file);
@@ -178,6 +256,14 @@ export class AccountStore {
       if (!Number.isSafeInteger(version) || version < 0 || version > migrations.length) accountRefusal();
       for (let next = version; next < migrations.length; next++) {
         this.#write(() => { this.#db.exec(migrations[next]); this.#db.pragma(`user_version = ${next + 1}`); });
+      }
+      if (marker) {
+        options.prepareInstallation?.();
+        // Nothing can use the database until its vault is prepared and this marker is retired.
+        pristineInstallation(this.#db, options.modelUid);
+        installationFiles(root);
+        if (files.readText(witness) !== this.#head()) accountRefusal();
+        fs.rmdirSync(marker); files.syncDir(path.dirname(marker));
       }
     } catch {
       opened?.close();
@@ -589,28 +675,89 @@ export function readAccountEvents(root: string, witness: string, modelUid: numbe
 }
 /** Owner recovery into a NEW directory with the independently kept current witness. Starts stopped. */
 export function restoreAccountStore(root: string, witness: string, backup: string, modelUid: number): AccountStore {
-  if (!absolute(root) || !absolute(witness) || !absolute(backup) || fs.existsSync(root) ||
-      witness.startsWith(root + path.sep) || backup.startsWith(root + path.sep)) accountRefusal();
-  external(root, privateHome()); external(backup, privateHome()); external(witness, privateHome());
-  files.directory(path.dirname(root)); files.directory(path.dirname(backup)); files.directory(path.dirname(witness));
-  files.regular(backup);
-  let manifest: { format?: unknown; head?: unknown; sha256?: unknown };
-  try { manifest = JSON.parse(files.readText(backup + ".manifest")) as typeof manifest; } catch { return accountRefusal(); }
-  if (manifest.format !== 1 || manifest.head !== files.readText(witness) ||
-      manifest.sha256 !== createHash("sha256").update(fs.readFileSync(backup)).digest("hex")) accountRefusal();
-  const probe = new Database(backup, { readonly: true, fileMustExist: true });
   try {
-    if (probe.pragma("integrity_check", { simple: true }) !== "ok") accountRefusal();
-    const meta = probe.prepare<[], Meta>("SELECT store, modelUid, generation, enabled, stopped, lastMs, scopeRevision FROM meta WHERE id=1").get();
-    if (!meta || meta.modelUid !== modelUid || !meta.stopped || JSON.stringify({ store: meta.store, generation: meta.generation }) !== manifest.head) accountRefusal();
-  } finally { probe.close(); }
-  fs.mkdirSync(root, { mode: 0o700 });
-  const file = path.join(root, "accounts.db");
-  fs.copyFileSync(backup, file, fs.constants.COPYFILE_EXCL);
-  fs.chmodSync(file, 0o600);
-  const copied = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
-  try { fs.fsyncSync(copied); } finally { fs.closeSync(copied); }
-  requestAccountStop(root);
-  files.syncDir(root); files.syncDir(path.dirname(root));
-  return new AccountStore(root, witness, { modelUid });
+    if (!absolute(root) || !absolute(witness) || !absolute(backup) || witness === root ||
+        witness.startsWith(root + path.sep) || backup === root || backup.startsWith(root + path.sep)) accountRefusal();
+    external(root, privateHome()); external(backup, privateHome()); external(witness, privateHome());
+    files.directory(path.dirname(root)); files.directory(path.dirname(backup)); files.directory(path.dirname(witness));
+    if (present(installationMarker(root))) accountRefusal();
+    files.regular(backup);
+    const manifest = JSON.parse(files.readText(backup + ".manifest")) as { format?: unknown; head?: unknown; sha256?: unknown };
+    const source = fs.readFileSync(backup);
+    if (manifest.format !== 1 || manifest.head !== files.readText(witness) ||
+        manifest.sha256 !== createHash("sha256").update(source).digest("hex")) accountRefusal();
+    const probe = new Database(backup, { readonly: true, fileMustExist: true });
+    try {
+      const version = probe.pragma("user_version", { simple: true }) as number;
+      if (probe.pragma("integrity_check", { simple: true }) !== "ok" ||
+          !Number.isSafeInteger(version) || version < 0 || version > migrations.length) accountRefusal();
+      const meta = probe.prepare<[], Meta>("SELECT store, modelUid, generation, enabled, stopped, lastMs, scopeRevision FROM meta WHERE id=1").get();
+      if (!meta || meta.modelUid !== modelUid || !meta.stopped ||
+          JSON.stringify({ store: meta.store, generation: meta.generation }) !== manifest.head) accountRefusal();
+    } finally { probe.close(); }
+    // Bind the source in the atomic directory NAME, not a file that could be torn or removed first.
+    const digest = createHash("sha256").update(JSON.stringify({ backup, modelUid, head: manifest.head, sha256: manifest.sha256 })).digest("hex");
+    const marker = root + ".restoring-" + digest, markers = restorationMarkers(root);
+    if (witness === marker || witness.startsWith(marker + path.sep) || backup === marker || backup.startsWith(marker + path.sep)) accountRefusal();
+    if (markers.length) {
+      if (markers.length !== 1 || markers[0] !== marker) accountRefusal();
+      files.directory(marker); if (fs.readdirSync(marker).length) accountRefusal();
+    } else {
+      if (present(root)) accountRefusal();
+      fs.mkdirSync(marker, { mode: 0o700 }); files.syncDir(marker); files.syncDir(path.dirname(marker));
+    }
+    if (!present(root)) { fs.mkdirSync(root, { mode: 0o700 }); files.syncDir(path.dirname(root)); }
+    files.directory(root);
+    const file = path.join(root, "accounts.db"), temporary = path.join(root, "restore-copy.db");
+    const stopName = `owner-stop.${digest.slice(0, 8)}-${digest.slice(8, 12)}-${digest.slice(12, 16)}-${digest.slice(16, 20)}-${digest.slice(20, 32)}`;
+    return new AccountStore(root, witness, { modelUid, restoreInstallation: () => {
+      // Recheck source/current witness under BOTH existing writer locks.
+      if (files.readText(witness) !== manifest.head || !fs.readFileSync(backup).equals(source) ||
+          JSON.stringify(JSON.parse(files.readText(backup + ".manifest"))) !== JSON.stringify(manifest)) accountRefusal();
+      for (const name of fs.readdirSync(root)) {
+        if (!["accounts.db", "accounts.db-wal", "accounts.db-shm", "writer.lock", "writer.lock.db",
+          "writer.lock.db-journal", "restore-copy.db", stopName].includes(name)) accountRefusal();
+        files.regular(path.join(root, name));
+      }
+      // A WAL containing transactions means this destination was used, not just copied.
+      const wal = path.join(root, "accounts.db-wal");
+      if (present(wal) && fs.statSync(wal).size !== 0) accountRefusal();
+      if (present(file)) {
+        if (present(temporary) || !fs.readFileSync(file).equals(source)) accountRefusal();
+      } else {
+        if (!present(temporary)) {
+          fs.copyFileSync(backup, temporary, fs.constants.COPYFILE_EXCL);
+          fs.chmodSync(temporary, 0o600);
+        }
+        files.regular(temporary);
+        const partial = fs.readFileSync(temporary);
+        if (partial.length > source.length || !source.subarray(0, partial.length).equals(partial)) accountRefusal();
+        const copied = fs.openSync(temporary, fs.constants.O_WRONLY | fs.constants.O_NOFOLLOW);
+        try {
+          // Resume only the verified source prefix; never truncate or erase destination history.
+          let offset = partial.length;
+          while (offset < source.length) {
+            const count = fs.writeSync(copied, source, offset, source.length - offset, offset);
+            if (count <= 0) accountRefusal();
+            offset += count;
+          }
+          fs.fsyncSync(copied);
+        } finally { fs.closeSync(copied); }
+        fs.renameSync(temporary, file); files.syncDir(root);
+      }
+      const stop = path.join(root, stopName), text = Buffer.from("stop\n");
+      const prefix = present(stop) ? fs.readFileSync(stop) : Buffer.alloc(0);
+      if (prefix.length > text.length || !text.subarray(0, prefix.length).equals(prefix)) accountRefusal();
+      const stopped = fs.openSync(stop, fs.constants.O_WRONLY | fs.constants.O_NOFOLLOW |
+        (present(stop) ? 0 : fs.constants.O_CREAT | fs.constants.O_EXCL), 0o600);
+      try {
+        if (prefix.length < text.length) fs.writeSync(stopped, text, prefix.length, text.length - prefix.length, prefix.length);
+        fs.fsyncSync(stopped);
+      } finally { fs.closeSync(stopped); }
+      if (files.readText(stop) !== "stop\n") accountRefusal();
+      files.syncDir(root);
+      // Copy+stop is the complete restoration. Old known schemas migrate only AFTER retirement.
+      fs.rmdirSync(marker); files.syncDir(path.dirname(marker));
+    } });
+  } catch { return accountRefusal(); }
 }

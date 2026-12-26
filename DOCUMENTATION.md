@@ -1264,6 +1264,21 @@ known account and its one created event. Revoked unknown outcomes get status onl
 Interrupted terminal credential cleanup is retried per handle without starving other work.
 
 For backup, stop first. Keep the latest witness independently; an old backup is refused.
+If first `init` is interrupted, rerun the same command/config. A private sibling
+`<accountsRoot>.installing` marker permits only a stopped, empty installation to finish under
+both writer locks. Every normal read/write control refuses unfinished installation.
+Unknown files, scope/request/event history, conflicting witness or existing sealed vault
+are refused; **never delete a registry or marker merely because its witness is missing**.
+A lost witness after use requires preservation and independent current history recovery,
+never a blank install. Never remove persistent `writer.lock.db` files.
+
+An interrupted restore leaves a source-bound sibling `<accountsRoot>.restoring-<digest>`
+marker. Retry the **same command, source path, manifest and independently current witness**.
+Only that marked copy may resume; init, intake, stop and status refuse it. Divergent/used
+destination history is never reset. Copy plus explicit stop must be durable before marker
+retirement; after retirement restore is complete, and ordinary stopped startup migrates known
+old schema. Never remove a restore marker or replace history with an empty registry.
+
 Restore only into a **new** root, with the independently latest witness and the old writer
 retired (`--latest-exclusive` is the owner's assertion, not distributed fencing). Restore
 starts stopped. The registry backup excludes the vault/key: missing credentials are reported,

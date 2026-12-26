@@ -106,9 +106,14 @@ export async function runAccountCommand(command: AccountCommand): Promise<unknow
       return control.kind === "status" ? ownerView(store, config) : { events: store.events() };
     }
     if (control.kind === "init") {
-      if (fs.lstatSync(config.accountsRoot, { throwIfNoEntry: false }) || fs.lstatSync(config.witness, { throwIfNoEntry: false })) accountRefusal();
-      vault = new AccountVault(config.vault, config.keyFile, { create: true });
-      store = new AccountStore(config.accountsRoot, config.witness, { modelUid: config.modelUid, initialize: true });
+      // An earlier/unknown sealed vault must never be stranded beside a new empty registry.
+      // Inspect without opening or sweeping it.
+      if (fs.lstatSync(config.vault, { throwIfNoEntry: false })) {
+        files.directory(config.vault);
+        if (fs.readdirSync(config.vault).some(name => name.endsWith(".sealed"))) accountRefusal();
+      }
+      store = new AccountStore(config.accountsRoot, config.witness, { modelUid: config.modelUid, initialize: true,
+        prepareInstallation: () => { vault = new AccountVault(config.vault, config.keyFile, { create: true }); } });
       return { action: "init", ...ownerView(store, config), next: "Off by default. Set reviewed scope, then enable for pretend services only." };
     }
     if (control.kind === "restore") {

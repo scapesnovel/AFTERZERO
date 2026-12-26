@@ -6891,3 +6891,19 @@ Parent instruction supersedes the earlier sequential-CI gate: push each locally 
 fix immediately, then read every hosted run before completion. No workflow cancels earlier
 runs. R2-2 `66b089c` and R2-3 `3b48fcc` were pushed individually; their hosted logs are pending.
 Separate review remains open; no live service or daily report is enabled.
+
+**33.14 · R2-1 safe initialization/restore retries**
+
+Sibling marker is durable before root/locks. Only provably pristine marked init resumes under
+both locks, including witness-published/vault-not-ready crashes. Existing sealed handles,
+unknown or used history never become a blank registry. Every normal control, including
+intake/stop, refuses installing/restoring markers. Restore retries bind source, manifest and
+independently current witness; only verified source-prefix copies resume. Persistent lock DBs
+are never unlinked. Old known backup schemas remain supported after durable stopped copying.
+33 new regressions (eight real SIGKILL points) plus the original five owner review tests pass
+unfiltered; both strict checks, all 156 affected tests and full 4,047/4,047 in 205 files pass.
+
+R2-6 plan before code: status reconciliation of a revoked in-doubt row must retain every
+previously reserved token handle, even while shred fails. Preserve pending cleanup visibility
+and future retries; never overwrite that handle with the status path's null token argument.
+Add the reviewer's deterministic crash/revoke/bad-mode regression unchanged.

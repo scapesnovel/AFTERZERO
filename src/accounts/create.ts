@@ -116,22 +116,23 @@ export class AccountCoordinator {
   }
   /** One serial tick; no per-account ask. Disabled/stopped means no network, even status calls.
    * Per-account transient failures are durable and do not starve unrelated requests. */
-  async runOnce(): Promise<void> {
+  async runOnce(signal?: AbortSignal): Promise<void> {
     if (this.#running) throw new AccountError("Account service tick is already running.");
     this.#running = true;
     try {
-      if (!this.#store.policy().enabled) return;
+      if (signal?.aborted || !this.#store.policy().enabled) return;
       this.#store.clockCheck();
       if (!this.#store.policy().enabled) return;
       for (const handle of this.#store.revokedHandles()) this.#vault.shred(handle);
       this.#store.ingest();
       for (const intent of this.#store.inDoubt()) {
-        if (!this.#store.policy().enabled) return;
+        if (signal?.aborted || !this.#store.policy().enabled) return;
         await this.#reconcile(intent);
       }
       for (const id of this.#store.classify()) {
-        if (!this.#store.policy().enabled) return;
+        if (signal?.aborted || !this.#store.policy().enabled) return;
         await this.#boundary("before-intent", id);
+        if (signal?.aborted) return;
         const intent = this.#store.beginCreate(id);
         if (!intent) continue;
         await this.#boundary("after-intent", intent);
@@ -141,12 +142,18 @@ export class AccountCoordinator {
       }
     } finally { this.#running = false; }
   }
-  /** Minute cadence, checking the owner's stop every second. No scheduler or background deployment. */
-  async run(): Promise<void> {
-    do {
-      await this.runOnce();
-      if (this.#store.policy().ownerStop) return;
-      for (let second = 0; second < 60 && !this.#store.policy().ownerStop; second++) await pause(1_000);
-    } while (!this.#store.policy().ownerStop);
+  /** Lifecycle abort drains the current durable request, never latches owner stop or aborts HTTP. */
+  async run(signal?: AbortSignal): Promise<void> {
+    while (!signal?.aborted && !this.#store.policy().ownerStop) {
+      await this.runOnce(signal);
+      if (signal?.aborted || this.#store.policy().ownerStop) return;
+      try {
+        for (let second = 0; second < 60 && !this.#store.policy().ownerStop; second++) {
+          await pause(1_000, undefined, { signal });
+        }
+      } catch (error) {
+        if (!signal?.aborted || !(error instanceof Error) || error.name !== "AbortError") throw error;
+      }
+    }
   }
 }

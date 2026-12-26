@@ -4528,6 +4528,12 @@ Its six registry cases now pass; its private-write case and five protocol/vault 
 open and will be published in full once repaired, not disabled or declared passed.
 No existing test edited; AC1c/review remain open.
 
+**AC1 service restart repaired (26.12.2026).** Lifecycle AbortSignal drains the current durable
+request, skips later requests and cuts short cadence wait without persisting owner stop.
+Child-process SIGINT/SIGTERM regressions: four fail before; seven pass after, including real
+owner stop. On the integrated head, both strict checks, 33 affected tests and unfiltered
+3,984/3,984 in 198 files pass. DOCUMENTATION states the distinction. No pushed test changed.
+
 ### E4 plan — a bounded autonomous paid-work loop (revised 25.12.2026; not implemented)
 
 **Status and goal.** W1 is closed; AP1 and AC1 precede E4. Revised after 31.10/31.11: AFTERZERO
@@ -6821,3 +6827,20 @@ registry run 51907811024: each 3,974/3,974 and 324 selected. Actual logs read; a
 AP1g.2 proof is in §5. R2-1 interrupted init, R2-2 per-handle cleanup and R2-3 fixed
 path-free refusal are accepted with the narrow plans above; separate review remains open.
 All pushed tests unchanged. Nothing live enabled.
+
+**33.10 · Service lifecycle and pre-live follow-ups**
+
+SIGINT/SIGTERM repair evidence is recorded above. The separate reviewer remains open.
+Before any real service: (1) `adapter-unavailable` currently becomes an in-doubt intent that
+holds the origin slot even when nothing was sent, cannot be cancelled, and revoke says it may
+exist. `accounts-create.test.ts` at the HTTPS adapter case fixes that existing behavior, so
+changing that named test needs the owner's explicit yes. Attempts are not dispatch evidence.
+(2) HTTP JSON serialization necessarily creates immutable password strings that cannot be
+reliably erased in JavaScript; resolve the runtime/credential-risk choice before live activation.
+(3) Wallet's own directory/regular/read-open checks share the raw system-error-path gap R2-3;
+recorded as an AP1 follow-up only, no further wallet change is authorized in this step.
+
+R2-4 plan before code: accept older known schema versions on read-only opens because their
+status/event queries use only base columns; newer/invalid versions remain refused. Mutation
+still applies every appended migration atomically. Add the independent old-registry status
+regression and preserve the remaining four migration/duplicate guards.

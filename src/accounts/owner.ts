@@ -137,9 +137,10 @@ export async function runAccountCommand(command: AccountCommand): Promise<unknow
     vault = new AccountVault(config.vault, config.keyFile);
     const coordinator = new AccountCoordinator(store, vault);
     if (control.kind === "run") {
-      stopSignal = () => { requestAccountStop(config.accountsRoot); };
+      const lifecycle = new AbortController();
+      stopSignal = () => { lifecycle.abort(); };
       process.on("SIGINT", stopSignal); process.on("SIGTERM", stopSignal);
-      await coordinator.run();
+      await coordinator.run(lifecycle.signal);
     } else await coordinator.runOnce();
     return ownerView(store, config);
   } catch {

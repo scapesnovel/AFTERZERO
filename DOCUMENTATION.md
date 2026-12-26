@@ -1250,6 +1250,7 @@ one tick; `run` repeats at minute cadence and checks owner stop every second. St
 status calls as well as creation; already-sent signups may still exist. `status`/`events` are
 read-only and work while the writer runs. Other mutations require the service to exit first;
 use `stop`, wait for its process to exit, then change scope/cancel/revoke/enable.
+SIGINT/SIGTERM drain the current durable request and interrupt the cadence wait without changing enablement; only explicit `--accounts stop` latches across restart.
 Revoke stops local use and retries interrupted credential shredding; it **does not delete**
 the external account or free a slot for account rotation. Only an owner-raised `maxAccounts`
 permits a further account. Status distinguishes available, missing/unavailable, and pending

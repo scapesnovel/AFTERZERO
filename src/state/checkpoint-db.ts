@@ -12,7 +12,7 @@ import { readOwnWallet } from "../own-wallet/record.js";
 import { voidOpenProposals } from "../proposals/store.js";
 import {
   applyMigrations, requireOpportunitySchema, requirePaymentSchema, requireProposalSchema, requireTrialSchema,
-  requireWalletHistorySchema, requireWalletSchema,
+  requireWalletHistorySchema, requireWalletSchema, requireWorkSchema,
 } from "./database.js";
 import { SCHEMA_VERSION } from "./schema.js";
 
@@ -64,6 +64,7 @@ function validate(db: Database.Database, backend: CheckpointOwner["backend"]): C
   if (version >= 18) requireWalletHistorySchema(db);
   if (version >= 19) requireProposalSchema(db);
   if (version >= 20) requirePaymentSchema(db);
+  if (version >= 22) requireWorkSchema(db);
   financialReport(db);
   const children = db.prepare<[], string>("SELECT id FROM ledger_entities WHERE id <> 'parent'").pluck().all();
   for (const id of children) financialReport(db, id);

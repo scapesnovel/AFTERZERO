@@ -16,6 +16,7 @@ import { readOwnWallet, recordOwnWallet } from "../own-wallet/record.js";
 import { FEE_LIMIT_WEI, authorizePayment, sendPayment } from "../own-wallet/send.js";
 import { syncWallet } from "../own-wallet/sync.js";
 import { createDatabase } from "../state/database.js";
+import * as schema from "../state/schema.js";
 import { MIGRATION_V20, MIGRATION_V21 } from "../state/schema.js";
 import type { AutomatonDatabase } from "../types.js";
 import { payee, payer, startPaymentNode, type PaymentNode } from "./payment-node.js";
@@ -52,10 +53,12 @@ async function payByHand(amount: number): Promise<number> {
   await sendPayment(state.raw, authorizePayment(state.raw, id, payer, amount), account, client());
   return id;
 }
-/** The agent's database as it stood on schema 20: the V20 guard back, version 21 not applied. */
+/** The agent's database as it stood on schema 20: the V20 guard back, version 21 and anything newer not applied. */
 function toSchema20(): void {
   const guard = /CREATE TRIGGER wallet_payment_signed[\s\S]*?END;/.exec(MIGRATION_V20)![0];
-  state.raw.exec(`DROP TRIGGER wallet_payment_signed; ${guard} DELETE FROM schema_version WHERE version = 21;`);
+  const newer = Object.entries(schema).filter(([name]) => Number(/^MIGRATION_V(\d+)$/.exec(name)?.[1]) > 21).map(([, sql]) => sql).join("");
+  const drops = [...newer.matchAll(/CREATE TABLE (\w+)/g)].reverse().map(([, table]) => `DROP TABLE ${table};`).join(" ");
+  state.raw.exec(`DROP TRIGGER wallet_payment_signed; ${guard} ${drops} DELETE FROM schema_version WHERE version >= 21;`);
 }
 beforeEach(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "automatic-schema21-"));
@@ -152,7 +155,7 @@ describe("F12: the agent's records take a late automatic mirror row", () => {
     expect(troubles()).toBe(2);
     releaser.close(); const file = state.raw.name; state.close();
     state = createDatabase(file); // Opening upgrades it to schema 21.
-    expect(state.raw.prepare("SELECT max(version) FROM schema_version").pluck().get()).toBe(21);
+    expect(state.raw.prepare("SELECT max(version) FROM schema_version").pluck().get()).toBe(schema.SCHEMA_VERSION);
     restart(); await releaser.runOnce();
     expect(expenses()).toEqual([100, 200]);
     expect(troubles()).toBe(2); // No further notice.

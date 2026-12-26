@@ -61,6 +61,7 @@ import {
   MIGRATION_V19,
   MIGRATION_V20,
   MIGRATION_V21,
+  MIGRATION_V22,
 } from "./schema.js";
 import type {
   RiskLevel,
@@ -169,6 +170,7 @@ export function createDatabase(
     requireWalletHistorySchema(db);
     requireProposalSchema(db);
     requirePaymentSchema(db);
+    requireWorkSchema(db);
   } catch (err) {
     db.close();
     throw err;
@@ -705,6 +707,19 @@ export function requirePaymentSchema(db: DatabaseType): void {
   db.prepare("SELECT sent FROM wallet_balances LIMIT 0");
 }
 
+/** Paid requests and their steps. An empty history is only true with every guard in place, and each table, index and guard
+ * exactly as shipped. A version that replaces a guard adds the new text here. */
+export function requireWorkSchema(db: DatabaseType): void {
+  const refusal = "Incomplete paid-work records or missing protections.";
+  requireObjects(db, "work_requests", ["index:work_request_source", "index:work_request_demand", "trigger:work_request_next",
+    "trigger:work_request_no_update", "trigger:work_request_no_delete"], refusal);
+  requireObjects(db, "work_events", ["trigger:work_event_next", "trigger:work_event_no_update",
+    "trigger:work_event_no_delete"], refusal);
+  const found = db.prepare<[], string>(`SELECT sql FROM sqlite_schema
+    WHERE tbl_name IN ('work_requests', 'work_events') AND sql IS NOT NULL`).pluck().all();
+  if (found.some(sql => !MIGRATION_V22.includes(sql))) throw new Error(refusal);
+}
+
 export function applyMigrations(db: DatabaseType): void {
   const versionRow = db
     .prepare("SELECT MAX(version) as v FROM schema_version")
@@ -803,6 +818,10 @@ export function applyMigrations(db: DatabaseType): void {
     {
       version: 21,
       apply: () => db.exec(MIGRATION_V21),
+    },
+    {
+      version: 22,
+      apply: () => db.exec(MIGRATION_V22),
     },
   ];
 

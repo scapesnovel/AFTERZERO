@@ -5,7 +5,7 @@
  * The database IS the automaton's memory.
  */
 
-export const SCHEMA_VERSION = 21;
+export const SCHEMA_VERSION = 22;
 
 export const CREATE_TABLES = `
   -- Schema version tracking
@@ -1076,4 +1076,97 @@ export const MIGRATION_V21 = `
     ELSE EXISTS (SELECT 1 FROM wallet_payments WHERE signed_ms IS NOT NULL AND (outcome IS NULL OR nonce >= NEW.nonce OR tx_hash = NEW.tx_hash))
     OR EXISTS (SELECT 1 FROM wallet_transfers WHERE tx_hash = NEW.tx_hash) END)
     BEGIN SELECT RAISE(ABORT, 'Expected no other payment under way, and a new number and hash'); END;
+`;
+
+/** V22 (E4a): one lasting record for each independent paid request, and its numbered steps. Only codes, numbers, times and
+ * SHA-256 digests: no customer text. NULL or 'unknown' means not known. Both tables only grow. A request keeps the owner,
+ * kind and source it began with, so a synthetic one can never become real. The digest of a row covers its other columns; that
+ * of a step also covers the step before it and its request. What a later version may widen stands in the two `next` guards, which
+ * it can replace: the 10,000 requests, the 256 revisions, the allowed steps and an empty link_sha256. */
+export const MIGRATION_V22 = `
+  CREATE TABLE work_requests (
+    ref TEXT NOT NULL CHECK (length(CAST(ref AS BLOB)) = 7 AND ref GLOB 'r[0-9][0-9][0-9][0-9][0-9][0-9]'),
+    revision INTEGER NOT NULL CHECK (revision BETWEEN 1 AND 9007199254740991),
+    owner TEXT NOT NULL CHECK (length(owner) = 36 AND length(CAST(owner AS BLOB)) = 36),
+    received_ms INTEGER NOT NULL CHECK (received_ms BETWEEN 1 AND 8640000000000000),
+    kind TEXT NOT NULL CHECK (kind IN ('synthetic', 'real')),
+    source TEXT NOT NULL CHECK (length(CAST(source AS BLOB)) = 5 AND source GLOB 'o[0-9][0-9][0-9][0-9]'),
+    source_ref_sha256 TEXT NOT NULL CHECK (length(source_ref_sha256) = 64 AND length(CAST(source_ref_sha256 AS BLOB)) = 64 AND
+      source_ref_sha256 NOT GLOB '*[^0-9a-f]*'),
+    evidence TEXT NOT NULL CHECK (evidence IN ('funded', 'terms', 'request', 'lead', 'closed', 'unknown')),
+    terms_sha256 TEXT CHECK (length(terms_sha256) = 64 AND length(CAST(terms_sha256 AS BLOB)) = 64 AND
+      terms_sha256 NOT GLOB '*[^0-9a-f]*'),
+    observed TEXT NOT NULL CHECK (observed IN ('unknown') OR (length(CAST(observed AS BLOB)) = 17 AND
+      observed GLOB '[1-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]Z' AND strftime('%Y-%m-%dT%H:%MZ', observed) IS observed)),
+    skill TEXT NOT NULL CHECK (length(CAST(skill AS BLOB)) BETWEEN 1 AND 16 AND skill NOT GLOB '*[^a-z0-9]*'),
+    scope TEXT NOT NULL CHECK (scope IN ('match', 'broader', 'unclear', 'unknown')),
+    task_sha256 TEXT CHECK (length(task_sha256) = 64 AND length(CAST(task_sha256 AS BLOB)) = 64 AND
+      task_sha256 NOT GLOB '*[^0-9a-f]*'),
+    input_sha256 TEXT CHECK (length(input_sha256) = 64 AND length(CAST(input_sha256 AS BLOB)) = 64 AND
+      input_sha256 NOT GLOB '*[^0-9a-f]*'),
+    rights TEXT NOT NULL CHECK (rights IN ('clear', 'denied', 'unknown')),
+    ai TEXT NOT NULL CHECK (ai IN ('allowed', 'denied', 'unknown')),
+    access TEXT NOT NULL CHECK (access IN ('ready', 'blocked', 'unknown')),
+    due TEXT NOT NULL CHECK (due IN ('open', 'unknown') OR (length(CAST(due AS BLOB)) = 17 AND
+      due GLOB '[1-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]Z' AND strftime('%Y-%m-%dT%H:%MZ', due) IS due)),
+    minutes INTEGER CHECK (minutes BETWEEN 1 AND 525600),
+    max_minutes INTEGER CHECK (max_minutes BETWEEN 1 AND 525600),
+    gross_cents INTEGER CHECK (gross_cents BETWEEN 0 AND 999999999),
+    fee_bps INTEGER CHECK (fee_bps BETWEEN 0 AND 10000),
+    fees_cents INTEGER CHECK (fees_cents BETWEEN 0 AND 999999999),
+    minimum_cents INTEGER CHECK (minimum_cents BETWEEN 0 AND 999999999),
+    delay_minutes INTEGER CHECK (delay_minutes BETWEEN 0 AND 525600),
+    payout TEXT NOT NULL CHECK (payout IN ('verified', 'blocked', 'unknown')),
+    upfront_cents INTEGER CHECK (upfront_cents BETWEEN 0 AND 999999999),
+    balance_cents INTEGER CHECK (balance_cents BETWEEN 0 AND 999999999),
+    digest TEXT NOT NULL CHECK (length(digest) = 64 AND length(CAST(digest AS BLOB)) = 64 AND
+      digest NOT GLOB '*[^0-9a-f]*'),
+    PRIMARY KEY (ref, revision)
+  ) STRICT, WITHOUT ROWID;
+  CREATE TABLE work_events (
+    ref TEXT NOT NULL,
+    sequence INTEGER NOT NULL CHECK (sequence BETWEEN 1 AND 9007199254740991),
+    revision INTEGER NOT NULL,
+    state TEXT NOT NULL CHECK (length(CAST(state AS BLOB)) BETWEEN 1 AND 32 AND state NOT GLOB '*[^a-z_]*'),
+    reasons TEXT CHECK (length(CAST(reasons AS BLOB)) BETWEEN 1 AND 512 AND reasons NOT GLOB '*[^a-z_,]*' AND
+      ',' || reasons || ',' NOT GLOB '*,,*'),
+    at_ms INTEGER NOT NULL CHECK (at_ms BETWEEN 1 AND 8640000000000000),
+    link_sha256 TEXT CHECK (length(link_sha256) = 64 AND length(CAST(link_sha256 AS BLOB)) = 64 AND
+      link_sha256 NOT GLOB '*[^0-9a-f]*'),
+    digest TEXT NOT NULL CHECK (length(digest) = 64 AND length(CAST(digest AS BLOB)) = 64 AND
+      digest NOT GLOB '*[^0-9a-f]*'),
+    PRIMARY KEY (ref, sequence),
+    FOREIGN KEY (ref, revision) REFERENCES work_requests(ref, revision)
+  ) STRICT, WITHOUT ROWID;
+  CREATE UNIQUE INDEX work_request_source ON work_requests(source, source_ref_sha256) WHERE revision = 1;
+  CREATE INDEX work_request_demand ON work_requests(terms_sha256, task_sha256);
+  CREATE TRIGGER work_request_next BEFORE INSERT ON work_requests WHEN NEW.ref > 'r010000' OR NEW.revision > 256 OR
+    NEW.revision IS NOT (SELECT coalesce(max(revision), 0) + 1 FROM work_requests WHERE ref = NEW.ref) OR
+    (NEW.revision = 1 AND (
+      NEW.ref IS NOT (SELECT printf('r%06d', coalesce(CAST(substr(max(ref), 2) AS INTEGER), 0) + 1) FROM work_requests) OR
+      EXISTS (SELECT 1 FROM work_requests WHERE source = NEW.source AND source_ref_sha256 = NEW.source_ref_sha256 AND revision = 1))) OR
+    (NEW.revision > 1 AND NOT EXISTS (SELECT 1 FROM work_events WHERE ref = NEW.ref AND revision = NEW.revision - 1)) OR
+    EXISTS (SELECT 1 FROM work_requests WHERE ref = NEW.ref AND revision = NEW.revision - 1 AND (received_ms > NEW.received_ms OR
+      (owner, kind, source, source_ref_sha256) IS NOT (NEW.owner, NEW.kind, NEW.source, NEW.source_ref_sha256)))
+    BEGIN SELECT RAISE(ABORT, 'Expected the next request, or the next revision of the same one, within the limits'); END;
+  CREATE TRIGGER work_request_no_update BEFORE UPDATE ON work_requests
+    BEGIN SELECT RAISE(ABORT, 'Paid requests are immutable'); END;
+  CREATE TRIGGER work_request_no_delete BEFORE DELETE ON work_requests
+    BEGIN SELECT RAISE(ABORT, 'Paid requests are immutable'); END;
+  CREATE TRIGGER work_event_next BEFORE INSERT ON work_events WHEN
+    NEW.sequence IS NOT (SELECT coalesce(max(sequence), 0) + 1 FROM work_events WHERE ref = NEW.ref) OR
+    NEW.revision IS NOT (SELECT max(revision) FROM work_requests WHERE ref = NEW.ref) OR
+    NEW.link_sha256 IS NOT NULL OR
+    EXISTS (SELECT 1 FROM work_requests WHERE ref = NEW.ref AND revision = NEW.revision AND received_ms > NEW.at_ms) OR
+    EXISTS (SELECT 1 FROM work_events WHERE ref = NEW.ref AND sequence = NEW.sequence - 1 AND at_ms > NEW.at_ms) OR
+    NOT CASE WHEN NEW.state = 'received'
+      THEN NEW.reasons IS NULL AND NEW.revision = (SELECT coalesce(max(revision), 0) + 1 FROM work_events WHERE ref = NEW.ref)
+      ELSE NEW.state IN ('ready', 'held', 'excluded') AND (NEW.reasons IS NULL) = (NEW.state = 'ready') AND
+        EXISTS (SELECT 1 FROM work_events WHERE ref = NEW.ref AND sequence = NEW.sequence - 1 AND revision = NEW.revision AND
+          state <> 'excluded' AND (state, reasons) IS NOT (NEW.state, NEW.reasons)) END
+    BEGIN SELECT RAISE(ABORT, 'Expected the next allowed step of the newest revision'); END;
+  CREATE TRIGGER work_event_no_update BEFORE UPDATE ON work_events
+    BEGIN SELECT RAISE(ABORT, 'Steps of paid work are immutable'); END;
+  CREATE TRIGGER work_event_no_delete BEFORE DELETE ON work_events
+    BEGIN SELECT RAISE(ABORT, 'Steps of paid work are immutable'); END;
 `;

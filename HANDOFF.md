@@ -6930,3 +6930,12 @@ migrating/writing. Status/events use base columns; future/invalid schema stays r
 The full independent five-test migration/duplicate file is published: two fail before at
 migration 2, all five pass after. Both strict checks, 54 affected tests and unfiltered
 4,053/4,053 in 207 files pass. No pushed test changed.
+
+**33.17 · R2-5 account named-inode race**
+
+The named lstat observation now joins descriptor unlink observations in the bounded four-read
+retry, with 2 ms between. Every type/owner/mode/link/size check is repeated, and any defect
+other than unlink refuses immediately, even on an unlinked inode. Twelve new deterministic
+tests: three fail before; twelve pass after, including exact bound and no wait on defects.
+Both strict checks, 22 affected tests and unfiltered 4,065/4,065 in 208 files pass.
+No statistical test was pushed. Wallet counterpart is a separate narrow commit next.

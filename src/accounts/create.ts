@@ -2,8 +2,8 @@
  * Registry intent precedes the vault and network; recovery always asks status with that same key.
  * Provider idempotency/status are part of the reviewed protocol, not inferred from HTTP success. */
 import { setTimeout as pause } from "node:timers/promises";
-import { AccountError } from "./policy.js";
-import { HttpAccountAdapter, type AccountAdapter, type CreateOutcome, type StatusOutcome } from "./http.js";
+import { AccountError, reference } from "./policy.js";
+import { ACCOUNT_REF, HttpAccountAdapter, type AccountAdapter, type CreateOutcome, type StatusOutcome } from "./http.js";
 import { AccountVault, newPassword } from "./secrets.js";
 import { AccountStore, type CreationIntent } from "./store.js";
 
@@ -13,6 +13,19 @@ export interface AccountCoordinatorOptions {
   readonly adapter?: (intent: CreationIntent, authorize: (operation: "create" | "status") => boolean) => AccountAdapter | null;
   /** Internal crash-test seam, called outside failure handling so a simulated process loss really stops. */
   readonly boundary?: (point: CreationBoundary, id: number) => void | Promise<void>;
+}
+/** Every adapter answer passes here once. A faulty trusted adapter is one account's failure: an answer that
+ * is missing, unknown, unsafe or meant for the other call proves nothing and becomes uncertain, so it can
+ * neither end the tick for unrelated requests nor reach the store's strict methods. Store failures still stop. */
+function checked<T extends CreateOutcome | StatusOutcome>(call: "create" | "status", answer: T): T | { readonly kind: "uncertain"; readonly reason: string } {
+  const { kind, accountRef, token, code, reason, retryAfterMs } = (answer ?? {}) as unknown as Record<string, unknown>;
+  const sound = kind === "created" ? typeof accountRef === "string" && ACCOUNT_REF.test(accountRef) && (token == null || Buffer.isBuffer(token))
+    : kind === "refused" ? call === "create" && reference(code)
+    : kind === "rate-limited" ? call === "create" && Number.isSafeInteger(retryAfterMs)
+    : kind === "uncertain" || kind === "not-sent" ? reference(reason)
+    : kind === "absent" && call === "status";
+  if (token instanceof Uint8Array && !(sound && kind === "created")) token.fill(0);
+  return sound ? answer : { kind: "uncertain", reason: "broken-answer" };
 }
 export class AccountCoordinator {
   readonly #store: AccountStore;
@@ -40,6 +53,8 @@ export class AccountCoordinator {
       adapter = url.protocol === "http:" && ["127.0.0.1", "[::1]"].includes(url.hostname)
         ? new HttpAccountAdapter(intent.request.origin, { authorize, spacing }) : null;
     }
+    const raw = adapter;
+    if (raw) adapter = { create: async call => checked("create", await raw.create(call)), status: async key => checked("status", await raw.status(key)) };
     this.#adapters.set(intent.id, adapter);
     return adapter;
   }
@@ -124,12 +139,11 @@ export class AccountCoordinator {
       let status: StatusOutcome;
       try { status = await adapter.status(intent.idempotencyKey); }
       catch { status = { kind: "uncertain", reason: "adapter-failure" }; }
-      if (status.kind === "created") status.token?.fill(0);
-      if (status.kind !== "created" || typeof status.accountRef !== "string" ||
-          !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(status.accountRef)) {
+      if (status.kind !== "created") {
         this.#store.finishTokenRecovery(intent.id, "unavailable");
         return;
       }
+      status.token?.fill(0);
       const reference = this.#store.accounts().find(each => each.id === intent.id)?.accountRef;
       if (status.accountRef !== reference) {
         this.#store.tokenRecoveryMismatch(intent.id, status.accountRef);
@@ -147,12 +161,6 @@ export class AccountCoordinator {
         return;
       }
       try {
-        // A faulty trusted adapter is a per-account failure, not permission to abort unrelated
-        // work or send unvalidated data into the protected store's strict mutation methods.
-        if (typeof outcome.accountRef !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(outcome.accountRef)) {
-          this.#store.finishTokenRecovery(intent.id, "unavailable");
-          return;
-        }
         const reference = this.#store.accounts().find(each => each.id === intent.id)?.accountRef;
         if (outcome.accountRef !== reference) {
           this.#store.tokenRecoveryMismatch(intent.id, outcome.accountRef);

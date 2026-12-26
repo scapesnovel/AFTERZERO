@@ -10,7 +10,7 @@ import { setTimeout as pause } from "node:timers/promises";
 import { accountOrigin, reference } from "./policy.js";
 
 export const ACCOUNT_HTTP = Object.freeze({ maxBytes: 16_384, timeoutMs: 10_000, spacingMs: 1_000, maxRetryAfterS: 3_600 });
-const ACCOUNT_REF = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/;
+export const ACCOUNT_REF = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/;
 const KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** `not-sent`: it failed before a connection existed, so the server cannot have seen it. */
 export type CreateOutcome =

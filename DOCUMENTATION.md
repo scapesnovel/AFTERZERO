@@ -1256,15 +1256,20 @@ the external account or free a slot for account rotation. Only an owner-raised `
 permits a further account. Status distinguishes available, missing/unavailable, and pending
 revocation cleanup without displaying credentials/handles.
 A status lookup proves existence only and never returns credentials. An existing account's
-missing token is fetched on a later tick by the original key AND original password, at most
-three authenticated attempts, at least a minute apart. Stop, switch, scope and terms still
-apply; new-account caps do not, because that account already exists. A missing password after
+missing token is fetched on a later tick by the original key AND original password, in at most
+three attempts, at least a minute apart. Each attempt asks status first and sends the password
+only if status names exactly the recorded account; any other answer uses up the attempt. Stop,
+switch, scope and terms still apply; new-account caps do not, because that account already exists.
+A missing password after
 restore is never regenerated for token recovery. Token-storage failure still records the
 known account and its one created event. Revoked unknown outcomes get status only, never POST.
 Interrupted terminal credential cleanup is retried per handle without starving other work.
-If an authenticated repeat names a different account, `events` records
-`recovery-reference-mismatch` with the other safe reference. The original account's state,
-reason and reference stay unchanged; the returned credential is wiped, never adopted.
+If that status or an authenticated repeat names a different account, `events` records
+`recovery-reference-mismatch` with the other safe reference, and no further attempt is made for
+that account, also after a restart or a later `enable`. The original account's state, reason and
+reference stay unchanged; the returned credential is wiped, never adopted.
+An answer that is missing, unknown or unsafe counts as uncertain (`broken-answer`) for its own
+account only; other requests continue.
 
 For backup, stop first. Keep the latest witness independently; an old backup is refused.
 If first `init` is interrupted, rerun the same command/config. A private sibling

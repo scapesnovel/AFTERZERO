@@ -576,7 +576,7 @@ export class AccountStore {
   }
   /** The provider confirmed the account. Its one `created` event is written in the same transaction. */
   created(id: number, accountRef: string, tokenHandle: string | null, credentialsMissing = false): void {
-    if (!ACCOUNT_REF.test(accountRef) || !(tokenHandle === null || HANDLE.test(tokenHandle))) accountRefusal();
+    if (typeof accountRef !== "string" || !ACCOUNT_REF.test(accountRef) || !(tokenHandle === null || HANDLE.test(tokenHandle))) accountRefusal();
     this.#write(() => {
       const row = this.#row(id), now = Date.now();
       if (!["creating", "uncertain", "revoked"].includes(row.state)) accountRefusal();

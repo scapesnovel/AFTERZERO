@@ -28,7 +28,7 @@
 | Last updated | 26.12.2026, session 34: AC1 closed on `990bc02`. GitHub's run of its last repair (R4-1) is read: 4,266/4,266 tests plus the 324 selected ones on Node 20.20.2 and on Node 22.24.0, clean audit. Pretend services only. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. |
-| Where to continue | E4a, with its own plan push first (§5). E4 is not started. Small direct-to-main pushes, pretend services only; no daily report. Every live part needs separate explicit authorization. |
+| Where to continue | Build E4a.1 (§5, E4a plan). The plan and its one old-test update were put to the owner in one card before this push; record the answer with E4a.1. Small direct-to-main pushes, pretend services only; no daily report. Every live part needs separate explicit authorization. |
 
 ---
 
@@ -213,7 +213,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Closed 25.12.2026. All W1.4/W1.5 checks passed; local and hosted Node 20/22 full suites 3,652/3,652. No live use authorized. |
 | AP1 | Bounded autonomous payments through a separate releaser | Closed on `671d57b`, reopened for AP1f and closed again 25.12.2026 (§5, AP1f.6d). Pretend money only; default off, no live authority. Manual `pay` unchanged except refusing a bill with an automatic twin. |
 | AC1 | Autonomous eligible ordinary account creation and durable account registry | Closed 26.12.2026 on `990bc02`: AC1a to AC1d built and checked, hosted Node 20/22 full suites 4,266/4,266. No per-account ask inside legitimate standing scope; human/financial/identity/restricted cases stop. Pretend services only; no daily report or live activation. Points to settle before live use: §9. |
-| E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | After AP1/AC1, code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
+| E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | E4a planned in §5, not built. Code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -4257,6 +4257,10 @@ or disguise a required additional agreed-test change. E4's proposed operator roo
 `--work` status/control grammar with its own new tests; current dynamic help/parser consistency
 checks must keep passing, not be relaxed.
 
+**Correction 26.12.2026 (session 34).** One test of the current version does not use
+`SCHEMA_VERSION`: `automatic-schema21.test.ts`, written later for AP1f, names version 21 itself.
+The E4a plan below gives the exact update and asks for it by name.
+
 **AP1g narrow follow-up plan (26.12.2026, session 33; before code).** The first AC1c hosted
 run found an existing wallet status race, not a payment dispatch failure. This does not grant
 any live authority or expand the payment plan. Only these two wallet fixes are included:
@@ -4818,6 +4822,123 @@ the existing policy; do not invent evidence or turn every routine decision into 
 for approval. Ask for explicit authorization at §11/unscoped-connection/outside-limit boundaries
 or agreement on a changed design/test, rather than silently broadening them.
 E4 code, actual earning, host setup, sources, models, spending and deployment have not started.
+
+### E4a plan — one lasting record for each paid request (26.12.2026, session 34; not built)
+
+**Goal.** Every independent request for paid work gets one record that survives a restart, a crash
+and a restore: where it came from, exactly what is asked, whether AFTERZERO may do it, what it pays
+and costs, and every later step with its reason. E4b to E4f build finding, accepting, doing and
+delivering on top of it. E4a itself finds, accepts, does and sends nothing.
+
+**What is there today.** E1 (`opportunity_observations`, `opportunity_reviews`) groups signs of
+demand, and E2 (`work_trials`) keeps results of the synthetic trial. Neither holds a request. E3's
+`earn/register.ts` checks 18 coded facts about a request and works out what it would really pay, but
+it reads a typed-in CSV and keeps nothing. E4a stores those facts and leaves that check as the only
+place where a request's economics are worked out.
+
+**Two new tables in migration 22.** Migrations 1 to 21 stay as they are. `work_requests` has one
+row per request and revision, `work_events` one numbered row per step. Guards in the database refuse
+any change, deletion, gap or replacement in either.
+
+| Fact in `work_requests` | Kept as | Missing, unknown or bad |
+|---|---|---|
+| Which request | Our own reference, revision, local identity, source code, digest of the source's own request number | refused |
+| Synthetic or real | Fixed at the first revision. E4a takes `synthetic` only; code refuses `real` until live intake is approved | refused |
+| Terms | E3's evidence level, digest of the exact terms, when they were seen, when they arrived here (own clock) | held; a closed request is excluded |
+| Task | E3's skill and scope codes, digest of the task, digest of the input once there is one | held |
+| Permission | Data rights, AI use and access, each on its own | unknown, or access blocked: held; rights or AI use denied: excluded |
+| Deadline and effort | A time, `open` or `unknown`; minutes needed; most minutes allowed | past: excluded; unknown or too little time: held |
+| Pay | Gross, fees, withdrawal minimum, waiting time, payout route verified or not | held |
+| Cost | Money needed up front, balance or deposit required | unknown or above zero: held |
+
+Only codes, numbers, times and SHA-256 digests are stored. No customer text, name, address, file or
+account detail enters the database, its backups or the log. At most 10,000 requests with 256
+revisions each; a full history refuses new requests and never drops old ones.
+
+**Steps in `work_events`.** `received` can become `ready`, `held` or `excluded`. `held` can become
+`ready`, `held` for another reason, or `excluded`. `ready` can become `held` or `excluded`.
+`excluded` ends that revision.
+
+- **`ready` is not acceptance.** It says that nothing blocked the request at that moment. Every read
+  checks the facts again with the current clock, so an old `ready` cannot cover stale terms or a
+  passed deadline.
+- **Changed facts are a new revision** that starts at `received`, also when only the input arrives
+  later. An earlier `ready` never covers it.
+- **The same request again** changes nothing and returns the record that exists. The same terms and
+  task under another number or source are held as `duplicate`, so one demand is not counted twice.
+- **Every step names the last step it saw.** If another process was faster, it is refused and
+  nothing is written.
+- **After a restore** every `received` or `ready` request is held as `restored` until checked again.
+- **Damage stops the work.** A changed row or a missing table, column or guard is refused when
+  requests are read, when a backup is made and when one is restored. It never counts as an empty
+  history.
+- **Later states** (accepted, running, verified, delivery, customer acceptance, payment) come with
+  the slice that needs them, in its own migration that replaces the guard on steps. Delivery and
+  payment stay apart from the work itself. A step has room for one digest of a later package,
+  delivery or receipt; E4a leaves it empty.
+
+**Slices.** Each is its own commit with HANDOFF.md, both strict checks and the affected tests.
+
+| Slice | Change | Proof before its push |
+|---|---|---|
+| E4a.1 | Migration 22, its guards, `requireWorkSchema`, the checks on backup and restore, and the one old-test update below | Fresh, upgraded and reopened databases from every version the fixtures cover, with every existing row unchanged; every limit from both sides; direct SQL update, delete, replace, gap and wrong order refused; each missing or renamed part refused on backup and restore |
+| E4a.2 | The typed request in `src/economy/work/`: receive, exact repeat, revision, duplicate. E3's `inspect` is exported unchanged and reused | Wrong types, sizes and codes; repeat and revision, also after a restart; `real` refused; a synthetic request can never become real; E3's own results unchanged; after every refusal identity, history and books are the same as before |
+| E4a.3 | Check, hold and exclude; hold after a restore | Unknown, stale and future terms; passed and impossible deadlines; missing data or AI rights; unknown or non-zero up-front cost and deposit; unverified payout; damaged rows; two real processes racing for one step; real SIGKILL before and after the commit; restore from an older version |
+| E4a.4 | Guides, then closing | A reviewer who did not write the code; full suite on Node 20 and 22; builds and audit; hosted logs read |
+
+**One old test needs the owner's yes.** On a throwaway copy of `990bc02` a version-22 migration left
+4,265 of 4,266 tests passing on Node 22. The one that fails is `src/__tests__/automatic-schema21.test.ts` —
+`puts right a schema 20 database with an unbooked payment once it is upgraded, also from an older-schema checkpoint`,
+with "expected 22 to be 21". Any migration numbered 22 shows the same. Update, every other line unchanged:
+
+```diff
+--- a/src/__tests__/automatic-schema21.test.ts
++++ b/src/__tests__/automatic-schema21.test.ts
+@@ -16,6 +16,7 @@ import { readOwnWallet, recordOwnWallet } from "../own-wallet/record.js";
+ import { FEE_LIMIT_WEI, authorizePayment, sendPayment } from "../own-wallet/send.js";
+ import { syncWallet } from "../own-wallet/sync.js";
+ import { createDatabase } from "../state/database.js";
++import * as schema from "../state/schema.js";
+ import { MIGRATION_V20, MIGRATION_V21 } from "../state/schema.js";
+ import type { AutomatonDatabase } from "../types.js";
+ import { payee, payer, startPaymentNode, type PaymentNode } from "./payment-node.js";
+@@ -52,10 +53,12 @@ async function payByHand(amount: number): Promise<number> {
+   await sendPayment(state.raw, authorizePayment(state.raw, id, payer, amount), account, client());
+   return id;
+ }
+-/** The agent's database as it stood on schema 20: the V20 guard back, version 21 not applied. */
++/** The agent's database as it stood on schema 20: the V20 guard back, version 21 and anything newer not applied. */
+ function toSchema20(): void {
+   const guard = /CREATE TRIGGER wallet_payment_signed[\s\S]*?END;/.exec(MIGRATION_V20)![0];
+-  state.raw.exec(`DROP TRIGGER wallet_payment_signed; ${guard} DELETE FROM schema_version WHERE version = 21;`);
++  const newer = Object.entries(schema).filter(([name]) => Number(/^MIGRATION_V(\d+)$/.exec(name)?.[1]) > 21).map(([, sql]) => sql).join("");
++  const drops = [...newer.matchAll(/CREATE TABLE (\w+)/g)].reverse().map(([, table]) => `DROP TABLE ${table};`).join(" ");
++  state.raw.exec(`DROP TRIGGER wallet_payment_signed; ${guard} ${drops} DELETE FROM schema_version WHERE version >= 21;`);
+ }
+ beforeEach(async () => {
+   root = fs.mkdtempSync(path.join(os.tmpdir(), "automatic-schema21-"));
+@@ -152,7 +155,7 @@ describe("F12: the agent's records take a late automatic mirror row", () => {
+     expect(troubles()).toBe(2);
+     releaser.close(); const file = state.raw.name; state.close();
+     state = createDatabase(file); // Opening upgrades it to schema 21.
+-    expect(state.raw.prepare("SELECT max(version) FROM schema_version").pluck().get()).toBe(21);
++    expect(state.raw.prepare("SELECT max(version) FROM schema_version").pluck().get()).toBe(schema.SCHEMA_VERSION);
+     restart(); await releaser.runOnce();
+     expect(expenses()).toEqual([100, 200]);
+     expect(troubles()).toBe(2); // No further notice.
+```
+
+The test still rebuilds a version-20 database and still requires the upgrade to book both payments.
+It passes on version 21 as it is now and on the trial version 22; with migration 21 switched off it
+fails, as it should. It is written to keep working when later versions add tables. No other pushed test
+and no workflow file changes in E4a.
+
+**Not in E4a:** a command, a model tool, a network call, a source, an account, accepting, doing or
+delivering work, a payment, or anything live. The three E4 test updates agreed in R31 wait for the
+slice that adds the tools.
+
+**Stop** if another pushed test would have to change, if E3's results would change, or if a fact
+cannot be kept without customer text.
 
 ## 6. Decisions
 
@@ -5484,7 +5605,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4 is not started; E4a is next, with its own plan push first. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk and protected-store recovery. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is planned in §5 and not built; E4a.1 is next. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk and protected-store recovery. Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -5840,6 +5961,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 26.12.2026 | R4-1 plan | `docs(handoff): record the round-4 check and plan its repair [skip ci]` | Docs only. Check result and evidence in 34.3 |
 | 26.12.2026 | R4-1 | `fix(accounts): keep a faulty adapter answer to its own account` | 31 of 65 new cases fail before, all pass after; full 4,266 on Node 20 and 22; strict checks, builds, audit; separate review |
 | 26.12.2026 | AC1 closed | `docs(handoff): close AC1 on the green run of its last repair [skip ci]` | Docs only. All three hosted logs of `990bc02` read, 34.6 |
+| 26.12.2026 | E4a plan | `docs(handoff): plan E4a, one lasting record for each paid request [skip ci]` | Docs only. Names one old-test update for agreement |
 
 ### Session 1 delta log (historical)
 
@@ -7311,3 +7433,9 @@ Pressed "Approve" on the card for the two commits of 34.5. The card named the ch
 `0b9b632` and `990bc02` went to `main` at 09:59 UTC through the token connection. GitHub returned the same hashes as the tested local commits, so what runs there is what was tested. Hosted run 51931568099 of `990bc02` is green and its three logs were read: 224 files and 4,266/4,266 tests, then the 324 selected security and money tests, on Node 20.20.2 and on Node 22.24.0; `pnpm audit` found no known vulnerabilities. AC1d is closed, and AC1 with it. No account, provider, money or live service was touched.
 
 **Correction to 34.2:** this connection can read hosted logs. It does not follow GitHub's redirect to a log, but it does return the short-lived address, and the log is read from there. The log of 068cbce was read the same way: 4,201/4,201 plus 324 on both versions, as recorded in 33.32.
+
+**34.7 · Assistant action: E4a plan**
+
+Read the E1 to E3 stores and economics, their migrations, the backup and restore checks and the version tests, then wrote the E4a plan in §5. The trial migration behind its test finding ran on a throwaway copy and is not product code; none was written.
+
+This plan, the exact old-test update and both commits were put to the owner in one card, and pushed only after approval. The answer is recorded with E4a.1.

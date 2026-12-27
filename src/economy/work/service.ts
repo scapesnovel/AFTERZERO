@@ -1,0 +1,98 @@
+/** The program that runs AFTERZERO's decisions about paid work (E4c.4, rule two). The owner starts it once, as a user of its own. From there it
+ * finds, judges and takes jobs by itself until he stops it. The program with the agent's model in it never contains this code, and nothing
+ * is done, sent or paid here. */
+import fs from "node:fs";
+import path from "node:path";
+import { setTimeout as pause } from "node:timers/promises";
+import type Database from "better-sqlite3";
+import { createDatabase } from "../../state/database.js";
+import { absolute } from "../../state/private-paths.js";
+import type { AutomatonDatabase } from "../../types.js";
+import { decideRound, type Round } from "./decide.js";
+import { parseWorkCommand, readWorkConfig, runWorkCommand, WORK_USAGE, WorkControlError } from "./owner.js";
+import { WorkRegistry, type Off, type Place, type Taken } from "./protected-store.js";
+
+/** What passes by itself: somebody else writes at this moment, or the file is not there or was just replaced. The next round looks again. */
+const PASSING = /^(SQLITE_BUSY|SQLITE_LOCKED|SQLITE_READONLY_DBMOVED|ENOENT)/;
+const passes = (error: unknown) => PASSING.test(String((error as { code?: unknown } | null)?.code));
+
+/** The agent's own database. It is never created here, and it is opened again when another file lies in its place, as after a restore. */
+class AgentDatabase {
+  #open: { readonly state: AutomatonDatabase; readonly file: string } | null = null;
+  constructor(private readonly place: string, private readonly modelUid: number) {}
+  /** Which file lies there now. Only the model's own regular file in a real folder will do. */
+  #file(): string {
+    const stat = fs.lstatSync(this.place), folder = path.dirname(this.place);
+    if (!stat.isFile() || stat.nlink !== 1 || stat.uid !== this.modelUid || fs.realpathSync(folder) !== folder) throw new Error("Not the agent's own database.");
+    return `${stat.dev}:${stat.ino}`;
+  }
+  raw(): Database.Database {
+    const file = this.#file();
+    if (this.#open?.file !== file) {
+      this.close();
+      const state = createDatabase(this.place, "all", "existing-local");
+      this.#open = { state, file };
+      state.raw.pragma("busy_timeout = 2000"); // The next round comes in a minute, so there is no need to wait long.
+      if (this.#file() !== file) { this.close(); throw Object.assign(new Error("Replaced at this moment."), { code: "ENOENT" }); }
+    }
+    return this.#open!.state.raw;
+  }
+  close(): void { const open = this.#open; this.#open = null; open?.state.close(); }
+}
+
+/** What one round came to, in codes, counts and our own numbers. No word of an ad gets here. */
+export interface Line {
+  readonly at: string;
+  /** Null when nothing is in the way. `database`: the agent's own database is busy or not there. */
+  readonly waits: Round["waits"] | "database";
+  /** How the last read of each source ended. */
+  readonly sources: Readonly<Record<string, string>>;
+  readonly asked: number;
+  readonly taken: readonly Pick<Taken, "id" | "ref" | "source" | "minutes" | "netCents">[];
+  /** How many jobs in order had to wait, by the limit in the way. */
+  readonly left: Readonly<Record<string, number>>;
+  /** Jobs that only the owner can go on with. They stop nothing. */
+  readonly forOwner: number;
+}
+export interface Running {
+  readonly once: boolean;
+  /** The end of the program. */
+  readonly signal: AbortSignal;
+  readonly say: (line: Line) => void;
+  /** Between two rounds, how often it looks for the owner's stop, and how it waits. The last is given only by tests. */
+  readonly everyMs?: number; readonly lookMs?: number; readonly rest?: (ms: number, signal: AbortSignal) => Promise<unknown>;
+}
+/** One round a minute. Most only look whether something may be taken now: a source is read only when its time has come. It ends when the owner
+ * or a change of his limits switched it off, or with the program. Everything else it waits for, and goes on by itself. */
+export async function runWork(place: Place, database: string, { once, signal, say, everyMs = 60_000, lookMs = 1_000,
+  rest = (ms, end) => pause(ms, undefined, { signal: end }) }: Running): Promise<{ readonly ended: Off | "told_to_end" | "once" }> {
+  const registry = WorkRegistry.open(place), agent = new AgentDatabase(database, place.modelUid), sources: Record<string, string> = {};
+  /** A clock that is behind the last decision is no end: it catches up. */
+  const off = (): Off | null => { const why = registry.status().off; return why === "clock" ? null : why; };
+  let before = "";
+  try {
+    while (!signal.aborted && !off()) {
+      let round: Round | null = null;
+      try { round = await decideRound(agent.raw(), registry, signal); } catch (error) { if (!passes(error)) throw error; }
+      for (const { source, end } of round?.reads ?? []) if (source) sources[source] = end;
+      const left: Record<string, number> = {}, taken = (round?.taken ?? []).map(({ id, ref, source, minutes, netCents }) => ({ id, ref, source, minutes, netCents }));
+      for (const { why } of round?.left ?? []) left[why] = (left[why] ?? 0) + 1;
+      const line: Line = { at: new Date(Date.now()).toISOString(), waits: round ? round.waits : "database", sources: { ...sources }, asked: round?.asked ?? 0, taken, left, forOwner: round?.forOwner ?? 0 };
+      const now = JSON.stringify([line.waits, line.sources, line.forOwner]);
+      if (!signal.aborted && (once || taken.length || now !== before)) say(line);
+      before = now;
+      if (once && !signal.aborted) return { ended: "once" };
+      for (let waited = 0; waited < everyMs && !signal.aborted && !off(); waited += lookMs) await rest(lookMs, signal).catch(() => {});
+    }
+    return { ended: off() ?? "told_to_end" };
+  } finally { try { agent.close(); } finally { registry.close(); } }
+}
+
+const ENDED = "The program ended. Look at the status first: every job it took is there. Then check the private config, the separate service user, the agent's database, the witness and the history. Nothing was sent or paid.";
+/** Everything the owner can ask of the program. Every failure is one fixed text, so no path or value gets out. */
+export async function workProgram(options: readonly string[], signal: AbortSignal, say: (line: Line) => void): Promise<unknown> {
+  const [kind, config = "", database = ""] = options;
+  if (kind !== "once" && kind !== "run") return runWorkCommand(parseWorkCommand(options));
+  if (options.length !== 3 || !absolute(config) || !absolute(database)) throw new WorkControlError(WORK_USAGE);
+  try { return await runWork(readWorkConfig(config), database, { once: kind === "once", signal, say }); } catch { throw new WorkControlError(ENDED); }
+}

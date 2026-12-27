@@ -5563,7 +5563,7 @@ with codes and counts. They accept nothing and speed nothing up, because a sourc
 
 | Slice | Change | Proof | Done |
 |---|---|---|---|
-| E4c.4a | `service.ts`, `main.ts` | A real process over a pretend day: jobs taken without the owner; stop, SIGTERM and SIGKILL at any moment, and a new start; a busy, replaced, foreign or damaged database; no word of an ad in the output; a second program refused | |
+| E4c.4a | `service.ts`, `main.ts` | A real process over a pretend day: jobs taken without the owner; stop, SIGTERM and SIGKILL at any moment, and a new start; a busy, replaced, foreign or damaged database; no word of an ad in the output; a second program refused | 27.12.2026, 23 tests |
 | E4c.4b | The agent's tools and the queue | The three agreed edits and no other; a turn that is rolled back leaves no wish; each wish answered once, also after a kill; hostile arguments refused; the main program still cannot reach the sources or the limits | |
 | E4c.4c | Closure of E4c | Guides; two real Linux users with the compiled program; guards taken away once each; a separate review of E4c.3d and E4c.4; full suites on Node 20 and 22, builds, audit, hosted logs | |
 
@@ -6666,6 +6666,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 27.12.2026 | E4c.3d | `fix(work): keep the one-writer lock until it is given back` | A test that failed once on Node 20 showed it: a program that no longer looked at its registry lost the lock with its next clean-up of memory. One new test; no existing test changed |
 | 27.12.2026 | E4c.3d | `docs(handoff): close E4c.3 on its green hosted run [skip ci]` | Docs only |
 | 27.12.2026 | E4c.4 plan | `docs(handoff): plan the program that runs AFTERZERO's decisions [skip ci]` | Docs only. A program of its own, so no existing test outside R31 has to change |
+| 27.12.2026 | E4c.4a | `feat(work): run AFTERZERO's decisions as a program of its own` | `node dist/economy/work/main.js run CONFIG STATE_DB`: one round a minute until the owner stops it, pretend sources on this machine only. 23 new tests, four of them with the real program and real signals; a busy control now says that the program is running. No existing test changed |
 | 27.12.2026 | E4c.2a | `feat(work): add the owner's outer limits for paid work` | Pure limits, no approved jobs or wording; 18 new tests, both strict checks; no existing test changed |
 
 ### Session 1 delta log (historical)

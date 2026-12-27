@@ -1,15 +1,17 @@
-/** The owner's controls over the limits (E4c.2): once for all jobs, never for a single one (rule two). No command leads here yet, and
+/** The owner's controls over the limits (E4c.2): once for all jobs, never for a single one (rule two). The program in service.ts leads here, and
  * nothing here reads a source, does work, sends or pays. Every failure is one fixed text, so no path or value gets out. */
 import path from "node:path";
 import { absolute, external, privateHome } from "../../state/private-paths.js";
 import { protectedFiles } from "../../state/protected-files.js";
+import { lockHeld } from "../../state/writer-lock.js";
 import { POLICY_LIMITS, WorkPolicyError } from "./policy.js";
 import { requestWorkStop, workRefusal, WorkRegistry, type Place } from "./protected-store.js";
 import { whyNot } from "./rules.js";
 
 export class WorkControlError extends Error {}
-export const WORK_USAGE = "Usage: --work OP /absolute/private-config; OP: status | init | limits /private/file | enable | stop | cancel ID | backup /private/file | restore /private/file --latest-exclusive. AFTERZERO decides on every job by itself inside the limits. Pretend sources only.";
+export const WORK_USAGE = "Usage: node dist/economy/work/main.js OP /absolute/private-config; OP: status | init | limits /private/file | enable | stop | cancel ID | backup /private/file | restore /private/file --latest-exclusive | once /agent/state.db | run /agent/state.db, each file after the config. AFTERZERO decides on every job by itself inside the limits. Pretend sources only.";
 const FAILED = "The control stopped. Look at the status first, because the change may already count. Then check the private config, the separate service user, the witness and the history. Nothing was sent or paid.";
+const RUNNING = "The control stopped. The program is running, and only it may write. Stop it first, do this, then enable and start it again. Nothing was sent or paid.";
 const files = protectedFiles(workRefusal);
 
 type Simple = "status" | "init" | "enable" | "stop";
@@ -65,9 +67,9 @@ const NEXT: Record<Exclude<WorkControl["kind"], "status" | "stop">, string> = {
 };
 export async function runWorkCommand({ control }: WorkCommand): Promise<unknown> {
   if (!control) return { usage: WORK_USAGE };
-  let registry: WorkRegistry | undefined;
+  let registry: WorkRegistry | undefined, place: Place | undefined;
   try {
-    const place = readWorkConfig(control.config);
+    place = readWorkConfig(control.config);
     if (control.kind === "stop") {
       requestWorkStop(place);
       return { action: "stop", next: "Nothing more is taken until you enable it again." };
@@ -84,7 +86,7 @@ export async function runWorkCommand({ control }: WorkCommand): Promise<unknown>
     return { action: control.kind, ...shown(registry), next: NEXT[control.kind] };
   } catch (error) {
     // The name of the field that was not accepted helps the owner and holds no value.
-    throw new WorkControlError(error instanceof WorkPolicyError ? error.message : FAILED);
+    throw new WorkControlError(error instanceof WorkPolicyError ? error.message : place && !registry && lockHeld(path.join(place.root, "writer.lock.db")) ? RUNNING : FAILED);
   } finally {
     try { registry?.close(); } catch { throw new WorkControlError(FAILED); }
   }

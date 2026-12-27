@@ -126,7 +126,7 @@ export interface Decided {
   readonly dueMs: number | null;
   /** What it needs of the cases above. */
   readonly special: readonly Special[];
-  /** Digest of everything outside the registry that the decision rests on. E4c.3 makes it and compares it again before use. */
+  /** Digest of what the job rests on: its request, the rules of its source, the model and its questions. A job holds only while this is the same. */
   readonly basisSha256: string;
 }
 const SPECIAL: readonly unknown[] = [...LEFT_ALONE, ...FOR_OWNER];

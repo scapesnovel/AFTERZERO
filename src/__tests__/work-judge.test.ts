@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as stages from "../economy/isolate.js";
 import { readSource, type Judge } from "../economy/work/find.js";
 import { judge, judged, JUDGE_LIMITS, localAsk, minutesFor, QUESTIONS_SHA256, readJudgment, type Ask, type Judgment, type Memory } from "../economy/work/judge.js";
 import { FOR_OWNER, LEFT_ALONE } from "../economy/work/policy.js";
@@ -207,5 +208,24 @@ describe("from a pretend source to the records", () => {
     answer = fits(); expect(await readSource(state.raw, () => rules(source.origin), undefined, deciding)).toMatchObject({ ready: 1 });
     expect(model.seen).toHaveLength(5);
     await model.close(); open.splice(open.indexOf(model), 1); await expect(localAsk({ origin: model.origin, name: "pretend:1b" })([{ role: "user", content: "{}" }])).rejects.toThrow();
+  });
+});
+
+describe("what the review found in the judgment", () => {
+  it("keeps the first answer when the same words are judged twice at once", async () => {
+    const kept = memory(), once: Memory = { get: kept.get, put: (key, value) => { if (kept.get(key)) throw new Error("words are judged once"); kept.put(key, value); } }, request = job(), base = facts(request);
+    const ask = (text: string, wait: Promise<unknown>): Ask => async () => { await wait; return text; };
+    let release = () => {}; const second = new Promise<void>(done => { release = done; });
+    const slow = [fits({ other_duties: true }), "no answer"].map(text => judge(rules(), "pretend:1b", { id: "j1", request }, base, NOW, ask(text, second), once, () => true));
+    const first = await judge(rules(), "pretend:1b", { id: "j1", request }, base, NOW, ask(fits(), Promise.resolve()), once, () => true); release();
+    for (const each of [first, ...await Promise.all(slow)]) expect(each!(base)).toMatchObject({ scope: "match", minutes: 11 }); expect(kept.kept.size).toBe(1);
+  });
+  it("asks for leave with the digest of the words, and for known words not at all", async () => {
+    const kept = memory(), may = vi.fn(() => true), request = job(); await made(request, fits(), rules(), kept, may); expect(may.mock.calls).toEqual([[[...kept.kept.keys()][0]]]);
+    await made(job({ priceCents: 9_000 }), fits(), rules(), kept, may); expect(may).toHaveBeenCalledTimes(1);
+  });
+  it("tells a tool that could not run from a file that it cannot process, and remembers only the second", () => {
+    const other = `${HEADER}not an order\r\n`, run = vi.spyOn(stages, "runStage").mockImplementationOnce(() => { throw new stages.StageAway("busy"); });
+    try { expect(() => minutesFor(other)).toThrow(stages.StageAway); expect([minutesFor(other), minutesFor(other)]).toEqual([null, null]); expect(run).toHaveBeenCalledTimes(2); } finally { run.mockRestore(); }
   });
 });

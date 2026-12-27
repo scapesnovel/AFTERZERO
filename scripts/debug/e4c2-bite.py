@@ -10,7 +10,7 @@ from bite import bite
 
 WORK = pathlib.Path("src/economy/work")
 POLICY, STORE, OWNER = WORK / "policy.ts", WORK / "protected-store.ts", WORK / "owner.ts"
-TESTS = [f"src/__tests__/{name}.test.ts" for name in ("work-policy", "work-registry", "work-registry-history", "work-registry-review", "work-registry-judged", "work-owner", "owner-rules")]
+TESTS = [f"src/__tests__/{name}.test.ts" for name in ("work-policy", "work-registry", "work-registry-history", "work-registry-review", "work-registry-judged", "work-registry-seen", "work-owner", "owner-rules")]
 cases = []
 
 
@@ -56,19 +56,24 @@ for label, old, new in [
     take(POLICY, label, old, new)
 
 # The registry: its schema, files, history and switch.
+NEXT = """NEW.id IS NOT (SELECT coalesce(max(id), 0) + 1 FROM taken) OR NEW.state IS NOT 'active'
+      OR NEW.policy IS NOT (SELECT max(number) FROM policies) OR EXISTS (SELECT 1 FROM taken WHERE ref = NEW.ref AND state = 'active')"""
 text = STORE.read_text()
 schema = text[text.index("export const REGISTRY_VERSIONS"):text.index("const VERSION =")]
 for part in schema.split("CREATE TRIGGER ")[1:]:
     trigger = "CREATE TRIGGER " + part[:part.index("END;") + 4]
-    if "NOT ${" not in trigger and part.startswith("taken_ends"):
-        continue  # The first version's own guard; the second replaces it, and that one is taken away here.
+    if ("NOT ${" not in trigger and part.startswith("taken_ends")) or ("jobs" not in trigger and part.startswith("taken_next")):
+        continue  # The first version's own guards; later ones replace them, and those are taken away here.
     message = trigger[trigger.index("RAISE("):trigger.index(");", trigger.index("RAISE(")) + 1]
     take(STORE, "guard " + part.split()[0], trigger, trigger.replace(message, "1"))
 for label, old, new in [
-    ("next job number", "NEW.id IS NOT (SELECT coalesce(max(id), 0) + 1 FROM taken) OR ", ""),
-    ("a job starts active", " OR NEW.state IS NOT 'active'", ""),
-    ("newest limits", "\n      OR NEW.policy IS NOT (SELECT max(number) FROM policies)", ""),
-    ("one place per request", " OR EXISTS (SELECT 1 FROM taken WHERE ref = NEW.ref AND state IN ('active', 'cancelled'))", ""),
+    ("next job number", NEXT, NEXT.replace("NEW.id IS NOT (SELECT coalesce(max(id), 0) + 1 FROM taken) OR ", "")),
+    ("a job starts active", NEXT, NEXT.replace(" OR NEW.state IS NOT 'active'", "")),
+    ("newest limits", NEXT, NEXT.replace("NEW.policy IS NOT (SELECT max(number) FROM policies) OR ", "")),
+    ("one place per request", NEXT, NEXT.replace(" OR EXISTS (SELECT 1 FROM taken WHERE ref = NEW.ref AND state = 'active')", "")),
+    ("no cancelled request in the table", """
+      OR EXISTS (SELECT 1 FROM jobs LEFT JOIN seen AS mine ON mine.basis = NEW.basisSha256 WHERE jobs.state = 'cancelled' AND
+        iif(jobs.request IS NULL OR mine.request IS NULL, jobs.ref = NEW.ref, jobs.request = mine.request))""", ""),
     ("known ends", "WHEN OLD.state IS 'cancelled' OR NEW.state NOT IN ('expired', 'cancelled', 'new_limits', 'restored')", "WHEN OLD.state IS 'cancelled'"),
     ("ends once", " OR (OLD.state IS NOT 'active' AND NEW.state IS NOT 'cancelled')", ""),
     ("a cancel is final", "WHEN OLD.state IS 'cancelled' OR NEW.state", "WHEN NEW.state"),
@@ -83,7 +88,7 @@ for label, old, new in [
     ("model user of the registry", "written !== modelUid || ", ""),
     ("every limit is checked", "for (let number = newest(db); number > 0; number--) limitsText(db, number);", ""),
     ("old limits need not fit today", "number--) limitsText(db, number);", "number--) limitsOf(db, number);"),
-    ("every job is checked", "  takenOf(db);\n}", "}"),
+    ("every job is checked", "  takenOf(db);\n  if (version > 2)", "  if (version > 2)"),
     ("foreign keys are checked", ' || (db.pragma("foreign_key_check") as unknown[]).length', ""),
     ("a user of its own", " || modelUid === uid", ""),
     ("whole model user", "!Number.isSafeInteger(modelUid) || modelUid < 0 || ", ""),
@@ -170,8 +175,9 @@ for label, old, new in [
     ("each limit of a job", "if (past) return withheld(past, job.ref);", ""),
     ("minutes left", 'if (doneMs > hours.endMs) return withheld("time", job.ref);', ""),
     ("twice in one call", "rows.some(each => each.ref === job.ref) || ", ""),
-    ("cancelled for good", """if (takenOf(this.#db, "WHERE ref = ? AND state = 'cancelled'", job.ref).length) return withheld("cancelled", job.ref);""", ""),
-    ("cancel once", "WHERE id = ? AND state <> 'cancelled'\").run(now, id).changes !== 1", "WHERE id = ? AND state <> 'cancelled'\").run(now, id).changes > 1"),
+    ("cancelled for good", """        if (cancelled.get(job.basisSha256, job.ref)) return withheld("cancelled", job.ref);\n""", ""),
+    ("cancel once", "WHERE state <> 'cancelled' AND (id = ? OR id IN (", "WHERE (id = ? OR id IN ("),
+    ("cancel something", "      if (!changes) workRefusal();\n", ""),
     ("counts only while on", 'counts: off === null && row.state === "active"', 'counts: row.state === "active"'),
     ("counts only while active", 'off === null && row.state === "active" && row.startMs', "off === null && row.startMs"),
     ("counts only in its hours", " && row.startMs <= now && now < row.endMs", ""),

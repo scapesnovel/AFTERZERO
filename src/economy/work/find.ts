@@ -5,10 +5,11 @@ import { COUNTS, endRead, isNewest, startRead, type Counts, type EarlyEnd, type 
 import type { WorkFacts } from "./request.js";
 import { factsFor, parseRules, placeSha256, rulesSha256, whyNot, type SourceRules } from "./rules.js";
 import { WorkSource, type Listed } from "./source.js";
-import { decideOpen, inside, recordPage } from "./store.js";
+import { decideOpen, inside, recordPage, type Found } from "./store.js";
 
-/** What AFTERZERO makes of a listed job whose words nobody has reviewed (judge.ts), or null when it stays as code found it. */
-export type Judge = (rules: SourceRules, listed: Listed, facts: WorkFacts | null) => Promise<((facts: WorkFacts) => WorkFacts) | null>;
+/** What AFTERZERO makes of a listed job whose words nobody has reviewed (judge.ts), or null when it stays as code found it. `later`: it could
+ * not be tried at this moment, so its record stays as it is. */
+export type Judge = (rules: SourceRules, listed: Listed, facts: WorkFacts | null) => Promise<((facts: WorkFacts) => WorkFacts) | null | "later">;
 
 export interface ReadReport {
   readonly source: string | null;
@@ -68,15 +69,13 @@ export async function readSource(db: Database.Database, rules: () => unknown, si
     if (page.kind === "failed") { end = page.reason; waitMs = page.waitMs; break; }
     if (page.next !== null && asked.has(page.next)) { end = "repeated_cursor"; break; }
     if ((end = inTheWay())) break;
-    const made: Awaited<ReturnType<Judge>>[] = [];
-    if (judge) {
-      for (const each of page.requests) made.push(await judge(approved, each, factsFor(approved, each, Date.now()).facts));
-      if ((end = inTheWay())) break; // Judging takes time. What changed meanwhile counts.
+    const seenMs = Date.now(), found: Found[] = [];
+    for (const each of page.requests) {
+      const { sourceRefSha256, facts } = factsFor(approved, each, seenMs), made = judge ? await judge(approved, each, facts) : null;
+      if (made !== "later") found.push({ sourceRefSha256, facts: facts && made ? made(facts) : facts });
     }
-    const recorded = inside(db, true, (owner, now) => isNewest(db, read) ? recordPage(db, owner, now, code, page.requests.map((each, i) => {
-      const found = factsFor(approved, each, now);
-      return { ...found, facts: found.facts && (made[i]?.(found.facts) ?? found.facts) };
-    }), approved.newPerDay) : null);
+    if (judge && (end = inTheWay())) break; // Judging takes time. What changed meanwhile counts.
+    const recorded = inside(db, true, (owner, now) => isNewest(db, read) ? recordPage(db, owner, now, code, found, approved.newPerDay) : null);
     if (!recorded) { end = "superseded"; break; }
     counts.pages++;
     for (const [name, count] of Object.entries(recorded.counts)) counts[name as keyof Counts] += count;

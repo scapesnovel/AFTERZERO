@@ -4,7 +4,7 @@
 import { createLocalInference } from "../../backends/local-inference.js";
 import type { ChatMessage, LocalConfig } from "../../types.js";
 import { cleanOrders } from "../cleanup.js";
-import { runStage } from "../isolate.js";
+import { runStage, StageAway } from "../isolate.js";
 import { FOR_OWNER, LEFT_ALONE, type Special, type WorkPolicy } from "./policy.js";
 import { termsText, taskText, type SourceRules } from "./rules.js";
 import { assess, type WorkFacts } from "./request.js";
@@ -63,10 +63,20 @@ export function localAsk({ origin, name }: WorkPolicy["model"]): Ask {
   return async (messages, signal) => (await model.chat(messages, undefined, signal)).message.content;
 }
 
-/** All the minutes for this file, or null when the tool cannot process it. The tool itself says so, in its own bounded process. */
+/** What the tool said about each file since the program started, by its digest, so that it runs once for a file. Never more than this many. */
+const tried = new Map<string, number | null>(), REMEMBERED = 2_000;
+/** All the minutes for this file, or null when the tool cannot process it. The tool itself says so, in its own bounded process. It throws when
+ * the tool could not run at this moment, which says nothing about the file. */
 export function minutesFor(input: string): number | null {
-  try { runStage(cleanOrders, input); } catch { return null; }
-  return 10 + Math.ceil(input.split("\n").length / 100);
+  const key = sha256(["work-file-1", input]);
+  let minutes = tried.get(key);
+  if (minutes === undefined) {
+    try { runStage(cleanOrders, input); minutes = 10 + Math.ceil(input.split("\n").length / 100); }
+    catch (error) { if (error instanceof StageAway) throw error; minutes = null; }
+    if (tried.size >= REMEMBERED) tried.clear();
+    tried.set(key, minutes);
+  }
+  return minutes;
 }
 
 /** The judged words as E4a's own facts, so that every later check stays the same. `minutes` null: the tool cannot process the file. */
@@ -89,9 +99,10 @@ const BEST: Judgment = { sameWork: true, otherDuties: false, paidOnAcceptance: t
 /** Turns the facts of the moment a job is recorded into what AFTERZERO made of it. */
 export type Made = (facts: WorkFacts) => WorkFacts;
 /** Judges one listed job. Null leaves its facts as they are: its words are known, it has no file yet, code already knows that it cannot be
- * taken, or the model gave no answer. `may` is asked before each call to the model. */
+ * taken, or the model gave no answer. `may` is asked with the digest of the words before each call to the model. It throws `StageAway` when the
+ * tool could not run at this moment. */
 export async function judge(rules: SourceRules, model: string, listed: Listed, facts: WorkFacts | null, now: number,
-  ask: Ask, memory: Memory, may: () => boolean, signal?: AbortSignal): Promise<Made | null> {
+  ask: Ask, memory: Memory, may: (key: string) => boolean, signal?: AbortSignal): Promise<Made | null> {
   const { request } = listed;
   if (!facts || !request || request.input === null || (facts.scope === "match" && facts.evidence !== "request")) return null;
   const minutes = minutesFor(request.input), made = (judgment: Judgment): Made => at => judged(rules, listed, at, judgment, minutes);
@@ -99,14 +110,14 @@ export async function judge(rules: SourceRules, model: string, listed: Listed, f
   // Whatever the words say, the rest must be in order first. That includes that both sides allow AI, so no word goes to a model otherwise.
   if (assess("r000001", made(BEST)(facts), now, false).state !== "ready") return null;
   const { title, task, terms } = request, key = sha256(["work-judged-1", QUESTIONS_SHA256, model, taskText(title, task), termsText(terms)]);
-  let judgment = memory.get(key);
-  if (!judgment) {
-    if (title.length + task.length + terms.length > JUDGE_LIMITS.words || !may()) return null;
-    let answer: string;
-    try { answer = await ask([{ role: "system", content: QUESTIONS }, { role: "user", content: JSON.stringify({ title, task, terms }) }], signal); } catch { return null; }
-    judgment = readJudgment(answer);
-    if (!judgment) return null;
-    memory.put(key, judgment);
-  }
+  const known = memory.get(key);
+  if (known) return made(known);
+  if (title.length + task.length + terms.length > JUDGE_LIMITS.words || !may(key)) return null;
+  let answer: string;
+  try { answer = await ask([{ role: "system", content: QUESTIONS }, { role: "user", content: JSON.stringify({ title, task, terms }) }], signal); } catch { return null; }
+  const judgment = readJudgment(answer), earlier = memory.get(key);
+  if (earlier) return made(earlier); // The same words were judged meanwhile. The first answer stays.
+  if (!judgment) return null;
+  memory.put(key, judgment);
   return made(judgment);
 }

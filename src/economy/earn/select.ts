@@ -23,12 +23,15 @@ function compare(a: Plan, b: Plan) {
 // A fixed prefix leaves a single machine with all remaining tasks available at once.
 // Any feasible subset can then run in earliest-deadline order (swap adjacent inversions).
 // One best subset per exact finish time suffices: later tasks see only that time.
-function pack(sorted: Candidate[], limit: number, first?: Candidate): Plan {
+// With room for only `most` tasks one is kept per number of tasks as well. A fixed first task never comes with that.
+function pack(sorted: Candidate[], limit: number, first?: Candidate, most = Infinity): Plan {
   const start = first?.minutes ?? 0;
   const width = limit + 1;
-  const net = new Float64Array(width).fill(-1);
-  const funded = new Float64Array(width);
-  const take = new Uint8Array(sorted.length * width);
+  const counted = most < Math.min(sorted.length, Math.floor(limit / Math.min(...sorted.map(r => r.minutes))));
+  const step = counted ? width : 0, size = counted ? (most + 1) * width : width;
+  const net = new Float64Array(size).fill(-1);
+  const funded = new Float64Array(size);
+  const take = new Uint8Array(sorted.length * size);
   net[start] = first?.netIfPaidCents ?? 0;
   if (first?.evidence === "funded") funded[start] = net[start];
   for (let i = 0; i < sorted.length; i++) {
@@ -36,32 +39,36 @@ function pack(sorted: Candidate[], limit: number, first?: Candidate): Plan {
     if (job === first) continue;
     // Descend to prevent a request from funding the plan twice.
     const last = Math.min(limit, job.deadlineMinutes ?? limit);
-    for (let end = last; end >= start + job.minutes; end--) {
-      const prior = end - job.minutes;
-      if (net[prior] < 0) continue;
-      const total = net[prior] + job.netIfPaidCents;
-      const secure = funded[prior] + (job.evidence === "funded" ? job.netIfPaidCents : 0);
-      if (total > net[end] || (total === net[end] && secure > funded[end])) {
-        net[end] = total;
-        funded[end] = secure;
-        take[i * width + end] = 1;
+    for (let layer = size - width; layer >= step; layer -= width) {
+      for (let end = last; end >= start + job.minutes; end--) {
+        const at = layer + end, prior = at - step - job.minutes;
+        if (net[prior] < 0) continue;
+        const total = net[prior] + job.netIfPaidCents;
+        const secure = funded[prior] + (job.evidence === "funded" ? job.netIfPaidCents : 0);
+        if (total > net[at] || (total === net[at] && secure > funded[at])) {
+          net[at] = total;
+          funded[at] = secure;
+          take[i * size + at] = 1;
+        }
       }
     }
   }
   let best = start;
-  for (let end = start + 1; end <= limit; end++) {
-    if (net[end] > net[best] || (net[end] === net[best] && funded[end] > funded[best])) best = end;
+  for (let end = start; end <= limit; end++) {
+    for (let at = end; at < size; at += width) {
+      if (net[at] > net[best] || (net[at] === net[best] && funded[at] > funded[best])) best = at;
+    }
   }
   const rows: Candidate[] = [];
   let cursor = best;
   for (let i = sorted.length - 1; i >= 0; i--) {
-    if (take[i * width + cursor]) {
+    if (take[i * size + cursor]) {
       rows.push(sorted[i]);
-      cursor -= sorted[i].minutes;
+      cursor -= step + sorted[i].minutes;
     }
   }
   if (first) rows.push(first);
-  return { rows: rows.reverse(), net: net[best], funded: funded[best], used: best };
+  return { rows: rows.reverse(), net: net[best], funded: funded[best], used: best % width };
 }
 
 function fastest(sorted: Candidate[], limit: number): Plan {
@@ -111,14 +118,18 @@ function gaps(entries: Assessment[]) {
     (a.skill < b.skill ? -1 : a.skill > b.skill ? 1 : 0));
 }
 
-export function compareWork(csv: string, minutes: number, book: ParentBook) {
+/** `most`: how many requests the plan may hold at all. */
+export function compareWork(csv: string, minutes: number, book: ParentBook, most = MAX_BOX) {
   if (!Number.isSafeInteger(minutes) || minutes < 1 || minutes > MAX_BOX) throw new Error("Invalid spare minutes.");
+  if (!Number.isSafeInteger(most) || most < 1) throw new Error("Invalid number of places.");
   const cash = liquidity(book);
   const { entries, ...input } = register(csv, book.asOfMs);
   const sorted = entries.filter(eligible).filter(row => row.minutes <= minutes).sort((a, b) =>
     (a.deadlineMinutes ?? Infinity) - (b.deadlineMinutes ?? Infinity) || a.ifFirstMinutes - b.ifFirstMinutes || byRef(a, b));
-  const maximum = pack(sorted, minutes);
-  const plan = cash.priority === "first_payment" && sorted.length ? fastest(sorted, minutes) : maximum;
+  const maximum = pack(sorted, minutes, undefined, most);
+  const quick = cash.priority === "first_payment" && sorted.length ? fastest(sorted, minutes) : maximum;
+  // Few places are for what pays most, also when cash is short.
+  const plan = quick.rows.length > most ? maximum : quick;
   const selected = new Set(plan.rows.map(r => r.ref));
   const counts = { selected: 0, deferred: 0, blocked: 0, excluded: 0 };
   const registerRows = entries.map(row => {

@@ -8,6 +8,9 @@ import { parse } from "node:path";
 const MAX_BYTES = 1024 * 1024;
 const MAX_SOURCE_BYTES = 48 * 1024;
 const TIMEOUT_MS = 5_000;
+const REFUSAL = "Local processing stage failed or exceeded its limits.";
+/** The child said nothing: it could not start, ran out of time or was killed from outside. The same text may work at another moment. */
+export class StageAway extends Error {}
 
 // The program is build code, not a value received from a job. Only primitive text crosses the
 // context boundary. Some TS loaders emit __name to preserve nested function names.
@@ -34,6 +37,7 @@ function bootstrap(stage: (text: string) => string): string {
 
 /** One process per stage, only stdin/stdout. Do not pass captures, imports or data as source. */
 export function runStage(stage: (text: string) => string, text: string): string {
+  let away = false;
   try {
     if (typeof text !== "string" || !text || text.length > MAX_BYTES || Buffer.byteLength(text) > MAX_BYTES ||
         Buffer.from(text).toString() !== text) throw new Error();
@@ -44,10 +48,12 @@ export function runStage(stage: (text: string) => string, text: string): string 
       cwd: parse(process.execPath).root, env: {}, shell: false, stdio: "pipe", input: text,
       timeout: TIMEOUT_MS, killSignal: "SIGKILL", maxBuffer: MAX_BYTES,
     });
+    // Too much output is the text's own doing, and so is a child that ended itself.
+    away = result.error ? (result.error as NodeJS.ErrnoException).code !== "ENOBUFS" : result.signal === "SIGKILL" || result.signal === "SIGTERM";
     if (result.error || result.signal || result.status !== 0 || result.stderr.length ||
         !result.stdout.length || result.stdout.length > MAX_BYTES || !isUtf8(result.stdout)) throw new Error();
     return result.stdout.toString();
   } catch {
-    throw new Error("Local processing stage failed or exceeded its limits.");
+    throw away ? new StageAway(REFUSAL) : new Error(REFUSAL);
   }
 }

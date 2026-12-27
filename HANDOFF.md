@@ -6591,6 +6591,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 27.12.2026 | E4c.3b | `feat(work): keep what AFTERZERO made of words it has read` | Registry version 2: closed answers under a digest, once per wording; the owner's cancel also for ended jobs. 14 new tests with real kills and the upgrade from version 1; no existing test changed |
 | 27.12.2026 | E4c.3c | `feat(work): let AFTERZERO plan its day and take jobs by itself` | Not wired. One round reads the sources, judges, plans with E3 and takes what fits; 21 new tests over a whole day without the owner; no existing test changed |
 | 27.12.2026 | E4c.3d | `test(work): prove every guard of AFTERZERO's own decisions` | `scripts/debug/e4c3-bite.py` with the shared `bite.py`; ten more tests for the gaps it found; no existing test changed |
+| 27.12.2026 | E4c.3d | `feat(economy): plan for few places and tell an absent tool from a bad file` | Not wired. E3's comparison can hold to a number of requests, checked against an exhaustive search in 300 cases; the runner of E2 says when a stage could not run at all. No existing test changed |
 | 27.12.2026 | E4c.2a | `feat(work): add the owner's outer limits for paid work` | Pure limits, no approved jobs or wording; 18 new tests, both strict checks; no existing test changed |
 
 ### Session 1 delta log (historical)

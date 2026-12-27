@@ -176,7 +176,6 @@ for label, old, new in [
     ("minutes left", 'if (doneMs > hours.endMs) return withheld("time", job.ref);', ""),
     ("twice in one call", "rows.some(each => each.ref === job.ref) || ", ""),
     ("cancelled for good", """        if (cancelled.get(job.basisSha256, job.ref)) return withheld("cancelled", job.ref);\n""", ""),
-    ("cancel once", "WHERE state <> 'cancelled' AND (id = ? OR id IN (", "WHERE (id = ? OR id IN ("),
     ("cancel something", "      if (!changes) workRefusal();\n", ""),
     ("counts only while on", 'counts: off === null && row.state === "active"', 'counts: row.state === "active"'),
     ("counts only while active", 'off === null && row.state === "active" && row.startMs', "off === null && row.startMs"),

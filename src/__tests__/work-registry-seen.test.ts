@@ -112,6 +112,10 @@ describe("a request by its source's own number", () => {
     clock += DAY; registry!.take([job(1, 2)]); registry!.cancel(5); // Named by its second day: the third ends too, and the first stays as it ended.
     expect(states().map(each => each[1])).toEqual(["cancelled", "expired", "cancelled", "cancelled", "cancelled", "cancelled", "expired", "cancelled"]);
   });
+  it("stays cancelled at the very time the owner said so", () => {
+    registry!.take([job(1, 1)]); registry!.cancel(1); refused(() => registry!.cancel(1)); shut();
+    for (const change of ["endedMs = 5", "state = 'expired'", "state = 'cancelled', endedMs = 5"]) raw(db => { expect(() => db.exec(`UPDATE taken SET ${change} WHERE id = 1`), change).toThrow(/a job ends once/); });
+  });
   it("cannot be taken past the registry once it was cancelled", () => {
     registry!.see([seen(1), seen(2)]); registry!.take([job(1, 1)]); registry!.cancel(1); shut();
     const put = (ref: string, basis: string) => `INSERT INTO taken VALUES (2, 1, '${ref}', 1, 'o0001', 20, 1, NULL, '${basis}', 1, 2, 1, 'x', 'active', NULL)`;

@@ -400,9 +400,9 @@ export class WorkRegistry {
    * ends too. */
   cancel(id: number): void {
     this.#write(now => {
-      const { changes } = this.#db.prepare(`UPDATE taken SET state = 'cancelled', endedMs = ? WHERE state <> 'cancelled' AND (id = ? OR id IN (
+      const { changes } = this.#db.prepare(`UPDATE taken SET state = 'cancelled', endedMs = ? WHERE id = ? OR id IN (
         SELECT jobs.id FROM jobs JOIN jobs AS named ON named.id = ? WHERE jobs.state = 'active' AND
-          iif(jobs.request IS NULL OR named.request IS NULL, jobs.ref = named.ref, jobs.request = named.request)))`).run(now, id, id);
+          iif(jobs.request IS NULL OR named.request IS NULL, jobs.ref = named.ref, jobs.request = named.request))`).run(now, id, id);
       if (!changes) workRefusal();
     });
   }

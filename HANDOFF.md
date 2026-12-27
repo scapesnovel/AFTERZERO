@@ -27,10 +27,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 26.12.2026, session 34: E4c.1 closed on `f8621aa`; schema 24, unwired command/result/epoch storage and restore rotation. Final local and hosted suites: 5,483/5,483 on Node 20 and 22; hosted logs read. Paused by the owner after E4c.1, with everything on `main` (34.27, 34.28); E4c.2 is next and starts when the owner says "continue". |
+| Last updated | 27.12.2026, session 35: the owner approved the rulebook (E4c.2) with two choices, its plan is in §5 and the build has started (35.5, R42, R43). E4c.1 closed on `f8621aa`, last full suites 5,483/5,483 on Node 20 and 22. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4c.1 closed; work paused by the owner, E4c.2 starts on "continue" (34.27, R41). |
-| Where to continue | When the owner says "continue" (or names E4c.2), start `src/economy/work/policy.ts` with `parseWorkPolicy(value: unknown)` and the first rejection test in `src/__tests__/work-policy.test.ts` described in the E4c.1 resume note in §5. E4c.2–3 stay unwired; E4c.4 still needs the named old-test approval. Each checked small change goes straight to `main` with this file (R38/R39). Nothing live. |
+| Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4c.1 closed; E4c.2 in work since 27.12.2026 (R42). |
+| Where to continue | The E4c.2 plan in §5: the first slice without a tick is next. E4c.2 and E4c.3 stay unwired; E4c.4 still needs the named old-test approval. Each checked small change goes straight to `main` with this file (R38/R39). Nothing live. |
 
 ---
 
@@ -217,7 +217,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Closed 25.12.2026. All W1.4/W1.5 checks passed; local and hosted Node 20/22 full suites 3,652/3,652. No live use authorized. |
 | AP1 | Bounded autonomous payments through a separate releaser | Closed on `671d57b`, reopened for AP1f and closed again 25.12.2026 (§5, AP1f.6d). Pretend money only; default off, no live authority. Manual `pay` unchanged except refusing a bill with an automatic twin. |
 | AC1 | Autonomous eligible ordinary account creation and durable account registry | Closed 26.12.2026 on `990bc02`: AC1a to AC1d built and checked, hosted Node 20/22 full suites 4,266/4,266. No per-account ask inside legitimate standing scope; human/financial/identity/restricted cases stop. Pretend services only; no daily report or live activation. Points to settle before live use: §9. |
-| E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | E4a closed 26.12.2026 on `9bcecb2` (§5, R36), hosted Node 20/22 full suites 4,611/4,611. E4b closed 26.12.2026 on `3d0dc17` (§5, R37), hosted Node 20/22 full suites 5,337/5,337. E4c planned in §5, not built. Code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
+| E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | E4a closed 26.12.2026 on `9bcecb2` (§5, R36), hosted Node 20/22 full suites 4,611/4,611. E4b closed 26.12.2026 on `3d0dc17` (§5, R37), hosted Node 20/22 full suites 5,337/5,337. E4c.1 closed 26.12.2026 on `f8621aa` (§5, R40); E4c.2 in work since 27.12.2026 (§5, R42). Code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -5163,7 +5163,7 @@ takes away 60 protections one by one, and the tests notice every one.
 rows in the log, a read of ten pages with 500 known requests takes 2.7 s of work, without the second
 between two calls. The list takes 0.5 s.
 
-### E4c plan — decide which ordinary requests to accept (26.12.2026, session 34; not built)
+### E4c plan — decide which ordinary requests to accept (26.12.2026, session 34; E4c.1 closed, E4c.2 in work)
 
 **Goal.** Automatically assess, plan and accept ordinary pretend requests. Acceptance reserves work; it never contacts customers, executes, delivers, books income or pays. Nothing live.
 
@@ -5332,6 +5332,68 @@ printed in the plan. E3w and all live gates remain closed.
   SQLITE_BUSY_SNAPSHOT.
 - `pnpm audit` cannot fail its job, so read its line in the log of a green run too.
 
+### E4c.2 plan — the owner's rulebook and its protected registry (27.12.2026, session 35; go in 35.5)
+
+**Goal.** Keep the owner's rules for accepting jobs where the agent cannot change them, with a switch that
+starts off. Nothing is wired: no command, tool or source reaches it before E4c.4. The E4c plan above stays
+in force, with two changes that the owner saw before the go (35.4).
+
+1. **The same hours every day**, not one absolute window. Changed rules stop work and end what was
+   accepted, so a new window each day would be a daily step for the owner that also drops accepted jobs.
+   The window is a start minute in UTC and at most 480 minutes (E3's `MAX_BOX`); it may pass midnight. An
+   acceptance belongs to the window it was made in and ends with it. The next day decides again.
+2. **A least pay after fees.** Under `5bf3c09` a request with one cent left is `ready`, because E3 has no
+   minimum price on purpose. The owner's rules get one, in whole cents and at least 1.
+
+**The two choices (R43).** The first real source, later, is the owner's own order form with fixed text,
+price and terms. The least a job may pay after fees is $5. Neither allows anything live.
+
+**Rulebook** (`policy.ts`, pure), exact fields, at most 1 MiB:
+
+| Field | Start value (fixture) | Bound |
+|---|---|---|
+| `sources` | One pretend source on this machine | At most 50 complete E4b `SourceRules`, no code or address twice, loopback only; one that names a cost above zero is refused |
+| `tasks` | One: `orders-cleanup-v1`, 20 minutes, `pretend-local` | At most 250. Task digest, all-in minutes, approved terms digests and the owner's word that it is an ordinary repeat order without §11 needs. A source must list the task with the same minutes, within its own maximum and the window |
+| `window` | 05:00 UTC for 480 minutes (08:00 to 16:00 in Nairobi) | Start 0 to 1,439, length 1 to 480 |
+| `maxOutstanding` | 24 (480 / 20) | 1 to 250 |
+| `minNetCents` | 500 | At least 1 |
+| `maxMemoryPercent`, `maxDiskPercent` | 80, 80 | 1 to 89 |
+| `minCashCents` | 0 | Whole cents, at least 0 |
+| `ceilings` | 0 for reading, inference, work, upfront and deposit | Exactly 0 |
+| `model` | One loopback address and name | Not a source's address, not a cloud model |
+
+**Registry** (`protected-store.ts`), under the service's own user, outside the model's home. It reuses
+`state/protected-files.ts` and follows AC1: private single-link files, one live writer, FULL sync, exact
+schema, and a witness kept elsewhere. It holds numbered rules that never change, the switch with the reason
+it is off, and the accepted jobs with their minutes. It checks the rules itself when a job is accepted, so
+a mistake in the later coordinator cannot accept more than the owner approved: switch, hours, source review,
+task, terms, least pay, places and minutes left. Everything else a decision rests on (identity, epoch,
+request, books, model, capacity) is bound as one digest, which E4c.3 computes and checks again.
+
+- A first installation and a restore are built in memory and published with one rename. A kill leaves
+  the old state, the new one, or an unfinished place that the same command completes.
+- Missing, damaged or rolled-back history stops, and opening never replaces it. A witness exactly one step
+  behind is a cut-off write and is repaired.
+- New rules switch off and end every acceptance. A clock set back switches off. A stop works at any time.
+- An owner's cancel is final for that request. Expiry, restart and restore renew nothing.
+
+**Owner controls** (`owner.ts`): `init`, `scope`, `enable`, `stop`, `status`, `cancel`, `backup`,
+`restore --latest-exclusive`, with a private config. `once` comes with the coordinator in E4c.3, because
+there is nothing for it to run yet. The tables for processed commands and decisions come there too, as the
+registry's next numbered version, because only the code that writes them can settle their columns.
+
+**Existing tests stay untouched.** `work-find-boundary.test.ts` already fails if a file outside
+`economy/work` reaches these modules, because they use `rules.ts`.
+
+| Slice | Change | Proof | Done |
+|---|---|---|---|
+| E4c.2a | `policy.ts` | Every field missing, extra, wrong and at both ends of its bound; any cost, any other address and contradictions refused; hours across midnight | |
+| E4c.2b | `protected-store.ts` | Off, stop, new rules, clock; every limit of an acceptance; private-file attacks; lost, damaged and rolled-back history; real SIGKILL around every save; restore starts off | |
+| E4c.2c | `owner.ts` | Closed grammar and config; every control; fixed messages; no network call | |
+| E4c.2d | Closure | A script takes away each guard once; two real OS users; separate review; full suites on Node 20 and 22, builds, audit, hosted logs | |
+
+**Stop** if an existing test would have to change or anything would have to be wired.
+
 ## 6. Decisions
 
 ### Made
@@ -5377,10 +5439,12 @@ printed in the plan. E3w and all live gates remain closed.
 | R38 | **34.15:** every small change goes to `main` as soon as it is checked, with its note in this file. No step is held back until it is whole. | 26.12.2026 | In force; it repeats rule one and R34. A card for each change is no longer needed (R39). Live parts, workflow files and changes to existing tests still need the owner's yes by name. |
 | R39 | **34.17:** enough with approvals. Every push goes straight to `main`; the owner is told afterwards what went in. | 26.12.2026 | In force, now part of rule one and of §1, rule 3. It is about pushes: live parts, workflow files and changes to existing tests outside an agreed list still need a yes. |
 | R40 | **34.21:** “Build the first part” approves E4c.1 only: schema 24, state-only command/result/epoch storage and recovery rotation. | 26.12.2026 | E4c.1 closed on `f8621aa`; E4c.2 awaits a new go. No live part, workflow or old-test change approved. |
-| R41 | **34.27:** “just push everything so i can resume next time”: work pauses after E4c.1 with everything on `main`. The owner's next “continue” is the go for E4c.2. | 26.12.2026 | In force. E4c.4 still needs its named old-test yes; workflow files and live parts stay closed. |
+| R41 | **34.27:** “just push everything so i can resume next time”: work pauses after E4c.1 with everything on `main`. The owner's next “continue” is the go for E4c.2. | 26.12.2026 | Done: the go came with R42. E4c.4 still needs its named old-test yes; workflow files and live parts stay closed. |
+| R42 | **35.5:** the owner approved “Start the rulebook now, and push without asking each time?”: E4c.2 as planned in §5, with its two changes, and a connection that no longer asks before a push. | 27.12.2026 | In force. Code and tests with pretend sources only. No existing test, no workflow file, nothing live. |
+| R43 | **35.5, choices A and B:** the first real source, later, is the owner's own order form with fixed text, price and terms; the least a job may pay after fees is $5. The owner took the assistant's two picks with the approval. | 27.12.2026 | In force. The $5 is a value in the rules, not in the code. The order form is a direction, not a permission: going live needs a separate yes. |
 
 ### Open (needed from the user)
-E4c.1 is complete. The current first-part answer does not start E4c.2; await the owner's next go. The earlier scoped AP1 → AC1 → E4 direction remains the development plan, not live permission. The five named existing-test
+E4c.2 is approved and in work (R42). Before E4c.4 the owner's yes is needed for the lines of `work-find-boundary.test.ts` printed in the E4c plan. The earlier scoped AP1 → AC1 → E4 direction remains the development plan, not live permission. The five named existing-test
 edits are agreed in R31; any other old-test change stops for agreement. Start only after
 this plan push. Live activation, actual host/key-risk choices
 and human-required/out-of-scope connections remain separate (§5/§9).
@@ -6011,7 +6075,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is closed (§5, 34.10). E4b is closed (§5, 34.18). E4c.1 is closed on `f8621aa` (schema 24, storage and restore epochs); E4c.2 is next; the owner's "continue" starts it (34.27, R41). Follow the concrete resume note in §5. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is closed (§5, 34.10). E4b is closed (§5, 34.18). E4c.1 is closed on `f8621aa` (schema 24, storage and restore epochs); E4c.2 is in work (R42): follow its plan in §5, slice by slice. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -6361,9 +6425,12 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 26.12.2026 | AC1d first event | `feat(accounts): record mismatched replay references for owner` | New mismatch event, one per safe other ref, original record preserved; full 4,156 |
 | 26.12.2026 | AP1g.5 | `fix(wallet): publish complete private keys without replacement` | 20 new cases, eight actual kills, both chain types; full 4,176; compiled init/repeat |
 | 26.12.2026 | AC1d integration | `test(accounts): prove process recovery compiled controls and OS isolation` | Source/compiled SIGKILL and root-command tests, real two-user proof; final review remains open |
+| 26.12.2026 | Missing history row, `08f8589` | `docs(accounts): plan terminal recovery after reference mismatch` | Documentation only; restored to this log in session 35. |
+| 26.12.2026 | Missing history row, `62e4460` | `docs(accounts): plan isolated recovery failures and status preflight [skip ci]` | Documentation only; restored to this log in session 35. |
 | 26.12.2026 | R3-A | `fix(accounts): isolate malformed credential replay replies` | Reviewer's test fails before, passes after (33.30) |
 | 26.12.2026 | R3-B | `fix(accounts): verify existing account status before credential replay` | Ten new cases fail before, pass after (33.31) |
 | 26.12.2026 | R3-1 | `fix(accounts): stop credential replay after the first different account` | Three owner-approved test edits; hosted 4,201 on Node 20 and 22 (33.32) |
+| 26.12.2026 | Missing history row, `93aa93b` | `docs(accounts): record green hosted runs of the replay fix [skip ci]` | Documentation only; restored to this log in session 35. |
 | 26.12.2026 | R4-1 plan | `docs(handoff): record the round-4 check and plan its repair [skip ci]` | Docs only. Check result and evidence in 34.3 |
 | 26.12.2026 | R4-1 | `fix(accounts): keep a faulty adapter answer to its own account` | 31 of 65 new cases fail before, all pass after; full 4,266 on Node 20 and 22; strict checks, builds, audit; separate review |
 | 26.12.2026 | AC1 closed | `docs(handoff): close AC1 on the green run of its last repair [skip ci]` | Docs only. All three hosted logs of `990bc02` read, 34.6 |
@@ -6381,8 +6448,15 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 26.12.2026 | Rule one | `docs(handoff): push straight to main without an approval [skip ci]` | Docs only. The owner's rule in three places (R39); the last paragraph of 34.16 corrected, 34.17 |
 | 26.12.2026 | E4b closed | `docs(handoff): close E4b on the green run of its last commit [skip ci]` | Docs only. All three hosted logs of `3d0dc17` read, 34.18 |
 | 26.12.2026 | E4c plan | `docs(handoff): plan E4c, deciding which requests to accept [skip ci]` | Docs only. Names one more old test that needs the owner's yes before E4c.4 |
+| 26.12.2026 | E4c.1, `6ec875e` | `docs(handoff): record the go for E4c.1 and its review [skip ci]` | Docs only; row restored in session 35. |
+| 26.12.2026 | E4c.1, `5ec8639` | `feat(state): add closed work command result and epoch logs` | Migration 24 and its guards, 34.26; row restored in session 35. |
+| 26.12.2026 | E4c.1, `72e0b49` | `feat(work): store committed commands and historical results` | `commands.ts`, 34.26; row restored in session 35. |
+| 26.12.2026 | E4c.1, `bf4ad8d` | `feat(state): rotate the work recovery epoch before publishing restores` | A fresh epoch in every restore, 34.26; row restored in session 35. |
+| 26.12.2026 | E4c.1, `f8621aa` | `test(work): prove indexed writer and committed snapshot protections` | 84 of 84 removed guards noticed; full 5,483 on Node 20 and 22, 34.26; row restored in session 35. |
+| 26.12.2026 | E4c.1, `a635a3c` | `docs(handoff): close E4c.1 with green hosted logs and exact resume steps [skip ci]` | Docs only; row restored in session 35. |
 | 26.12.2026 | E4c | `docs(handoff): record the pause and how to resume E4c.2 [skip ci]` | Docs only |
 | 26.12.2026 | E4c.1 | `test(work): keep the probes of the E4c.1 review [skip ci]` | Ran at its new place on Node 22, exit 0; both type checks pass |
+| 27.12.2026 | E4c.2 plan | `docs(handoff): plan E4c.2, the owner's rulebook, and open session 35 [skip ci]` | Docs only. Nine missing rows restored; R42, R43 |
 
 ### Session 1 delta log (historical)
 
@@ -6437,6 +6511,7 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 32 | 25.12.2026 | Resumed at `4a1a02d` in a new workspace, without the earlier session. Rules, plan, code and hosted logs reviewed. The push rule highlighted (R34). Next AP1f.6. [Session 32 audit](#session-32-audit). |
 | 33 | 26.12.2026 | Resumed at `24b263d` in a new workspace, without the earlier sessions. Rules, plan and hosted logs reviewed; AC1c started with a separate review beside it. [Session 33 audit](#session-33-audit). |
 | 34 | 26.12.2026 | Resumed at `93aa93b` in a new workspace, without the earlier sessions. Rules and plan reviewed; independent round-4 check of the last three account fixes, one finding (R4-1). [Session 34 audit](#session-34-audit). |
+| 35 | 26.12.2026 and 27.12.2026 | Resumed at `5bf3c09` in a new workspace, without the earlier sessions. Rules, plan and full suite checked; E4c.2 planned, approved and started. [Session 35 audit](#session-35-audit). |
 
 ### Session 28 audit
 
@@ -8109,3 +8184,50 @@ versions 13 to 23). Both type checks pass. No product code and no test changed, 
 of `f8621aa` still covers all of it.
 
 **Everything of session 34 is on `main`.** Resume from the note in §5.
+
+### Session 35 audit
+
+New assistant, new workspace, no access to the earlier chats. Times are UTC.
+
+**35.1 · 26.12.2026, 14:01 UTC · User**
+
+> I want you to give me link to connect my project repo via PAT
+
+**35.1 · Assistant action**
+
+Gave a connection form for a token limited to this repository. The User saved the token there; it never
+entered the chat, a file or a command. Reading worked. The first write is the commit that adds this record.
+
+**35.2 · 26.12.2026, 14:12 UTC · User**
+
+> now i want you to read afterzero and undrstand all rules then tell me where we stand and the next step
+
+**35.2 · Assistant review and reply**
+
+Read the rules, the decisions and the current plan in full, and the records of finished steps in part, at
+`5bf3c09`. Ran the full suite there: 5,483 of 5,483 in 246 files on Node 22.23.5. Reported: healthy, nothing
+live, $0 earned so far; E4c.1 is the first of four parts of deciding which jobs to accept; the rulebook
+(E4c.2) is next. Said that §10 misses nine commits, and that the assistant takes the User for the owner named
+at the top of this file; no correction so far.
+
+**35.3 · 26.12.2026 · Assistant question**
+
+One card: “Start the rulebook now, and push without asking each time? Approve does both.” The connection was
+set to ask before every push, against rule one.
+
+**35.4 · 27.12.2026 · Assistant plan, before the answer**
+
+Eight rules in plain words and two choices, with a pick for each: A, the first real source later (the
+owner's own order form, or job sites), and B, the least a job may pay after fees ($5). It said which two
+points change the E4c plan, that the starting numbers are the assistant's, and that approving the card starts
+the build with both picks. §5 has the same content.
+
+**35.5 · 27.12.2026, 12:45 UTC · User**
+
+Pressed Approve on the card of 35.3, without further words and without changing a rule.
+
+**35.5 · Assistant action**
+
+Read as the go for E4c.2 with both picks (R42, R43). The two calls that a push uses no longer ask. The other
+writing call still does, and the token still reaches this repository only. This commit has the plan, the
+nine missing rows and this record. Next is slice E4c.2a.

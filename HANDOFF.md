@@ -48,7 +48,7 @@
 | Last updated | 27.12.2026, session 35: **AFTERZERO decides on each job by itself; no job waits for the owner's approval (35.6, R44).** The rulebook (E4c.2) has only outer limits, its plan in §5 is changed and the build has started (R42). E4c.1 closed on `f8621aa`, last full suites 5,483/5,483 on Node 20 and 22. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4c.1 and E4c.2 closed; E4c.3 (own decisions) built, closure in work (R42, R44). |
-| Where to continue | The E4c.3 plan in §5: the second repairs, then E4c.3d, then E4c.4. E4c.2 and E4c.3 stay unwired; E4c.4 still needs the named old-test approval. Each checked small change goes straight to `main` with this file (R38/R39). Nothing live. |
+| Where to continue | The E4c.4 plan in §5, slice by slice. E4c.2 and E4c.3 are not wired yet; E4c.4 needs no further yes, because it is a program of its own. Each checked small change goes straight to `main` with this file (R38/R39). Nothing live. |
 
 ---
 
@@ -5531,6 +5531,43 @@ answer before a real source is read.
 
 **Stop** if an existing test would have to change or anything would have to be wired.
 
+### E4c.4 plan — the program that runs AFTERZERO's decisions (27.12.2026, session 35; go in R30, direction in R44)
+
+**What the owner does for each job: nothing.** He writes one private config and his limits, switches it on and starts the
+program once, as a user of its own. From there it finds, judges and takes jobs until he stops it. Code and tests with a
+pretend source and a pretend model on the same machine only; nothing live.
+
+**A program of its own.** `src/economy/work/main.ts` becomes `node dist/economy/work/main.js`. AFTERZERO's main program, the one
+with the agent's model in it, never contains this code, which is stricter than an entry through `src/index.ts`. So
+`work-find-boundary.test.ts` stays as it is, and the yes the E4c plan asks for under "One additional test" is not needed.
+
+**Commands.** The controls of E4c.2 (`status`, `init`, `limits`, `enable`, `stop`, `cancel`, `backup`, `restore`) and two new ones,
+each with the private config and the path of the agent's database: `once` runs one round, `run` goes on.
+
+1. **`run`** opens the registry as its one writer and keeps it. Once a minute comes a round (`decideRound`), which reads only the
+   sources whose time has come. The turns of E4c.3d live as long as this program, so `run` is how it is used and `once` is for a look.
+2. **It ends** within a second of the owner's stop, new limits or a restore, and when the system tells it to end (SIGTERM, SIGINT). A
+   round on its way takes nothing after that. Closed hours, a busy machine, missing cash, a clock set back or a model that is
+   away never end it: it waits and goes on by itself.
+3. **The agent's database** belongs to the model's user. It is opened only when it is that user's own regular file with a local
+   installation, and again when another file lies there, for example after a restore. When it is busy, the round is left out and the
+   next one comes. Damage of any kind ends the program with one fixed text that holds no path and no value.
+4. **What it says:** one line for each round in which a job was taken or the reason to wait changed, with codes, counts and
+   our own numbers. Never a word of an ad.
+
+**The agent's tools.** The six names of R31, with exactly its three agreed test edits. `read_work` shows what is on record. `find_work`,
+`assess_work` and `plan_work` put a wish into the queue of E4c.1, which the program looks at after its next round and answers
+with codes and counts. They accept nothing and speed nothing up, because a source is read only when its time has come. `run_work` and
+`prepare_delivery` say that they are not built yet (E4d, E4e).
+
+| Slice | Change | Proof | Done |
+|---|---|---|---|
+| E4c.4a | `service.ts`, `main.ts` | A real process over a pretend day: jobs taken without the owner; stop, SIGTERM and SIGKILL at any moment, and a new start; a busy, replaced, foreign or damaged database; no word of an ad in the output; a second program refused | |
+| E4c.4b | The agent's tools and the queue | The three agreed edits and no other; a turn that is rolled back leaves no wish; each wish answered once, also after a kill; hostile arguments refused; the main program still cannot reach the sources or the limits | |
+| E4c.4c | Closure of E4c | Guides; two real Linux users with the compiled program; guards taken away once each; a separate review of E4c.3d and E4c.4; full suites on Node 20 and 22, builds, audit, hosted logs | |
+
+**Stop** if an existing test outside R31's three edits would have to change, or if anything live would be needed.
+
 ## 6. Decisions
 
 ### Made
@@ -5583,7 +5620,7 @@ answer before a real source is read.
 | R45 | **35.7:** make sure that the mistake of 35.6 never happens again in a later session. Rule two at the top of this file, §1 rule 10, `AGENTS.md`, the front page, and a test of its own. | 27.12.2026 | In force. It wins over every older plan. Changing `src/__tests__/owner-rules.test.ts` needs the owner's yes by name. |
 
 ### Open (needed from the user)
-E4c.2 is approved and in work (R42). Before E4c.4 the owner's yes is needed for the lines of `work-find-boundary.test.ts` printed in the E4c plan. The earlier scoped AP1 → AC1 → E4 direction remains the development plan, not live permission. The five named existing-test
+Nothing for E4c: E4c.4 has a program of its own, so `work-find-boundary.test.ts` stays as it is (§5, E4c.4 plan). The earlier scoped AP1 → AC1 → E4 direction remains the development plan, not live permission. The five named existing-test
 edits are agreed in R31; any other old-test change stops for agreement. Start only after
 this plan push. Live activation, actual host/key-risk choices
 and human-required/out-of-scope connections remain separate (§5/§9).
@@ -6613,6 +6650,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 27.12.2026 | E4c.3d | `test(work): hold a cancel to the time the owner said so` | The two guards the script for E4c.2 still found: one has a test now, one was there twice and is gone. No existing test changed |
 | 27.12.2026 | E4c.3d | `docs(handoff): plan the second repairs of AFTERZERO's own decisions [skip ci]` | Docs only. The second review (35.13) and the owner's question about the next milestone (35.12) |
 | 27.12.2026 | E4c.3d | `fix(work): take no job on facts that have just changed and give every ad its turn` | Not wired. The eight repairs of the second review (S1 to S8 in §5) with 37 new tests in `work-decide-turns.test.ts`; the questions of a round now have a file of their own, `questions.ts`. No existing test changed |
+| 27.12.2026 | E4c.4 plan | `docs(handoff): plan the program that runs AFTERZERO's decisions [skip ci]` | Docs only. A program of its own, so no existing test outside R31 has to change |
 | 27.12.2026 | E4c.2a | `feat(work): add the owner's outer limits for paid work` | Pure limits, no approved jobs or wording; 18 new tests, both strict checks; no existing test changed |
 
 ### Session 1 delta log (historical)

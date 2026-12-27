@@ -385,6 +385,19 @@ export class WorkRegistry {
     }); },
   };
 
+  /** Gives back the minutes and places of jobs whose request is no longer the one that was taken. They may be decided again. A job that
+   * expired before the end of its hours ended this way. */
+  release(ids: readonly number[]): void {
+    if (ids.length) this.#write(now => {
+      const end = this.#db.prepare("UPDATE taken SET state = 'expired', endedMs = ? WHERE id = ? AND state = 'active'");
+      for (const id of ids) if (end.run(now, id).changes !== 1) workRefusal();
+    });
+  }
+  /** Requests that already have their place, or that the owner cancelled. */
+  gone(): ReadonlySet<string> {
+    return guarded(() => { this.#fresh(); return new Set(this.#db.prepare<[], string>("SELECT ref FROM taken WHERE state IN ('active', 'cancelled')").pluck().all()); });
+  }
+
   /** What holds at this moment, whatever was recorded. `counts`: this job may still be done now. */
   status(): {
     /** `clock`: it is behind the last decision, so nothing is taken until it has caught up. */

@@ -5471,7 +5471,9 @@ locked and every request is checked again (same revision, still ready, same epoc
 every limit. A job that one limit refuses, also one that needs the owner, is left out and the others go on.
 
 **Changes to the E4c plan, and why:** the separate readiness call to the model is gone, because an answer
-shows that the model is ready and a job that is already judged needs none. The queue of commands (E4c.1) is
+shows that the model is ready and a job that is already judged needs none. Planning and taking happen in one
+step while the agent's own database is locked, so there is no plan that could go stale. A job whose request
+changed, closed or came too late frees its minutes and its place first, and is decided again. The queue of commands (E4c.1) is
 drained with the tools that fill it, in E4c.4.
 
 **Known limit.** Words written to mislead the model can make it accept work that asks for more than the tool does.
@@ -5482,7 +5484,7 @@ that job's minutes and possibly its pay.
 |---|---|---|---|
 | E4c.3a | `judge.ts`, one optional parameter of `readSource` | Wording never seen before becomes ready; each answer from both sides; broken, missing, oversized and hostile answers; no words in the database, an error or the output; the model is not asked when code already knows; no existing test changed | 27.12.2026, 21 tests |
 | E4c.3b | Registry version 2 for the answers; the owner's cancel also for a job that has ended | Upgrade from version 1 keeps every row; the same words are asked once; damage and kills as in E4c.2 | 27.12.2026, 14 tests |
-| E4c.3c | `decide.ts` | A whole day without the owner, from the pretend source to taken jobs; each reason to wait; stop and changed limits in the middle; two real programs; real SIGKILL around both commits | |
+| E4c.3c | `decide.ts` | A whole day without the owner, from the pretend source to taken jobs; each reason to wait; a stop in the middle and at the moment of taking; a second real program; real SIGKILL around the commit | 27.12.2026, 21 tests |
 | E4c.3d | Closure | Guards taken away once each, separate review, full suites on Node 20 and 22, builds, audit, hosted logs | |
 
 **For E4d, from the review (35.9):** a finished job frees its minutes and its place at once.
@@ -6563,6 +6565,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 27.12.2026 | E4c.3 plan | `docs(handoff): plan how AFTERZERO judges and takes jobs by itself [skip ci]` | Docs only |
 | 27.12.2026 | E4c.3a | `feat(work): let AFTERZERO judge a job by its own reading` | Not wired. Its tool tries the file, the local model answers four closed questions; a job in words never seen before becomes ready at one cent. 21 new tests with a pretend source and model; no existing test changed |
 | 27.12.2026 | E4c.3b | `feat(work): keep what AFTERZERO made of words it has read` | Registry version 2: closed answers under a digest, once per wording; the owner's cancel also for ended jobs. 14 new tests with real kills and the upgrade from version 1; no existing test changed |
+| 27.12.2026 | E4c.3c | `feat(work): let AFTERZERO plan its day and take jobs by itself` | Not wired. One round reads the sources, judges, plans with E3 and takes what fits; 21 new tests over a whole day without the owner; no existing test changed |
 | 27.12.2026 | E4c.2a | `feat(work): add the owner's outer limits for paid work` | Pure limits, no approved jobs or wording; 18 new tests, both strict checks; no existing test changed |
 
 ### Session 1 delta log (historical)

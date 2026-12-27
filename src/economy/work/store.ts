@@ -286,8 +286,12 @@ export function readRequest(db: Db, ref: string): WorkRecord {
   return inside(db, false, (owner, now) => describe(db, known(histories(db, owner).get(ref)), now));
 }
 
+/** Every request as it stands now, inside the caller's transaction. */
+export function recordsIn(db: Db, owner: string, now: number): WorkRecord[] {
+  return [...histories(db, owner).values()].map(history => describe(db, history, now));
+}
 export function listRequests(db: Db): WorkRecord[] {
-  return inside(db, false, (owner, now) => [...histories(db, owner).values()].map(history => describe(db, history, now)));
+  return inside(db, false, (owner, now) => recordsIn(db, owner, now));
 }
 
 /** What is ready now as E3's own batch: one line per request, the oldest first, nothing merged, and how many had no room. E1 never

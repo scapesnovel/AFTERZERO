@@ -5556,15 +5556,25 @@ each with the private config and the path of the agent's database: `once` runs o
 4. **What it says:** one line for each round in which a job was taken or the reason to wait changed, with codes, counts and
    our own numbers. Never a word of an ad.
 
-**The agent's tools.** The six names of R31, with exactly its three agreed test edits. `read_work` shows what is on record. `find_work`,
-`assess_work` and `plan_work` put a wish into the queue of E4c.1, which the program looks at after its next round and answers
-with codes and counts. They accept nothing and speed nothing up, because a source is read only when its time has come. `run_work` and
-`prepare_delivery` say that they are not built yet (E4d, E4e).
+**The agent's tools.** The six names of R31, with exactly its three agreed test edits. They only look, in the agent's own records and without
+a word of an ad:
+
+| Tool | What the agent gets |
+|---|---|
+| `read_work` | Counts by state and the newest 50 requests with state, reasons, pay if paid, minutes and deadline |
+| `find_work` with one source code | How the last search at that source ended, what it found and when the next one is due |
+| `assess_work` with one request | All that is known of it and what stands in the way at this moment, as codes |
+| `plan_work` | E3's comparison of what is in order now, for a day of 480 minutes: advice, not a decision |
+| `run_work`, `prepare_delivery` | That they are not built yet (E4d, E4e) |
+
+**Changed on 27.12.2026, before any code of this slice:** the E4c plan put `find_work`, `assess_work` and `plan_work` into the queue of E4c.1 as wishes. Since
+R44 the program looks at every source, request and plan by itself each minute, so such a wish would accept nothing and speed nothing up. The
+queue stays on record unused until a step needs one. This also keeps the agent's turn free of anything that another process has to answer.
 
 | Slice | Change | Proof | Done |
 |---|---|---|---|
 | E4c.4a | `service.ts`, `main.ts` | A real process over a pretend day: jobs taken without the owner; stop, SIGTERM and SIGKILL at any moment, and a new start; a busy, replaced, foreign or damaged database; no word of an ad in the output; a second program refused | 27.12.2026, 23 tests |
-| E4c.4b | The agent's tools and the queue | The three agreed edits and no other; a turn that is rolled back leaves no wish; each wish answered once, also after a kill; hostile arguments refused; the main program still cannot reach the sources or the limits | |
+| E4c.4b | The agent's tools | The three agreed edits and no other; they work inside a real local turn; nothing on record changes; hostile arguments refused; damaged records give one fixed text; no word of an ad; the main program still cannot reach the sources, the limits or the decisions | |
 | E4c.4c | Closure of E4c | Guides; two real Linux users with the compiled program; guards taken away once each; a separate review of E4c.3d and E4c.4; full suites on Node 20 and 22, builds, audit, hosted logs | |
 
 **Stop** if an existing test outside R31's three edits would have to change, or if anything live would be needed.
@@ -6667,6 +6677,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 27.12.2026 | E4c.3d | `docs(handoff): close E4c.3 on its green hosted run [skip ci]` | Docs only |
 | 27.12.2026 | E4c.4 plan | `docs(handoff): plan the program that runs AFTERZERO's decisions [skip ci]` | Docs only. A program of its own, so no existing test outside R31 has to change |
 | 27.12.2026 | E4c.4a | `feat(work): run AFTERZERO's decisions as a program of its own` | `node dist/economy/work/main.js run CONFIG STATE_DB`: one round a minute until the owner stops it, pretend sources on this machine only. 23 new tests, four of them with the real program and real signals; a busy control now says that the program is running. No existing test changed |
+| 27.12.2026 | E4c.4 plan | `docs(handoff): let the agent's work tools only look [skip ci]` | Docs only. The program does by itself what three of them would have asked for |
 | 27.12.2026 | E4c.2a | `feat(work): add the owner's outer limits for paid work` | Pure limits, no approved jobs or wording; 18 new tests, both strict checks; no existing test changed |
 
 ### Session 1 delta log (historical)

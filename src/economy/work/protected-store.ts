@@ -16,7 +16,7 @@ import { sha256 } from "./store.js";
 
 export class WorkRegistryError extends Error {}
 export function workRefusal(): never {
-  throw new WorkRegistryError("Paid work is withheld. Check the protected owner status; nothing was taken, sent or paid.");
+  throw new WorkRegistryError("Paid work is withheld. Check the protected owner status before going on. Nothing was sent or paid.");
 }
 const files = protectedFiles(workRefusal);
 
@@ -82,11 +82,12 @@ function expectedShape(): string {
   if (expected === undefined) { const db = blank(); expected = shape(db); db.close(); }
   return expected;
 }
-function limitsOf(db: Db, number: number): WorkPolicy {
+/** The text of numbered limits as it was written. Old ones need not fit today's rules, so that a stricter version locks nobody out. */
+function limitsText(db: Db, number: number): string {
   const row = db.prepare<[number], { policy: string; sha256: string }>("SELECT policy, sha256 FROM policies WHERE number = ?").get(number);
-  if (!row || row.sha256 !== policySha256(row.policy)) return workRefusal();
-  return parseWorkPolicy(JSON.parse(row.policy));
+  return row && row.sha256 === policySha256(row.policy) ? row.policy : workRefusal();
 }
+const limitsOf = (db: Db, number: number): WorkPolicy => parseWorkPolicy(JSON.parse(limitsText(db, number)));
 const newest = (db: Db): number => db.prepare<[], number>("SELECT coalesce(max(number), 0) FROM policies").pluck().get()!;
 function takenOf(db: Db, where = "", ...values: unknown[]): Taken[] {
   return db.prepare<unknown[], Taken & { sha256: string }>(`SELECT * FROM taken ${where} ORDER BY id`).all(...values).map(({ sha256: digest, ...row }) =>
@@ -97,20 +98,27 @@ function checkHistory(db: Db, modelUid: number): void {
   if (db.pragma("user_version", { simple: true }) !== VERSION || shape(db) !== expectedShape() ||
       db.pragma("integrity_check", { simple: true }) !== "ok" || (db.pragma("foreign_key_check") as unknown[]).length) workRefusal();
   if (metaOf(db).modelUid !== modelUid) workRefusal();
-  for (let number = newest(db); number > 0; number--) limitsOf(db, number);
+  for (let number = newest(db); number > 0; number--) limitsText(db, number);
   takenOf(db);
 }
 
 function checkPlace({ root, witness, modelUid }: Place): void {
   const uid = process.getuid?.(), home = privateHome();
   if (uid === undefined || !Number.isSafeInteger(modelUid) || modelUid < 0 || modelUid === uid || !absolute(root) || !absolute(witness) ||
-      root === witness || root.startsWith(witness + path.sep) || witness.startsWith(root + path.sep)) workRefusal();
+      root === witness || witness.startsWith(root + path.sep)) workRefusal();
   for (const file of [root, witness]) { external(file, home); files.directory(path.dirname(file)); }
+  notRetired({ root, witness, modelUid });
+}
+/** Names the place a restore was begun into, beside the witness. From then on no other place fits that witness, also after a kill:
+ * the old one could otherwise go on to the very step the restored one stands at, and one witness would fit two histories. */
+const restoring = (witness: string) => witness + ".restoring";
+function notRetired({ root, witness }: Place): void {
+  if (present(restoring(witness)) && files.readText(restoring(witness)) !== root) workRefusal();
 }
 /** One live writer for this registry and for this witness, also across processes. Returns how to let go of both. */
 function lock({ root, witness }: Place): () => void {
   const notes = [path.join(root, LOCK), witness + ".writer-lock"], held: Db[] = [];
-  const release = () => { for (const [i, each] of held.entries()) { fs.unlinkSync(notes[i]); each.close(); } };
+  const release = () => { for (const [i, each] of held.entries()) { fs.rmSync(notes[i], { force: true }); each.close(); } };
   try { for (const note of notes) held.push(files.claim(note)); } catch { release(); workRefusal(); }
   return release;
 }
@@ -135,7 +143,7 @@ function guarded<T>(work: () => T): T {
 export class WorkRegistry {
   readonly #db: Db;
   readonly #place: Place;
-  /** Null for a view, which has no lock and writes nothing. */
+  /** Null for a view, which has no lock and is opened for reading only. */
   readonly #release: (() => void) | null;
   #closed = false;
 
@@ -150,6 +158,7 @@ export class WorkRegistry {
       // A witness exactly one step behind is a write that was cut off after its commit. Anything else is another history.
       if (release && this.#behind() === 1) files.privateWrite(place.witness, headOf(this.#db), true);
       this.#fresh();
+      if (release) fs.rmSync(restoring(place.witness), { force: true });
     } catch (error) { this.#db.close(); throw error; }
   }
   static #open(place: Place): WorkRegistry {
@@ -185,7 +194,7 @@ export class WorkRegistry {
         try {
           checkHistory(db, place.modelUid);
           const { generation, off } = metaOf(db);
-          if (generation !== 1 || off !== "new" || newest(db) || takenOf(db).length) workRefusal();
+          if (generation !== 1 || off !== "new" || newest(db)) workRefusal();
           files.privateWrite(place.witness, headOf(db));
         } finally { db.close(); }
       } finally { release(); }
@@ -193,7 +202,8 @@ export class WorkRegistry {
     });
   }
   /** Into a new place, with the witness that was kept elsewhere: only the latest backup fits it. It starts off, and nothing that was
-   * taken before counts any more. The old place stops fitting the witness at once. */
+   * taken before counts any more. The old place is retired as soon as this begins. After a kill the same command, or opening the new
+   * place once its copy is there, ends it. */
   static restore(place: Place, backup: string): WorkRegistry {
     return guarded(() => {
       checkPlace(place); outside(place, backup);
@@ -214,7 +224,10 @@ export class WorkRegistry {
         vacant(place.root, false);
         if (files.readText(place.witness) !== head) workRefusal();
         clear(place.root);
-        files.privateWrite(path.join(place.root, FILE), image);
+        files.privateWrite(restoring(place.witness), place.root, true);
+        try { files.privateWrite(path.join(place.root, FILE), image); } finally {
+          if (!present(path.join(place.root, FILE))) fs.rmSync(restoring(place.witness), { force: true });
+        }
       } finally { release(); }
       return WorkRegistry.#open(place);
     });
@@ -230,7 +243,7 @@ export class WorkRegistry {
   }
   /** Before every use: the files are still private and the history is still the one the witness names. */
   #fresh(): void {
-    if (this.#closed) workRefusal();
+    notRetired(this.#place);
     files.directory(this.#place.root); files.regular(path.join(this.#place.root, FILE));
     for (let attempt = 1; ; attempt++) {
       // The witness is read first, so a writer at work can only make it look older. A view then looks again.
@@ -242,7 +255,6 @@ export class WorkRegistry {
   }
   #write<T>(change: (now: number) => T): T {
     return guarded(() => {
-      if (!this.#release) workRefusal();
       this.#fresh();
       const result = this.#db.transaction(() => {
         const value = change(Date.now());
@@ -272,7 +284,7 @@ export class WorkRegistry {
     guarded(() => {
       const seen = files.stopRequests(this.#place.root);
       this.#write(now => {
-        if (!newest(this.#db)) workRefusal();
+        limitsOf(this.#db, newest(this.#db)); // There are limits, and they can still be read.
         this.#db.prepare("UPDATE meta SET off = NULL, lastMs = ?").run(now);
         this.#expire(now);
       });
@@ -367,7 +379,8 @@ export class WorkRegistry {
 const manifest = (head: string, bytes: Buffer): string => JSON.stringify({ format: 1, head, sha256: createHash("sha256").update(bytes).digest("hex") });
 /** A backup lies in a private folder of its own, beside neither the registry nor the witness. */
 function outside({ root, witness }: Place, file: string): void {
-  if (!absolute(file) || [root, witness].some(each => file === each || file.startsWith(each + path.sep)) || file.startsWith(witness + ".writer-lock")) workRefusal();
+  if (!absolute(file) || [root, witness].some(each => file === each || file.startsWith(each + path.sep)) ||
+      [witness + ".writer-lock", restoring(witness)].some(each => file.startsWith(each))) workRefusal();
   external(file, privateHome()); files.directory(path.dirname(file));
 }
 /** The owner's stop. It needs no lock, so it also works while a writer runs. */

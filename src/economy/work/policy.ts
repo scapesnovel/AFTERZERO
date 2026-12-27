@@ -150,7 +150,7 @@ export function pastLimit(policy: WorkPolicy, job: Decided, now: number, doneMs:
   if (job.special.length) return "for_owner";
   if (job.costCents > 0) return "costs";
   if (job.netCents < policy.minNetCents) return "pays_too_little";
-  if (rules.maxMinutes === null || job.minutes > rules.maxMinutes) return "takes_too_long";
+  if (job.minutes > (rules.maxMinutes ?? 0)) return "takes_too_long"; // Not known is not unlimited.
   if (job.dueMs !== null && doneMs > job.dueMs) return "too_late";
   return null;
 }

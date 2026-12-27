@@ -5415,6 +5415,9 @@ request, books, model, capacity) is bound as one digest, which E4c.3 computes an
   the old state, the new one, or an unfinished place that the same command completes.
 - Missing, damaged or rolled-back history stops, and opening never replaces it. A witness exactly one step
   behind is a cut-off write and is repaired.
+- A restore names its new place beside the witness before the copy appears. From then on no other place
+  fits that witness, also after a kill. Without this the old place could go on to the very step the copy
+  stands at, and one witness would fit two histories (found by the separate review, 35.8).
 - New limits switch off and end every acceptance. A stop works at any time. While the clock is behind the last
   decision nothing is taken, and it goes on by itself once the clock has caught up (rule two; the E4c plan
   asked for the owner here). Only a clock that had jumped far ahead needs his `enable`.
@@ -6506,6 +6509,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 27.12.2026 | Rule two | `docs(handoff): make it a top rule that AFTERZERO decides by itself [skip ci]` | Docs only. This file, `AGENTS.md` and the front page (35.7, R45); its test comes with the registry |
 | 27.12.2026 | E4c.2b | `feat(work): keep the owner's limits and the jobs taken in a protected registry` | Not wired. 45 new tests with real kills and two real programs, both strict checks; `owner-rules.test.ts` holds rule two; no existing test changed |
 | 27.12.2026 | E4c.2c | `feat(work): add the owner's controls over the limits` | Not wired. Limits are set once; no control approves a single job; 11 new tests, no network call; no existing test changed |
+| 27.12.2026 | E4c.2d | `fix(work): let a restore leave one place that fits the witness` | Found by the separate review: after a kill two places could fit. Also old limits that a stricter version cannot read lock nobody out. 13 new tests, the guard-removal and two-user scripts; no existing test changed |
 | 27.12.2026 | E4c.2a | `feat(work): add the owner's outer limits for paid work` | Pure limits, no approved jobs or wording; 18 new tests, both strict checks; no existing test changed |
 
 ### Session 1 delta log (historical)
@@ -8306,3 +8310,19 @@ to reviewed wording, and this session copied that into its eight rules without h
 **What stops it now.** The rule stands where every session reads first: the top of this file, §1, `AGENTS.md` and
 the front page. Every plan must say what the owner does for each job. A test of its own fails when a job needs
 him or when the rule is taken out of these files, and only his yes changes that test (R45).
+
+**35.8 · Assistant action: E4c.2 built, first findings**
+
+The three parts are on `main`: limits, registry and owner controls. None is wired. A separate reviewer was started
+on `fb0b42b`. Its run was cut off by its provider after one finding, and that one is real: a restore put its copy
+in place one step ahead of the witness. After a kill at that moment the old place could go on to the same step,
+and one witness then fitted two histories. The restore now names its place beside the witness first. A second
+reviewer checks the repaired code.
+
+`scripts/debug/e4c2-bite.py` takes away each protection once. The first run left 14 of 138 unnoticed. Six were
+covered twice, so the second copy is gone. The others have a test of their own now, in `work-registry-review.test.ts`. One of
+the assistant's own checks also found that limits written by an older version could have locked the owner out
+after an update; now only the newest must be readable, and new ones can always be set.
+
+`scripts/debug/e4c2-two-users.sh` ran with two real Linux users on a disposable machine, Node 22.23.5: the service
+took a job for one cent, all 28 attempts of the model's user were denied, and no protected file changed.

@@ -39,8 +39,7 @@ export function readWorkConfig(file: string): Place {
   const value = privateJson(file, 4_096) as Record<string, unknown> | null;
   if (typeof value !== "object" || value === null || Object.keys(value).sort().join() !== "modelUid,root,version,witness" || value.version !== 1) return workRefusal();
   const { root, witness, modelUid } = value;
-  if (typeof root !== "string" || typeof witness !== "string" || typeof modelUid !== "number" || [root, witness].some(each => file === each || file.startsWith(each + path.sep))) return workRefusal();
-  return { root, witness, modelUid };
+  return typeof root === "string" && typeof witness === "string" && typeof modelUid === "number" ? { root, witness, modelUid } : workRefusal();
 }
 
 const minute = (ms: number) => new Date(ms).toISOString().slice(0, 16) + "Z";

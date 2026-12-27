@@ -98,6 +98,7 @@ for label, old, new in [
     ("outside the state folder", "external(file, home); files.directory(path.dirname(file)); }", "files.directory(path.dirname(file)); }"),
     ("private parent", "external(file, home); files.directory(path.dirname(file)); }", "external(file, home); }"),
     ("lock on the witness", 'const notes = [path.join(root, LOCK), witness + ".writer-lock"]', "const notes = [path.join(root, LOCK)]"),
+    ("a lock outlives a registry nobody looks at", " locks.add(held.at(-1)!);", ""),
     ("lock on the registry", 'const notes = [path.join(root, LOCK), witness + ".writer-lock"]', 'const notes = [witness + ".writer-lock"]'),
     ("unknown files stay", "&& !UNPUBLISHED.test(name)) workRefusal();", "&& !UNPUBLISHED.test(name)) continue;"),
     ("private leftovers", "    files.regular(path.join(root, name));\n  }", "  }"),

@@ -169,11 +169,14 @@ function notElsewhere({ root, witness }: Place): void {
   const begun = present(restoring(witness)) ? files.readText(restoring(witness)) : root;
   if (begun !== root && present(path.join(begun, FILE))) workRefusal();
 }
+/** Every lock of this program until it is given back. Without this, one whose registry nobody looks at any more would go with the next
+ * clean-up of memory, and a second writer could come in. */
+const locks = new Set<Db>();
 /** One live writer for this registry and for this witness, also across processes. Returns how to let go of both. */
 function lock({ root, witness }: Place): () => void {
   const notes = [path.join(root, LOCK), witness + ".writer-lock"], held: Db[] = [];
-  const release = () => { for (const [i, each] of held.entries()) { fs.rmSync(notes[i], { force: true }); each.close(); } };
-  try { for (const note of notes) held.push(files.claim(note)); } catch { release(); workRefusal(); }
+  const release = () => { for (const [i, each] of held.entries()) { fs.rmSync(notes[i], { force: true }); each.close(); locks.delete(each); } };
+  try { for (const note of notes) { held.push(files.claim(note)); locks.add(held.at(-1)!); } } catch { release(); workRefusal(); }
   return release;
 }
 /** A place that holds no history: new, or left by an attempt that was cut off. Anything unknown is refused and stays as it is. */

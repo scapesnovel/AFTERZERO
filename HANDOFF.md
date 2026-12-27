@@ -5527,7 +5527,8 @@ up to seven days. A job that has started must not lose its place because its dea
 first copy is on record (`store.ts`). The log of reads ends at 99,000 rows (over 4 years with one source, about a
 month with 50) and the requests at 10,000 (about 50 days at 200 new ones a day). An ad whose price or deadline
 changes at every read costs a revision each time, so that job is held for good after 256 of them. All four need an
-answer before a real source is read.
+answer before a real source is read. The stores of AP1 and AC1 hold their one-writer lock only while the program still looks at
+them. Their services do, so nothing is open there today; the registry of E4c now keeps its lock in any case (35.14).
 
 **Stop** if an existing test would have to change or anything would have to be wired.
 
@@ -6650,6 +6651,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 27.12.2026 | E4c.3d | `test(work): hold a cancel to the time the owner said so` | The two guards the script for E4c.2 still found: one has a test now, one was there twice and is gone. No existing test changed |
 | 27.12.2026 | E4c.3d | `docs(handoff): plan the second repairs of AFTERZERO's own decisions [skip ci]` | Docs only. The second review (35.13) and the owner's question about the next milestone (35.12) |
 | 27.12.2026 | E4c.3d | `fix(work): take no job on facts that have just changed and give every ad its turn` | Not wired. The eight repairs of the second review (S1 to S8 in §5) with 37 new tests in `work-decide-turns.test.ts`; the questions of a round now have a file of their own, `questions.ts`. No existing test changed |
+| 27.12.2026 | E4c.3d | `fix(work): keep the one-writer lock until it is given back` | A test that failed once on Node 20 showed it: a program that no longer looked at its registry lost the lock with its next clean-up of memory. One new test; no existing test changed |
 | 27.12.2026 | E4c.4 plan | `docs(handoff): plan the program that runs AFTERZERO's decisions [skip ci]` | Docs only. A program of its own, so no existing test outside R31 has to change |
 | 27.12.2026 | E4c.2a | `feat(work): add the owner's outer limits for paid work` | Pure limits, no approved jobs or wording; 18 new tests, both strict checks; no existing test changed |
 
@@ -8531,3 +8533,13 @@ gone: 11 of its 17 cases pass, three wait for later steps as planned, and three 
 kept everything, 12,000 random plans came out as before, and 20 random runs of 68 rounds took no job twice, brought no cancelled
 one back and kept no old price. But a job could still be taken on facts that had just changed, when the file tool
 could not run at that moment. The eight repairs are in §5 (S1 to S8). Not closed yet.
+
+**35.14 · Assistant action: the second repairs, and a lock that could go by itself**
+
+S1 to S8 are on `main` with `bcb02a6`: 37 new tests, of which 23 of the first 32 failed on the code before. All 170 protections of this part were
+taken away once. The first run left seven unnoticed: five have a test now, one was not needed and is gone, and one was a case to be written
+anew. The second run noticed them all.
+
+The full run on Node 20 then failed in one test: a second program got into the registry while the first was still running. It is a real
+fault, not a chance failure. A probe with a forced clean-up of memory showed it each time on both Node versions: a program that opened the registry
+and no longer looked at it lost the lock. The lock now stays until it is given back or the program ends.

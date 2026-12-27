@@ -132,6 +132,16 @@ describe("one writer", () => {
     }
     expect(open().take([decided(3)])).toMatchObject({ taken: [{}] });
   });
+  it("keeps the second one out also when the first has lost sight of its registry", async () => {
+    shut();
+    const child = spawn(process.execPath, ["--expose-gc", "--import", "tsx", "--input-type=module", "-e", `
+      import { WorkRegistry } from ${JSON.stringify(fileURLToPath(new URL("../economy/work/protected-store.ts", import.meta.url)))};
+      WorkRegistry.open(${JSON.stringify(place)}); for (let i = 0; i < 5; i++) { globalThis.gc(); await new Promise(done => setTimeout(done, 20)); }
+      console.log("open"); setInterval(() => {}, 1_000);`], { env: process.env, stdio: ["ignore", "pipe", "inherit"] });
+    try {
+      await new Promise<void>((done, fail) => { child.stdout.once("data", () => done()); child.once("exit", () => fail(new Error("The first program ended early."))); }); refused(open);
+    } finally { child.removeAllListeners("exit"); child.kill("SIGKILL"); }
+  });
 });
 
 describe("history that is lost, damaged or rolled back", () => {

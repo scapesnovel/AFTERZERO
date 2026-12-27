@@ -5441,6 +5441,54 @@ registry's next numbered version, because only the code that writes them can set
 
 **Stop** if an existing test would have to change or anything would have to be wired.
 
+### E4c.3 plan — AFTERZERO reads, judges and takes jobs by itself (27.12.2026, session 35; go in R30, direction in R44)
+
+**What the owner does for each job: nothing.** Code and tests with a pretend source and a pretend model on the
+same machine only.
+
+**The judgment** (`judge.ts`), for each listed job whose words nobody has reviewed:
+
+1. **Code goes first.** If the job would not be ready even with the best judgment (price, deadline, cost, rights,
+   payout, closed), the model is not asked. The words go to the model only when the source and the job both allow
+   AI and the rights are clear.
+2. **The tool tries the file.** `cleanOrders` runs on it in E2's own bounded process. A file it cannot
+   process is not our job, whatever the words say. The minutes come from the size of the file: 10, and one more for
+   each started 100 lines.
+3. **The local model reads title, task and terms** (at most 8,000 characters) and answers four closed
+   questions as one JSON object: same work, other duties, paid on acceptance, and which special cases it needs.
+   Anything else is no answer. There is no other model and no second try in the same sweep.
+4. **The answers become E4a's own facts**, so every later check stays as it is: different work is not ours, more
+   work or unusual terms hold, a case to leave alone excludes, a case for the owner holds. A judgment never changes a
+   price, a deadline, a cost, a right or a limit.
+
+**What is kept.** The registry's version 2 adds the closed answers under a digest of the words, the terms, the model and the
+questions. The same words are judged once. No words are kept anywhere.
+
+**The sweep** (`decide.ts`), the later `once`: registry on, hours open, memory and disk below the limits, books in
+order and above the owner's floor; read each source that is due and judge its jobs; plan the day with E3's
+`compareWork` in the minutes left; take the plan in the registry's transaction while the agent's own database is
+locked and every request is checked again (same revision, still ready, same epoch). The registry has the last word on
+every limit. A job that one limit refuses, also one that needs the owner, is left out and the others go on.
+
+**Changes to the E4c plan, and why:** the separate readiness call to the model is gone, because an answer
+shows that the model is ready and a job that is already judged needs none. The queue of commands (E4c.1) is
+drained with the tools that fill it, in E4c.4.
+
+**Known limit.** Words written to mislead the model can make it accept work that asks for more than the tool does.
+The tool still does only its one job on a file it has already tried, nothing is paid, and the limits hold. The loss is
+that job's minutes and possibly its pay.
+
+| Slice | Change | Proof | Done |
+|---|---|---|---|
+| E4c.3a | `judge.ts`, one optional parameter of `readSource` | Wording never seen before becomes ready; each answer from both sides; broken, late, oversized and hostile answers; no words in the database, a backup, an error or the output; the model is not asked when code already knows; no existing test changed | |
+| E4c.3b | Registry version 2 for the answers; the owner's cancel also for a job that has ended | Upgrade from version 1 keeps every row; the same words are asked once; damage and kills as in E4c.2 | |
+| E4c.3c | `decide.ts` | A whole day without the owner, from the pretend source to taken jobs; each reason to wait; stop and changed limits in the middle; two real programs; real SIGKILL around both commits | |
+| E4c.3d | Closure | Guards taken away once each, separate review, full suites on Node 20 and 22, builds, audit, hosted logs | |
+
+**For E4d, from the review (35.9):** a finished job frees its minutes and its place at once.
+
+**Stop** if an existing test would have to change or anything would have to be wired.
+
 ## 6. Decisions
 
 ### Made
@@ -6512,6 +6560,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 27.12.2026 | E4c.2c | `feat(work): add the owner's controls over the limits` | Not wired. Limits are set once; no control approves a single job; 11 new tests, no network call; no existing test changed |
 | 27.12.2026 | E4c.2d | `fix(work): let a restore leave one place that fits the witness` | Found by the separate review: after a kill two places could fit. Also old limits that a stricter version cannot read lock nobody out. 13 new tests, the guard-removal and two-user scripts; no existing test changed |
 | 27.12.2026 | E4c.2d | `fix(work): repair what the second review of the limits found` | Seven findings, eleven new tests; 155 of 155 removed guards noticed; 5,581 of 5,581 on Node 20 and 22; no existing test changed |
+| 27.12.2026 | E4c.3 plan | `docs(handoff): plan how AFTERZERO judges and takes jobs by itself [skip ci]` | Docs only |
 | 27.12.2026 | E4c.2a | `feat(work): add the owner's outer limits for paid work` | Pure limits, no approved jobs or wording; 18 new tests, both strict checks; no existing test changed |
 
 ### Session 1 delta log (historical)

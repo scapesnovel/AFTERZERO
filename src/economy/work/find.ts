@@ -2,9 +2,13 @@
  * and decides again; it accepts, does, sends and pays nothing. No command, tool, setting or heartbeat leads here yet. */
 import type Database from "better-sqlite3";
 import { COUNTS, endRead, isNewest, startRead, type Counts, type EarlyEnd, type NotNow } from "./reads.js";
-import { factsFor, parseRules, placeSha256, rulesSha256, whyNot } from "./rules.js";
-import { WorkSource } from "./source.js";
+import type { WorkFacts } from "./request.js";
+import { factsFor, parseRules, placeSha256, rulesSha256, whyNot, type SourceRules } from "./rules.js";
+import { WorkSource, type Listed } from "./source.js";
 import { decideOpen, inside, recordPage } from "./store.js";
+
+/** What AFTERZERO makes of a listed job whose words nobody has reviewed (judge.ts), or null when it stays as code found it. */
+export type Judge = (rules: SourceRules, listed: Listed, facts: WorkFacts | null) => Promise<((facts: WorkFacts) => WorkFacts) | null>;
 
 export interface ReadReport {
   readonly source: string | null;
@@ -21,8 +25,9 @@ export interface ReadReport {
 }
 
 /** `rules` gives what the owner approves at that moment, or nothing. It is asked again before every page and every write, so that
- * a rule taken back counts at once. Stopping sends nothing more and drops the page on its way. */
-export async function readSource(db: Database.Database, rules: () => unknown, signal?: AbortSignal): Promise<ReadReport> {
+ * a rule taken back counts at once. Stopping sends nothing more and drops the page on its way. `judge` reads the words of a page while they
+ * are here; they go no further. */
+export async function readSource(db: Database.Database, rules: () => unknown, signal?: AbortSignal, judge?: Judge): Promise<ReadReport> {
   const counts = Object.fromEntries(COUNTS.map(name => [name, 0])) as Counts;
   const report = (source: string | null, read: number | null, end: ReadReport["end"], nextMs: number | null = null,
     decided: { open: number; ready: number } | null = null): ReadReport =>
@@ -63,8 +68,15 @@ export async function readSource(db: Database.Database, rules: () => unknown, si
     if (page.kind === "failed") { end = page.reason; waitMs = page.waitMs; break; }
     if (page.next !== null && asked.has(page.next)) { end = "repeated_cursor"; break; }
     if ((end = inTheWay())) break;
-    const recorded = inside(db, true, (owner, now) => isNewest(db, read)
-      ? recordPage(db, owner, now, code, page.requests.map(each => factsFor(approved, each, now)), approved.newPerDay) : null);
+    const made: Awaited<ReturnType<Judge>>[] = [];
+    if (judge) {
+      for (const each of page.requests) made.push(await judge(approved, each, factsFor(approved, each, Date.now()).facts));
+      if ((end = inTheWay())) break; // Judging takes time. What changed meanwhile counts.
+    }
+    const recorded = inside(db, true, (owner, now) => isNewest(db, read) ? recordPage(db, owner, now, code, page.requests.map((each, i) => {
+      const found = factsFor(approved, each, now);
+      return { ...found, facts: found.facts && (made[i]?.(found.facts) ?? found.facts) };
+    }), approved.newPerDay) : null);
     if (!recorded) { end = "superseded"; break; }
     counts.pages++;
     for (const [name, count] of Object.entries(recorded.counts)) counts[name as keyof Counts] += count;

@@ -5480,7 +5480,7 @@ that job's minutes and possibly its pay.
 
 | Slice | Change | Proof | Done |
 |---|---|---|---|
-| E4c.3a | `judge.ts`, one optional parameter of `readSource` | Wording never seen before becomes ready; each answer from both sides; broken, late, oversized and hostile answers; no words in the database, a backup, an error or the output; the model is not asked when code already knows; no existing test changed | |
+| E4c.3a | `judge.ts`, one optional parameter of `readSource` | Wording never seen before becomes ready; each answer from both sides; broken, missing, oversized and hostile answers; no words in the database, an error or the output; the model is not asked when code already knows; no existing test changed | 27.12.2026, 21 tests |
 | E4c.3b | Registry version 2 for the answers; the owner's cancel also for a job that has ended | Upgrade from version 1 keeps every row; the same words are asked once; damage and kills as in E4c.2 | |
 | E4c.3c | `decide.ts` | A whole day without the owner, from the pretend source to taken jobs; each reason to wait; stop and changed limits in the middle; two real programs; real SIGKILL around both commits | |
 | E4c.3d | Closure | Guards taken away once each, separate review, full suites on Node 20 and 22, builds, audit, hosted logs | |
@@ -6561,6 +6561,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 27.12.2026 | E4c.2d | `fix(work): let a restore leave one place that fits the witness` | Found by the separate review: after a kill two places could fit. Also old limits that a stricter version cannot read lock nobody out. 13 new tests, the guard-removal and two-user scripts; no existing test changed |
 | 27.12.2026 | E4c.2d | `fix(work): repair what the second review of the limits found` | Seven findings, eleven new tests; 155 of 155 removed guards noticed; 5,581 of 5,581 on Node 20 and 22; no existing test changed |
 | 27.12.2026 | E4c.3 plan | `docs(handoff): plan how AFTERZERO judges and takes jobs by itself [skip ci]` | Docs only |
+| 27.12.2026 | E4c.3a | `feat(work): let AFTERZERO judge a job by its own reading` | Not wired. Its tool tries the file, the local model answers four closed questions; a job in words never seen before becomes ready at one cent. 21 new tests with a pretend source and model; no existing test changed |
 | 27.12.2026 | E4c.2a | `feat(work): add the owner's outer limits for paid work` | Pure limits, no approved jobs or wording; 18 new tests, both strict checks; no existing test changed |
 
 ### Session 1 delta log (historical)

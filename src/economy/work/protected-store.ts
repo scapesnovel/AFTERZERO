@@ -12,6 +12,7 @@ import { protectedFiles } from "../../state/protected-files.js";
 import {
   isDecided, nextHours, openHours, parseWorkPolicy, pastLimit, policySha256, policyText, type Decided, type PastLimit, type WorkPolicy,
 } from "./policy.js";
+import type { Judgment, Memory } from "./judge.js";
 import { sha256 } from "./store.js";
 
 export class WorkRegistryError extends Error {}
@@ -39,11 +40,13 @@ export interface Taken {
 }
 export type Answer = { readonly taken: readonly Taken[] } | { readonly withheld: Off | "clock" | "no_limits" | "closed" | "places" | "time" | "cancelled" | "active" | PastLimit; readonly ref: string | null };
 
-const FILE = "work.db", LOCK = "writer.lock", VERSION = 1, MINUTE = 60_000;
+const FILE = "work.db", LOCK = "writer.lock", MINUTE = 60_000;
 const UNPUBLISHED = /^\.replace-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const FIXED = ["id", "policy", "ref", "revision", "source", "minutes", "netCents", "dueMs", "basisSha256", "startMs", "endMs", "takenMs"] as const;
-// What a later version may widen (reasons and states) stands in the triggers, not in the tables.
-const SCHEMA = `
+const SAME = `(${[...FIXED, "sha256"].map(name => `NEW.${name}`).join(", ")}) IS (${[...FIXED, "sha256"].map(name => `OLD.${name}`).join(", ")})`;
+/** Each version adds to the one before it and is never edited once it is on `main`. What a later one may widen (reasons and states) stands in
+ * the triggers, not in the tables. */
+export const REGISTRY_VERSIONS: readonly string[] = [`
   CREATE TABLE meta(id INTEGER PRIMARY KEY CHECK (id = 1), store TEXT NOT NULL, modelUid INTEGER NOT NULL, generation INTEGER NOT NULL,
     off TEXT, lastMs INTEGER NOT NULL) STRICT;
   CREATE TABLE policies(number INTEGER PRIMARY KEY, policy TEXT NOT NULL, sha256 TEXT NOT NULL, setMs INTEGER NOT NULL) STRICT;
@@ -63,25 +66,40 @@ const SCHEMA = `
       OR (${[...FIXED, "sha256"].map(name => `NEW.${name}`).join(", ")}) IS NOT (${[...FIXED, "sha256"].map(name => `OLD.${name}`).join(", ")})
     BEGIN SELECT RAISE(ABORT, 'a job ends once'); END;
   CREATE TRIGGER taken_kept BEFORE DELETE ON taken BEGIN SELECT RAISE(ABORT, 'jobs are kept'); END;
-  PRAGMA user_version = ${VERSION};`;
+  PRAGMA user_version = 1;`, `
+  CREATE TABLE judged(id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, judgment TEXT NOT NULL, atMs INTEGER NOT NULL, sha256 TEXT NOT NULL) STRICT;
+  CREATE TRIGGER judged_next BEFORE INSERT ON judged WHEN NEW.id IS NOT (SELECT coalesce(max(id), 0) + 1 FROM judged)
+      OR EXISTS (SELECT 1 FROM judged WHERE key = NEW.key) BEGIN SELECT RAISE(ABORT, 'words are judged once'); END;
+  CREATE TRIGGER judged_fixed BEFORE UPDATE ON judged BEGIN SELECT RAISE(ABORT, 'judgments never change'); END;
+  CREATE TRIGGER judged_kept BEFORE DELETE ON judged BEGIN SELECT RAISE(ABORT, 'judgments are kept'); END;
+  DROP TRIGGER taken_ends;
+  CREATE TRIGGER taken_ends BEFORE UPDATE ON taken WHEN OLD.state IS 'cancelled' OR NEW.state NOT IN ('expired', 'cancelled', 'new_limits', 'restored')
+      OR (OLD.state IS NOT 'active' AND NEW.state IS NOT 'cancelled') OR NOT ${SAME}
+    BEGIN SELECT RAISE(ABORT, 'a job ends once'); END;
+  PRAGMA user_version = 2;`];
+const VERSION = REGISTRY_VERSIONS.length;
 
 interface Meta { store: string; modelUid: number; generation: number; off: Off | null; lastMs: number }
 type Db = Database.Database;
 const present = (file: string) => fs.lstatSync(file, { throwIfNoEntry: false }) !== undefined;
 const metaOf = (db: Db): Meta => db.prepare<[], Meta>("SELECT store, modelUid, generation, off, lastMs FROM meta").get() ?? workRefusal();
 const headOf = (db: Db): string => { const { store, generation } = metaOf(db); return JSON.stringify({ store, generation }); };
+interface Judged { id: number; key: string; judgment: string; atMs: number; sha256: string }
+const judgedSha256 = ({ id, key, judgment, atMs }: Omit<Judged, "sha256">) => sha256(["work-judgment-1", id, key, judgment, atMs]);
 const takenSha256 = (row: Omit<Taken, "state" | "endedMs">) => sha256(["work-taken-1", ...FIXED.map(name => row[name])]);
 
-function blank(): Db {
+function blank(version = VERSION): Db {
   const db = new Database(":memory:");
-  db.exec(SCHEMA);
+  for (const sql of REGISTRY_VERSIONS.slice(0, version)) db.exec(sql);
   return db;
 }
 const shape = (db: Db) => JSON.stringify(db.prepare("SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name").all());
-let expected: string | undefined;
-function expectedShape(): string {
-  if (expected === undefined) { const db = blank(); expected = shape(db); db.close(); }
-  return expected;
+const versionOf = (db: Db) => db.pragma("user_version", { simple: true }) as number;
+const expected = new Map<number, string>();
+function expectedShape(version: number): string {
+  let known = expected.get(version);
+  if (known === undefined) { const db = blank(version); known = shape(db); db.close(); expected.set(version, known); }
+  return known;
 }
 /** The text of numbered limits as it was written. Old ones need not fit today's rules, so that a stricter version locks nobody out. */
 function limitsText(db: Db, number: number): string {
@@ -96,7 +114,8 @@ function takenOf(db: Db, where = "", ...values: unknown[]): Taken[] {
 }
 /** Everything the registry says must still be what was written. This finds damage, not a rewrite by the service's own user. */
 function checkHistory(db: Db, modelUid: number): void {
-  if (db.pragma("user_version", { simple: true }) !== VERSION || shape(db) !== expectedShape() ||
+  const version = versionOf(db);
+  if (version < 1 || version > VERSION || shape(db) !== expectedShape(version) ||
       db.pragma("integrity_check", { simple: true }) !== "ok" || (db.pragma("foreign_key_check") as unknown[]).length) workRefusal();
   const { modelUid: written, off } = metaOf(db);
   if (written !== modelUid || (off !== null && !OFF.includes(off))) workRefusal();
@@ -169,6 +188,10 @@ export class WorkRegistry {
       if (release && this.#behind() === 1) files.privateWrite(place.witness, headOf(this.#db), true);
       this.#fresh();
       if (release && present(restoring(place.witness))) fs.renameSync(restoring(place.witness), restored(place.witness));
+      if (release && versionOf(this.#db) < VERSION) this.#write(() => {
+        for (const sql of REGISTRY_VERSIONS.slice(versionOf(this.#db))) this.#db.exec(sql);
+        this.#db.prepare("UPDATE meta SET lastMs = lastMs").run(); // A new version is a step of its own.
+      });
     } catch (error) { this.#db.close(); throw error; }
   }
   static #open(place: Place): WorkRegistry {
@@ -343,12 +366,24 @@ export class WorkRegistry {
       return { taken: rows };
     });
   }
-  /** The owner's last word on one job: it ends, and its request is never taken again. */
+  /** The owner's last word on one job, also when it has ended: its request is never taken again. */
   cancel(id: number): void {
     this.#write(now => {
-      if (this.#db.prepare("UPDATE taken SET state = 'cancelled', endedMs = ? WHERE id = ? AND state = 'active'").run(now, id).changes !== 1) workRefusal();
+      if (this.#db.prepare("UPDATE taken SET state = 'cancelled', endedMs = ? WHERE id = ? AND state <> 'cancelled'").run(now, id).changes !== 1) workRefusal();
     });
   }
+  /** What AFTERZERO made of words it has read, under their digest. The words themselves are nowhere. */
+  readonly memory: Memory = {
+    get: key => guarded(() => {
+      this.#fresh();
+      const row = this.#db.prepare<[string], Judged>("SELECT * FROM judged WHERE key = ?").get(key);
+      return row ? row.sha256 === judgedSha256(row) ? JSON.parse(row.judgment) as Judgment : workRefusal() : null;
+    }),
+    put: (key, judgment) => { this.#write(now => {
+      const id = this.#db.prepare<[], number>("SELECT count(*) FROM judged").pluck().get()! + 1, row = { id, key, judgment: JSON.stringify(judgment), atMs: now };
+      this.#db.prepare("INSERT INTO judged VALUES (@id, @key, @judgment, @atMs, @sha256)").run({ ...row, sha256: judgedSha256(row) });
+    }); },
+  };
 
   /** What holds at this moment, whatever was recorded. `counts`: this job may still be done now. */
   status(): {

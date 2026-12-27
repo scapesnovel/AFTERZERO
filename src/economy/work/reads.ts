@@ -83,14 +83,25 @@ function append<T extends Omit<Row, "digest" | "sequence">>(db: Db, fields: T): 
   return stored;
 }
 
+/** When a source may be read again: never before its interval is over, nor before the end of what its last read or a restore asks for. */
+function nextAt({ newest, starts, restored }: ReturnType<typeof scan>, source: string, everyMs: number): number {
+  const start = starts.get(source);
+  return Math.max(newest.get(source)?.nextMs ?? 0, start ? start.atMs + everyMs : 0, restored ? restored.atMs + everyMs : 0);
+}
+/** Those of these sources that may be read now, in one look at the log. */
+export function dueReads<T extends Pick<ReadPlan, "source" | "everyMinutes">>(db: Db, owner: string, now: number, plans: readonly T[]): T[] {
+  const log = scan(db, owner);
+  return plans.filter(each => now >= nextAt(log, each.source, each.everyMinutes * MINUTE));
+}
+
 /** Record that a read starts, before anything is sent. A crash therefore counts as a read. */
 export function startRead(db: Db, owner: string, now: number, plan: ReadPlan): Read | NotNow {
   const { source, placeSha256, rulesSha256 } = plan, everyMs = plan.everyMinutes * MINUTE;
-  const { last, restored, places, newest, starts } = scan(db, owner), before = newest.get(source), start = starts.get(source);
+  const log = scan(db, owner), { last, restored, places, newest } = log, before = newest.get(source);
   if ((places.get(placeSha256) ?? source) !== source || (before && before.placeSha256 !== placeSha256)) return { refused: "place", nextMs: null };
   if ((last?.sequence ?? 0) >= LAST_START) return { refused: "log_full", nextMs: null };
   const seenMs = Math.max(before?.atMs ?? 0, restored?.atMs ?? 0);
-  const nextMs = Math.max(before?.nextMs ?? 0, start ? start.atMs + everyMs : 0, restored ? restored.atMs + everyMs : 0);
+  const nextMs = nextAt(log, source, everyMs);
   if (now < seenMs) return { refused: "clock", nextMs };
   if (now < nextMs) return { refused: "too_early", nextMs };
   return append(db, {

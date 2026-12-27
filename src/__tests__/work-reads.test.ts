@@ -8,7 +8,7 @@ import { createDatabase } from "../state/database.js";
 import { checkpointDatabase, prepareRecoveredDatabase } from "../state/checkpoint-db.js";
 import { MIGRATION_V20, MIGRATION_V21, MIGRATION_V22 } from "../state/schema.js";
 import { getOrCreateLocalIdentity } from "../identity/local.js";
-import { checkReads, endRead, isNewest, markRestored, startRead, type Counts, type Read, type ReadPlan } from "../economy/work/reads.js";
+import { checkReads, dueReads, endRead, isNewest, markRestored, startRead, type Counts, type Read, type ReadPlan } from "../economy/work/reads.js";
 import { installThrough } from "./schema-fixture.js";
 
 const minute = 60_000, day = 1440 * minute, now = Date.parse("2026-12-26T10:20Z"), hash = "a".repeat(64);
@@ -185,4 +185,16 @@ it("still backs up and restores a signed installation with no local identity", a
     expect(restored.prepare("SELECT count(*) FROM work_reads").pluck().get()).toBe(0);
     checkReads(restored);
   } finally { restored.close(); }
+});
+it("names the sources whose time has come exactly as a start would, and writes nothing", () => {
+  const plans = ([1, 2, 3, 4] as const).map(n => ({ ...plan, source: `o000${n}`, placeSha256: String(n).repeat(64), everyMinutes: n === 3 ? 60 : 15 }));
+  finish(start(now, plans[0]), "broken"); finish(start(now, plans[1]), null, now + minute, 40 * minute); start(now, plans[2]); // The fourth was never read.
+  const rows = () => db.prepare("SELECT * FROM work_reads").all(), before = rows(), found: number[][] = [];
+  for (const at of [now, now + 15 * minute, now + 30 * minute - 1, now + 30 * minute, now + 41 * minute, now + 60 * minute - 1, now + 60 * minute]) {
+    const due = dueReads(db, owner, at, plans).map(each => each.source); expect(rows()).toEqual(before); found.push(due.map(source => Number(source.at(-1))));
+    const started = plans.filter(each => { db.exec("BEGIN"); try { return !("refused" in startRead(db, owner, at, each)); } finally { db.exec("ROLLBACK"); } });
+    expect(due, String(at - now)).toEqual(started.map(each => each.source));
+  }
+  expect(found).toEqual([[4], [4], [4], [1, 4], [1, 2, 4], [1, 2, 4], [1, 2, 3, 4]]);
+  markRestored(db); expect(dueReads(db, owner, now + 14 * minute, plans)).toEqual([]); expect(dueReads(db, owner, now + 60 * minute, plans)).toHaveLength(4);
 });

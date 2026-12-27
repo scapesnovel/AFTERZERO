@@ -38,6 +38,8 @@ export interface Taken {
   readonly takenMs: number;
   readonly state: "active" | Ended; readonly endedMs: number | null;
 }
+/** A job that AFTERZERO itself found in order at a source: what that rests on, and its request by the source's own number. */
+export interface Seen { readonly basis: string; readonly request: string }
 export type Answer = { readonly taken: readonly Taken[] } | { readonly withheld: Off | "clock" | "no_limits" | "closed" | "places" | "time" | "cancelled" | "active" | PastLimit; readonly ref: string | null };
 
 const FILE = "work.db", LOCK = "writer.lock", MINUTE = 60_000;
@@ -76,7 +78,26 @@ export const REGISTRY_VERSIONS: readonly string[] = [`
   CREATE TRIGGER taken_ends BEFORE UPDATE ON taken WHEN OLD.state IS 'cancelled' OR NEW.state NOT IN ('expired', 'cancelled', 'new_limits', 'restored')
       OR (OLD.state IS NOT 'active' AND NEW.state IS NOT 'cancelled') OR NOT ${SAME}
     BEGIN SELECT RAISE(ABORT, 'a job ends once'); END;
-  PRAGMA user_version = 2;`];
+  PRAGMA user_version = 2;`, `
+  CREATE TABLE seen(id INTEGER PRIMARY KEY, basis TEXT NOT NULL UNIQUE, request TEXT NOT NULL, atMs INTEGER NOT NULL, sha256 TEXT NOT NULL) STRICT;
+  CREATE TRIGGER seen_next BEFORE INSERT ON seen WHEN NEW.id IS NOT (SELECT coalesce(max(id), 0) + 1 FROM seen)
+      OR EXISTS (SELECT 1 FROM seen WHERE basis = NEW.basis) BEGIN SELECT RAISE(ABORT, 'a job is seen once'); END;
+  CREATE TRIGGER seen_fixed BEFORE UPDATE ON seen BEGIN SELECT RAISE(ABORT, 'what was seen never changes'); END;
+  CREATE TRIGGER seen_kept BEFORE DELETE ON seen BEGIN SELECT RAISE(ABORT, 'what was seen is kept'); END;
+  CREATE TABLE unanswered(id INTEGER PRIMARY KEY, key TEXT NOT NULL, atMs INTEGER NOT NULL, sha256 TEXT NOT NULL) STRICT;
+  CREATE INDEX unanswered_key ON unanswered(key);
+  CREATE TRIGGER unanswered_next BEFORE INSERT ON unanswered WHEN NEW.id IS NOT (SELECT coalesce(max(id), 0) + 1 FROM unanswered)
+    BEGIN SELECT RAISE(ABORT, 'questions are numbered in order'); END;
+  CREATE TRIGGER unanswered_fixed BEFORE UPDATE ON unanswered BEGIN SELECT RAISE(ABORT, 'questions never change'); END;
+  CREATE TRIGGER unanswered_kept BEFORE DELETE ON unanswered BEGIN SELECT RAISE(ABORT, 'questions are kept'); END;
+  CREATE VIEW jobs AS SELECT taken.id, taken.ref, taken.state, taken.startMs, taken.endMs, seen.request FROM taken LEFT JOIN seen ON seen.basis = taken.basisSha256;
+  DROP TRIGGER taken_next;
+  CREATE TRIGGER taken_next BEFORE INSERT ON taken WHEN NEW.id IS NOT (SELECT coalesce(max(id), 0) + 1 FROM taken) OR NEW.state IS NOT 'active'
+      OR NEW.policy IS NOT (SELECT max(number) FROM policies) OR EXISTS (SELECT 1 FROM taken WHERE ref = NEW.ref AND state = 'active')
+      OR EXISTS (SELECT 1 FROM jobs LEFT JOIN seen AS mine ON mine.basis = NEW.basisSha256 WHERE jobs.state = 'cancelled' AND
+        iif(jobs.request IS NULL OR mine.request IS NULL, jobs.ref = NEW.ref, jobs.request = mine.request))
+    BEGIN SELECT RAISE(ABORT, 'job cannot be taken'); END;
+  PRAGMA user_version = 3;`];
 const VERSION = REGISTRY_VERSIONS.length;
 
 interface Meta { store: string; modelUid: number; generation: number; off: Off | null; lastMs: number }
@@ -86,6 +107,8 @@ const metaOf = (db: Db): Meta => db.prepare<[], Meta>("SELECT store, modelUid, g
 const headOf = (db: Db): string => { const { store, generation } = metaOf(db); return JSON.stringify({ store, generation }); };
 interface Judged { id: number; key: string; judgment: string; atMs: number; sha256: string }
 const judgedSha256 = ({ id, key, judgment, atMs }: Omit<Judged, "sha256">) => sha256(["work-judgment-1", id, key, judgment, atMs]);
+const seenSha256 = ({ id, basis, request, atMs }: Seen & { readonly id: number; readonly atMs: number }) => sha256(["work-seen-1", id, basis, request, atMs]);
+const unansweredSha256 = (id: number, key: string, atMs: number) => sha256(["work-unanswered-1", id, key, atMs]);
 const takenSha256 = (row: Omit<Taken, "state" | "endedMs">) => sha256(["work-taken-1", ...FIXED.map(name => row[name])]);
 
 function blank(version = VERSION): Db {
@@ -112,6 +135,9 @@ function takenOf(db: Db, where = "", ...values: unknown[]): Taken[] {
   return db.prepare<unknown[], Taken & { sha256: string }>(`SELECT * FROM taken ${where} ORDER BY id`).all(...values).map(({ sha256: digest, ...row }) =>
     digest === takenSha256(row) && ["active", ...ENDED].includes(row.state) ? row : workRefusal());
 }
+function seenOf(db: Db, where = "", ...values: unknown[]): Seen[] {
+  return db.prepare<unknown[], Seen & { id: number; atMs: number; sha256: string }>(`SELECT * FROM seen ${where}`).all(...values).map(row => row.sha256 === seenSha256(row) ? row : workRefusal());
+}
 /** Everything the registry says must still be what was written. This finds damage, not a rewrite by the service's own user. */
 function checkHistory(db: Db, modelUid: number): void {
   const version = versionOf(db);
@@ -121,6 +147,7 @@ function checkHistory(db: Db, modelUid: number): void {
   if (written !== modelUid || (off !== null && !OFF.includes(off))) workRefusal();
   for (let number = newest(db); number > 0; number--) limitsText(db, number);
   takenOf(db);
+  if (version > 2) seenOf(db);
 }
 
 function checkPlace({ root, witness, modelUid }: Place): void {
@@ -350,6 +377,9 @@ export class WorkRegistry {
       if (!hours) return withheld("closed");
       if (before.length + jobs.length > limits.maxOutstanding) return withheld("places");
       let doneMs = now + before.reduce((sum, each) => sum + each.minutes, 0) * MINUTE, id = this.#db.prepare<[], number>("SELECT count(*) FROM taken").pluck().get()!;
+      // The same request goes by the source's own number where both are known, otherwise by ours.
+      const cancelled = this.#db.prepare(`SELECT 1 FROM jobs LEFT JOIN seen AS mine ON mine.basis = ? WHERE jobs.state = 'cancelled' AND
+        iif(jobs.request IS NULL OR mine.request IS NULL, jobs.ref = ?, jobs.request = mine.request)`);
       const rows: Taken[] = [];
       for (const job of jobs) {
         doneMs += job.minutes * MINUTE;
@@ -357,7 +387,7 @@ export class WorkRegistry {
         if (past) return withheld(past, job.ref);
         if (doneMs > hours.endMs) return withheld("time", job.ref);
         if (rows.some(each => each.ref === job.ref) || before.some(each => each.ref === job.ref)) return withheld("active", job.ref);
-        if (takenOf(this.#db, "WHERE ref = ? AND state = 'cancelled'", job.ref).length) return withheld("cancelled", job.ref);
+        if (cancelled.get(job.basisSha256, job.ref)) return withheld("cancelled", job.ref);
         const { ref, revision, source, minutes, netCents, dueMs, basisSha256 } = job;
         rows.push({ id: ++id, policy: number, ref, revision, source, minutes, netCents, dueMs, basisSha256, ...hours, takenMs: now, state: "active", endedMs: null });
       }
@@ -366,14 +396,19 @@ export class WorkRegistry {
       return { taken: rows };
     });
   }
-  /** The owner's last word on one job, also when it has ended: its request is never taken again. */
+  /** The owner's last word on one job, also when it has ended: its request is never taken again. What is taken of it now under a later number
+   * ends too. */
   cancel(id: number): void {
     this.#write(now => {
-      if (this.#db.prepare("UPDATE taken SET state = 'cancelled', endedMs = ? WHERE id = ? AND state <> 'cancelled'").run(now, id).changes !== 1) workRefusal();
+      const { changes } = this.#db.prepare(`UPDATE taken SET state = 'cancelled', endedMs = ? WHERE state <> 'cancelled' AND (id = ? OR id IN (
+        SELECT jobs.id FROM jobs JOIN jobs AS named ON named.id = ? WHERE jobs.state = 'active' AND
+          iif(jobs.request IS NULL OR named.request IS NULL, jobs.ref = named.ref, jobs.request = named.request)))`).run(now, id, id);
+      if (!changes) workRefusal();
     });
   }
-  /** What AFTERZERO made of words it has read, under their digest. The words themselves are nowhere. */
-  readonly memory: Memory = {
+  /** What AFTERZERO made of words it has read, under their digest. The words themselves are nowhere. `missed` and `misses`: that the model gave
+   * no answer for them, how often and when last. */
+  readonly memory: Memory & { missed(key: string): void; misses(key: string): { readonly times: number; readonly lastMs: number } } = {
     get: key => guarded(() => {
       this.#fresh();
       const row = this.#db.prepare<[string], Judged>("SELECT * FROM judged WHERE key = ?").get(key);
@@ -383,7 +418,33 @@ export class WorkRegistry {
       const id = this.#db.prepare<[], number>("SELECT count(*) FROM judged").pluck().get()! + 1, row = { id, key, judgment: JSON.stringify(judgment), atMs: now };
       this.#db.prepare("INSERT INTO judged VALUES (@id, @key, @judgment, @atMs, @sha256)").run({ ...row, sha256: judgedSha256(row) });
     }); },
+    missed: key => { this.#write(now => {
+      const id = this.#db.prepare<[], number>("SELECT count(*) FROM unanswered").pluck().get()! + 1;
+      this.#db.prepare("INSERT INTO unanswered VALUES (?, ?, ?, ?)").run(id, key, now, unansweredSha256(id, key, now));
+    }); },
+    misses: key => guarded(() => {
+      this.#fresh();
+      const rows = this.#db.prepare<[string], Omit<Judged, "judgment">>("SELECT * FROM unanswered WHERE key = ? ORDER BY id").all(key);
+      if (rows.some(row => row.sha256 !== unansweredSha256(row.id, row.key, row.atMs))) workRefusal();
+      return { times: rows.length, lastMs: rows.at(-1)?.atMs ?? 0 };
+    }),
   };
+
+  /** Keeps what AFTERZERO itself found in order. What it knew already is no step. */
+  see(found: readonly Seen[]): void {
+    this.#write(now => {
+      const known = this.#db.prepare("SELECT 1 FROM seen WHERE basis = ?"), insert = this.#db.prepare("INSERT INTO seen VALUES (@id, @basis, @request, @atMs, @sha256)");
+      let id = this.#db.prepare<[], number>("SELECT count(*) FROM seen").pluck().get()!;
+      for (const { basis, request } of found) if (!known.get(basis)) {
+        const row = { id: ++id, basis, request, atMs: now };
+        insert.run({ ...row, sha256: seenSha256(row) });
+      }
+    });
+  }
+  /** Which of these it has itself found in order. What only the agent's own database says is not among them. */
+  saw(bases: readonly string[]): ReadonlySet<string> {
+    return guarded(() => { this.#fresh(); return new Set(seenOf(this.#db, "WHERE basis IN (SELECT value FROM json_each(?))", JSON.stringify(bases)).map(each => each.basis)); });
+  }
 
   /** Gives back the minutes and places of jobs whose request is no longer the one that was taken. They may be decided again. A job that
    * expired before the end of its hours ended this way. */
@@ -393,9 +454,15 @@ export class WorkRegistry {
       for (const id of ids) if (end.run(now, id).changes !== 1) workRefusal();
     });
   }
-  /** Requests that already have their place, or that the owner cancelled. */
+  /** Requests that have their place in the hours open now and those the owner cancelled. They go by the source's own number where it is known,
+   * because ours starts again when the agent's database is replaced. */
   gone(): ReadonlySet<string> {
-    return guarded(() => { this.#fresh(); return new Set(this.#db.prepare<[], string>("SELECT ref FROM taken WHERE state IN ('active', 'cancelled')").pluck().all()); });
+    return guarded(() => {
+      this.#fresh();
+      const now = Date.now();
+      return new Set(this.#db.prepare<[number, number], string>(`SELECT coalesce(request, ref) FROM jobs
+        WHERE state = 'cancelled' OR (state = 'active' AND startMs <= ? AND ? < endMs)`).pluck().all(now, now));
+    });
   }
 
   /** What holds at this moment, whatever was recorded. `counts`: this job may still be done now. */

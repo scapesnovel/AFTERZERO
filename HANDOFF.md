@@ -45,9 +45,9 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 27.12.2026, session 35: **AFTERZERO decides on each job by itself; no job waits for the owner's approval (35.6, R44).** The rulebook (E4c.2) has only outer limits, its plan in §5 is changed and the build has started (R42). E4c.1 closed on `f8621aa`, last full suites 5,483/5,483 on Node 20 and 22. |
+| Last updated | 27.12.2026, session 35: **AFTERZERO decides on each job by itself; no job waits for the owner's approval (35.6, R44).** His limits (E4c.2) and its own decisions (E4c.3) are closed, the latter on `ce29a72` with full suites 5,770/5,770 on Node 20 and 22. Nothing is live. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4c.1 and E4c.2 closed; E4c.3 (own decisions) built, closure in work (R42, R44). |
+| Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4c.1, E4c.2 and E4c.3 (own decisions) closed; E4c.4 (the program that runs them) in work (R42, R44). |
 | Where to continue | The E4c.4 plan in §5, slice by slice. E4c.2 and E4c.3 are not wired yet; E4c.4 needs no further yes, because it is a program of its own. Each checked small change goes straight to `main` with this file (R38/R39). Nothing live. |
 
 ---
@@ -238,7 +238,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Closed 25.12.2026. All W1.4/W1.5 checks passed; local and hosted Node 20/22 full suites 3,652/3,652. No live use authorized. |
 | AP1 | Bounded autonomous payments through a separate releaser | Closed on `671d57b`, reopened for AP1f and closed again 25.12.2026 (§5, AP1f.6d). Pretend money only; default off, no live authority. Manual `pay` unchanged except refusing a bill with an automatic twin. |
 | AC1 | Autonomous eligible ordinary account creation and durable account registry | Closed 26.12.2026 on `990bc02`: AC1a to AC1d built and checked, hosted Node 20/22 full suites 4,266/4,266. No per-account ask inside legitimate standing scope; human/financial/identity/restricted cases stop. Pretend services only; no daily report or live activation. Points to settle before live use: §9. |
-| E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | E4a closed 26.12.2026 on `9bcecb2` (§5, R36), hosted Node 20/22 full suites 4,611/4,611. E4b closed 26.12.2026 on `3d0dc17` (§5, R37), hosted Node 20/22 full suites 5,337/5,337. E4c.1 closed 26.12.2026 on `f8621aa` (§5, R40); E4c.2 closed 27.12.2026 on `7591d91` (§5, R42), hosted Node 20/22 full suites 5,581/5,581; E4c.3 built the same day, its closure is in work (§5, R44). Code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
+| E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | E4a closed 26.12.2026 on `9bcecb2` (§5, R36), hosted Node 20/22 full suites 4,611/4,611. E4b closed 26.12.2026 on `3d0dc17` (§5, R37), hosted Node 20/22 full suites 5,337/5,337. E4c.1 closed 26.12.2026 on `f8621aa` (§5, R40); E4c.2 closed 27.12.2026 on `7591d91` (§5, R42), hosted Node 20/22 full suites 5,581/5,581; E4c.3 closed the same day on `ce29a72` (§5, R44), hosted Node 20/22 full suites 5,770/5,770; E4c.4, the program that runs it, is in work. Code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -5485,7 +5485,7 @@ that job's minutes and possibly its pay.
 | E4c.3a | `judge.ts`, one optional parameter of `readSource` | Wording never seen before becomes ready; each answer from both sides; broken, missing, oversized and hostile answers; no words in the database, an error or the output; the model is not asked when code already knows; no existing test changed | 27.12.2026, 21 tests |
 | E4c.3b | Registry version 2 for the answers; the owner's cancel also for a job that has ended | Upgrade from version 1 keeps every row; the same words are asked once; damage and kills as in E4c.2 | 27.12.2026, 14 tests |
 | E4c.3c | `decide.ts` | A whole day without the owner, from the pretend source to taken jobs; each reason to wait; a stop in the middle and at the moment of taking; a second real program; real SIGKILL around the commit | 27.12.2026, 21 tests |
-| E4c.3d | Closure | Guards taken away once each, separate review, full suites on Node 20 and 22, builds, audit, hosted logs | |
+| E4c.3d | Closure | Guards taken away once each, separate review, full suites on Node 20 and 22, builds, audit, hosted logs | 27.12.2026 on `ce29a72`: all 169 guards of this part noticed, two reviews with 18 repairs, 5,770 of 5,770 tests on both versions here and on GitHub, builds and audit clean |
 
 **For E4d, from the review (35.9):** a finished job frees its minutes and its place at once.
 
@@ -5568,6 +5568,18 @@ with codes and counts. They accept nothing and speed nothing up, because a sourc
 | E4c.4c | Closure of E4c | Guides; two real Linux users with the compiled program; guards taken away once each; a separate review of E4c.3d and E4c.4; full suites on Node 20 and 22, builds, audit, hosted logs | |
 
 **Stop** if an existing test outside R31's three edits would have to change, or if anything live would be needed.
+
+**Proposed, needs the owner's yes by name:** `src/__tests__/work-source.test.ts` gives a whole call only 10 ms in all four cases of
+`maps network failure to %s`. On a loaded machine the time runs out before the lost connection is seen, so GitHub's run of `b79e182` was red on
+Node 20 (35.15). Only the case `timeout` needs the short time; what is expected stays the same:
+
+```diff
+--- a/src/__tests__/work-source.test.ts
++++ b/src/__tests__/work-source.test.ts
+@@
+-  expect(await new WorkSource(server.origin, 10).page(null, () => true)).toEqual({ kind: "failed", reason, waitMs: 0 });
++  expect(await new WorkSource(server.origin, reason === "timeout" ? 10 : 5_000).page(null, () => true)).toEqual({ kind: "failed", reason, waitMs: 0 });
+```
 
 ## 6. Decisions
 
@@ -6652,6 +6664,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 27.12.2026 | E4c.3d | `docs(handoff): plan the second repairs of AFTERZERO's own decisions [skip ci]` | Docs only. The second review (35.13) and the owner's question about the next milestone (35.12) |
 | 27.12.2026 | E4c.3d | `fix(work): take no job on facts that have just changed and give every ad its turn` | Not wired. The eight repairs of the second review (S1 to S8 in §5) with 37 new tests in `work-decide-turns.test.ts`; the questions of a round now have a file of their own, `questions.ts`. No existing test changed |
 | 27.12.2026 | E4c.3d | `fix(work): keep the one-writer lock until it is given back` | A test that failed once on Node 20 showed it: a program that no longer looked at its registry lost the lock with its next clean-up of memory. One new test; no existing test changed |
+| 27.12.2026 | E4c.3d | `docs(handoff): close E4c.3 on its green hosted run [skip ci]` | Docs only |
 | 27.12.2026 | E4c.4 plan | `docs(handoff): plan the program that runs AFTERZERO's decisions [skip ci]` | Docs only. A program of its own, so no existing test outside R31 has to change |
 | 27.12.2026 | E4c.2a | `feat(work): add the owner's outer limits for paid work` | Pure limits, no approved jobs or wording; 18 new tests, both strict checks; no existing test changed |
 
@@ -8543,3 +8556,11 @@ anew. The second run noticed them all.
 The full run on Node 20 then failed in one test: a second program got into the registry while the first was still running. It is a real
 fault, not a chance failure. A probe with a forced clean-up of memory showed it each time on both Node versions: a program that opened the registry
 and no longer looked at it lost the lock. The lock now stays until it is given back or the program ends.
+
+**35.15 · Assistant action: E4c.3 closed, one red run explained**
+
+GitHub's run [52126790693](https://github.com/scapesnovel/AFTERZERO/actions/runs/52126790693) of `ce29a72` is green and its logs were read: 5,770 of
+5,770 tests in 261 files on Node 20 and 22, 325 selected tests on both, no known vulnerability. E4c.3 is closed.
+
+The run of `b79e182` before it was red on Node 20 with one failed test of 5,732, `maps network failure to lost_reply`. The code did nothing wrong: the test allows 10 ms
+for a whole call, and the loaded machine needed longer. It is an existing test, so the one-line repair waits in §5 for the owner's yes.

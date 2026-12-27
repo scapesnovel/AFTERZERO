@@ -47,8 +47,8 @@
 | Owner | wisdom sifa (makey) |
 | Last updated | 27.12.2026, session 35: **AFTERZERO decides on each job by itself; no job waits for the owner's approval (35.6, R44).** The rulebook (E4c.2) has only outer limits, its plan in §5 is changed and the build has started (R42). E4c.1 closed on `f8621aa`, last full suites 5,483/5,483 on Node 20 and 22. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4c.1 closed; E4c.2 in work since 27.12.2026 (R42). |
-| Where to continue | The E4c.2 plan in §5: the first slice without a tick is next. E4c.2 and E4c.3 stay unwired; E4c.4 still needs the named old-test approval. Each checked small change goes straight to `main` with this file (R38/R39). Nothing live. |
+| Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4c.1 and E4c.2 closed; E4c.3 (own decisions) built, closure in work (R42, R44). |
+| Where to continue | The E4c.3 plan in §5: the first slice without a tick is next. E4c.2 and E4c.3 stay unwired; E4c.4 still needs the named old-test approval. Each checked small change goes straight to `main` with this file (R38/R39). Nothing live. |
 
 ---
 
@@ -238,7 +238,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Closed 25.12.2026. All W1.4/W1.5 checks passed; local and hosted Node 20/22 full suites 3,652/3,652. No live use authorized. |
 | AP1 | Bounded autonomous payments through a separate releaser | Closed on `671d57b`, reopened for AP1f and closed again 25.12.2026 (§5, AP1f.6d). Pretend money only; default off, no live authority. Manual `pay` unchanged except refusing a bill with an automatic twin. |
 | AC1 | Autonomous eligible ordinary account creation and durable account registry | Closed 26.12.2026 on `990bc02`: AC1a to AC1d built and checked, hosted Node 20/22 full suites 4,266/4,266. No per-account ask inside legitimate standing scope; human/financial/identity/restricted cases stop. Pretend services only; no daily report or live activation. Points to settle before live use: §9. |
-| E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | E4a closed 26.12.2026 on `9bcecb2` (§5, R36), hosted Node 20/22 full suites 4,611/4,611. E4b closed 26.12.2026 on `3d0dc17` (§5, R37), hosted Node 20/22 full suites 5,337/5,337. E4c.1 closed 26.12.2026 on `f8621aa` (§5, R40); E4c.2 in work since 27.12.2026 (§5, R42). Code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
+| E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | E4a closed 26.12.2026 on `9bcecb2` (§5, R36), hosted Node 20/22 full suites 4,611/4,611. E4b closed 26.12.2026 on `3d0dc17` (§5, R37), hosted Node 20/22 full suites 5,337/5,337. E4c.1 closed 26.12.2026 on `f8621aa` (§5, R40); E4c.2 closed 27.12.2026 on `7591d91` (§5, R42), hosted Node 20/22 full suites 5,581/5,581; E4c.3 built the same day, its closure is in work (§5, R44). Code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -5376,7 +5376,7 @@ word. In practice that is an approval for every job, and the owner refused it. F
 
 E4b's `factsFor` keeps its answers when no judgment is given, so its tests stay as they are.
 
-### E4c.2 plan — the owner's limits and their protected registry (27.12.2026, session 35; go in 35.5, changed by R44)
+### E4c.2 plan — the owner's limits and their protected registry (27.12.2026, session 35; go in 35.5, changed by R44; closed on `7591d91`)
 
 **Goal.** Keep the owner's limits where the agent cannot change them, with a switch that starts off. Nothing is wired: no command, tool or source reaches it before E4c.4. The E4c plan above stays
 in force with the change of direction above and two smaller changes.
@@ -5437,7 +5437,7 @@ registry's next numbered version, because only the code that writes them can set
 | E4c.2a | `policy.ts` | Every field missing, extra, wrong and at both ends of its bound; any cost, any other address and contradictions refused; hours across midnight; each limit of a decided job from both sides | 27.12.2026, 18 tests. No list of jobs or wording exists in it (R44) |
 | E4c.2b | `protected-store.ts`, `owner-rules.test.ts` | Off, stop, new limits, clock; every limit of a job from both sides; private-file attacks; lost, damaged and rolled-back history; real SIGKILL around every save; restore starts off; rule two | 27.12.2026, 42 tests and 3 for rule two |
 | E4c.2c | `owner.ts` | Closed grammar and config; every control; fixed messages; no network call; no control approves a job | 27.12.2026, 11 tests |
-| E4c.2d | Closure | A script takes away each guard once; two real OS users; separate review; full suites on Node 20 and 22, builds, audit, hosted logs | |
+| E4c.2d | Closure | A script takes away each guard once; two real OS users; separate review; full suites on Node 20 and 22, builds, audit, hosted logs | 27.12.2026 on `7591d91`: 155 of 155 guards, 5,581 of 5,581 tests here and on GitHub, two reviews (35.8, 35.9) |
 
 **Stop** if an existing test would have to change or anything would have to be wired.
 
@@ -6174,7 +6174,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is closed (§5, 34.10). E4b is closed (§5, 34.18). E4c.1 is closed on `f8621aa` (schema 24, storage and restore epochs); E4c.2 is in work (R42): follow its plan in §5, slice by slice. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is closed (§5, 34.10). E4b is closed (§5, 34.18). E4c.1 is closed on `f8621aa` (schema 24, storage and restore epochs); E4c.2 is closed on `7591d91`; E4c.3 is in work (R42, R44): follow its plan in §5, slice by slice. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -8408,3 +8408,13 @@ gone, one is now written as one check, one was a mistake in the script, and seve
 252 files on both; both strict checks, both builds, `pnpm audit` without a finding; the two-user script on both. No
 existing test, migration or workflow file changed, and nothing is wired. One run ended with a hang-up of the test
 machine's own session (code 129) and was repeated in full; no test sends that signal.
+
+**35.10 · Assistant action: E4c.2 closed, own decisions built**
+
+GitHub's run [52116335993](https://github.com/scapesnovel/AFTERZERO/actions/runs/52116335993) of `7591d91` is green and its
+logs were read: 5,581 of 5,581 tests in 252 files on Node 20 and 22, 325 selected tests on both, no known
+vulnerability. E4c.2 is closed.
+
+E4c.3a to c are on `main`: the judgment, the memory for it and one full round of own decisions. In the tests a
+whole day runs from a pretend source to taken jobs, in words nobody reviewed and for one cent, after the owner
+set the limits once. A separate reviewer checks this part. It is not wired: nothing starts a round yet.

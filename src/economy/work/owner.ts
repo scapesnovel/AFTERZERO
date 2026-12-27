@@ -9,7 +9,7 @@ import { whyNot } from "./rules.js";
 
 export class WorkControlError extends Error {}
 export const WORK_USAGE = "Usage: --work OP /absolute/private-config; OP: status | init | limits /private/file | enable | stop | cancel ID | backup /private/file | restore /private/file --latest-exclusive. AFTERZERO decides on every job by itself inside the limits. Pretend sources only.";
-const FAILED = "The control stopped. Check the private config, the separate service user, the witness and the history. Nothing was taken, sent or paid.";
+const FAILED = "The control stopped. Look at the status first, because the change may already count. Then check the private config, the separate service user, the witness and the history. Nothing was sent or paid.";
 const files = protectedFiles(workRefusal);
 
 type Simple = "status" | "init" | "enable" | "stop";

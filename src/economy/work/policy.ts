@@ -58,9 +58,11 @@ function freeze<T>(value: T): T {
 /** The exact limits and nothing else, as a copy that nobody can change. */
 export function parseWorkPolicy(input: unknown): WorkPolicy {
   let text: string | undefined, given: unknown;
-  try { text = JSON.stringify(input); given = JSON.parse(text); } catch { return refuse("that they are plain JSON"); }
-  // What is checked below is exactly what came in: no hidden key, no undefined, no -0.
-  if (!isDeepStrictEqual(given, input)) refuse("that they are plain JSON");
+  try {
+    text = JSON.stringify(input); given = JSON.parse(text);
+    // What is checked below is exactly what came in: no hidden key, no undefined, no -0.
+    if (!isDeepStrictEqual(given, input)) throw new Error();
+  } catch { return refuse("that they are plain JSON"); }
   if (Buffer.byteLength(text) > POLICY_LIMITS.bytes) refuse("their size: at most 1 MiB");
   exact(given, {
     version: only(1), sources: value => Array.isArray(value) && value.length <= POLICY_LIMITS.sources, window: inner,

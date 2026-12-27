@@ -23,8 +23,9 @@ const files = protectedFiles(workRefusal);
 /** Where the registry and its witness lie, and the user the model runs as. */
 export interface Place { readonly root: string; readonly witness: string; readonly modelUid: number }
 /** Why it is off. Only the owner's `enable` turns it on. */
-export type Off = "new" | "stopped" | "new_limits" | "restored";
-export type Ended = "expired" | "cancelled" | "new_limits" | "restored";
+const OFF = ["new", "stopped", "new_limits", "restored"] as const, ENDED = ["expired", "cancelled", "new_limits", "restored"] as const;
+export type Off = typeof OFF[number];
+export type Ended = typeof ENDED[number];
 export interface Taken {
   readonly id: number;
   /** The numbered limits it was taken under. */
@@ -91,13 +92,14 @@ const limitsOf = (db: Db, number: number): WorkPolicy => parseWorkPolicy(JSON.pa
 const newest = (db: Db): number => db.prepare<[], number>("SELECT coalesce(max(number), 0) FROM policies").pluck().get()!;
 function takenOf(db: Db, where = "", ...values: unknown[]): Taken[] {
   return db.prepare<unknown[], Taken & { sha256: string }>(`SELECT * FROM taken ${where} ORDER BY id`).all(...values).map(({ sha256: digest, ...row }) =>
-    digest === takenSha256(row) ? row : workRefusal());
+    digest === takenSha256(row) && ["active", ...ENDED].includes(row.state) ? row : workRefusal());
 }
 /** Everything the registry says must still be what was written. This finds damage, not a rewrite by the service's own user. */
 function checkHistory(db: Db, modelUid: number): void {
   if (db.pragma("user_version", { simple: true }) !== VERSION || shape(db) !== expectedShape() ||
       db.pragma("integrity_check", { simple: true }) !== "ok" || (db.pragma("foreign_key_check") as unknown[]).length) workRefusal();
-  if (metaOf(db).modelUid !== modelUid) workRefusal();
+  const { modelUid: written, off } = metaOf(db);
+  if (written !== modelUid || (off !== null && !OFF.includes(off))) workRefusal();
   for (let number = newest(db); number > 0; number--) limitsText(db, number);
   takenOf(db);
 }
@@ -107,13 +109,19 @@ function checkPlace({ root, witness, modelUid }: Place): void {
   if (uid === undefined || !Number.isSafeInteger(modelUid) || modelUid < 0 || modelUid === uid || !absolute(root) || !absolute(witness) ||
       root === witness || witness.startsWith(root + path.sep)) workRefusal();
   for (const file of [root, witness]) { external(file, home); files.directory(path.dirname(file)); }
-  notRetired({ root, witness, modelUid });
 }
-/** Names the place a restore was begun into, beside the witness. From then on no other place fits that witness, also after a kill:
- * the old one could otherwise go on to the very step the restored one stands at, and one witness would fit two histories. */
-const restoring = (witness: string) => witness + ".restoring";
+/** Beside the witness: the place a restore was begun into, and later the one it ended in. From then on no other place fits that
+ * witness. The old one may stand at the very step of the restored copy, after a kill or a full disk, and the number alone would then
+ * fit two histories. */
+const restoring = (witness: string) => witness + ".restoring", restored = (witness: string) => witness + ".place";
 function notRetired({ root, witness }: Place): void {
-  if (present(restoring(witness)) && files.readText(restoring(witness)) !== root) workRefusal();
+  const note = [restoring(witness), restored(witness)].find(present);
+  if (note && files.readText(note) !== root) workRefusal();
+}
+/** A restore into another place has its copy there, so that place must be opened and no third one takes over. */
+function notElsewhere({ root, witness }: Place): void {
+  const begun = present(restoring(witness)) ? files.readText(restoring(witness)) : root;
+  if (begun !== root && present(path.join(begun, FILE))) workRefusal();
 }
 /** One live writer for this registry and for this witness, also across processes. Returns how to let go of both. */
 function lock({ root, witness }: Place): () => void {
@@ -150,15 +158,17 @@ export class WorkRegistry {
   private constructor(place: Place, release: (() => void) | null) {
     const file = path.join(place.root, FILE);
     this.#place = place; this.#release = release;
+    notRetired(place); // Before anything is written, also the witness.
     files.directory(place.root); files.regular(file); files.readText(place.witness);
-    this.#db = new Database(file, { fileMustExist: true, readonly: release === null, timeout: release === null ? 1_000 : 0 });
+    // The locks keep a second writer out. This waits only for somebody who is looking.
+    this.#db = new Database(file, { fileMustExist: true, readonly: release === null, timeout: 1_000 });
     try {
       if (release) { this.#db.pragma("journal_mode = WAL"); this.#db.pragma("synchronous = FULL"); this.#db.pragma("foreign_keys = ON"); }
       checkHistory(this.#db, place.modelUid);
       // A witness exactly one step behind is a write that was cut off after its commit. Anything else is another history.
       if (release && this.#behind() === 1) files.privateWrite(place.witness, headOf(this.#db), true);
       this.#fresh();
-      if (release) fs.rmSync(restoring(place.witness), { force: true });
+      if (release && present(restoring(place.witness))) fs.renameSync(restoring(place.witness), restored(place.witness));
     } catch (error) { this.#db.close(); throw error; }
   }
   static #open(place: Place): WorkRegistry {
@@ -176,7 +186,7 @@ export class WorkRegistry {
   /** The first installation, switched off. Again only when an earlier attempt was cut off before anything was used. */
   static init(place: Place): WorkRegistry {
     return guarded(() => {
-      checkPlace(place);
+      checkPlace(place); notRetired(place);
       if (present(place.witness)) workRefusal();
       vacant(place.root, true);
       const release = lock(place), file = path.join(place.root, FILE);
@@ -203,10 +213,10 @@ export class WorkRegistry {
   }
   /** Into a new place, with the witness that was kept elsewhere: only the latest backup fits it. It starts off, and nothing that was
    * taken before counts any more. The old place is retired as soon as this begins. After a kill the same command, or opening the new
-   * place once its copy is there, ends it. */
+   * place once its copy is there, ends it. A new place that was lost before it had its copy gives way to another. */
   static restore(place: Place, backup: string): WorkRegistry {
     return guarded(() => {
-      checkPlace(place); outside(place, backup);
+      checkPlace(place); outside(place, backup); notElsewhere(place);
       const bytes = files.readPrivate(backup, Infinity), head = files.readText(place.witness);
       if (files.readText(backup + ".manifest") !== manifest(head, bytes)) workRefusal();
       const db = new Database(bytes);
@@ -223,6 +233,7 @@ export class WorkRegistry {
       try {
         vacant(place.root, false);
         if (files.readText(place.witness) !== head) workRefusal();
+        notElsewhere(place);
         clear(place.root);
         files.privateWrite(restoring(place.witness), place.root, true);
         try { files.privateWrite(path.join(place.root, FILE), image); } finally {
@@ -256,13 +267,15 @@ export class WorkRegistry {
   #write<T>(change: (now: number) => T): T {
     return guarded(() => {
       this.#fresh();
+      const changes = this.#db.prepare<[], number>("SELECT total_changes()").pluck(), before = headOf(this.#db);
       const result = this.#db.transaction(() => {
-        const value = change(Date.now());
-        this.#db.prepare("UPDATE meta SET generation = generation + 1").run();
+        const start = changes.get(), value = change(Date.now());
+        // An answer that changed nothing is no step, so it does not make the latest backup too old.
+        if (changes.get() !== start) this.#db.prepare("UPDATE meta SET generation = generation + 1").run();
         return value;
       }).immediate();
       // A crash before this line leaves the witness one step behind, which the next opening repairs.
-      files.privateWrite(this.#place.witness, headOf(this.#db), true);
+      if (headOf(this.#db) !== before) files.privateWrite(this.#place.witness, headOf(this.#db), true);
       return result;
     });
   }
@@ -380,10 +393,14 @@ const manifest = (head: string, bytes: Buffer): string => JSON.stringify({ forma
 /** A backup lies in a private folder of its own, beside neither the registry nor the witness. */
 function outside({ root, witness }: Place, file: string): void {
   if (!absolute(file) || [root, witness].some(each => file === each || file.startsWith(each + path.sep)) ||
-      [witness + ".writer-lock", restoring(witness)].some(each => file.startsWith(each))) workRefusal();
+      [witness + ".writer-lock", restoring(witness), restored(witness)].some(each => file.startsWith(each))) workRefusal();
   external(file, privateHome()); files.directory(path.dirname(file));
 }
-/** The owner's stop. It needs no lock, so it also works while a writer runs. */
+/** The owner's stop. It needs no lock, so it also works while a writer runs. It is written first and confirmed only when this is the place
+ * in use: a stop for a retired one would change nothing. */
 export function requestWorkStop(place: Place): void {
-  guarded(() => { files.regular(path.join(place.root, FILE)); files.readText(place.witness); files.requestStop(place.root); });
+  guarded(() => {
+    files.regular(path.join(place.root, FILE)); files.readText(place.witness); files.requestStop(place.root);
+    WorkRegistry.view(place).close();
+  });
 }

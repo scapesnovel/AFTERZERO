@@ -64,6 +64,65 @@ describe("a restore leaves one place that fits the witness, also after a kill", 
     expect(fs.existsSync(note())).toBe(false);
     registry = WorkRegistry.open(place); expect(registry.status()).toMatchObject({ off: "stopped", total: 1 });
   });
+  /** One write of the old place whose step is stored while its witness is not, as on a full disk. */
+  function cutOff(work: () => unknown): void {
+    const rename = fs.renameSync.bind(fs);
+    const full = vi.spyOn(fs, "renameSync").mockImplementation((from, to) => { if (String(to) === place.witness) throw new Error("no space left"); rename(from, to); });
+    refused(work); full.mockRestore();
+  }
+  it("retires an old place that stands one cut-off step ahead, where the restored copy stands too", () => {
+    registry = WorkRegistry.open(place); cutOff(() => registry!.enable()); shut();
+    registry = WorkRegistry.restore(at("new"), backup());
+    expect(registry.status()).toMatchObject({ off: "restored", total: 1 }); shut();
+    refused(() => WorkRegistry.open(place)); refused(() => WorkRegistry.view(place));
+    registry = WorkRegistry.open(at("new")); registry.enable(); registry.take([decided(2)]); shut();
+    refused(() => WorkRegistry.open(place)); expect(look(at("new"))).toMatchObject({ on: true, total: 2 });
+  });
+  it("refuses the old place before it writes anything, also the step its witness lacks", () => {
+    registry = WorkRegistry.open(place); cutOff(() => registry!.enable()); shut();
+    killedAfter(path.join(at("new").root, "work.db"), at("new"));
+    const before = fs.readFileSync(place.witness, "utf8");
+    refused(() => WorkRegistry.open(place)); expect(fs.readFileSync(place.witness, "utf8")).toBe(before);
+    fs.unlinkSync(place.witness); refused(() => WorkRegistry.init(at("fourth"))); expect(fs.existsSync(at("fourth").root)).toBe(false);
+  });
+  it("gives a new place up when it was lost before it had its copy, also when it comes back", () => {
+    killedAfter(note(), at("new")); fs.renameSync(at("new").root, path.join(root, "lost"));
+    refused(() => WorkRegistry.open(place));
+    registry = WorkRegistry.restore(at("third"), backup()); expect(registry.status().off).toBe("restored"); shut();
+    fs.renameSync(path.join(root, "lost"), at("new").root);
+    for (const old of [place, at("new")]) { refused(() => WorkRegistry.open(old)); refused(() => WorkRegistry.restore(old, backup())); }
+    expect(look(at("third")).total).toBe(1);
+  });
+  it("gives way to another restore that put its copy there in the same moment", () => {
+    const mkdir = fs.mkdirSync.bind(fs);
+    vi.spyOn(fs, "mkdirSync").mockImplementation(((name: fs.PathLike, options: fs.MakeDirectoryOptions) => {
+      if (String(name) === at("third").root) { mkdir(at("new").root, options); fs.writeFileSync(path.join(at("new").root, "work.db"), "copy", { mode: 0o600 }); fs.writeFileSync(note(), at("new").root, { mode: 0o600 }); }
+      return mkdir(name, options);
+    }) as typeof fs.mkdirSync);
+    refused(() => WorkRegistry.restore(at("third"), backup()));
+    expect(fs.existsSync(path.join(at("third").root, "work.db"))).toBe(false); expect(fs.readFileSync(note(), "utf8")).toBe(at("new").root);
+  });
+  it("lets the next restore go on from the place where the last one ended", () => {
+    WorkRegistry.restore(at("new"), backup()).close();
+    registry = WorkRegistry.open(at("new")); registry.backup(path.join(root, "next")); shut();
+    WorkRegistry.restore(at("third"), path.join(root, "next")).close();
+    for (const old of [place, at("new")]) refused(() => WorkRegistry.open(old));
+    expect(look(at("third"))).toMatchObject({ off: "restored", total: 1 });
+  });
+  it("takes no backup under the name of the place either", () => {
+    registry = WorkRegistry.open(place); refused(() => registry!.backup(place.witness + ".place")); expect(fs.existsSync(place.witness + ".place")).toBe(false);
+  });
+  it("confirms no stop for a place that is not in use any more", () => {
+    WorkRegistry.restore(at("new"), backup()).close();
+    refused(() => requestWorkStop(place));
+    requestWorkStop(at("new")); expect(look(at("new")).off).toBe("stopped");
+  });
+  it("keeps the latest backup the latest while nothing changes", () => {
+    registry = WorkRegistry.open(place); const before = fs.readFileSync(place.witness, "utf8");
+    expect(registry.take([decided(2)])).toEqual({ withheld: "stopped", ref: null }); shut();
+    expect(fs.readFileSync(place.witness, "utf8")).toBe(before);
+    registry = WorkRegistry.restore(at("new"), backup()); expect(registry.status().off).toBe("restored");
+  });
   it("retires a view of the old place that is still open", () => {
     const old = WorkRegistry.view(place);
     expect(old.status().total).toBe(1);
@@ -103,6 +162,13 @@ describe("guards that others had covered in the first tests", () => {
     requestWorkStop(place); const state = path.join(root, "home", ".afterzero"); fs.mkdirSync(state, { mode: 0o700 });
     refused(() => registry!.backup(path.join(state, "b"))); expect(fs.readdirSync(state)).toEqual([]);
   });
+  it("leaves no stop in an unfinished installation, which could then not be completed", () => {
+    shut(); const second = { ...at("second"), witness: path.join(root, "second-witness") }, rename = fs.renameSync.bind(fs);
+    const cut = vi.spyOn(fs, "renameSync").mockImplementation((from, to) => { if (String(to) === second.witness) throw new Error("cut off"); rename(from, to); });
+    refused(() => WorkRegistry.init(second)); cut.mockRestore();
+    refused(() => requestWorkStop(second)); expect(fs.readdirSync(second.root).filter(name => name.startsWith("owner-stop"))).toEqual([]);
+    registry = WorkRegistry.init(second); expect(registry.status().off).toBe("new");
+  });
   it("does not take a registry with limits for a new one", () => {
     shut(); const second = { ...at("second"), witness: path.join(root, "second-witness") }, rename = fs.renameSync.bind(fs);
     const cut = vi.spyOn(fs, "renameSync").mockImplementation((from, to) => { if (String(to) === second.witness) throw new Error("cut off"); rename(from, to); });
@@ -113,6 +179,29 @@ describe("guards that others had covered in the first tests", () => {
   });
 });
 
+it("stops when a word it does not know stands for the state of a job or of the switch", () => {
+  registry!.cancel(1); shut();
+  const guard = raw(db => db.prepare("SELECT sql FROM sqlite_schema WHERE name = 'taken_ends'").pluck().get() as string);
+  raw(db => { db.exec("DROP TRIGGER taken_ends; UPDATE taken SET state = 'cancelmed'"); db.exec(guard); });
+  refused(() => WorkRegistry.open(place)); refused(() => look(place));
+  raw(db => { db.exec("DROP TRIGGER taken_ends; UPDATE taken SET state = 'cancelled'"); db.exec(guard); });
+  raw(db => { db.exec("UPDATE meta SET off = 'maybe'"); }); refused(() => WorkRegistry.open(place));
+  raw(db => { db.exec("UPDATE meta SET off = NULL"); });
+  registry = WorkRegistry.open(place); expect(registry.take([decided(1)])).toEqual({ withheld: "cancelled", ref: "r000001" });
+});
+it("waits for somebody who is looking instead of refusing", () => {
+  shut();
+  const seen: unknown[] = [], prepare = Database.prototype.pragma;
+  vi.spyOn(Database.prototype, "pragma").mockImplementation(function (this: Database.Database, source: string, options?: Database.PragmaOptions) {
+    if (source === "journal_mode = WAL") seen.push(prepare.call(this, "busy_timeout", { simple: true }));
+    return prepare.call(this, source, options);
+  });
+  registry = WorkRegistry.open(place); expect(seen).toEqual([1_000]);
+});
+it("refuses limits that are nested too deeply by name, like any other", () => {
+  let deep: unknown = 1; for (let i = 0; i < 100_000; i++) deep = [deep];
+  expect(() => registry!.setLimits({ ...policyFor(), model: deep })).toThrow(/plain JSON/);
+});
 it("lets the owner set new limits when a stricter version cannot read the old ones", () => {
   shut();
   const text = JSON.stringify({ version: 0, from: "an older version" });

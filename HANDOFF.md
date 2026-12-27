@@ -5415,9 +5415,10 @@ request, books, model, capacity) is bound as one digest, which E4c.3 computes an
   the old state, the new one, or an unfinished place that the same command completes.
 - Missing, damaged or rolled-back history stops, and opening never replaces it. A witness exactly one step
   behind is a cut-off write and is repaired.
-- A restore names its new place beside the witness before the copy appears. From then on no other place
-  fits that witness, also after a kill. Without this the old place could go on to the very step the copy
-  stands at, and one witness would fit two histories (found by the separate review, 35.8).
+- A restore names its new place beside the witness (`<witness>.restoring`) before the copy appears, and the
+  name stays there as `<witness>.place`. From then on no other place fits that witness, whatever step it
+  stands at. Without this the old place could stand at the very step of the copy after a kill or a full
+  disk, and one witness would fit two histories (found by both reviews, 35.8, 35.9).
 - New limits switch off and end every acceptance. A stop works at any time. While the clock is behind the last
   decision nothing is taken, and it goes on by itself once the clock has caught up (rule two; the E4c plan
   asked for the owner here). Only a clock that had jumped far ahead needs his `enable`.
@@ -6510,6 +6511,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 27.12.2026 | E4c.2b | `feat(work): keep the owner's limits and the jobs taken in a protected registry` | Not wired. 45 new tests with real kills and two real programs, both strict checks; `owner-rules.test.ts` holds rule two; no existing test changed |
 | 27.12.2026 | E4c.2c | `feat(work): add the owner's controls over the limits` | Not wired. Limits are set once; no control approves a single job; 11 new tests, no network call; no existing test changed |
 | 27.12.2026 | E4c.2d | `fix(work): let a restore leave one place that fits the witness` | Found by the separate review: after a kill two places could fit. Also old limits that a stricter version cannot read lock nobody out. 13 new tests, the guard-removal and two-user scripts; no existing test changed |
+| 27.12.2026 | E4c.2d | `fix(work): repair what the second review of the limits found` | Seven findings, eleven new tests; 155 of 155 removed guards noticed; 5,581 of 5,581 on Node 20 and 22; no existing test changed |
 | 27.12.2026 | E4c.2a | `feat(work): add the owner's outer limits for paid work` | Pure limits, no approved jobs or wording; 18 new tests, both strict checks; no existing test changed |
 
 ### Session 1 delta log (historical)
@@ -8326,3 +8328,29 @@ after an update; now only the newest must be readable, and new ones can always b
 
 `scripts/debug/e4c2-two-users.sh` ran with two real Linux users on a disposable machine, Node 22.23.5: the service
 took a job for one cent, all 28 attempts of the model's user were denied, and no protected file changed.
+
+**35.9 · Assistant action: the second review and its repairs**
+
+A second, independent reviewer checked `e7ded34` and reported nine points, each with a reproduction. Seven are
+repaired, each with a test that fails without the repair:
+
+1. Two places could still fit one witness, when the old one had stored a step whose witness was cut off. The
+   place a restore ended in now stays named beside the witness.
+2. A new place that was lost before it had its copy locked everything out. Another restore may now take over.
+3. A stop given to a retired place was confirmed and did nothing. It is now confirmed only for the place in use.
+4. A refused job counted as a step and made the latest backup too old. An answer that changes nothing is no step.
+5. An unknown word for the state of a job or of the switch was accepted. It now stops everything.
+6. Opening could fail because somebody was looking at the status. It now waits up to a second.
+7. "The control stopped" could be untrue after a full disk. The text now says to look at the status first.
+
+Two go into the next versions, because they need a new state in the registry: a finished job must free its
+minutes and its place (E4d; without it a day of jobs taken one by one ends at half its number), and the owner's
+cancel must also work for a job that has already ended (E4c.3b).
+
+**Correction to 35.8:** the first guard-removal run left 13 of 138 unnoticed, not 14. Four were second copies and are
+gone, one is now written as one check, one was a mistake in the script, and seven have a test.
+
+**Checked on this commit:** 155 of 155 removed guards noticed (Node 22.23.5 and 20.20.2); the full suite 5,581 of 5,581 in
+252 files on both; both strict checks, both builds, `pnpm audit` without a finding; the two-user script on both. No
+existing test, migration or workflow file changed, and nothing is wired. One run ended with a hang-up of the test
+machine's own session (code 129) and was repeated in full; no test sends that signal.

@@ -5489,6 +5489,30 @@ that job's minutes and possibly its pay.
 
 **For E4d, from the review (35.9):** a finished job frees its minutes and its place at once.
 
+**Repairs before the closure (27.12.2026; the review is in 35.11).** The reviewer looked at `4579394`. What the owner does
+for each job stays: nothing. No existing test, migration or registry version changes, and nothing is wired.
+
+| # | What was wrong | Repair |
+|---|---|---|
+| 1 | A job taken one day came up again the next day only when a new one turned up | Only the hours open now count as taken |
+| 2 | After new limits or another model, jobs found under the old ones were still taken | Registry version 3 keeps under which rules of its source, which model and which questions AFTERZERO itself found a job in order. Only that may be taken. Everything else waits until its source is read again. What only the agent's own database says is never enough |
+| 3 | Words the model cannot answer used up the questions of every round, and one source those of all | Each source that is due gets its share. A failed call counts for four questions. Words without an answer wait 15 minutes, then twice as long each time, at most four hours |
+| 4 | The owner's stop and the end of the hours did not stop the questions | Both are looked at before each question |
+| 5 | With few places left, the first jobs of the plan were taken, not the best paid | E3's comparison learns the most jobs it may choose |
+| 6 | Cancelling a job by an older number left today's copy active | A cancel is for the request, whichever number was given |
+| 7 | After the agent's database was replaced, another request under the same number counted as the taken one | A job holds only while its request says the same. A cancel follows the source's own number |
+| 8 | The same new words judged twice at once ended a round | The first answer stays |
+| 9 | One failed start of the file tool looked like a bad file and freed the job | "Could not run" is no answer, and the record stays as it is |
+| 10 | The tool ran again on every file at every read | One run per file while the program runs |
+
+**For E4d, from this review:** look at a job at its source again before doing it, because an ad that has gone stays on record
+up to seven days. A job that has started must not lose its place because its deadline is near.
+
+**Proposed, not done, because it is older code:** a repost of an ad that has gone waits as `duplicate` for as long as the
+first copy is on record (`store.ts`). The log of reads ends at 99,000 rows (over 4 years with one source, about a
+month with 50) and the requests at 10,000 (about 50 days at 200 new ones a day). All three need an answer
+before a real source is read.
+
 **Stop** if an existing test would have to change or anything would have to be wired.
 
 ## 6. Decisions
@@ -8419,3 +8443,11 @@ vulnerability. E4c.2 is closed.
 E4c.3a to c are on `main`: the judgment, the memory for it and one full round of own decisions. In the tests a
 whole day runs from a pretend source to taken jobs, in words nobody reviewed and for one cent, after the owner
 set the limits once. A separate reviewer checks this part. It is not wired: nothing starts a round yet.
+
+**35.11 · Assistant action: the review of AFTERZERO's own decisions**
+
+A separate reviewer checked `4579394` and wrote a failing test for each finding. Its verdict: not ready to close. No
+limit was passed: places, minutes, cost, least pay and deadline held, no job was taken twice, and a stop took nothing. But a
+job could be lost overnight, new limits did not reach jobs already on record, and words that the model cannot read could
+block all later ones. The ten repairs are in §5 under the E4c.3 plan and come before the closure. Two points go into the plan for E4d, and
+three about older code are written there as proposals.

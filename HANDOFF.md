@@ -48,7 +48,7 @@
 | Last updated | 27.12.2026, session 35: **AFTERZERO decides on each job by itself; no job waits for the owner's approval (35.6, R44).** The rulebook (E4c.2) has only outer limits, its plan in §5 is changed and the build has started (R42). E4c.1 closed on `f8621aa`, last full suites 5,483/5,483 on Node 20 and 22. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4c.1 and E4c.2 closed; E4c.3 (own decisions) built, closure in work (R42, R44). |
-| Where to continue | The E4c.3 plan in §5: the first slice without a tick is next. E4c.2 and E4c.3 stay unwired; E4c.4 still needs the named old-test approval. Each checked small change goes straight to `main` with this file (R38/R39). Nothing live. |
+| Where to continue | The E4c.3 plan in §5: the second repairs, then E4c.3d, then E4c.4. E4c.2 and E4c.3 stay unwired; E4c.4 still needs the named old-test approval. Each checked small change goes straight to `main` with this file (R38/R39). Nothing live. |
 
 ---
 
@@ -5505,13 +5505,29 @@ for each job stays: nothing. No existing test, migration or registry version cha
 | 9 | One failed start of the file tool looked like a bad file and freed the job | "Could not run" is no answer, and the record stays as it is |
 | 10 | The tool ran again on every file at every read | One run per file while the program runs |
 
+**Second repairs (27.12.2026; the review is in 35.13).** The same reviewer looked at `c7f099d`. The ten repairs hold. S1 to S4
+come before the closure, and the smaller S5 to S8 go with them. What the owner does for each job stays: nothing. No existing
+test, migration or registry version changes, and nothing is wired.
+
+| # | What was wrong | Repair |
+|---|---|---|
+| S1 | When the file tool could not run, an ad was left out also when it had closed or had a new price, and the job was taken as it was before | A job on record stays as it is only while its ad still says the same. Otherwise it is held until the tool has tried the file. A new one waits for the next read |
+| S2 | A job stayed `unseen` for good when the owner's limits call the work by its second name (`dedupe` for `cleanup`) | AFTERZERO notes a job the way its record holds it |
+| S3 | After the model had been away, good jobs waited up to four more hours | Words are to blame only when the model answered something else in the same round. Otherwise they keep their turn |
+| S4 | Words that make the model fail held up new good ads behind them | Words nobody has asked about come first, then those that wait longest. A second try leaves room for a question further down |
+| S5 | With many sources the last ones could get no question at all | The source whose turn is longest ago comes first |
+| S6 | Once a day's new ads were used up on the first page, jobs on the next pages were no longer looked at | The read goes on, and only new ads wait |
+| S7 | The registry noted jobs that had no record yet, again with every new price | Only what is on record in the same way is noted |
+| S8 | A tool that could not run was tried for every file, also after the owner's stop | After two failures it waits for the next round, and the stop is looked at before each try |
+
 **For E4d, from this review:** look at a job at its source again before doing it, because an ad that has gone stays on record
 up to seven days. A job that has started must not lose its place because its deadline is near.
 
 **Proposed, not done, because it is older code:** a repost of an ad that has gone waits as `duplicate` for as long as the
 first copy is on record (`store.ts`). The log of reads ends at 99,000 rows (over 4 years with one source, about a
-month with 50) and the requests at 10,000 (about 50 days at 200 new ones a day). All three need an answer
-before a real source is read.
+month with 50) and the requests at 10,000 (about 50 days at 200 new ones a day). An ad whose price or deadline
+changes at every read costs a revision each time, so that job is held for good after 256 of them. All four need an
+answer before a real source is read.
 
 **Stop** if an existing test would have to change or anything would have to be wired.
 
@@ -6595,6 +6611,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 27.12.2026 | E4c.3d | `feat(work): keep which jobs AFTERZERO itself found in order` | Not wired. Registry version 3 with real kills and the upgrade from versions 1 and 2; a cancel follows the source's own number and reaches today's copy; one test holds the text of every version. No existing test changed |
 | 27.12.2026 | E4c.3d | `fix(work): take only what was found in order under today's limits` | Not wired. The ten repairs of the review (35.11), each with a test of its own in `work-decide-review.test.ts`; both guard-removal scripts extended. No existing test changed |
 | 27.12.2026 | E4c.3d | `test(work): hold a cancel to the time the owner said so` | The two guards the script for E4c.2 still found: one has a test now, one was there twice and is gone. No existing test changed |
+| 27.12.2026 | E4c.3d | `docs(handoff): plan the second repairs of AFTERZERO's own decisions [skip ci]` | Docs only. The second review (35.13) and the owner's question about the next milestone (35.12) |
 | 27.12.2026 | E4c.2a | `feat(work): add the owner's outer limits for paid work` | Pure limits, no approved jobs or wording; 18 new tests, both strict checks; no existing test changed |
 
 ### Session 1 delta log (historical)
@@ -8455,3 +8472,23 @@ limit was passed: places, minutes, cost, least pay and deadline held, no job was
 job could be lost overnight, new limits did not reach jobs already on record, and words that the model cannot read could
 block all later ones. The ten repairs are in §5 under the E4c.3 plan and come before the closure. Two points go into the plan for E4d, and
 three about older code are written there as proposals.
+
+**35.12 · 27.12.2026, 14:31 UTC · User**
+
+> so how far are we to next milestone
+
+**35.12 · Assistant answer**
+
+About an hour and a half of the assistant's work, measured on the last two parts of the day (41 minutes, and about an
+hour for the current one). The milestone is E4c: AFTERZERO finds, judges and takes jobs by itself while it runs. Of its
+four parts two are closed (E4c.1, E4c.2), one is built and in repair (E4c.3), and the program that starts it is not begun
+(E4c.4). Four steps follow before a first real job: E4d to E4g. All of it runs on pretend services, and nothing has been
+earned. Nothing waits for the owner now; going live needs his yes.
+
+**35.13 · Assistant action: the second review of AFTERZERO's own decisions**
+
+The reviewer ran its first failing cases again on `c7f099d` and then tried to break the repairs. What it had found before is
+gone: 11 of its 17 cases pass, three wait for later steps as planned, and three no longer fit the new behaviour. The upgrade of a real old registry
+kept everything, 12,000 random plans came out as before, and 20 random runs of 68 rounds took no job twice, brought no cancelled
+one back and kept no old price. But a job could still be taken on facts that had just changed, when the file tool
+could not run at that moment. The eight repairs are in §5 (S1 to S8). Not closed yet.

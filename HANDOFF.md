@@ -6612,6 +6612,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 27.12.2026 | E4c.3d | `fix(work): take only what was found in order under today's limits` | Not wired. The ten repairs of the review (35.11), each with a test of its own in `work-decide-review.test.ts`; both guard-removal scripts extended. No existing test changed |
 | 27.12.2026 | E4c.3d | `test(work): hold a cancel to the time the owner said so` | The two guards the script for E4c.2 still found: one has a test now, one was there twice and is gone. No existing test changed |
 | 27.12.2026 | E4c.3d | `docs(handoff): plan the second repairs of AFTERZERO's own decisions [skip ci]` | Docs only. The second review (35.13) and the owner's question about the next milestone (35.12) |
+| 27.12.2026 | E4c.3d | `fix(work): take no job on facts that have just changed and give every ad its turn` | Not wired. The eight repairs of the second review (S1 to S8 in §5) with 37 new tests in `work-decide-turns.test.ts`; the questions of a round now have a file of their own, `questions.ts`. No existing test changed |
 | 27.12.2026 | E4c.2a | `feat(work): add the owner's outer limits for paid work` | Pure limits, no approved jobs or wording; 18 new tests, both strict checks; no existing test changed |
 
 ### Session 1 delta log (historical)

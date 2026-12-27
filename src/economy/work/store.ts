@@ -157,7 +157,7 @@ const receipt = (created: boolean, { request: { ref, revision }, last }: History
 const factsOf = (request: Revision) => Object.fromEntries(FACTS.map(name => [name, request[name]])) as unknown as WorkFacts;
 const same = (a: WorkFacts, b: WorkFacts) => FACTS.every(name => a[name] === b[name]);
 /** The same but for when it was last seen. */
-const alike = (a: WorkFacts, b: WorkFacts) => same(a, { ...b, observed: a.observed });
+export const alike = (a: WorkFacts, b: WorkFacts) => same(a, { ...b, observed: a.observed });
 
 function describe(db: Db, { request, last }: History, now: number): WorkRecord {
   const facts = factsOf(request), duplicate = duplicateOf(db, request);
@@ -176,14 +176,21 @@ function expect({ last }: History, step: number): void {
   if (last.sequence !== step) throw new Error("Another step came first. Read the request again.");
 }
 
+const refsOf = (db: Db) => db.prepare<[string, string], string>("SELECT ref FROM work_requests WHERE source = ? AND source_ref_sha256 = ? AND revision = 1").pluck();
+/** What is on record of these requests of one source, by the source's own numbers. */
+export function onRecord(db: Db, source: string, refs: readonly string[]): ReadonlyMap<string, WorkFacts> {
+  return inside(db, false, owner => {
+    const load = loader(db, owner), refOf = refsOf(db);
+    return new Map(refs.flatMap(each => { const ref = refOf.get(source, each); return ref === undefined ? [] : [[each, factsOf(load(ref).request)] as const]; }));
+  });
+}
+
 /** Record a request that is new here. The same one again changes nothing and returns the record that exists, also when it is a
  * late copy of an older revision. */
 export function receiveRequest(db: Db, input: unknown): Receipt {
   const facts = parseRequest(input);
   return inside(db, true, (owner, now) => {
-    const ref = db.prepare<[string, string], string>(
-      "SELECT ref FROM work_requests WHERE source = ? AND source_ref_sha256 = ? AND revision = 1",
-    ).pluck().get(facts.source, facts.sourceRefSha256);
+    const ref = refsOf(db).get(facts.source, facts.sourceRefSha256);
     if (ref !== undefined) {
       const history = loader(db, owner)(ref);
       if (!history.revisions.some(row => same(row, facts))) {
@@ -246,10 +253,7 @@ export function recordPage(db: Db, owner: string, now: number, source: string, f
   const counts: Omit<Counts, "pages"> = {
     listed: found.length, created: 0, revised: 0, unchanged: 0, skipped: 0, unreadable: 0, stuck: 0, postponed: 0,
   };
-  const load = loader(db, owner);
-  const refOf = db.prepare<[string, string], string>(
-    "SELECT ref FROM work_requests WHERE source = ? AND source_ref_sha256 = ? AND revision = 1",
-  ).pluck();
+  const load = loader(db, owner), refOf = refsOf(db);
   let places = MAX_REQUESTS - Number(db.prepare<[], string>("SELECT max(ref) FROM work_requests").pluck().get()?.slice(1) ?? 0);
   // Counted from the records, so that a read that broke off is not forgotten. A clock set back only makes it stricter.
   let today = newPerDay - (db.prepare<[string, number], number>(

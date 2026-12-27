@@ -8,7 +8,7 @@ import { WorkSource, type Listed } from "./source.js";
 import { decideOpen, inside, recordPage, type Found } from "./store.js";
 
 /** What AFTERZERO makes of a listed job whose words nobody has reviewed (judge.ts), or null when it stays as code found it. `later`: it could
- * not be tried at this moment, so its record stays as it is. */
+ * not be tried at this moment, and nothing on record is out of date, so the page goes on without it. */
 export type Judge = (rules: SourceRules, listed: Listed, facts: WorkFacts | null) => Promise<((facts: WorkFacts) => WorkFacts) | null | "later">;
 
 export interface ReadReport {
@@ -27,8 +27,9 @@ export interface ReadReport {
 
 /** `rules` gives what the owner approves at that moment, or nothing. It is asked again before every page and every write, so that
  * a rule taken back counts at once. Stopping sends nothing more and drops the page on its way. `judge` reads the words of a page while they
- * are here; they go no further. */
-export async function readSource(db: Database.Database, rules: () => unknown, signal?: AbortSignal, judge?: Judge): Promise<ReadReport> {
+ * are here; they go no further. `order` says whose turn comes first there. */
+export async function readSource(db: Database.Database, rules: () => unknown, signal?: AbortSignal, judge?: Judge,
+  order: (page: readonly Listed[]) => readonly Listed[] = page => page): Promise<ReadReport> {
   const counts = Object.fromEntries(COUNTS.map(name => [name, 0])) as Counts;
   const report = (source: string | null, read: number | null, end: ReadReport["end"], nextMs: number | null = null,
     decided: { open: number; ready: number } | null = null): ReadReport =>
@@ -61,7 +62,7 @@ export async function readSource(db: Database.Database, rules: () => unknown, si
     return inside(db, false, () => isNewest(db, read)) ? null : "superseded";
   };
   const asked = new Set<string>();
-  let cursor: string | null = null, end: EarlyEnd | "superseded" | null = null, waitMs = 0;
+  let cursor: string | null = null, end: EarlyEnd | "superseded" | null = null, limit: "day_limit" | "places_full" | null = null, waitMs = 0;
   for (;;) {
     const page = await source.page(cursor, () => (end = inTheWay()) === null, signal);
     if (page.kind === "withheld") break; // `end` says why.
@@ -69,23 +70,24 @@ export async function readSource(db: Database.Database, rules: () => unknown, si
     if (page.kind === "failed") { end = page.reason; waitMs = page.waitMs; break; }
     if (page.next !== null && asked.has(page.next)) { end = "repeated_cursor"; break; }
     if ((end = inTheWay())) break;
-    const seenMs = Date.now(), found: Found[] = [];
-    for (const each of page.requests) {
-      const { sourceRefSha256, facts } = factsFor(approved, each, seenMs), made = judge ? await judge(approved, each, facts) : null;
-      if (made !== "later") found.push({ sourceRefSha256, facts: facts && made ? made(facts) : facts });
-    }
+    const seenMs = Date.now(), facts = new Map(page.requests.map(each => [each, factsFor(approved, each, seenMs)])), judged = new Map<Listed, Awaited<ReturnType<Judge>>>();
+    if (judge) for (const each of order(page.requests)) judged.set(each, await judge(approved, each, facts.get(each)!.facts));
+    const found = [...facts].flatMap(([each, { sourceRefSha256, facts: code }]): Found[] => {
+      const made = judged.get(each) ?? null;
+      return made === "later" ? [] : [{ sourceRefSha256, facts: code && made ? made(code) : code }];
+    });
     if (judge && (end = inTheWay())) break; // Judging takes time. What changed meanwhile counts.
     const recorded = inside(db, true, (owner, now) => isNewest(db, read) ? recordPage(db, owner, now, code, found, approved.newPerDay) : null);
     if (!recorded) { end = "superseded"; break; }
     counts.pages++;
     for (const [name, count] of Object.entries(recorded.counts)) counts[name as keyof Counts] += count;
-    if (recorded.limit) { end = recorded.limit; break; }
+    limit ??= recorded.limit; // New requests wait. Those on record further down still count.
     if (page.next === null) break;
-    if (counts.pages >= approved.pages) { end = "page_limit"; break; }
+    if (counts.pages >= approved.pages) { end = limit ?? "page_limit"; break; }
     asked.add(cursor = page.next);
   }
   if (end === "superseded") return report(code, read.sequence, end);
-  const reason = end;
+  const reason = end ?? limit;
   return inside(db, true, (owner, now) => {
     if (!isNewest(db, read)) return report(code, read.sequence, "superseded");
     const decided = decideOpen(db, owner, now);

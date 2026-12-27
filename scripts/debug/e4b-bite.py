@@ -75,7 +75,7 @@ CASES = {
   ("drop in-flight page", FIND, "if ((end = inTheWay())) break;", "if (false) break;"),
   ("repeated cursor", FIND, "page.next !== null && asked.has(page.next)", "false"),
   ("page ceiling", FIND, "counts.pages >= approved.pages", "false"),
-  ("report capacity limit", FIND, "if (recorded.limit) { end = recorded.limit; break; }", "if (false) { end = recorded.limit; break; }"),
+  ("report capacity limit", FIND, "limit ??= recorded.limit;", "void recorded.limit;"),
   ("newest read before call", FIND, 'inside(db, false, () => isNewest(db, read)) ? null : "superseded"', 'true ? null : "superseded"'),
   ("three day refresh", STORE, "const NOT_OURS = [\"skill_gap\", \"closed\", \"past_due\"], REFRESH = 3 * DAY;", "const NOT_OURS = [\"skill_gap\", \"closed\", \"past_due\"], REFRESH = 4 * DAY;"),
   ("future sighting", STORE, "seen < 0 || seen >= REFRESH", "seen >= REFRESH"),

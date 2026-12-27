@@ -8,7 +8,7 @@ import { runStage, StageAway } from "../isolate.js";
 import { FOR_OWNER, LEFT_ALONE, type Special, type WorkPolicy } from "./policy.js";
 import { termsText, taskText, type SourceRules } from "./rules.js";
 import { assess, type WorkFacts } from "./request.js";
-import type { Listed } from "./source.js";
+import type { Listed, SourceRequest } from "./source.js";
 import { sha256 } from "./store.js";
 
 /** True, false, or null when the words do not say. */
@@ -65,13 +65,16 @@ export function localAsk({ origin, name }: WorkPolicy["model"]): Ask {
 
 /** What the tool said about each file since the program started, by its digest, so that it runs once for a file. Never more than this many. */
 const tried = new Map<string, number | null>(), REMEMBERED = 2_000;
+/** The minutes for a file of this size, if the tool can process it. */
+export const minutesOf = (input: string): number => 10 + Math.ceil(input.split("\n").length / 100);
 /** All the minutes for this file, or null when the tool cannot process it. The tool itself says so, in its own bounded process. It throws when
- * the tool could not run at this moment, which says nothing about the file. */
-export function minutesFor(input: string): number | null {
+ * the tool could not or, by `may`, should not run at this moment, which says nothing about the file. */
+export function minutesFor(input: string, may: () => boolean = () => true): number | null {
   const key = sha256(["work-file-1", input]);
   let minutes = tried.get(key);
   if (minutes === undefined) {
-    try { runStage(cleanOrders, input); minutes = 10 + Math.ceil(input.split("\n").length / 100); }
+    if (!may()) throw new StageAway("Not tried at this moment.");
+    try { runStage(cleanOrders, input); minutes = minutesOf(input); }
     catch (error) { if (error instanceof StageAway) throw error; minutes = null; }
     if (tried.size >= REMEMBERED) tried.clear();
     tried.set(key, minutes);
@@ -96,21 +99,23 @@ export function judged(rules: SourceRules, { request }: Listed, facts: WorkFacts
 }
 
 const BEST: Judgment = { sameWork: true, otherDuties: false, paidOnAcceptance: true, needs: [] };
+/** The digest of the words of a job and of what judges them. */
+export const wordsKey = (model: string, { title, task, terms }: SourceRequest): string =>
+  sha256(["work-judged-1", QUESTIONS_SHA256, model, taskText(title, task), termsText(terms)]);
 /** Turns the facts of the moment a job is recorded into what AFTERZERO made of it. */
 export type Made = (facts: WorkFacts) => WorkFacts;
 /** Judges one listed job. Null leaves its facts as they are: its words are known, it has no file yet, code already knows that it cannot be
  * taken, or the model gave no answer. `may` is asked with the digest of the words before each call to the model. It throws `StageAway` when the
- * tool could not run at this moment. */
+ * tool did not run at this moment. */
 export async function judge(rules: SourceRules, model: string, listed: Listed, facts: WorkFacts | null, now: number,
-  ask: Ask, memory: Memory, may: (key: string) => boolean, signal?: AbortSignal): Promise<Made | null> {
+  ask: Ask, memory: Memory, may: (key: string) => boolean, signal?: AbortSignal, tool: (input: string) => number | null = minutesFor): Promise<Made | null> {
   const { request } = listed;
   if (!facts || !request || request.input === null || (facts.scope === "match" && facts.evidence !== "request")) return null;
-  const minutes = minutesFor(request.input), made = (judgment: Judgment): Made => at => judged(rules, listed, at, judgment, minutes);
+  const minutes = tool(request.input), made = (judgment: Judgment): Made => at => judged(rules, listed, at, judgment, minutes);
   if (minutes === null) return made({ ...BEST, sameWork: null });
   // Whatever the words say, the rest must be in order first. That includes that both sides allow AI, so no word goes to a model otherwise.
   if (assess("r000001", made(BEST)(facts), now, false).state !== "ready") return null;
-  const { title, task, terms } = request, key = sha256(["work-judged-1", QUESTIONS_SHA256, model, taskText(title, task), termsText(terms)]);
-  const known = memory.get(key);
+  const { title, task, terms } = request, key = wordsKey(model, request), known = memory.get(key);
   if (known) return made(known);
   if (title.length + task.length + terms.length > JUDGE_LIMITS.words || !may(key)) return null;
   let answer: string;

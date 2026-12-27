@@ -10,22 +10,20 @@ import { EARN_HEADER } from "../earn/register.js";
 import { compareWork } from "../earn/select.js";
 import { StageAway } from "../isolate.js";
 import { readSource, type Judge, type ReadReport } from "./find.js";
-import { judge, localAsk, QUESTIONS_SHA256, type Ask } from "./judge.js";
+import { judge, judged, localAsk, minutesFor, minutesOf, QUESTIONS_SHA256, wordsKey, type Ask, type Made } from "./judge.js";
 import { pastLimit, type Decided, type WorkPolicy } from "./policy.js";
-import type { Answer, Seen, Taken, WorkRegistry } from "./protected-store.js";
+import type { Answer, Taken, WorkRegistry } from "./protected-store.js";
+import { Questions } from "./questions.js";
 import { dueReads } from "./reads.js";
-import { assess, earnLine, FACTS, type WorkFacts } from "./request.js";
-import { rulesSha256, whyNot } from "./rules.js";
-import { inside, recordsIn, sha256, type WorkRecord } from "./store.js";
+import { assess, earnLine, FACTS, parseRequest, type WorkFacts } from "./request.js";
+import { rulesSha256, whyNot, type SourceRules } from "./rules.js";
+import type { Listed } from "./source.js";
+import { alike, inside, onRecord, recordsIn, sha256, type WorkRecord } from "./store.js";
 
-/** The most questions to the model in one round. The next round goes on with the others. */
-export const QUESTIONS_PER_ROUND = 24;
-/** A call that fails may have lasted a minute and a half, so it counts for four: a model that is away is asked six times in a round at most. */
-const FAILED_CALL = 4;
+export { QUESTIONS_PER_ROUND } from "./questions.js";
 const MINUTE = 60_000, DAY = 1_440 * MINUTE;
-/** Words the model gave no answer for: how many of them one source may ask about again in a round, so that new ones always come first, and how
- * long they wait: 15 minutes, then twice as long each time, at most four hours. */
-const AGAIN = 3, pause = (times: number) => times && Math.min(15 * 2 ** (times - 1), 240) * MINUTE;
+/** After so many tries in a round a tool that could not run waits for the next one. Each may last five seconds and holds up everything. */
+const TOOL_TRIES = 2;
 type Withheld = Extract<Answer, { withheld: unknown }>["withheld"];
 export interface Round {
   /** Why nothing could be taken for now, or null. It lifts by itself, except for a switch that is off. */
@@ -112,52 +110,52 @@ function takeWhatFits(db: Database.Database, registry: WorkRegistry): Omit<Round
   });
 }
 
+/** Whether nothing on record of a listed job is out of date, if its tool can process the file as before. */
+function stands(db: Database.Database, registry: WorkRegistry, rules: SourceRules, model: string, listed: Listed, facts: WorkFacts): boolean {
+  const { source, sourceRefSha256 } = facts, { request } = listed, was = onRecord(db, source, [sourceRefSha256]).get(sourceRefSha256);
+  if (!was || !request) return true;
+  const known = registry.memory.get(wordsKey(model, request));
+  return alike(was, parseRequest(known ? judged(rules, listed, facts, known, minutesOf(request.input ?? "")) : facts));
+}
+
 /** `registry` is open as the one writer. `ask` is given only by tests; otherwise it is the owner's local model. */
 export async function decideRound(db: Database.Database, registry: WorkRegistry, signal?: AbortSignal, ask?: Ask): Promise<Round> {
   const reads: ReadReport[] = [], { on, off, open, limits } = registry.status();
-  let asked = 0, used = 0, away = false;
-  const wait = (waits: Round["waits"]): Round => ({ waits, reads, asked, taken: [], left: [], forOwner: 0 });
+  const wait = (waits: Round["waits"], asked = 0): Round => ({ waits, reads, asked, taken: [], left: [], forOwner: 0 });
   if (!on || !limits) return wait(off ?? "no_limits");
   if (!open) return wait("closed");
-  const { policy, number } = limits, busy = notNow(db, policy).waits;
+  const { policy, number } = limits, { name } = policy.model, busy = notNow(db, policy).waits;
   if (busy) return wait(busy);
-  const call = ask ?? localAsk(policy.model);
-  const model: Ask = async (messages, ended) => {
-    try { return await call(messages, ended); } catch (error) {
-      used += FAILED_CALL - 1;
-      away = (error as NodeJS.ErrnoException).code === "ECONNREFUSED"; // Nothing runs there. No other question helps, and the words are not to blame.
-      throw error;
-    }
-  };
-  const due = inside(db, false, (owner, now) => dueReads(db, owner, now, policy.sources.filter(each => whyNot(each, now) === null)));
+  const questions = new Questions(registry, ask ?? localAsk(policy.model));
+  let failures = 0;
+  const due = questions.order(inside(db, false, (owner, now) => dueReads(db, owner, now, policy.sources.filter(each => whyNot(each, now) === null))));
   for (const [i, approved] of due.entries()) {
-    // Each source gets its share of the questions, and what one leaves goes to the next.
-    const { source } = approved, share = used + Math.ceil((QUESTIONS_PER_ROUND - used) / (due.length - i)), digest = rulesSha256(approved), found: Seen[] = [];
-    // Asked again before every page, every question and every write, so the owner's stop and the end of the hours count at once.
+    const { source } = approved, digest = rulesSha256(approved), found = new Map<string, WorkFacts>();
+    // Asked again before every page, every file, every question and every write, so the owner's stop and the end of the hours count at once.
     const rules = () => {
       const now = registry.status();
       return now.on && now.open && now.limits?.number === number ? now.limits.policy.sources.find(each => each.source === source) : null;
     };
-    let words = "", again = 0;
-    const may = (key: string) => {
-      if (away || used >= share || signal?.aborted || !rules()) return false;
-      const { times, lastMs } = registry.memory.misses(key);
-      if (times && (Date.now() < lastMs + pause(times) || ++again > AGAIN)) return false;
-      used++; asked++; words = key;
-      return true;
+    const goesOn = () => !signal?.aborted && Boolean(rules());
+    questions.begin(source, due.length - i);
+    const may = (key: string) => goesOn() && questions.may(key);
+    const tool = (input: string) => {
+      try { return minutesFor(input, () => failures < TOOL_TRIES && goesOn()); } catch (error) { failures++; throw error; }
     };
     const judging: Judge = async (current, listed, facts) => {
-      words = "";
-      let made: Awaited<ReturnType<typeof judge>>;
-      try { made = await judge(current, policy.model.name, listed, facts, Date.now(), model, registry.memory, may, signal); }
-      catch (error) { if (error instanceof StageAway) return "later"; throw error; }
-      if (words && !made && !away && !signal?.aborted) registry.memory.missed(words);
-      const after = facts && made ? made(facts) : facts;
-      if (after && assess("r000001", after, Date.now(), false).state === "ready") found.push({ basis: basisOf(digest, policy.model.name, after), request: requestOf(after) });
+      let made: Made | null;
+      try { made = await judge(current, name, listed, facts, Date.now(), questions.ask, registry.memory, may, signal, tool); } catch (error) {
+        if (!(error instanceof StageAway) || !facts) throw error;
+        return stands(db, registry, current, name, listed, facts) ? "later" : null; // What has changed is held until the tool has tried the file.
+      }
+      const after = facts && parseRequest(made ? made(facts) : facts);
+      if (after && assess("r000001", after, Date.now(), false).state === "ready") found.set(after.sourceRefSha256, after);
       return made;
     };
-    reads.push(await readSource(db, rules, signal, judging));
-    if (found.length) registry.see(found);
+    reads.push(await readSource(db, rules, signal, judging, page => questions.sort(page, ({ request }) => request ? wordsKey(name, request) : "")));
+    const recorded = onRecord(db, source, [...found.keys()]), kept = [...found].filter(([ref, after]) => { const was = recorded.get(ref); return was && alike(was, after); });
+    if (kept.length) registry.see(kept.map(([, after]) => ({ basis: basisOf(digest, name, after), request: requestOf(after) })));
   }
-  return signal?.aborted ? { ...wait(null), reads, asked } : { ...takeWhatFits(db, registry), reads, asked };
+  questions.end();
+  return signal?.aborted ? wait(null, questions.asked) : { ...takeWhatFits(db, registry), reads, asked: questions.asked };
 }

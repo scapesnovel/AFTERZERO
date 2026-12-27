@@ -1,0 +1,376 @@
+/** The protected registry of the owner's limits (E4c.2): numbered limits that never change, the owner's switch, and the jobs AFTERZERO
+ * took under them. It runs as the service's own user, never the model's, outside the model's home, with AC1's rules: private
+ * single-link files, one live writer, FULL sync and a witness kept elsewhere. Missing, damaged or rolled-back history stops
+ * everything and is never replaced. The limits are checked here once more at the moment a job is taken, so that no mistake outside
+ * goes past them. Nothing here reads a source, does work, sends or pays, and no tool or command reaches it. */
+import { createHash, randomUUID } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import Database from "better-sqlite3";
+import { absolute, external, privateHome } from "../../state/private-paths.js";
+import { protectedFiles } from "../../state/protected-files.js";
+import {
+  isDecided, nextHours, openHours, parseWorkPolicy, pastLimit, policySha256, policyText, type Decided, type PastLimit, type WorkPolicy,
+} from "./policy.js";
+import { sha256 } from "./store.js";
+
+export class WorkRegistryError extends Error {}
+export function workRefusal(): never {
+  throw new WorkRegistryError("Paid work is withheld. Check the protected owner status; nothing was taken, sent or paid.");
+}
+const files = protectedFiles(workRefusal);
+
+/** Where the registry and its witness lie, and the user the model runs as. */
+export interface Place { readonly root: string; readonly witness: string; readonly modelUid: number }
+/** Why it is off. Only the owner's `enable` turns it on. */
+export type Off = "new" | "stopped" | "new_limits" | "restored";
+export type Ended = "expired" | "cancelled" | "new_limits" | "restored";
+export interface Taken {
+  readonly id: number;
+  /** The numbered limits it was taken under. */
+  readonly policy: number;
+  readonly ref: string; readonly revision: number; readonly source: string; readonly minutes: number; readonly netCents: number;
+  readonly dueMs: number | null; readonly basisSha256: string;
+  /** The hours it belongs to. It ends with them. */
+  readonly startMs: number; readonly endMs: number;
+  readonly takenMs: number;
+  readonly state: "active" | Ended; readonly endedMs: number | null;
+}
+export type Answer = { readonly taken: readonly Taken[] } | { readonly withheld: Off | "clock" | "no_limits" | "closed" | "places" | "time" | "cancelled" | "active" | PastLimit; readonly ref: string | null };
+
+const FILE = "work.db", LOCK = "writer.lock", VERSION = 1, MINUTE = 60_000;
+const UNPUBLISHED = /^\.replace-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const FIXED = ["id", "policy", "ref", "revision", "source", "minutes", "netCents", "dueMs", "basisSha256", "startMs", "endMs", "takenMs"] as const;
+// What a later version may widen (reasons and states) stands in the triggers, not in the tables.
+const SCHEMA = `
+  CREATE TABLE meta(id INTEGER PRIMARY KEY CHECK (id = 1), store TEXT NOT NULL, modelUid INTEGER NOT NULL, generation INTEGER NOT NULL,
+    off TEXT, lastMs INTEGER NOT NULL) STRICT;
+  CREATE TABLE policies(number INTEGER PRIMARY KEY, policy TEXT NOT NULL, sha256 TEXT NOT NULL, setMs INTEGER NOT NULL) STRICT;
+  CREATE TABLE taken(id INTEGER PRIMARY KEY, policy INTEGER NOT NULL REFERENCES policies(number), ref TEXT NOT NULL, revision INTEGER NOT NULL,
+    source TEXT NOT NULL, minutes INTEGER NOT NULL CHECK (minutes > 0), netCents INTEGER NOT NULL, dueMs INTEGER, basisSha256 TEXT NOT NULL,
+    startMs INTEGER NOT NULL, endMs INTEGER NOT NULL, takenMs INTEGER NOT NULL, sha256 TEXT NOT NULL,
+    state TEXT NOT NULL, endedMs INTEGER, CHECK ((state = 'active') = (endedMs IS NULL))) STRICT;
+  CREATE UNIQUE INDEX taken_active ON taken(ref) WHERE state = 'active';
+  CREATE TRIGGER policies_next BEFORE INSERT ON policies WHEN NEW.number IS NOT (SELECT coalesce(max(number), 0) + 1 FROM policies)
+    BEGIN SELECT RAISE(ABORT, 'limits are numbered in order'); END;
+  CREATE TRIGGER policies_fixed BEFORE UPDATE ON policies BEGIN SELECT RAISE(ABORT, 'limits never change'); END;
+  CREATE TRIGGER policies_kept BEFORE DELETE ON policies BEGIN SELECT RAISE(ABORT, 'limits are kept'); END;
+  CREATE TRIGGER taken_next BEFORE INSERT ON taken WHEN NEW.id IS NOT (SELECT coalesce(max(id), 0) + 1 FROM taken) OR NEW.state IS NOT 'active'
+      OR NEW.policy IS NOT (SELECT max(number) FROM policies) OR EXISTS (SELECT 1 FROM taken WHERE ref = NEW.ref AND state IN ('active', 'cancelled'))
+    BEGIN SELECT RAISE(ABORT, 'job cannot be taken'); END;
+  CREATE TRIGGER taken_ends BEFORE UPDATE ON taken WHEN OLD.state IS NOT 'active' OR NEW.state NOT IN ('expired', 'cancelled', 'new_limits', 'restored')
+      OR (${[...FIXED, "sha256"].map(name => `NEW.${name}`).join(", ")}) IS NOT (${[...FIXED, "sha256"].map(name => `OLD.${name}`).join(", ")})
+    BEGIN SELECT RAISE(ABORT, 'a job ends once'); END;
+  CREATE TRIGGER taken_kept BEFORE DELETE ON taken BEGIN SELECT RAISE(ABORT, 'jobs are kept'); END;
+  PRAGMA user_version = ${VERSION};`;
+
+interface Meta { store: string; modelUid: number; generation: number; off: Off | null; lastMs: number }
+type Db = Database.Database;
+const present = (file: string) => fs.lstatSync(file, { throwIfNoEntry: false }) !== undefined;
+const metaOf = (db: Db): Meta => db.prepare<[], Meta>("SELECT store, modelUid, generation, off, lastMs FROM meta").get() ?? workRefusal();
+const headOf = (db: Db): string => { const { store, generation } = metaOf(db); return JSON.stringify({ store, generation }); };
+const takenSha256 = (row: Omit<Taken, "state" | "endedMs">) => sha256(["work-taken-1", ...FIXED.map(name => row[name])]);
+
+function blank(): Db {
+  const db = new Database(":memory:");
+  db.exec(SCHEMA);
+  return db;
+}
+const shape = (db: Db) => JSON.stringify(db.prepare("SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name").all());
+let expected: string | undefined;
+function expectedShape(): string {
+  if (expected === undefined) { const db = blank(); expected = shape(db); db.close(); }
+  return expected;
+}
+function limitsOf(db: Db, number: number): WorkPolicy {
+  const row = db.prepare<[number], { policy: string; sha256: string }>("SELECT policy, sha256 FROM policies WHERE number = ?").get(number);
+  if (!row || row.sha256 !== policySha256(row.policy)) return workRefusal();
+  return parseWorkPolicy(JSON.parse(row.policy));
+}
+const newest = (db: Db): number => db.prepare<[], number>("SELECT coalesce(max(number), 0) FROM policies").pluck().get()!;
+function takenOf(db: Db, where = "", ...values: unknown[]): Taken[] {
+  return db.prepare<unknown[], Taken & { sha256: string }>(`SELECT * FROM taken ${where} ORDER BY id`).all(...values).map(({ sha256: digest, ...row }) =>
+    digest === takenSha256(row) ? row : workRefusal());
+}
+/** Everything the registry says must still be what was written. This finds damage, not a rewrite by the service's own user. */
+function checkHistory(db: Db, modelUid: number): void {
+  if (db.pragma("user_version", { simple: true }) !== VERSION || shape(db) !== expectedShape() ||
+      db.pragma("integrity_check", { simple: true }) !== "ok" || (db.pragma("foreign_key_check") as unknown[]).length) workRefusal();
+  if (metaOf(db).modelUid !== modelUid) workRefusal();
+  for (let number = newest(db); number > 0; number--) limitsOf(db, number);
+  takenOf(db);
+}
+
+function checkPlace({ root, witness, modelUid }: Place): void {
+  const uid = process.getuid?.(), home = privateHome();
+  if (uid === undefined || !Number.isSafeInteger(modelUid) || modelUid < 0 || modelUid === uid || !absolute(root) || !absolute(witness) ||
+      root === witness || root.startsWith(witness + path.sep) || witness.startsWith(root + path.sep)) workRefusal();
+  for (const file of [root, witness]) { external(file, home); files.directory(path.dirname(file)); }
+}
+/** One live writer for this registry and for this witness, also across processes. Returns how to let go of both. */
+function lock({ root, witness }: Place): () => void {
+  const notes = [path.join(root, LOCK), witness + ".writer-lock"], held: Db[] = [];
+  const release = () => { for (const [i, each] of held.entries()) { fs.unlinkSync(notes[i]); each.close(); } };
+  try { for (const note of notes) held.push(files.claim(note)); } catch { release(); workRefusal(); }
+  return release;
+}
+/** A place that holds no history: new, or left by an attempt that was cut off. Anything unknown is refused and stays as it is. */
+function vacant(root: string, unfinished: boolean): void {
+  files.privateDirectory(root);
+  for (const name of fs.readdirSync(root)) {
+    if (!(name === FILE && unfinished) && ![LOCK, `${LOCK}.db`, `${LOCK}.db-journal`].includes(name) && !UNPUBLISHED.test(name)) workRefusal();
+    files.regular(path.join(root, name));
+  }
+}
+/** What an attempt that was cut off left behind without publishing it. Only under both locks. */
+function clear(root: string): void {
+  for (const name of fs.readdirSync(root)) if (UNPUBLISHED.test(name)) fs.unlinkSync(path.join(root, name));
+}
+/** Every failure becomes the one fixed text, so no path, value or system error gets out. */
+function guarded<T>(work: () => T): T {
+  const mask = process.umask(0o077);
+  try { return work(); } catch { return workRefusal(); } finally { process.umask(mask); }
+}
+
+export class WorkRegistry {
+  readonly #db: Db;
+  readonly #place: Place;
+  /** Null for a view, which has no lock and writes nothing. */
+  readonly #release: (() => void) | null;
+  #closed = false;
+
+  private constructor(place: Place, release: (() => void) | null) {
+    const file = path.join(place.root, FILE);
+    this.#place = place; this.#release = release;
+    files.directory(place.root); files.regular(file); files.readText(place.witness);
+    this.#db = new Database(file, { fileMustExist: true, readonly: release === null, timeout: release === null ? 1_000 : 0 });
+    try {
+      if (release) { this.#db.pragma("journal_mode = WAL"); this.#db.pragma("synchronous = FULL"); this.#db.pragma("foreign_keys = ON"); }
+      checkHistory(this.#db, place.modelUid);
+      // A witness exactly one step behind is a write that was cut off after its commit. Anything else is another history.
+      if (release && this.#behind() === 1) files.privateWrite(place.witness, headOf(this.#db), true);
+      this.#fresh();
+    } catch (error) { this.#db.close(); throw error; }
+  }
+  static #open(place: Place): WorkRegistry {
+    const release = lock(place);
+    try { return new WorkRegistry(place, release); } catch (error) { release(); throw error; }
+  }
+  /** The one writer. It never creates or replaces history. */
+  static open(place: Place): WorkRegistry {
+    return guarded(() => { checkPlace(place); files.directory(place.root); files.regular(path.join(place.root, FILE)); return WorkRegistry.#open(place); });
+  }
+  /** The owner's status, also while a writer runs. */
+  static view(place: Place): WorkRegistry {
+    return guarded(() => { checkPlace(place); return new WorkRegistry(place, null); });
+  }
+  /** The first installation, switched off. Again only when an earlier attempt was cut off before anything was used. */
+  static init(place: Place): WorkRegistry {
+    return guarded(() => {
+      checkPlace(place);
+      if (present(place.witness)) workRefusal();
+      vacant(place.root, true);
+      const release = lock(place), file = path.join(place.root, FILE);
+      try {
+        if (present(place.witness)) workRefusal();
+        clear(place.root);
+        // One rename puts the whole registry there, so a kill leaves none or all of it.
+        if (!present(file)) {
+          const db = blank();
+          db.prepare("INSERT INTO meta VALUES (1, ?, ?, 1, 'new', ?)").run(randomUUID(), place.modelUid, Date.now());
+          files.privateWrite(file, db.serialize()); db.close();
+        }
+        // Without a witness only a registry that was never used counts as new.
+        const db = new Database(fs.readFileSync(file));
+        try {
+          checkHistory(db, place.modelUid);
+          const { generation, off } = metaOf(db);
+          if (generation !== 1 || off !== "new" || newest(db) || takenOf(db).length) workRefusal();
+          files.privateWrite(place.witness, headOf(db));
+        } finally { db.close(); }
+      } finally { release(); }
+      return WorkRegistry.#open(place);
+    });
+  }
+  /** Into a new place, with the witness that was kept elsewhere: only the latest backup fits it. It starts off, and nothing that was
+   * taken before counts any more. The old place stops fitting the witness at once. */
+  static restore(place: Place, backup: string): WorkRegistry {
+    return guarded(() => {
+      checkPlace(place); outside(place, backup);
+      const bytes = files.readPrivate(backup, Infinity), head = files.readText(place.witness);
+      if (files.readText(backup + ".manifest") !== manifest(head, bytes)) workRefusal();
+      const db = new Database(bytes);
+      let image: Buffer;
+      try {
+        checkHistory(db, place.modelUid);
+        if (headOf(db) !== head) workRefusal();
+        db.prepare("UPDATE taken SET state = 'restored', endedMs = ? WHERE state = 'active'").run(Date.now());
+        db.prepare("UPDATE meta SET off = 'restored', generation = generation + 1").run();
+        image = db.serialize();
+      } finally { db.close(); }
+      vacant(place.root, false);
+      const release = lock(place);
+      try {
+        vacant(place.root, false);
+        if (files.readText(place.witness) !== head) workRefusal();
+        clear(place.root);
+        files.privateWrite(path.join(place.root, FILE), image);
+      } finally { release(); }
+      return WorkRegistry.#open(place);
+    });
+  }
+
+  /** How many steps the witness is behind, or null when it belongs to another history. */
+  #behind(): number | null {
+    let kept: unknown;
+    try { kept = JSON.parse(files.readText(this.#place.witness)); } catch { return null; }
+    const { store, generation } = metaOf(this.#db), given = kept as Partial<Meta> | null;
+    if (!given || Object.keys(given).sort().join() !== "generation,store" || given.store !== store || !Number.isSafeInteger(given.generation)) return null;
+    return generation - given.generation!;
+  }
+  /** Before every use: the files are still private and the history is still the one the witness names. */
+  #fresh(): void {
+    if (this.#closed) workRefusal();
+    files.directory(this.#place.root); files.regular(path.join(this.#place.root, FILE));
+    for (let attempt = 1; ; attempt++) {
+      // The witness is read first, so a writer at work can only make it look older. A view then looks again.
+      const behind = this.#behind();
+      if (behind === 0 || (behind === 1 && !this.#release)) return;
+      if (behind === null || behind < 0 || this.#release || attempt === 4) workRefusal();
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2);
+    }
+  }
+  #write<T>(change: (now: number) => T): T {
+    return guarded(() => {
+      if (!this.#release) workRefusal();
+      this.#fresh();
+      const result = this.#db.transaction(() => {
+        const value = change(Date.now());
+        this.#db.prepare("UPDATE meta SET generation = generation + 1").run();
+        return value;
+      }).immediate();
+      // A crash before this line leaves the witness one step behind, which the next opening repairs.
+      files.privateWrite(this.#place.witness, headOf(this.#db), true);
+      return result;
+    });
+  }
+  #off(): Off | null { return files.stopRequests(this.#place.root).length ? "stopped" : metaOf(this.#db).off; }
+
+  /** New limits under the next number. They switch off and end everything taken before. */
+  setLimits(input: unknown): number {
+    const text = policyText(parseWorkPolicy(input));
+    return this.#write(now => {
+      const number = newest(this.#db) + 1;
+      this.#db.prepare("INSERT INTO policies VALUES (?, ?, ?, ?)").run(number, text, policySha256(text), now);
+      this.#db.prepare("UPDATE taken SET state = 'new_limits', endedMs = ? WHERE state = 'active'").run(now);
+      this.#db.prepare("UPDATE meta SET off = 'new_limits'").run();
+      return number;
+    });
+  }
+  /** Takes back exactly the stops that were seen, and accepts the clock as it is now, also after it had jumped far ahead. */
+  enable(): void {
+    guarded(() => {
+      const seen = files.stopRequests(this.#place.root);
+      this.#write(now => {
+        if (!newest(this.#db)) workRefusal();
+        this.#db.prepare("UPDATE meta SET off = NULL, lastMs = ?").run(now);
+        this.#expire(now);
+      });
+      for (const file of seen) fs.unlinkSync(file);
+      files.syncDir(this.#place.root);
+    });
+  }
+  /** Ends what belongs to other hours than those open now. */
+  #expire(now: number): void {
+    this.#db.prepare("UPDATE taken SET state = 'expired', endedMs = ? WHERE state = 'active' AND NOT (startMs <= ? AND ? < endMs)").run(now, now, now);
+  }
+  /** Takes all of these jobs or none. AFTERZERO has decided on them; this only holds the owner's limits, in the order given, because
+   * jobs are done one after the other. */
+  take(jobs: readonly Decided[]): Answer {
+    if (!Array.isArray(jobs) || !jobs.length || !jobs.every(isDecided)) workRefusal();
+    return this.#write((now): Answer => {
+      const withheld = (why: Extract<Answer, { withheld: unknown }>["withheld"], ref: string | null = null) => ({ withheld: why, ref });
+      const off = this.#off();
+      if (off) return withheld(off);
+      // A clock set back could open hours twice. Nobody has to act: it goes on once the clock has caught up.
+      if (now < metaOf(this.#db).lastMs) return withheld("clock");
+      this.#db.prepare("UPDATE meta SET lastMs = ?").run(now);
+      this.#expire(now);
+      const number = newest(this.#db);
+      if (!number) return withheld("no_limits");
+      const limits = limitsOf(this.#db, number), hours = openHours(limits, now), before = takenOf(this.#db, "WHERE state = 'active'");
+      if (!hours) return withheld("closed");
+      if (before.length + jobs.length > limits.maxOutstanding) return withheld("places");
+      let doneMs = now + before.reduce((sum, each) => sum + each.minutes, 0) * MINUTE, id = this.#db.prepare<[], number>("SELECT count(*) FROM taken").pluck().get()!;
+      const rows: Taken[] = [];
+      for (const job of jobs) {
+        doneMs += job.minutes * MINUTE;
+        const past = pastLimit(limits, job, now, doneMs);
+        if (past) return withheld(past, job.ref);
+        if (doneMs > hours.endMs) return withheld("time", job.ref);
+        if (rows.some(each => each.ref === job.ref) || before.some(each => each.ref === job.ref)) return withheld("active", job.ref);
+        if (takenOf(this.#db, "WHERE ref = ? AND state = 'cancelled'", job.ref).length) return withheld("cancelled", job.ref);
+        const { ref, revision, source, minutes, netCents, dueMs, basisSha256 } = job;
+        rows.push({ id: ++id, policy: number, ref, revision, source, minutes, netCents, dueMs, basisSha256, ...hours, takenMs: now, state: "active", endedMs: null });
+      }
+      const insert = this.#db.prepare(`INSERT INTO taken VALUES (${[...FIXED, "sha256", "state", "endedMs"].map(name => "@" + name).join(", ")})`);
+      for (const row of rows) insert.run({ ...row, sha256: takenSha256(row) });
+      return { taken: rows };
+    });
+  }
+  /** The owner's last word on one job: it ends, and its request is never taken again. */
+  cancel(id: number): void {
+    this.#write(now => {
+      if (this.#db.prepare("UPDATE taken SET state = 'cancelled', endedMs = ? WHERE id = ? AND state = 'active'").run(now, id).changes !== 1) workRefusal();
+    });
+  }
+
+  /** What holds at this moment, whatever was recorded. `counts`: this job may still be done now. */
+  status(): {
+    /** `clock`: it is behind the last decision, so nothing is taken until it has caught up. */
+    readonly on: boolean; readonly off: Off | "clock" | null; readonly limits: { readonly number: number; readonly sha256: string; readonly policy: WorkPolicy } | null;
+    readonly open: boolean; readonly hours: { readonly startMs: number; readonly endMs: number } | null;
+    /** Everything active and the last fifty. */
+    readonly taken: readonly (Taken & { readonly counts: boolean })[]; readonly total: number;
+  } {
+    return guarded(() => { this.#fresh(); return this.#db.transaction(() => {
+      const now = Date.now(), number = newest(this.#db), policy = number ? limitsOf(this.#db, number) : null;
+      const off: Off | "clock" | null = this.#off() ?? (now < metaOf(this.#db).lastMs ? "clock" : null), hours = policy && openHours(policy, now);
+      return {
+        on: off === null, off, limits: policy && { number, sha256: policySha256(policyText(policy)), policy }, open: hours !== null, hours: hours ?? (policy && nextHours(policy, now)),
+        taken: takenOf(this.#db, "WHERE state = 'active' OR id > (SELECT max(id) FROM taken) - 50").map(row =>
+          ({ ...row, counts: off === null && row.state === "active" && row.startMs <= now && now < row.endMs })),
+        total: this.#db.prepare<[], number>("SELECT count(*) FROM taken").pluck().get()!,
+      };
+    })(); });
+  }
+  /** The whole registry in one private file with its manifest, only while it is off. Keep the witness elsewhere. */
+  backup(file: string): void {
+    guarded(() => {
+      this.#fresh();
+      if (!this.#release || !this.#off()) workRefusal();
+      outside(this.#place, file);
+      if (present(file) || present(file + ".manifest")) workRefusal();
+      const bytes = this.#db.serialize();
+      bytes[18] = bytes[19] = 1; // A copy has no write-ahead log. SQLite opens one from memory only with this mark.
+      files.privateWrite(file, bytes);
+      files.privateWrite(file + ".manifest", manifest(headOf(this.#db), bytes));
+    });
+  }
+  close(): void {
+    if (this.#closed) return;
+    this.#closed = true;
+    this.#db.close();
+    this.#release?.();
+  }
+}
+const manifest = (head: string, bytes: Buffer): string => JSON.stringify({ format: 1, head, sha256: createHash("sha256").update(bytes).digest("hex") });
+/** A backup lies in a private folder of its own, beside neither the registry nor the witness. */
+function outside({ root, witness }: Place, file: string): void {
+  if (!absolute(file) || [root, witness].some(each => file === each || file.startsWith(each + path.sep)) || file.startsWith(witness + ".writer-lock")) workRefusal();
+  external(file, privateHome()); files.directory(path.dirname(file));
+}
+/** The owner's stop. It needs no lock, so it also works while a writer runs. */
+export function requestWorkStop(place: Place): void {
+  guarded(() => { files.regular(path.join(place.root, FILE)); files.readText(place.witness); files.requestStop(place.root); });
+}

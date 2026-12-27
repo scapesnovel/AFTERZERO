@@ -5420,7 +5420,7 @@ request, books, model, capacity) is bound as one digest, which E4c.3 computes an
   asked for the owner here). Only a clock that had jumped far ahead needs his `enable`.
 - An owner's cancel is final for that request. Expiry, restart and restore renew nothing.
 
-**Owner controls** (`owner.ts`): `init`, `scope`, `enable`, `stop`, `status`, `cancel`, `backup`,
+**Owner controls** (`owner.ts`): `init`, `limits` (the E4c plan called it `scope`), `enable`, `stop`, `status`, `cancel`, `backup`,
 `restore --latest-exclusive`, with a private config. `once` comes with the coordinator in E4c.3, because
 there is nothing for it to run yet. The tables for processed commands and decisions come there too, as the
 registry's next numbered version, because only the code that writes them can settle their columns.
@@ -5432,7 +5432,7 @@ registry's next numbered version, because only the code that writes them can set
 |---|---|---|---|
 | E4c.2a | `policy.ts` | Every field missing, extra, wrong and at both ends of its bound; any cost, any other address and contradictions refused; hours across midnight; each limit of a decided job from both sides | 27.12.2026, 18 tests. No list of jobs or wording exists in it (R44) |
 | E4c.2b | `protected-store.ts`, `owner-rules.test.ts` | Off, stop, new limits, clock; every limit of a job from both sides; private-file attacks; lost, damaged and rolled-back history; real SIGKILL around every save; restore starts off; rule two | 27.12.2026, 42 tests and 3 for rule two |
-| E4c.2c | `owner.ts` | Closed grammar and config; every control; fixed messages; no network call | |
+| E4c.2c | `owner.ts` | Closed grammar and config; every control; fixed messages; no network call; no control approves a job | 27.12.2026, 11 tests |
 | E4c.2d | Closure | A script takes away each guard once; two real OS users; separate review; full suites on Node 20 and 22, builds, audit, hosted logs | |
 
 **Stop** if an existing test would have to change or anything would have to be wired.
@@ -6505,6 +6505,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 27.12.2026 | E4c change | `docs(handoff): let AFTERZERO decide on each job itself [skip ci]` | Docs only. The owner's words in 35.6, R44; the plans of E4c and E4c.2 changed before any code |
 | 27.12.2026 | Rule two | `docs(handoff): make it a top rule that AFTERZERO decides by itself [skip ci]` | Docs only. This file, `AGENTS.md` and the front page (35.7, R45); its test comes with the registry |
 | 27.12.2026 | E4c.2b | `feat(work): keep the owner's limits and the jobs taken in a protected registry` | Not wired. 45 new tests with real kills and two real programs, both strict checks; `owner-rules.test.ts` holds rule two; no existing test changed |
+| 27.12.2026 | E4c.2c | `feat(work): add the owner's controls over the limits` | Not wired. Limits are set once; no control approves a single job; 11 new tests, no network call; no existing test changed |
 | 27.12.2026 | E4c.2a | `feat(work): add the owner's outer limits for paid work` | Pure limits, no approved jobs or wording; 18 new tests, both strict checks; no existing test changed |
 
 ### Session 1 delta log (historical)

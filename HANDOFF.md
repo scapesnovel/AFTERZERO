@@ -27,7 +27,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 27.12.2026, session 35: the owner approved the rulebook (E4c.2) with two choices, its plan is in §5 and the build has started (35.5, R42, R43). E4c.1 closed on `f8621aa`, last full suites 5,483/5,483 on Node 20 and 22. |
+| Last updated | 27.12.2026, session 35: **AFTERZERO decides on each job by itself; no job waits for the owner's approval (35.6, R44).** The rulebook (E4c.2) has only outer limits, its plan in §5 is changed and the build has started (R42). E4c.1 closed on `f8621aa`, last full suites 5,483/5,483 on Node 20 and 22. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4c.1 closed; E4c.2 in work since 27.12.2026 (R42). |
 | Where to continue | The E4c.2 plan in §5: the first slice without a tick is next. E4c.2 and E4c.3 stay unwired; E4c.4 still needs the named old-test approval. Each checked small change goes straight to `main` with this file (R38/R39). Nothing live. |
@@ -5332,31 +5332,50 @@ printed in the plan. E3w and all live gates remain closed.
   SQLITE_BUSY_SNAPSHOT.
 - `pnpm audit` cannot fail its job, so read its line in the log of a green run too.
 
-### E4c.2 plan — the owner's rulebook and its protected registry (27.12.2026, session 35; go in 35.5)
+### E4c change of direction — AFTERZERO decides on each job itself (27.12.2026, 35.6, R44)
 
-**Goal.** Keep the owner's rules for accepting jobs where the agent cannot change them, with a switch that
-starts off. Nothing is wired: no command, tool or source reaches it before E4c.4. The E4c plan above stays
-in force, with two changes that the owner saw before the go (35.4).
+The E4c plan above accepted a job only when its task and terms matched text the owner had reviewed, word for
+word. In practice that is an approval for every job, and the owner refused it. From here on:
+
+1. **No approved wording.** The rows "Ordinary scope" and the paragraph "Unreviewed text" of the E4c plan no
+   longer apply, nor does its "no model judgment". Task and terms lists in E4b's source rules may be empty.
+2. **AFTERZERO judges each job (E4c.3).** Two answers must agree, and neither can lift a limit:
+   - Code looks at the file. Only a file that one of its own tools can process counts (now
+     `orders-cleanup-v1`). The minutes come from the size of the file, not from the text.
+   - The local model reads title, task and terms as data and answers closed questions: is this what the tool
+     does and nothing more, is it paid on acceptance without a penalty, does it need one of the cases in
+     point 4. An answer in any other form is no answer, and the job waits for the next sweep.
+   - No text is kept, only its digest and the closed answers.
+3. **The rulebook has outer limits only**, and the registry checks them itself at the moment of acceptance.
+4. **What it leaves alone without asking:** unlawful or harmful work, hiring, personal data, regulated work,
+   any cost to get or do the job. **What waits for the owner:** signing a contract, a bank or payment account, a
+   legal entity (`docs/VISION.md` §11, R30). A job with one of these never stops the others.
+5. **The least pay is one cent** after fees, instead of $5 (R43).
+
+E4b's `factsFor` keeps its answers when no judgment is given, so its tests stay as they are.
+
+### E4c.2 plan — the owner's limits and their protected registry (27.12.2026, session 35; go in 35.5, changed by R44)
+
+**Goal.** Keep the owner's limits where the agent cannot change them, with a switch that starts off. Nothing is wired: no command, tool or source reaches it before E4c.4. The E4c plan above stays
+in force with the change of direction above and two smaller changes.
 
 1. **The same hours every day**, not one absolute window. Changed rules stop work and end what was
    accepted, so a new window each day would be a daily step for the owner that also drops accepted jobs.
    The window is a start minute in UTC and at most 480 minutes (E3's `MAX_BOX`); it may pass midnight. An
    acceptance belongs to the window it was made in and ends with it. The next day decides again.
 2. **A least pay after fees.** Under `5bf3c09` a request with one cent left is `ready`, because E3 has no
-   minimum price on purpose. The owner's rules get one, in whole cents and at least 1.
+   minimum price on purpose. The owner's rules get one, in whole cents. The owner set it to one cent (35.6).
 
-**The two choices (R43).** The first real source, later, is the owner's own order form with fixed text,
-price and terms. The least a job may pay after fees is $5. Neither allows anything live.
+**First real source, later (R43).** The owner's own order form. This allows nothing live.
 
 **Rulebook** (`policy.ts`, pure), exact fields, at most 1 MiB:
 
 | Field | Start value (fixture) | Bound |
 |---|---|---|
 | `sources` | One pretend source on this machine | At most 50 complete E4b `SourceRules`, no code or address twice, loopback only; one that names a cost above zero is refused |
-| `tasks` | One: `orders-cleanup-v1`, 20 minutes, `pretend-local` | At most 250. Task digest, all-in minutes, approved terms digests and the owner's word that it is an ordinary repeat order without §11 needs. A source must list the task with the same minutes, within its own maximum and the window |
 | `window` | 05:00 UTC for 480 minutes (08:00 to 16:00 in Nairobi) | Start 0 to 1,439, length 1 to 480 |
 | `maxOutstanding` | 24 (480 / 20) | 1 to 250 |
-| `minNetCents` | 500 | At least 1 |
+| `minNetCents` | 1 | At least 1 |
 | `maxMemoryPercent`, `maxDiskPercent` | 80, 80 | 1 to 89 |
 | `minCashCents` | 0 | Whole cents, at least 0 |
 | `ceilings` | 0 for reading, inference, work, upfront and deposit | Exactly 0 |
@@ -5366,8 +5385,8 @@ price and terms. The least a job may pay after fees is $5. Neither allows anythi
 `state/protected-files.ts` and follows AC1: private single-link files, one live writer, FULL sync, exact
 schema, and a witness kept elsewhere. It holds numbered rules that never change, the switch with the reason
 it is off, and the accepted jobs with their minutes. It checks the rules itself when a job is accepted, so
-a mistake in the later coordinator cannot accept more than the owner approved: switch, hours, source review,
-task, terms, least pay, places and minutes left. Everything else a decision rests on (identity, epoch,
+a mistake in the later coordinator cannot go past them: switch, clock, hours, source review, zero cost, least
+pay, the cases of point 4 above, deadline, places and minutes left. Everything else a decision rests on (identity, epoch,
 request, books, model, capacity) is bound as one digest, which E4c.3 computes and checks again.
 
 - A first installation and a restore are built in memory and published with one rename. A kill leaves
@@ -5441,7 +5460,8 @@ registry's next numbered version, because only the code that writes them can set
 | R40 | **34.21:** “Build the first part” approves E4c.1 only: schema 24, state-only command/result/epoch storage and recovery rotation. | 26.12.2026 | E4c.1 closed on `f8621aa`; E4c.2 awaits a new go. No live part, workflow or old-test change approved. |
 | R41 | **34.27:** “just push everything so i can resume next time”: work pauses after E4c.1 with everything on `main`. The owner's next “continue” is the go for E4c.2. | 26.12.2026 | Done: the go came with R42. E4c.4 still needs its named old-test yes; workflow files and live parts stay closed. |
 | R42 | **35.5:** the owner approved “Start the rulebook now, and push without asking each time?”: E4c.2 as planned in §5, with its two changes, and a connection that no longer asks before a push. | 27.12.2026 | In force. Code and tests with pretend sources only. No existing test, no workflow file, nothing live. |
-| R43 | **35.5, choices A and B:** the first real source, later, is the owner's own order form with fixed text, price and terms; the least a job may pay after fees is $5. The owner took the assistant's two picks with the approval. | 27.12.2026 | In force. The $5 is a value in the rules, not in the code. The order form is a direction, not a permission: going live needs a separate yes. |
+| R43 | **35.5, choices A and B:** the first real source, later, is the owner's own order form with fixed text, price and terms; the least a job may pay after fees is $5. The owner took the assistant's two picks with the approval. | 27.12.2026 | A in force: a direction, not a permission; going live needs a separate yes. B replaced by R44: one cent. |
+| R44 | **35.6:** AFTERZERO makes its own decision on each job; the owner approves no job and no wording. The least pay is one cent. Reading of the main chat: limits it checks itself stay (R30's payment limits, no cost to get a job, nothing unlawful, no hiring, no personal data), and only a contract, a bank or payment account or a legal entity waits for the owner. | 27.12.2026 | In force. Replaces the word-for-word match of the E4c plan (§5, change of direction). Code and tests with pretend sources only; nothing live. |
 
 ### Open (needed from the user)
 E4c.2 is approved and in work (R42). Before E4c.4 the owner's yes is needed for the lines of `work-find-boundary.test.ts` printed in the E4c plan. The earlier scoped AP1 → AC1 → E4 direction remains the development plan, not live permission. The five named existing-test
@@ -6457,6 +6477,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 26.12.2026 | E4c | `docs(handoff): record the pause and how to resume E4c.2 [skip ci]` | Docs only |
 | 26.12.2026 | E4c.1 | `test(work): keep the probes of the E4c.1 review [skip ci]` | Ran at its new place on Node 22, exit 0; both type checks pass |
 | 27.12.2026 | E4c.2 plan | `docs(handoff): plan E4c.2, the owner's rulebook, and open session 35 [skip ci]` | Docs only. Nine missing rows restored; R42, R43 |
+| 27.12.2026 | E4c change | `docs(handoff): let AFTERZERO decide on each job itself [skip ci]` | Docs only. The owner's words in 35.6, R44; the plans of E4c and E4c.2 changed before any code |
 
 ### Session 1 delta log (historical)
 
@@ -8231,3 +8252,14 @@ Pressed Approve on the card of 35.3, without further words and without changing 
 Read as the go for E4c.2 with both picks (R42, R43). The two calls that a push uses no longer ask. The other
 writing call still does, and the token still reaches this repository only. This commit has the plan, the
 nine missing rows and this record. Next is slice E4c.2a.
+
+**35.6 · 27.12.2026, 12:53 UTC · User**
+
+> afterzero should make its own decision, thats he all purpose of autonomous, wtf man what do you mean aprove every job for it to do shit.. also a cent is just good, we start small
+
+**35.6 · Assistant action: the word-for-word rule is gone**
+
+The User is right. The E4c plan and the assistant's rule 3 made every new wording wait for the owner. R44
+replaces it: AFTERZERO reads and judges each job, the owner's rules are outer limits only, and the least pay
+is one cent. The reply said what it leaves alone by itself and what alone still waits for the owner. No code
+existed yet, so nothing has to be undone. §5 is changed first, then the build goes on with E4c.2a.

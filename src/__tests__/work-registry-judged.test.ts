@@ -140,6 +140,12 @@ describe("the owner's cancel for a job that has ended", () => {
     for (const n of [1, 3, 4]) expect(registry.take([decided(n)])).toEqual({ withheld: "cancelled", ref: `r00000${n}` });
     expect(registry.take([decided(2)])).toMatchObject({ taken: [{ ref: "r000002" }] }); refused(() => registry!.cancel(1));
   });
+  it("lets AFTERZERO give a place back once, and never one the owner took back", () => {
+    registry!.release([]); registry!.release([1]); expect(registry!.status().taken.map(each => each.state)).toEqual(["expired", "active"]);
+    refused(() => registry!.release([1])); refused(() => registry!.release([2, 9])); expect(registry!.status().taken[1].state).toBe("active");
+    registry!.cancel(2); refused(() => registry!.release([2])); expect(registry!.status().taken[1].state).toBe("cancelled");
+    expect([...registry!.gone()]).toEqual(["r000002"]); expect(registry!.take([decided(1)])).toMatchObject({ taken: [{ id: 3 }] });
+  });
   it("changes nothing else of an ended job", () => {
     clock += DAY; registry!.take([decided(3)]); shut();
     for (const sql of ["UPDATE taken SET state = 'active', endedMs = NULL WHERE id = 1", "UPDATE taken SET state = 'restored' WHERE id = 1", "UPDATE taken SET state = 'cancelled', minutes = 1 WHERE id = 1", "UPDATE taken SET state = 'done', endedMs = 1 WHERE id = 3"]) {

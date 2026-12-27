@@ -4,12 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readSource, type Judge } from "../economy/work/find.js";
-import { judge, judged, JUDGE_LIMITS, localAsk, minutesFor, readJudgment, type Ask, type Judgment, type Memory } from "../economy/work/judge.js";
+import { judge, judged, JUDGE_LIMITS, localAsk, minutesFor, QUESTIONS_SHA256, readJudgment, type Ask, type Judgment, type Memory } from "../economy/work/judge.js";
 import { FOR_OWNER, LEFT_ALONE } from "../economy/work/policy.js";
 import { assess, type WorkFacts } from "../economy/work/request.js";
-import { factsFor, type SourceRules } from "../economy/work/rules.js";
+import { factsFor, taskText, termsText, type SourceRules } from "../economy/work/rules.js";
 import type { SourceRequest } from "../economy/work/source.js";
-import { listRequests } from "../economy/work/store.js";
+import { listRequests, sha256 } from "../economy/work/store.js";
 import { syntheticOrders } from "../economy/orders.js";
 import { getOrCreateLocalIdentity } from "../identity/local.js";
 import { createDatabase } from "../state/database.js";
@@ -121,6 +121,10 @@ describe("AFTERZERO decides by itself", () => {
     await once(job({ title: "Tidy my order export!" })); await once(job({ task: "Other" })); await once(job({ terms: "Other" })); await once(job(), "other:1b");
     expect(ask).toHaveBeenCalledTimes(5); expect(kept.kept.size).toBe(5);
   });
+  it("keeps a judgment under the questions, the model, the words and the terms it belongs to", async () => {
+    const kept = memory(), request = job(); await made(request, fits(), rules(), kept);
+    expect([...kept.kept.keys()]).toEqual([sha256(["work-judged-1", QUESTIONS_SHA256, "pretend:1b", taskText(request.title, request.task), termsText(request.terms)])]);
+  });
   it("keeps an unclear job as it was when there is no answer, and asks again next time", async () => {
     const kept = memory(), broken = () => { throw new Error("busy"); };
     for (const answer of [broken, "I cannot help with that", ""]) {
@@ -159,6 +163,12 @@ describe("from a pretend source to the records", () => {
     clock += 900_000;
     expect(await readSource(state.raw, () => rules(source.origin), undefined, deciding)).toMatchObject({ ready: 1, counts: { unchanged: 3, skipped: 1 } });
     expect(model.seen).toHaveLength(4); // The same words are not judged twice.
+  });
+  it("keeps a job that has no file yet and takes it once the file is there", async () => {
+    let input: string | null = null;
+    const { source, model, deciding } = await start(() => [listed("a", job({ input }))], () => fits());
+    expect(await readSource(state.raw, () => rules(source.origin), undefined, deciding)).toMatchObject({ ready: 0, open: 1, counts: { created: 1, skipped: 0 } }); expect(model.seen).toEqual([]);
+    input = small(); clock += 900_000; expect(await readSource(state.raw, () => rules(source.origin), undefined, deciding)).toMatchObject({ ready: 1, counts: { revised: 1 } });
   });
   it("judges a job again when its words change, and leaves it alone when it turned bad", async () => {
     let words: Partial<SourceRequest> = {};

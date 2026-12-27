@@ -3,15 +3,14 @@
 Run from an AFTERZERO checkout: python3 scripts/debug/e4c2-bite.py [--part I/N] [word ...]. A survivor is a gap in the tests, never a
 reason to drop the protection. Every file is put back, also after an error.
 """
-import os
 import pathlib
-import subprocess
 import sys
-import tempfile
+
+from bite import bite
 
 WORK = pathlib.Path("src/economy/work")
 POLICY, STORE, OWNER = WORK / "policy.ts", WORK / "protected-store.ts", WORK / "owner.ts"
-TESTS = [f"src/__tests__/{name}.test.ts" for name in ("work-policy", "work-registry", "work-registry-history", "work-registry-review", "work-owner", "owner-rules")]
+TESTS = [f"src/__tests__/{name}.test.ts" for name in ("work-policy", "work-registry", "work-registry-history", "work-registry-review", "work-registry-judged", "work-owner", "owner-rules")]
 cases = []
 
 
@@ -58,9 +57,11 @@ for label, old, new in [
 
 # The registry: its schema, files, history and switch.
 text = STORE.read_text()
-schema = text[text.index("const SCHEMA = `"):text.index("PRAGMA user_version")]
+schema = text[text.index("export const REGISTRY_VERSIONS"):text.index("const VERSION =")]
 for part in schema.split("CREATE TRIGGER ")[1:]:
     trigger = "CREATE TRIGGER " + part[:part.index("END;") + 4]
+    if "NOT ${" not in trigger and part.startswith("taken_ends"):
+        continue  # The first version's own guard; the second replaces it, and that one is taken away here.
     message = trigger[trigger.index("RAISE("):trigger.index(");", trigger.index("RAISE(")) + 1]
     take(STORE, "guard " + part.split()[0], trigger, trigger.replace(message, "1"))
 for label, old, new in [
@@ -68,15 +69,17 @@ for label, old, new in [
     ("a job starts active", " OR NEW.state IS NOT 'active'", ""),
     ("newest limits", "\n      OR NEW.policy IS NOT (SELECT max(number) FROM policies)", ""),
     ("one place per request", " OR EXISTS (SELECT 1 FROM taken WHERE ref = NEW.ref AND state IN ('active', 'cancelled'))", ""),
-    ("known ends", " OR NEW.state NOT IN ('expired', 'cancelled', 'new_limits', 'restored')", ""),
-    ("ends once", "WHEN OLD.state IS NOT 'active' OR NEW.state NOT IN", "WHEN NEW.state NOT IN"),
+    ("known ends", "WHEN OLD.state IS 'cancelled' OR NEW.state NOT IN ('expired', 'cancelled', 'new_limits', 'restored')", "WHEN OLD.state IS 'cancelled'"),
+    ("ends once", " OR (OLD.state IS NOT 'active' AND NEW.state IS NOT 'cancelled')", ""),
+    ("a cancel is final", "WHEN OLD.state IS 'cancelled' OR NEW.state", "WHEN NEW.state"),
+    ("nothing else of an ended job changes", " OR NOT ${SAME}", ""),
     ("one active row", "CREATE UNIQUE INDEX taken_active", "CREATE INDEX taken_active"),
     ("minutes above zero", " CHECK (minutes > 0)", ""),
     ("end and state agree", ", CHECK ((state = 'active') = (endedMs IS NULL))", ""),
     ("limits digest", "return row && row.sha256 === policySha256(row.policy) ? row.policy : workRefusal();", "return row ? row.policy : workRefusal();"),
     ("job digest", "digest === takenSha256(row) && ", ""),
-    ("version", 'db.pragma("user_version", { simple: true }) !== VERSION || ', ""),
-    ("exact schema", "shape(db) !== expectedShape() ||", ""),
+    ("version", "version < 1 || version > VERSION || ", ""),
+    ("exact schema", "shape(db) !== expectedShape(version) ||", ""),
     ("model user of the registry", "written !== modelUid || ", ""),
     ("every limit is checked", "for (let number = newest(db); number > 0; number--) limitsText(db, number);", ""),
     ("old limits need not fit today", "number--) limitsText(db, number);", "number--) limitsOf(db, number);"),
@@ -168,7 +171,7 @@ for label, old, new in [
     ("minutes left", 'if (doneMs > hours.endMs) return withheld("time", job.ref);', ""),
     ("twice in one call", "rows.some(each => each.ref === job.ref) || ", ""),
     ("cancelled for good", """if (takenOf(this.#db, "WHERE ref = ? AND state = 'cancelled'", job.ref).length) return withheld("cancelled", job.ref);""", ""),
-    ("cancel only what is active", "WHERE id = ? AND state = 'active'\").run(now, id).changes !== 1", "WHERE id = ? AND state = 'active'\").run(now, id).changes > 1"),
+    ("cancel once", "WHERE id = ? AND state <> 'cancelled'\").run(now, id).changes !== 1", "WHERE id = ? AND state <> 'cancelled'\").run(now, id).changes > 1"),
     ("counts only while on", 'counts: off === null && row.state === "active"', 'counts: row.state === "active"'),
     ("counts only while active", 'off === null && row.state === "active" && row.startMs', "off === null && row.startMs"),
     ("counts only in its hours", " && row.startMs <= now && now < row.endMs", ""),
@@ -198,34 +201,4 @@ for label, old, new in [
 ]:
     take(OWNER, label, old, new)
 
-args = sys.argv[1:]
-part, parts = 0, 1
-if args[:1] == ["--part"]:
-    part, parts = (int(each) for each in args[1].split("/")); part -= 1; args = args[2:]
-chosen = [case for i, case in enumerate(cases) if i % parts == part and (not args or any(word.lower() in case[0].lower() for word in args))]
-for label, path, old, _new in cases:
-    if path.read_text().count(old) != 1:
-        sys.exit(f"The code changed, so this case must too ({path.read_text().count(old)} matches): {label}")
-survived = []
-for label, path, old, new in chosen:
-    original = path.read_text()
-    changed = original.replace(old, new)
-    if path == OWNER and "fs.readFileSync" in new:
-        changed = 'import fs from "node:fs";\n' + changed
-    try:
-        path.write_text(changed)
-        with tempfile.TemporaryDirectory() as home:
-            run = subprocess.run(["pnpm", "exec", "vitest", "run", "--bail=1", *TESTS], capture_output=True, text=True, env={**os.environ, "HOME": home})
-    finally:
-        path.write_text(original)
-    output = run.stdout + run.stderr
-    broken = any(word in output for word in ("Transform failed", "SyntaxError", "ReferenceError", "PARSE_ERROR", "No test files found"))
-    # With --bail a run can end before the failed test is printed. The summary shows that the tests did run.
-    noticed = run.returncode != 0 and not broken and "Test Files" in output
-    print("noticed " if noticed else "BROKEN  " if broken else "SURVIVED", label, flush=True)
-    if not noticed:
-        survived.append(label)
-print(f"{len(chosen) - len(survived)} of {len(chosen)} noticed", flush=True)
-if survived:
-    print("Gaps: " + "; ".join(survived), flush=True)
-sys.exit(bool(survived))
+bite(cases, TESTS, sys.argv[1:])

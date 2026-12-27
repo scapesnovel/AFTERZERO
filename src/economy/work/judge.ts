@@ -94,11 +94,9 @@ export async function judge(rules: SourceRules, model: string, listed: Listed, f
   ask: Ask, memory: Memory, may: () => boolean, signal?: AbortSignal): Promise<Made | null> {
   const { request } = listed;
   if (!facts || !request || request.input === null || (facts.scope === "match" && facts.evidence !== "request")) return null;
-  // The words may go to a model only when both sides allow it.
-  if (facts.ai !== "allowed" || facts.rights !== "clear") return null;
   const minutes = minutesFor(request.input), made = (judgment: Judgment): Made => at => judged(rules, listed, at, judgment, minutes);
   if (minutes === null) return made({ ...BEST, sameWork: null });
-  // Whatever the words say, the rest must be in order first.
+  // Whatever the words say, the rest must be in order first. That includes that both sides allow AI, so no word goes to a model otherwise.
   if (assess("r000001", made(BEST)(facts), now, false).state !== "ready") return null;
   const { title, task, terms } = request, key = sha256(["work-judged-1", QUESTIONS_SHA256, model, taskText(title, task), termsText(terms)]);
   let judgment = memory.get(key);

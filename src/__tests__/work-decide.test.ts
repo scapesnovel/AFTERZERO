@@ -110,6 +110,29 @@ describe("the plan of the day", () => {
     later(-1); clock += 15 * MINUTE; ads = [ad(2, { due: "2026-12-28T05:36Z" }), ad(3, { due: "2026-12-28T05:38Z" })];
     expect(await round()).toMatchObject({ taken: [{ ref: "r000003" }], left: [{ ref: "r000002", why: "too_late" }] });
   });
+  it("plans the new jobs behind the booked ones, so that the better paid one is not lost", async () => {
+    start(); ads = [ad(1)]; await round(); later(15);
+    ads = [ad(2, { due: "2026-12-28T05:37Z" }), ad(3, { due: "2026-12-28T05:45Z", priceCents: 900 }), ad(4, { due: "2026-12-28T05:48Z" })];
+    expect(await round()).toMatchObject({ taken: [{ netCents: 900 }, { ref: "r000004" }], left: [{ ref: "r000002", why: "other_jobs" }] });
+  });
+  it("fills the places that are left and leaves the others for later", async () => {
+    start({ maxOutstanding: 2 }); ads = [ad(1), ad(2), ad(3)];
+    expect(await round()).toMatchObject({ waits: null, taken: { length: 2 }, left: [{ why: "other_jobs" }] });
+  });
+  it("goes on with the others when one no longer fits at the moment of taking", async () => {
+    start({ window: { startMinuteUtc: 300, minutes: 22 } }); ads = [ad(1), ad(2)];
+    const take = registry.take.bind(registry); vi.spyOn(registry, "take").mockImplementationOnce(jobs => { clock += 1; return take(jobs); });
+    expect(await round()).toMatchObject({ waits: null, taken: [{ ref: "r000001" }], left: [{ ref: "r000002", why: "time" }] });
+  });
+  it("takes the same demand once, however often it is listed", async () => {
+    start(); const { id: _id, ...same } = ad(1); ads = [ad(1), { ...same, id: "again" }];
+    expect(await round()).toMatchObject({ taken: [{ ref: "r000001" }], left: [] }); expect(listRequests(state.raw)[1]).toMatchObject({ state: "held", reasons: ["duplicate"] });
+  });
+  it("frees the place of a job that can no longer be done in time", async () => {
+    start(); ads = [ad(1, { due: "2026-12-28T05:40Z" })]; await round(); expect(active()).toHaveLength(1);
+    later(35); ads = [ad(2)]; expect(await round()).toMatchObject({ taken: [{ ref: "r000002" }] });
+    expect(registry.status().taken.map(each => each.state)).toEqual(["expired", "active"]);
+  });
   it("leaves out what a limit refuses and takes the rest", async () => {
     start({ minNetCents: 100 }); ads = [ad(1, { priceCents: 99 }), ad(2), ad(3, { priceCents: 101 })];
     expect(await round()).toMatchObject({ taken: { length: 2 }, left: [{ ref: "r000001", why: "pays_too_little" }] });
@@ -145,6 +168,10 @@ describe("when nothing can be taken for now", () => {
     world.book = () => { throw new Error("damaged books"); }; expect(await round()).toMatchObject({ waits: "books" });
     cash(5); expect(await round()).toMatchObject({ waits: null, taken: [{ ref: "r000001" }] });
   });
+  it("waits while more is promised than there is, also when no cash is asked for", async () => {
+    start(); ads = [ad(1)]; world.book = real => ({ ...(real as object), bookCashCents: 5, committedCents: 9, availableCents: 0, shortfallCents: 4 });
+    expect(await round()).toMatchObject({ waits: "cash", taken: [] });
+  });
   it("measures again before it takes, because reading and judging take time", async () => {
     start(); ads = [ad(1)]; judging = () => { world.capacity = { memoryUsedPct: 99, diskUsedPct: 10 }; return fits(); };
     expect(await round()).toMatchObject({ waits: "machine_busy", taken: [], reads: [{ end: "complete", ready: 1 }] });
@@ -167,6 +194,11 @@ describe("the owner's stop in the middle", () => {
     start(); ads = [ad(1)]; const status = registry.status.bind(registry); let asked = 0;
     vi.spyOn(registry, "take").mockImplementationOnce(jobs => { requestWorkStop(place); return WorkRegistry.prototype.take.call(registry, jobs); });
     expect(await round()).toMatchObject({ waits: "stopped", taken: [], left: [] }); expect(asked++).toBe(0); expect(status().total).toBe(0);
+  });
+  it("takes nothing that was ready before when the program is told to end", async () => {
+    start(); ads = [ad(1)]; judging = () => { world.capacity = { memoryUsedPct: 99, diskUsedPct: 10 }; return fits(); }; await round();
+    world.capacity = { memoryUsedPct: 10, diskUsedPct: 10 }; later(15); expect(listRequests(state.raw)[0].ready).toBe(true);
+    expect(await round(AbortSignal.abort())).toMatchObject({ taken: [] }); expect(registry.status().total).toBe(0);
   });
   it("ends the round when the program itself is told to end", async () => {
     start(); ads = [ad(1)]; const end = new AbortController(); judging = () => { end.abort(); return fits(); };

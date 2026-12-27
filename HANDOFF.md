@@ -5406,7 +5406,7 @@ registry's next numbered version, because only the code that writes them can set
 
 | Slice | Change | Proof | Done |
 |---|---|---|---|
-| E4c.2a | `policy.ts` | Every field missing, extra, wrong and at both ends of its bound; any cost, any other address and contradictions refused; hours across midnight | |
+| E4c.2a | `policy.ts` | Every field missing, extra, wrong and at both ends of its bound; any cost, any other address and contradictions refused; hours across midnight; each limit of a decided job from both sides | 27.12.2026, 18 tests. No list of jobs or wording exists in it (R44) |
 | E4c.2b | `protected-store.ts` | Off, stop, new rules, clock; every limit of an acceptance; private-file attacks; lost, damaged and rolled-back history; real SIGKILL around every save; restore starts off | |
 | E4c.2c | `owner.ts` | Closed grammar and config; every control; fixed messages; no network call | |
 | E4c.2d | Closure | A script takes away each guard once; two real OS users; separate review; full suites on Node 20 and 22, builds, audit, hosted logs | |
@@ -6478,6 +6478,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 26.12.2026 | E4c.1 | `test(work): keep the probes of the E4c.1 review [skip ci]` | Ran at its new place on Node 22, exit 0; both type checks pass |
 | 27.12.2026 | E4c.2 plan | `docs(handoff): plan E4c.2, the owner's rulebook, and open session 35 [skip ci]` | Docs only. Nine missing rows restored; R42, R43 |
 | 27.12.2026 | E4c change | `docs(handoff): let AFTERZERO decide on each job itself [skip ci]` | Docs only. The owner's words in 35.6, R44; the plans of E4c and E4c.2 changed before any code |
+| 27.12.2026 | E4c.2a | `feat(work): add the owner's outer limits for paid work` | Pure limits, no approved jobs or wording; 18 new tests, both strict checks; no existing test changed |
 
 ### Session 1 delta log (historical)
 

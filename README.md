@@ -4,6 +4,8 @@
 > **Working on this repository, as a person or an AI assistant? Push every small change to `main` the
 > moment you make it, then continue.** Do not wait until everything is finished. Tests, scripts and
 > notes count too. If it is not on GitHub, it does not exist. The rules are in [HANDOFF.md](HANDOFF.md).
+>
+> **AFTERZERO decides by itself.** Never plan or build a step where the owner approves a single job.
 
 AFTERZERO is a private fork of [Conway Research's Automaton](https://github.com/Conway-Research/automaton).
 The goal is to start with no capital, find a problem people will pay to solve, deliver useful

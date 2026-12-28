@@ -7018,6 +7018,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4e.4 | `fix(work): repair what the separate review of E4e showed` | 37.12: eleven defects, each with a test that failed on `454a49e`; both strict checks, 1,858 of 1,858 related tests in 87 files and 60 random worlds on Node 22 |
 | 28.12.2026 | E4e.4 | `fix(work): repair what the second look at E4e showed` | 37.13: six more faults, each with a test that failed on `045457d`; both strict checks, 1,761 of 1,761 related tests in 79 files, 93 of 93 guards noticed, 100 random worlds, build and the compiled two-user proof on Node 22 |
 | 28.12.2026 | E4e.4 | `docs(handoff): close E4e on its green hosted run [skip ci]` | Docs only. Both full suites, 6,131 of 6,131 in 290 files, and the hosted run 52315869929 of `25388e4` are green; its logs were read |
+| 28.12.2026 | E4f plan | `docs(handoff): record the owner's go for the E4f plan [skip ci]` | Docs only. 37.15 |
 
 ### Session 1 delta log (historical)
 
@@ -9611,3 +9612,13 @@ E4e is closed on `25388e4`. [docs/E4E_VERIFICATION.md](docs/E4E_VERIFICATION.md)
 - The last repairs (37.13) were checked by the reviewer's own cases, the guards and chance, but nobody besides the builder has read them.
 
 **Next: the E4f plan.** Older registry backups should be deleted: they cannot be restored and may hold customer files that were deleted since. So far there are only pretend ones.
+
+**37.15 · 28.12.2026, 14:53 UTC · User**
+
+> proceed and also push everything as you do it
+
+**37.15 · Assistant action**
+
+This answers the question at the end of the report on E4e: whether to write the E4f plan, and only the plan, because building E4e had used far more than the owner was told.
+So it is the go for the plan. Building gets its own question, with its cost. Every part goes to `main` as soon as it is written (R34, R39): this note first, then what
+the plan settles and how the sending works, then the slices, their proof and the lines of old tests that need a yes. A trial in a throwaway copy runs beside it. Nothing live, sent or paid.

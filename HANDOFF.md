@@ -6043,7 +6043,7 @@ of a live host must be encrypted; that is settled with the host. E4g has the who
 | R46 | **36.3:** the owner approved, by name, the exact update of `src/__tests__/work-source.test.ts` printed in §5 (E4c.4 plan). | 28.12.2026 | In force. One line of one test, nothing weakened. No other pushed test, no workflow file, nothing live. |
 | R47 | **37.3:** a commit to `main` goes through without asking, by a narrow tool of the connection: never forced, nothing under `.github/`, not `constitution.md`, no test file that existed at `0635aa9`. The same card named the assistant's four picks for E4e: a row with a cell that starts with - + = @ goes to the exceptions; a file whose exceptions pass 200,000 bytes is refused before the job is taken; the ad is read again right before sending; a job's files are deleted 30 days after delivery and its record is kept. | 28.12.2026 | In force. The picks are the assistant's, taken with the approval; the owner can change each. No existing test, no workflow file, nothing live. |
 | R48 | **37.7:** the owner approved, by name, the three lines in three existing tests printed at the end of the E4e plan (§5), and the building of all of E4e. | 28.12.2026 | In force. Each of the three files changes once, in that line only; the push tool holds that. No other existing test, no workflow file, nothing live. |
-| R49 | **37.17:** the owner said yes to building E4f.1 and, with it, to lines 1 and 2 at the end of the E4f plan (§5): the sixth hash line in `work-registry-versions.test.ts` and line 165 of `work-delivery-store.test.ts`. | 28.12.2026 | In force. Each of the two files changes once, in that line only. E4f.2 to E4f.4 and lines 3 to 6 get their own yes, each with its cost. No workflow file, nothing live. |
+| R49 | **37.17:** the owner said yes to building E4f.1 and, with it, to lines 1 and 2 at the end of the E4f plan (§5): the sixth hash line in `work-registry-versions.test.ts` and line 165 of `work-delivery-store.test.ts`. | 28.12.2026 | Used (37.18): each of the two files changed once, in that line only. E4f.2 to E4f.4 and lines 3 to 6 get their own yes, each with its cost. No workflow file, nothing live. |
 
 ### Open (needed from the user)
 **E4e:** the yes, by name, for three lines in three existing tests (§5, E4e plan): given, R48. Nothing else is needed for E4e.
@@ -7138,6 +7138,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4f plan | `docs(handoff): plan how a package is sent and what may count as paid [skip ci]` | Docs only. The states and triggers were tried first in a throwaway copy, 37.16 |
 | 28.12.2026 | E4f plan | `docs(handoff): cut E4f into four slices and name six test lines [skip ci]` | Docs only. With exactly these lines changed, 6,131 of 6,131 existing tests and 8 new ones passed in a throwaway copy on Node 22, 37.16 |
 | 28.12.2026 | E4f.1 | `docs(handoff): record the owner's yes to E4f.1 and two test lines [skip ci]` | Docs only. 37.17, R49 |
+| 28.12.2026 | E4f.1 | `feat(work): keep a record of what is sent, one sending for one request` | 37.18: registry version 6 with the two agreed test lines; on this commit alone both strict checks, the build and 6219 of 6219 tests in 291 files on Node 22 |
 
 ### Session 1 delta log (historical)
 
@@ -9764,3 +9765,20 @@ The plan is in §5. Before it was written down, registry version 6 with all its 
 This answers the one question of the last report: whether to build part 1 of E4f. That report named what the yes covers: E4f.1, the two old test lines, about 5,000 credits with a stop at 6,000, and one more card,
 because the push tool refuses `work-registry-versions.test.ts`. Read as R49. "be ushing" is read as be pushing: each piece goes to `main` as soon as its tests pass, so a break costs one piece at most.
 The new push tool may make those two changes once and protects every test that exists at `dfcf235`, not only those of `0635aa9` as before.
+
+**37.18 · 28.12.2026 · Assistant: E4f.1, the record of sendings**
+
+Built from the trial of 37.16, still without any network. New: registry version 6 and `sending-records.ts`. One request has one sending, for good. From the moment it is noted, another finished result of that request is deleted as `duplicate`, a job
+taken for it ends, and no ad of it is taken again. An open sending is never overdue and never given up for room. A receipt or a refusal deletes the text here in the same transaction. After three that may have left, or 20 tries in all, the result
+ends as `not_received`. With fewer than 1,000 rows left in `executions`, `deliveries` or `sendings` no new job is taken (`log_full`), and what was begun still ends.
+
+Stricter or clearer than the trial:
+
+- The payment may be noted before or after the customer's answer. It must be the agreed sum from the payer that the receipt named, and a transfer has one spelling only, so it cannot be counted twice under two.
+- Once a request has a sending, no other package is noted for it. Its bytes stay the same for every try.
+- `room` is allowed again after `absent`, but such a job is not done once more, because it was on its way.
+
+**The two agreed lines are used (R49):** the hash of version 6, `13e7cab4…b2e6`, and line 165 of `work-delivery-store.test.ts`, both word for word as in the plan. The text of version 6 can never change from here on.
+
+`work-sending-store.test.ts` has 88 tests. One of them tries every step after every allowed history of up to eight steps, by the guards alone and by the replay alone, against the plan in words of its own. Others bring a history of each older version up with every row, alter each column past the
+guards, restore a backup with an open sending, let a late receipt come after a cancel, and fill each log.

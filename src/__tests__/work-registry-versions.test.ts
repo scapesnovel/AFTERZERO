@@ -10,5 +10,6 @@ it("never changes a version that is on main", () => {
     "076be98650c3f6639495d5c3f6932efbab67dabca25de35da9333512b3b2ff6a",
     "57d9514eceac94fca92e89908c2c2a40e99bc6920fe3c67398dc862502cdeb52",
     "f7c3beb759c0b6c15f27df516342e810028ca3316de3c95d3584888a5725796c",
+    "13e7cab43e5c58eaedb35d17d29d7ae15144d37cc79086b6ca67a0296c2cb2e6",
   ]);
 });

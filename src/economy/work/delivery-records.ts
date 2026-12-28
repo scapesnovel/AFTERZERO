@@ -1,10 +1,11 @@
-/** What became of finished work, as closed data only (E4e). No path, result, ad word or transport edge. E4f adds the sending. */
+/** What became of finished work, as closed data only (E4e). No path, result, ad word or transport edge. */
 import type Database from "better-sqlite3";
 import { digest } from "./execution-records.js";
 import { sha256 } from "./store.js";
 
-/** Why a result cannot go out any more. Withdrawing and deleting it are one step. */
-export const WITHDRAW_REASONS = ["cancelled", "too_late", "kept_too_long", "room"] as const;
+/** Why a result is not kept here any longer. Withdrawing and deleting it are one step. The last four come from its sending or from another one of
+ * the same request (sending-records.ts). */
+export const WITHDRAW_REASONS = ["cancelled", "too_late", "kept_too_long", "room", "delivered", "refused", "not_received", "duplicate"] as const;
 export type WithdrawReason = typeof WITHDRAW_REASONS[number];
 /** The most that one package may take. The largest checked result, three outputs of 200,000 bytes, fits. */
 export const PACKAGE_BYTES = 1_048_576;

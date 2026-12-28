@@ -162,7 +162,7 @@ describe("the guards of version 5", () => {
 describe("another version, another place", () => {
   it("comes up from version 4 with every row, in one step", () => {
     const done = finish(1); finish(2); const before = registry.executions(), jobs = registry.status().taken, { generation } = registry.executionHead(); shut();
-    raw(db => { db.exec(`DROP TABLE deliveries; DROP TRIGGER execution_fixed; ${REGISTRY_VERSIONS[3].match(/CREATE TRIGGER execution_fixed .*?END;/s)![0]} PRAGMA user_version = 4;`); });
+    raw(db => { db.exec(`DROP TABLE sendings; DROP TABLE deliveries; DROP TRIGGER execution_fixed; DROP TRIGGER taken_next; ${REGISTRY_VERSIONS[3].match(/CREATE TRIGGER (execution_fixed|taken_next) .*?END;/gs)!.join(" ")} PRAGMA user_version = 4;`); });
     again(); expect(registry.executionHead().generation).toBe(generation + 1); expect(registry.executions()).toEqual(before); expect(registry.status().taken).toEqual(jobs); expect(registry.deliveries()).toEqual([]);
     expect(registry.pack(done, AD, MADE)).toMatchObject({ sequence: 1 });
   });

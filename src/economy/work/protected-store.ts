@@ -14,6 +14,7 @@ import {
 } from "./policy.js";
 import type { Judgment, Memory } from "./judge.js";
 import { deliveriesOf, deliveryDigest, DELIVERY_FIELDS, KEEP_MS, type Delivery, type WithdrawReason } from "./delivery-records.js";
+import { MAX_LEFT, MAX_TRIES, SENDING_FIELDS, sendingDigest, sendingsOf, type Outcome, type Sending } from "./sending-records.js";
 import { digest, executionDigest, executionsOf, EXECUTION_FIELDS, REMOVED, restDigest, type Execution, type ExecutionBinding, type ExecutionReason } from "./execution-records.js";
 import { sha256 } from "./store.js";
 
@@ -40,16 +41,20 @@ export interface Taken {
   readonly takenMs: number;
   readonly state: "active" | Ended | "completed" | "failed"; readonly endedMs: number | null;
 }
-/** A finished job whose result is still here: its request by the source's own number, and how it was packed last. */
-export interface Waiting { readonly execution: number; readonly doneMs: number; readonly job: Taken; readonly request: string | null; readonly packed: Delivery | null }
+/** A finished job whose result is still here: its request by the source's own number, how it was packed last, and what is known of its sending. */
+export interface Waiting { readonly execution: number; readonly doneMs: number; readonly job: Taken; readonly request: string | null; readonly packed: Delivery | null; readonly sending: Sending | null }
 /** A job that AFTERZERO itself found in order at a source: what that rests on, and its request by the source's own number. */
 export interface Seen { readonly basis: string; readonly request: string }
-export type Answer = { readonly taken: readonly Taken[] } | { readonly withheld: Off | "clock" | "no_limits" | "closed" | "places" | "time" | "cancelled" | "active" | PastLimit; readonly ref: string | null };
+export type Answer = { readonly taken: readonly Taken[] } | { readonly withheld: Off | "clock" | "log_full" | "no_limits" | "closed" | "places" | "time" | "cancelled" | "active" | PastLimit; readonly ref: string | null };
 
 const FILE = "work.db", LOCK = "writer.lock", MINUTE = 60_000;
 const UNPUBLISHED = /^\.replace-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const FIXED = ["id", "policy", "ref", "revision", "source", "minutes", "netCents", "dueMs", "basisSha256", "startMs", "endMs", "takenMs"] as const;
 const SAME = `(${[...FIXED, "sha256"].map(name => `NEW.${name}`).join(", ")}) IS (${[...FIXED, "sha256"].map(name => `OLD.${name}`).join(", ")})`;
+/** For the guards of version 6: the last step of this result's sending, and whether no other may follow, because three may have left this machine or
+ * there were twenty tries. Never edited, like the versions. */
+const LAST = "(SELECT state FROM sendings WHERE execution = NEW.execution ORDER BY sequence DESC LIMIT 1)";
+const SPENT = `(SELECT count(*) FILTER (WHERE state = 'sending') > 19 OR count(*) FILTER (WHERE state = 'sending') - count(*) FILTER (WHERE reason IS 'not_sent') > 2 FROM sendings WHERE execution = NEW.execution)`;
 /** Each version adds to the one before it and is never edited once it is on `main`. What a later one may widen (reasons and states) stands in
  * the triggers, not in the tables. */
 export const REGISTRY_VERSIONS: readonly string[] = [`
@@ -188,7 +193,79 @@ export const REGISTRY_VERSIONS: readonly string[] = [`
     NEW.state IS OLD.state AND NEW.reason IS OLD.reason AND NEW.result_sha256 IS OLD.result_sha256 AND NEW.at_ms IS OLD.at_ms AND
     NEW.previous_sha256 IS OLD.previous_sha256 AND NEW.sha256 IS OLD.sha256)
     BEGIN SELECT RAISE(ABORT, 'executions never change'); END;
-  PRAGMA user_version = 5;`];
+  PRAGMA user_version = 5;`, `
+  CREATE INDEX deliveries_recipient ON deliveries(recipient);
+  CREATE TABLE sendings(
+    sequence INTEGER PRIMARY KEY CHECK(sequence BETWEEN 1 AND 100000), taken_id INTEGER NOT NULL REFERENCES taken(id),
+    execution INTEGER NOT NULL REFERENCES executions(sequence), state TEXT NOT NULL, reason TEXT, recipient TEXT NOT NULL CHECK(length(recipient) = 70),
+    package_sha256 TEXT NOT NULL CHECK(length(package_sha256) = 64 AND package_sha256 NOT GLOB '*[^0-9a-f]*'), package_bytes INTEGER NOT NULL CHECK(package_bytes BETWEEN 1 AND 1048576),
+    receipt_sha256 TEXT CHECK(receipt_sha256 IS NULL OR (length(receipt_sha256) = 64 AND receipt_sha256 NOT GLOB '*[^0-9a-f]*')),
+    payer TEXT CHECK(payer IS NULL OR (length(payer) = 42 AND substr(payer, 1, 2) = '0x' AND substr(payer, 3) NOT GLOB '*[^0-9a-f]*')),
+    cents INTEGER CHECK(cents IS NULL OR cents BETWEEN 1 AND 999999999),
+    payment TEXT UNIQUE CHECK(payment IS NULL OR (length(payment) BETWEEN 68 AND 76 AND substr(payment, 1, 2) = '0x' AND substr(payment, 3, 64) NOT GLOB '*[^0-9a-f]*' AND
+      substr(payment, 67, 1) = ':' AND substr(payment, 68) NOT GLOB '*[^0-9]*' AND (length(payment) = 68 OR substr(payment, 68, 1) != '0'))),
+    at_ms INTEGER NOT NULL CHECK(at_ms >= 0), previous_sha256 TEXT, sha256 TEXT NOT NULL CHECK(length(sha256) = 64 AND sha256 NOT GLOB '*[^0-9a-f]*')
+  ) STRICT;
+  CREATE INDEX sendings_execution ON sendings(execution);
+  CREATE INDEX sendings_recipient ON sendings(recipient);
+  CREATE TRIGGER sending_next BEFORE INSERT ON sendings WHEN
+    NEW.sequence IS NOT (SELECT coalesce(max(sequence),0)+1 FROM sendings) OR
+    NEW.previous_sha256 IS NOT (SELECT sha256 FROM sendings ORDER BY sequence DESC LIMIT 1) OR
+    EXISTS (SELECT 1 FROM sendings WHERE recipient = NEW.recipient AND execution IS NOT NEW.execution) OR
+    NOT EXISTS (SELECT 1 FROM deliveries WHERE sequence = (SELECT max(sequence) FROM deliveries WHERE execution = NEW.execution AND state = 'packed') AND
+      taken_id = NEW.taken_id AND recipient = NEW.recipient AND package_sha256 = NEW.package_sha256 AND package_bytes = NEW.package_bytes) OR
+    (NEW.receipt_sha256 IS NULL) = (NEW.state IN ('delivered','refused','accepted','rejected')) OR (NEW.payment IS NULL) = (NEW.state = 'paid') OR
+    (NEW.payer IS NULL) != (NEW.cents IS NULL) OR (NEW.payer IS NOT NULL AND NEW.state NOT IN ('delivered','paid')) OR
+    NOT coalesce(CASE NEW.state
+      WHEN 'sending' THEN NEW.reason IS NULL AND coalesce(${LAST}, 'absent') = 'absent' AND NOT ${SPENT} AND
+        (SELECT state FROM taken WHERE id = NEW.taken_id) = 'completed' AND coalesce(NEW.at_ms < (SELECT dueMs FROM taken WHERE id = NEW.taken_id), 1) AND
+        NOT EXISTS (SELECT 1 FROM deliveries WHERE execution = NEW.execution AND state = 'withdrawn')
+      WHEN 'absent' THEN NEW.reason IN ('not_sent','not_there') AND ${LAST} = 'sending'
+      WHEN 'delivered' THEN (NEW.reason IS NULL OR NEW.reason = 'other_package') AND ${LAST} IN ('sending','absent')
+      WHEN 'refused' THEN NEW.reason IS NULL AND ${LAST} IN ('sending','absent')
+      WHEN 'paid' THEN NEW.reason IS NULL AND NEW.cents = (SELECT netCents FROM taken WHERE id = NEW.taken_id) AND
+        NEW.payer = (SELECT payer FROM sendings WHERE execution = NEW.execution AND state = 'delivered') AND
+        NOT EXISTS (SELECT 1 FROM sendings WHERE execution = NEW.execution AND state = 'paid')
+      ELSE NEW.state IN ('accepted','rejected') AND NEW.reason IS NULL AND EXISTS (SELECT 1 FROM sendings WHERE execution = NEW.execution AND state = 'delivered') AND
+        NOT EXISTS (SELECT 1 FROM sendings WHERE execution = NEW.execution AND state IN ('accepted','rejected')) END, 0)
+    BEGIN SELECT RAISE(ABORT, 'invalid sending step'); END;
+  CREATE TRIGGER sending_fixed BEFORE UPDATE ON sendings BEGIN SELECT RAISE(ABORT, 'sendings never change'); END;
+  CREATE TRIGGER sending_kept BEFORE DELETE ON sendings BEGIN SELECT RAISE(ABORT, 'sendings are kept'); END;
+  DROP TRIGGER delivery_next;
+  CREATE TRIGGER delivery_next BEFORE INSERT ON deliveries WHEN
+    NEW.sequence IS NOT (SELECT coalesce(max(sequence),0)+1 FROM deliveries) OR
+    NEW.previous_sha256 IS NOT (SELECT sha256 FROM deliveries ORDER BY sequence DESC LIMIT 1) OR
+    NOT EXISTS (SELECT 1 FROM executions WHERE sequence = NEW.execution AND taken_id = NEW.taken_id AND state = 'verified') OR
+    EXISTS (SELECT 1 FROM deliveries WHERE execution = NEW.execution AND state = 'withdrawn') OR
+    NOT ((NEW.state = 'packed' AND NEW.reason IS NULL AND NEW.rest_sha256 IS NULL AND NEW.ad_sha256 IS NOT NULL AND
+        NEW.package_sha256 IS NOT NULL AND NEW.package_bytes IS NOT NULL AND NEW.recipient IS NOT NULL AND
+        (SELECT state FROM taken WHERE id = NEW.taken_id) IS 'completed' AND
+        NEW.recipient IS (SELECT request FROM seen WHERE basis = (SELECT basisSha256 FROM taken WHERE id = NEW.taken_id)) AND
+        NOT EXISTS (SELECT 1 FROM deliveries WHERE execution = NEW.execution AND ad_sha256 IS NOT NEW.ad_sha256) AND
+        NOT EXISTS (SELECT 1 FROM sendings WHERE recipient = NEW.recipient)) OR
+      (NEW.state = 'withdrawn' AND NEW.rest_sha256 IS NOT NULL AND coalesce(NEW.recipient, NEW.ad_sha256, NEW.package_sha256, NEW.package_bytes) IS NULL AND
+        coalesce(CASE NEW.reason
+          WHEN 'cancelled' THEN (SELECT state FROM taken WHERE id = NEW.taken_id) = 'cancelled'
+          WHEN 'kept_too_long' THEN 1
+          WHEN 'too_late' THEN coalesce(${LAST}, 'absent') = 'absent'
+          WHEN 'room' THEN coalesce(${LAST}, 'absent') = 'absent'
+          WHEN 'delivered' THEN ${LAST} = 'delivered'
+          WHEN 'refused' THEN ${LAST} = 'refused'
+          WHEN 'not_received' THEN ${LAST} = 'absent' AND ${SPENT}
+          WHEN 'duplicate' THEN EXISTS (SELECT 1 FROM sendings WHERE execution IS NOT NEW.execution AND
+            recipient = (SELECT request FROM seen WHERE basis = (SELECT basisSha256 FROM taken WHERE id = NEW.taken_id))) END, 0)))
+    BEGIN SELECT RAISE(ABORT, 'invalid delivery step'); END;
+  DROP TRIGGER taken_next;
+  CREATE TRIGGER taken_next BEFORE INSERT ON taken WHEN NEW.id IS NOT (SELECT coalesce(max(id),0)+1 FROM taken) OR NEW.state IS NOT 'active'
+    OR NEW.policy IS NOT (SELECT max(number) FROM policies) OR EXISTS (SELECT 1 FROM taken WHERE ref = NEW.ref AND state = 'active')
+    OR EXISTS (SELECT 1 FROM taken WHERE basisSha256 = NEW.basisSha256 AND (state = 'failed' OR (state = 'completed' AND
+      NOT EXISTS (SELECT 1 FROM deliveries WHERE taken_id = taken.id AND reason = 'room'))))
+    OR (SELECT count(*) FROM taken WHERE basisSha256 = NEW.basisSha256 AND state = 'completed') > 1
+    OR EXISTS (SELECT 1 FROM sendings WHERE recipient = (SELECT request FROM seen WHERE basis = NEW.basisSha256))
+    OR EXISTS (SELECT 1 FROM jobs LEFT JOIN seen AS mine ON mine.basis = NEW.basisSha256 WHERE jobs.state = 'cancelled' AND
+      iif(jobs.request IS NULL OR mine.request IS NULL, jobs.ref = NEW.ref, jobs.request = mine.request))
+    BEGIN SELECT RAISE(ABORT, 'job cannot be taken'); END;
+  PRAGMA user_version = 6;`];
 const VERSION = REGISTRY_VERSIONS.length;
 
 interface Meta { store: string; modelUid: number; generation: number; off: Off | null; lastMs: number }
@@ -232,6 +309,11 @@ function seenOf(db: Db, where = "", ...values: unknown[]): Seen[] {
 /** What all results together may take here, and the most that one may. */
 const STORE_BYTES = 16_777_216, RESULT_BYTES = 1_048_576;
 const resultBytes = (db: Db): number => db.prepare<[], number>("SELECT coalesce(sum(length(CAST(payload AS BLOB))), 0) FROM executions").pluck().get()!;
+/** Each of the three histories of finished work holds so many rows, as its table says. No new job is taken when fewer than so many are left in one of
+ * them, so that everything that was begun still ends properly. */
+const LOG_ROWS = 100_000, LOG_LEFT = 1_000;
+const logFull = (db: Db): boolean => ["executions", "deliveries", "sendings"].some(table =>
+  LOG_ROWS - db.prepare<[], number>(`SELECT coalesce(max(sequence), 0) FROM ${table}`).pluck().get()! < LOG_LEFT);
 /** Everything the registry says must still be what was written. This finds damage, not a rewrite by the service's own user. */
 function checkHistory(db: Db, modelUid: number): void {
   const version = versionOf(db);
@@ -256,6 +338,7 @@ function checkHistory(db: Db, modelUid: number): void {
     const requests = new Map(seenOf(db).map(({ basis, request }) => [basis, request])), jobs = new Map(takenOf(db).map(job => [job.id, job]));
     for (const { taken_id, recipient } of deliveriesOf(db)) if (recipient !== null && requests.get(jobs.get(taken_id)!.basisSha256) !== recipient) workRefusal();
   }
+  if (version > 5) sendingsOf(db);
 }
 
 function checkPlace({ root, witness, modelUid }: Place): void {
@@ -501,6 +584,7 @@ export class WorkRegistry {
       if (now < metaOf(this.#db).lastMs) return withheld("clock");
       this.#db.prepare("UPDATE meta SET lastMs = ?").run(now);
       this.#expire(now);
+      if (logFull(this.#db)) return withheld("log_full");
       const number = newest(this.#db);
       if (!number) return withheld("no_limits");
       const limits = limitsOf(this.#db, number), hours = openHours(limits, now), before = takenOf(this.#db, "WHERE state = 'active'");
@@ -510,14 +594,14 @@ export class WorkRegistry {
       // The same request goes by the source's own number where both are known, otherwise by ours.
       const cancelled = this.#db.prepare(`SELECT 1 FROM jobs LEFT JOIN seen AS mine ON mine.basis = ? WHERE jobs.state = 'cancelled' AND
         iif(jobs.request IS NULL OR mine.request IS NULL, jobs.ref = ?, jobs.request = mine.request)`);
-      const rows: Taken[] = [];
+      const rows: Taken[] = [], over = this.over();
       for (const job of jobs) {
         doneMs += job.minutes * MINUTE;
         const past = pastLimit(limits, job, now, doneMs);
         if (past) return withheld(past, job.ref);
         if (doneMs > hours.endMs) return withheld("time", job.ref);
         if (rows.some(each => each.ref === job.ref) || before.some(each => each.ref === job.ref)) return withheld("active", job.ref);
-        if (this.#db.prepare("SELECT 1 FROM taken WHERE basisSha256 = ? AND state IN ('completed','failed')").get(job.basisSha256)) return withheld("active", job.ref);
+        if (over.has(job.basisSha256)) return withheld("active", job.ref);
         if (cancelled.get(job.basisSha256, job.ref)) return withheld("cancelled", job.ref);
         const { ref, revision, source, minutes, netCents, dueMs, basisSha256 } = job;
         rows.push({ id: ++id, policy: number, ref, revision, source, minutes, netCents, dueMs, basisSha256, ...hours, takenMs: now, state: "active", endedMs: null });
@@ -673,10 +757,11 @@ export class WorkRegistry {
   waiting(): readonly Waiting[] {
     return guarded(() => { this.#fresh(); if (this.#uncut && !this.#db.inTransaction) this.#cut(); return this.#db.transaction(() => {
       const last = this.#db.prepare<[number], Delivery>("SELECT * FROM deliveries WHERE execution = ? ORDER BY sequence DESC LIMIT 1");
+      const sent = this.#db.prepare<[number], Sending>("SELECT * FROM sendings WHERE execution = ? ORDER BY sequence DESC LIMIT 1");
       return this.#db.prepare<[], { sequence: number; taken_id: number; at_ms: number }>(`SELECT sequence, taken_id, at_ms FROM executions WHERE state = 'verified'
           AND NOT EXISTS (SELECT 1 FROM deliveries WHERE execution = executions.sequence AND state = 'withdrawn') ORDER BY sequence`).all().map(({ sequence, taken_id, at_ms }) => {
         const job = takenOf(this.#db, "WHERE id = ?", taken_id)[0] ?? workRefusal();
-        return { execution: sequence, doneMs: at_ms, job, request: seenOf(this.#db, "WHERE basis = ?", job.basisSha256)[0]?.request ?? null, packed: last.get(sequence) ?? null };
+        return { execution: sequence, doneMs: at_ms, job, request: seenOf(this.#db, "WHERE basis = ?", job.basisSha256)[0]?.request ?? null, packed: last.get(sequence) ?? null, sending: sent.get(sequence) ?? null };
       });
     })(); });
   }
@@ -694,9 +779,19 @@ export class WorkRegistry {
       return this.#appendDelivery({ taken_id: job.id, execution, state: "packed", reason: null, recipient, ad_sha256: ad, package_sha256: made, package_bytes: bytes, rest_sha256: null }, now);
     });
   }
-  /** Whether this very ad of this request was done before, whatever has changed on our side since: the model, its questions or the rules. */
+  /** Whether this very ad of this request was done before, whatever has changed on our side since: the model, its questions or the rules. A result
+   * that was given up for room does not count the first time. Once a package of a request was on its way, every ad of it is done. */
   done(request: string, ad: string): boolean {
-    return guarded(() => { this.#fresh(); return this.#db.prepare("SELECT 1 FROM deliveries WHERE recipient = ? AND ad_sha256 = ?").get(request, ad) !== undefined; });
+    return guarded(() => { this.#fresh(); return this.#db.prepare(`SELECT 1 WHERE EXISTS (SELECT 1 FROM sendings WHERE recipient = @request) OR
+      (SELECT count(DISTINCT execution) > 1 OR count(*) FILTER (WHERE execution NOT IN (SELECT execution FROM deliveries WHERE reason = 'room')) > 0
+        FROM deliveries WHERE recipient = @request AND ad_sha256 = @ad)`).get({ request, ad }) !== undefined; });
+  }
+  /** What is never taken again, by what each job rests on: it failed, or it was done and its result not given up for room, or done twice, or a package of
+   * its request was on its way. */
+  over(): ReadonlySet<string> {
+    return guarded(() => { this.#fresh(); return new Set(this.#db.prepare<[], string>(`SELECT basisSha256 FROM taken WHERE state IN ('completed','failed') GROUP BY basisSha256
+      HAVING count(*) > 1 OR max(state = 'failed' OR id NOT IN (SELECT taken_id FROM deliveries WHERE reason = 'room'))
+      UNION SELECT basis FROM seen WHERE request IN (SELECT recipient FROM sendings)`).pluck().all()); });
   }
   /** Ends a finished job whose result cannot go out any more, and deletes the result in the same step. The record stays. Each reason is
    * checked here once more. For `room` that means a full store and the ad as it stands now, which must not be the one that was done. */
@@ -706,9 +801,10 @@ export class WorkRegistry {
     return step;
   }
   #end(now: number, execution: number, reason: WithdrawReason, adNow?: string): Delivery {
-    const { job, doneMs, packed } = this.waiting().find(each => each.execution === execution) ?? workRefusal();
-    const holds = { cancelled: job.state === "cancelled", too_late: job.dueMs !== null && now >= job.dueMs, kept_too_long: now >= doneMs + KEEP_MS,
-      room: packed !== null && digest(adNow) && adNow !== packed.ad_sha256 && this.room() < 1 }[reason];
+    const { job, doneMs, packed, sending } = this.waiting().find(each => each.execution === execution) ?? workRefusal(), settled = sending?.state !== "sending";
+    const holds = { cancelled: job.state === "cancelled", too_late: job.dueMs !== null && now >= job.dueMs && settled, kept_too_long: now >= doneMs + KEEP_MS,
+      room: packed !== null && digest(adNow) && adNow !== packed.ad_sha256 && this.room() < 1 && settled,
+      delivered: true, refused: true, not_received: true, duplicate: true }[reason]; // The last four follow from the sendings, and the guard of the table looks there.
     const row = executionsOf(this.#db).find(each => each.sequence === execution);
     if (!holds || !row) return workRefusal();
     const made = this.#appendDelivery({ taken_id: job.id, execution, state: "withdrawn", reason, recipient: null, ad_sha256: null, package_sha256: null, package_bytes: null, rest_sha256: restDigest(row) }, now);
@@ -721,6 +817,51 @@ export class WorkRegistry {
     const stored: Delivery = { ...row, sha256: deliveryDigest(row) };
     this.#db.prepare(`INSERT INTO deliveries (${[...DELIVERY_FIELDS, "sha256"].join(",")}) VALUES (${[...DELIVERY_FIELDS, "sha256"].map(key => "@" + key).join(",")})`).run(stored);
     deliveriesOf(this.#db);
+    return stored;
+  }
+
+  /** Every step of every package on its way to its customer. Never exposed to a model tool. */
+  sendings(): readonly Sending[] {
+    return guarded(() => { this.#fresh(); return this.#db.transaction(() => sendingsOf(this.#db))(); });
+  }
+  /** Notes that this package leaves now, before it does. From then on its request belongs to this one result: another finished one is deleted, what is
+   * taken of it ends, and no ad of it is taken again, whatever comes back. */
+  startSending(execution: number, { sha256: made, bytes }: { readonly sha256: string; readonly bytes: number }): Sending {
+    const step = this.#write(now => {
+      const { on, open } = this.status(), all = this.waiting(), { job, request, packed } = all.find(each => each.execution === execution) ?? workRefusal();
+      if (!on || !open || job.state !== "completed" || (job.dueMs !== null && now >= job.dueMs) || packed?.package_sha256 !== made || packed.package_bytes !== bytes) return workRefusal();
+      const row = this.#appendSending({ state: "sending" }, execution, now);
+      for (const other of all) if (other.request === request && other.execution !== execution) this.#end(now, other.execution, "duplicate");
+      this.#db.prepare("UPDATE taken SET state = 'expired', endedMs = ? WHERE state = 'active' AND basisSha256 IN (SELECT basis FROM seen WHERE request = ?)").run(now, request);
+      sendingsOf(this.#db);
+      return row;
+    });
+    guarded(() => this.#cut());
+    return step;
+  }
+  /** Notes what is known of a sending now, also when AFTERZERO is off or the owner has cancelled the job. With a receipt or a refusal the result is deleted in
+   * the same step, and so is one that may not go out once more. */
+  settleSending(execution: number, outcome: Outcome): Sending {
+    const step = this.#write(now => {
+      if ((outcome.state as string) === "sending") workRefusal();
+      const row = this.#appendSending(outcome, execution, now), all = this.#db.prepare<[number], Sending>("SELECT * FROM sendings WHERE execution = ?").all(execution);
+      const tries = all.filter(each => each.state === "sending").length, spent = tries >= MAX_TRIES || tries - all.filter(each => each.reason === "not_sent").length >= MAX_LEFT;
+      const end = row.state === "delivered" || row.state === "refused" ? row.state : row.state === "absent" && spent ? "not_received" : null;
+      if (end && this.waiting().some(each => each.execution === execution)) this.#end(now, execution, end);
+      sendingsOf(this.#db);
+      return row;
+    });
+    guarded(() => this.#cut());
+    return step;
+  }
+  /** Whose package it is and which one comes from what this registry noted, never from the caller. */
+  #appendSending(change: { readonly state: "sending" } | Outcome, execution: number, now: number): Sending {
+    const packed = this.#db.prepare<[number], Pick<Sending, "taken_id" | "recipient" | "package_sha256" | "package_bytes">>(`SELECT taken_id, recipient, package_sha256, package_bytes
+      FROM deliveries WHERE execution = ? AND state = 'packed' ORDER BY sequence DESC LIMIT 1`).get(execution) ?? workRefusal();
+    const before = this.#db.prepare<[], Sending>("SELECT * FROM sendings ORDER BY sequence DESC LIMIT 1").get();
+    const row = { reason: null, receipt_sha256: null, payer: null, cents: null, payment: null, ...change, ...packed, execution, sequence: (before?.sequence ?? 0) + 1, at_ms: now, previous_sha256: before?.sha256 ?? null };
+    const stored: Sending = { ...row, sha256: sendingDigest(row) };
+    this.#db.prepare(`INSERT INTO sendings (${[...SENDING_FIELDS, "sha256"].join(",")}) VALUES (${[...SENDING_FIELDS, "sha256"].map(key => "@" + key).join(",")})`).run(stored);
     return stored;
   }
 

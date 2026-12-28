@@ -82,16 +82,17 @@ export function packResult(registry: WorkRegistry, execution: number, request: S
 
 /** The oldest look that may let a package out. No question to a model lies between, so this covers only a slow machine or a clock that jumped. */
 export const LOOK_MAX_AGE_MS = 60_000;
-export type Hold = "off" | "hours" | "limits" | "cancelled" | "too_late" | "old_look" | "before_done" | "not_seen" | "not_packed" | "closed" | "changed" | "duplicate";
+export type Hold = "off" | "hours" | "limits" | "cancelled" | "sending" | "too_late" | "old_look" | "before_done" | "not_seen" | "not_packed" | "closed" | "changed" | "duplicate";
 /** What keeps the package of a finished job from going out now, or null. `found` is every ad with its number on the page that just came; one
  * that is there twice must be right both times. `same` says whether an ad is still what the job was done for. Nothing is asked and
  * nothing is written. */
-export function hold(registry: WorkRegistry, { job, doneMs, packed }: Waiting, rules: SourceRules, found: readonly Listed[], receivedMs: number,
+export function hold(registry: WorkRegistry, { job, doneMs, packed, sending }: Waiting, rules: SourceRules, found: readonly Listed[], receivedMs: number,
   same: (listed: Listed) => boolean): Hold | null {
   const { on, open, limits } = registry.status(), now = Date.now(), today = limits?.policy.sources.find(each => each.source === job.source);
   if (!on) return "off";
   if (!open) return "hours";
   if (job.state !== "completed") return "cancelled";
+  if (sending?.state === "sending") return "sending"; // It may be there already. Never again on a guess, and never given up for room.
   if (job.dueMs !== null && now >= job.dueMs) return "too_late";
   if (!today || rulesSha256(today) !== rulesSha256(rules) || whyNot(today, now)) return "limits";
   if (now < receivedMs || now - receivedMs > LOOK_MAX_AGE_MS) return "old_look";
@@ -157,8 +158,9 @@ export class Looks {
  * taken. The registry checks each reason itself. */
 export function withdrawOverdue(registry: WorkRegistry, report: DeliveryReport): void {
   const now = Date.now();
-  for (const { execution, doneMs, job } of registry.waiting()) {
-    const reason: WithdrawReason | null = job.state === "cancelled" ? "cancelled" : job.dueMs !== null && now >= job.dueMs ? "too_late" : now >= doneMs + KEEP_MS ? "kept_too_long" : null;
+  for (const { execution, doneMs, job, sending } of registry.waiting()) {
+    const settled = sending?.state !== "sending"; // One that may be there already is not too late.
+    const reason: WithdrawReason | null = job.state === "cancelled" ? "cancelled" : job.dueMs !== null && now >= job.dueMs && settled ? "too_late" : now >= doneMs + KEEP_MS ? "kept_too_long" : null;
     if (reason) { registry.withdraw(execution, reason); report.withdrawn++; }
   }
 }

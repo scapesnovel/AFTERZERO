@@ -87,12 +87,33 @@ export function workView(db: Database.Database, name: WorkName, args: Record<str
           { name: "maximumNetAlternative", rows: comparison.maximumNetAlternative.rows },
           { name: "skillGaps", rows: comparison.skillGaps },
         ];
-        while (JSON.stringify(result).length > WORK_VIEW_LIMIT) {
-          const largest = lists.filter(list => list.rows.length)
-            .sort((a, b) => JSON.stringify(b.rows).length - JSON.stringify(a.rows).length)[0];
+        // Encode each row's length once. Empty-list metadata plus list lengths gives the
+        // exact final JSON size, including commas and changes in the omission counters' digits.
+        const measured = lists.map(list => {
+          const lengths = list.rows.map(row => JSON.stringify(row).length);
+          return { ...list, lengths, size: 2 + lengths.reduce((sum, length) => sum + length, 0) + Math.max(0, lengths.length - 1) };
+        });
+        const empty = {
+          ...result, comparison: {
+            ...comparison, register: [], plan: { ...comparison.plan, rows: [] },
+            maximumNetAlternative: { ...comparison.maximumNetAlternative, rows: [] }, skillGaps: [],
+          },
+        };
+        let size = JSON.stringify(empty).length + measured.reduce((sum, list) => sum + list.size - 2, 0);
+        while (size > WORK_VIEW_LIMIT) {
+          // Strict > keeps the same stable list order when two displayed lists have equal size.
+          const largest = measured.reduce<typeof measured[number] | undefined>((best, list) =>
+            list.rows.length && (!best || list.size > best.size) ? list : best, undefined);
           if (!largest) throw new Error();
+          const removed = largest.lengths.pop()! + (largest.rows.length > 1 ? 1 : 0);
+          const before = String(omitted[largest.name]).length;
           largest.rows.pop(); omitted[largest.name]++;
+          largest.size -= removed;
+          size += String(omitted[largest.name]).length - before - removed;
         }
+        const text = JSON.stringify(result);
+        if (text.length !== size || text.length > WORK_VIEW_LIMIT) throw new Error();
+        return text;
       }
       return JSON.stringify(result);
     })();

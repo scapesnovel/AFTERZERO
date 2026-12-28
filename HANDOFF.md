@@ -6684,12 +6684,10 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 27.12.2026 | E4c.2d | `docs(handoff): close E4c.2 on its green hosted run [skip ci]` | Docs only; row restored in session 36 |
 | 27.12.2026 | E4c.3d | `docs(handoff): plan the repairs of AFTERZERO's own decisions [skip ci]` | Docs only; row restored in session 36 |
 | 28.12.2026 | E4c.4 | `test(work): give the short time limit only to the case that needs it` | The one test line agreed in R46; 527 of 527 tests in the two affected files and the test type check pass; opens session 36 |
-
 | 28.12.2026 | E4c.4b | `feat(work): add snapshot-only views of the agent's job records` | Both strict checks on Node 22.23.5; 52/52 targeted tests including 15 new view tests and the unchanged boundary |
-
 | 28.12.2026 | E4c.4b | `feat(agent): expose six look-only work tools in local turns` | Both strict checks on Node 22.23.5; 105/105 targeted tests including real local turn, hostile arguments, fixed errors and import boundaries; exactly R31's three edits |
-
 | 28.12.2026 | E4c.4b | `fix(work): bound view results before local context truncates them` | Both strict checks on Node 22.23.5; 38/38 targeted tests, with before/after size measurements and direct non-object refusals |
+| 28.12.2026 | E4c.4b | `perf(work): count displayed row lengths once in bounded advice` | Both strict checks on Node 20.20.2; 39/39 targeted tests; same 9,916-character advice and omission counts, 22.8 ms for comparison and encoding |
 
 ### Session 1 delta log (historical)
 
@@ -8680,3 +8678,18 @@ Observed: read_work 9,780 characters, 25 shown/25 omitted; plan_work 9,916 chara
 All 250 requests were compared, all 250 selected, and total pay-if-paid stays 25,000 cents. The real context builder preserves all six views as
 complete results in one turn: 5,209 estimated tokens against its 50,000 recent-turn budget, no implicit truncation. Both strict checks and 38/38
 targeted tests pass on Node 22.23.5. `work-view-limits.test.ts` keeps these checks. No existing baseline test changed. Full suites are next.
+
+
+**36.7 · 28.12.2026 · Assistant review correction: bounded advice without repeated encoding**
+
+Before this correction, observed full suites of 5,829/5,829 in 266 files and both strict checks on Node 22.23.5 and Node 20.20.2. Node 20 used a
+fresh frozen install with SQLite rebuilt for that version; the official Node archive's checksum matched. These are local results, not hosted logs.
+
+Review found repeated whole-result encoding while dropping rows from plan_work. The view now counts each row's encoded length once, tracks
+commas and the changing number of omission-counter digits, and checks the finished JSON once. Selection of the largest list and stable ties are
+unchanged. A new test file, `work-view-encoding.test.ts`, checks the same 9,916 characters, the exact four omission counts, and the same displayed
+request prefixes. Comparison and bounded encoding together took 22.8 ms in that fixture on Node 20, rather than repeated large serializations.
+Both strict checks and 39/39 targeted tests in six files pass on Node 20.20.2. No pushed test was edited for this correction.
+
+Removed the blank lines between this slice's section 10 rows so they remain one table. Full suites and both checks are repeated on this final
+code before E4c.4b closes. E4c.4c (guides, two-user/compiled checks, guard review, independent findings, builds/audit/hosted logs) is still separate.

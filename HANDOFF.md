@@ -5876,6 +5876,24 @@ Expected: 300 to 400 lines of code and 600 to 800 of tests. These are estimates,
 **Not E4e.** Sending, receipts, the customer's acceptance, payment and the 30-day files of delivered jobs are E4f. The owner's order form (R43) needs its own plan and must refuse at the form what the four cases above refuse here.
 E4g has the whole run and the real case. No live source, model, host, channel, account, money, workflow file or new capability.
 
+### E4f plan — send a packed result, keep its receipt, and know what came of it (28.12.2026, session 37; plan go in 37.15, software go in R30)
+
+**What the owner does for each job: nothing.** AFTERZERO sends a finished package by itself when its look at the ad says clear, keeps the receipt and asks what became of it. The owner sets
+nothing new. Sending is a new power, so it gets modes of its own, `deliver-once` and `deliver`: they do all that `execute` does, and send. `execute` goes on sending nothing.
+A pretend service on this machine, pretend jobs and disposable homes only. No live source, account, money or workflow file.
+
+**The seven points of [docs/E4E_VERIFICATION.md](docs/E4E_VERIFICATION.md), settled.** Tried means: in a throwaway copy (37.16).
+
+| Point | Settled | Tried |
+|---|---|---|
+| 1. A finished job whose result was given up for room | It may be taken once more when its ad is open again. After a second time it is over | Yes |
+| 2. Never two for one request | **One request, one sending.** From the moment a sending is noted, no ad under that request's number is taken any more, whatever it says and whatever came of the sending. Another finished result of it is deleted as `duplicate`. That is stricter and simpler than comparing ads. A new order has a new number | Yes |
+| 3. A sending that is not settled | It is not overdue: `too_late` and `room` are refused until it is settled. The owner's cancel and the 30 days still delete the text here. The sending stands in a table of its own and stays open there, so a late receipt has its place | Yes |
+| 4. The package | It is built again right before the sending. If the program makes another one by now, that is noted first. From the first sending on its bytes never change: every further try sends the same file under the same key | The rule, not the file |
+| 5. The 100,000 rows of `deliveries` | The sendings get their own table and their own 100,000. A job uses at most nine. With fewer than 1,000 left in `executions`, `deliveries` or `sendings` no new job is taken (`log_full`), and what was begun still ends properly. At 43 jobs a day, the most that the hours allow, that is after 255 days at the earliest. An archive is a step of its own before then | Counted only |
+| 6. A result without a note about its package | It stays as it is. Giving it up for room was tried: two tests of E4e hold the opposite, and it would free one of 16 places at most 30 days earlier, only after a kill between two writes and only if its ad has changed as well | Yes |
+| 7. The package as sent | One private file, `sent/<key>.zip`, beside the registry, written and synced before the sending is noted. It goes 30 days after the receipt, and at once after a refusal or the owner's cancel. After a restore it is built again and used only if its digest is the noted one. Above the owner's disk limit no new job is taken, as today. About 350 MB, as in the E4e plan | The folder only |
+
 ## 6. Decisions
 
 ### Made
@@ -7019,6 +7037,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4e.4 | `fix(work): repair what the second look at E4e showed` | 37.13: six more faults, each with a test that failed on `045457d`; both strict checks, 1,761 of 1,761 related tests in 79 files, 93 of 93 guards noticed, 100 random worlds, build and the compiled two-user proof on Node 22 |
 | 28.12.2026 | E4e.4 | `docs(handoff): close E4e on its green hosted run [skip ci]` | Docs only. Both full suites, 6,131 of 6,131 in 290 files, and the hosted run 52315869929 of `25388e4` are green; its logs were read |
 | 28.12.2026 | E4f plan | `docs(handoff): record the owner's go for the E4f plan [skip ci]` | Docs only. 37.15 |
+| 28.12.2026 | E4f plan | `docs(handoff): settle the seven points for E4f [skip ci]` | Docs only. The rules were tried first in a throwaway copy, 37.16 |
 
 ### Session 1 delta log (historical)
 

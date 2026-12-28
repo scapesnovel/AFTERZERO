@@ -6701,6 +6701,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4c.4c | `fix(work): release stale word waits once model answers make sense` | Both strict checks on Node 22.23.5; 44/44 new and unchanged review tests, six removed recovery mechanisms all noticed; original blame and pinned backoff kept |
 | 28.12.2026 | E4c.4c | `refactor(work): name the snapshot log reader lastRead` | Both strict checks on Node 22.23.5; 56/56 view, read-log, new-guard and local-turn tests; no network-reader change |
 | 28.12.2026 | E4c.4c | `test(work): notice removed service view and recovery guards` | 16 new guard tests pass; all 88 mutations noticed in four independent parts, zero survivors/broken cases; both strict checks green on Node 22.23.5 |
+| 28.12.2026 | E4c.4c | `docs(handoff): record both-runtime work guard verification [skip ci]` | Node 20.20.2 and 22.23.5: full 5,864/5,864 in 276 files, both strict checks, builds and compiled real-two-user baseline/pending-call/busy-stop repeats green |
 
 ### Session 1 delta log (historical)
 
@@ -8895,3 +8896,14 @@ DBMOVED/recovery, resting stop, late model publication, and empty/damaged view/s
 explicit reasons in the script. Exact anchors also validate against the rebased tree. Both strict checks and the new tests pass on
 Node **22.23.5**. Final full-suite/build/two-user repeats on the published tree are running on Node 20 and 22; audit, hosted logs and the
 overall E4c.4c closing record remain with the coordinator. Nothing live.
+
+
+**36.19 · 28.12.2026 · Assistant: final local runtime matrix**
+
+On `1241920` plus 36.18's guard files, independent Node **20.20.2** and **22.23.5** installations each pass **5,864/5,864** tests in
+**276** files, both strict type checks, and the full workspace build. Source, tests and debug scripts match byte for byte across both
+installs. Node 20's official download was checksum-verified. The compiled real-two-user baseline and pending-model, pending-source
+and busy-database stop repeats pass on both: no job after the stop, no stderr, no process remaining at the harness's 1,250 ms observation.
+That observation is not a more precise stop-latency measurement. No repository lint command exists; diff whitespace checks pass.
+Audit, hosted-run verification and the overall closing record remain with the coordinator. No live part and no existing test changed
+by 36.18–36.19; the top state table, Done cell and section 9 remain untouched for that closing record.

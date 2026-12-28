@@ -182,5 +182,5 @@ it.each(["timeout", "lost_reply", "broken", "unreachable"] as const)("maps netwo
     response.writeHead(200, { "content-length": "100" }); response.write("partial");
     setImmediate(() => response.destroy());
   });
-  expect(await new WorkSource(server.origin, 10).page(null, () => true)).toEqual({ kind: "failed", reason, waitMs: 0 });
+  expect(await new WorkSource(server.origin, reason === "timeout" ? 10 : 5_000).page(null, () => true)).toEqual({ kind: "failed", reason, waitMs: 0 });
 });

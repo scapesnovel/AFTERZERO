@@ -45,10 +45,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 27.12.2026, session 35: **AFTERZERO decides on each job by itself; no job waits for the owner's approval (35.6, R44).** His limits (E4c.2) and its own decisions (E4c.3) are closed, the latter on `ce29a72` with full suites 5,770/5,770 on Node 20 and 22. Nothing is live. |
+| Last updated | 28.12.2026, session 36: one line of one test repaired with the owner's yes (R46); the agent's look-only tools (E4c.4b) are next. Since session 35: **AFTERZERO decides on each job by itself; no job waits for the owner's approval (35.6, R44).** His limits (E4c.2) and its own decisions (E4c.3) are closed, the latter on `ce29a72` with full suites 5,770/5,770 on Node 20 and 22. Nothing is live. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4c.1, E4c.2 and E4c.3 (own decisions) closed; E4c.4 (the program that runs them) in work (R42, R44). |
-| Where to continue | The E4c.4 plan in §5, slice by slice. E4c.2 and E4c.3 are not wired yet; E4c.4 needs no further yes, because it is a program of its own. Each checked small change goes straight to `main` with this file (R38/R39). Nothing live. |
+| Where to continue | The E4c.4 plan in §5, slice by slice. E4c.4a is on `main`, E4c.4b is next. Only the program of E4c.4a reaches E4c.2 and E4c.3; E4c.4 needs no further yes, because it is a program of its own. Each checked small change goes straight to `main` with this file (R38/R39). Nothing live. |
 
 ---
 
@@ -5579,9 +5579,10 @@ queue stays on record unused until a step needs one. This also keeps the agent's
 
 **Stop** if an existing test outside R31's three edits would have to change, or if anything live would be needed.
 
-**Proposed, needs the owner's yes by name:** `src/__tests__/work-source.test.ts` gives a whole call only 10 ms in all four cases of
+**Agreed by name and done on 28.12.2026 (36.3, R46):** `src/__tests__/work-source.test.ts` gave a whole call only 10 ms in all four cases of
 `maps network failure to %s`. On a loaded machine the time runs out before the lost connection is seen, so GitHub's run of `b79e182` was red on
-Node 20 (35.15). Only the case `timeout` needs the short time; what is expected stays the same:
+Node 20 (35.15). Only the case `timeout` needs the short time; what is expected stays the same. With a reply that comes 20 ms late on purpose, the
+old line fails 10 of 10 times (`lost_reply` and `broken`) and the new one passes 10 of 10:
 
 ```diff
 --- a/src/__tests__/work-source.test.ts
@@ -5641,6 +5642,7 @@ Node 20 (35.15). Only the case `timeout` needs the short time; what is expected 
 | R43 | **35.5, choices A and B:** the first real source, later, is the owner's own order form with fixed text, price and terms; the least a job may pay after fees is $5. The owner took the assistant's two picks with the approval. | 27.12.2026 | A in force: a direction, not a permission; going live needs a separate yes. B replaced by R44: one cent. |
 | R44 | **35.6:** AFTERZERO makes its own decision on each job; the owner approves no job and no wording. The least pay is one cent. Reading of the main chat: limits it checks itself stay (R30's payment limits, no cost to get a job, nothing unlawful, no hiring, no personal data), and only a contract, a bank or payment account or a legal entity waits for the owner. | 27.12.2026 | In force. Replaces the word-for-word match of the E4c plan (§5, change of direction). Code and tests with pretend sources only; nothing live. |
 | R45 | **35.7:** make sure that the mistake of 35.6 never happens again in a later session. Rule two at the top of this file, §1 rule 10, `AGENTS.md`, the front page, and a test of its own. | 27.12.2026 | In force. It wins over every older plan. Changing `src/__tests__/owner-rules.test.ts` needs the owner's yes by name. |
+| R46 | **36.3:** the owner approved, by name, the exact update of `src/__tests__/work-source.test.ts` printed in §5 (E4c.4 plan). | 28.12.2026 | In force. One line of one test, nothing weakened. No other pushed test, no workflow file, nothing live. |
 
 ### Open (needed from the user)
 Nothing for E4c: E4c.4 has a program of its own, so `work-find-boundary.test.ts` stays as it is (§5, E4c.4 plan). The earlier scoped AP1 → AC1 → E4 direction remains the development plan, not live permission. The five named existing-test
@@ -6274,7 +6276,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is closed (§5, 34.10). E4b is closed (§5, 34.18). E4c.1 is closed on `f8621aa` (schema 24, storage and restore epochs); E4c.2 is closed on `7591d91`; E4c.3 is in work (R42, R44): follow its plan in §5, slice by slice. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is closed (§5, 34.10). E4b is closed (§5, 34.18). E4c.1 is closed on `f8621aa` (schema 24, storage and restore epochs); E4c.2 is closed on `7591d91`; E4c.3 is closed on `ce29a72`; E4c.4 is in work (R42, R44): E4c.4a is on `main` with `be8e224`, E4c.4b is next, then E4c.4c. Follow its plan in §5, slice by slice. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -6679,6 +6681,9 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 27.12.2026 | E4c.4a | `feat(work): run AFTERZERO's decisions as a program of its own` | `node dist/economy/work/main.js run CONFIG STATE_DB`: one round a minute until the owner stops it, pretend sources on this machine only. 23 new tests, four of them with the real program and real signals; a busy control now says that the program is running. No existing test changed |
 | 27.12.2026 | E4c.4 plan | `docs(handoff): let the agent's work tools only look [skip ci]` | Docs only. The program does by itself what three of them would have asked for |
 | 27.12.2026 | E4c.2a | `feat(work): add the owner's outer limits for paid work` | Pure limits, no approved jobs or wording; 18 new tests, both strict checks; no existing test changed |
+| 27.12.2026 | E4c.2d | `docs(handoff): close E4c.2 on its green hosted run [skip ci]` | Docs only; row restored in session 36 |
+| 27.12.2026 | E4c.3d | `docs(handoff): plan the repairs of AFTERZERO's own decisions [skip ci]` | Docs only; row restored in session 36 |
+| 28.12.2026 | E4c.4 | `test(work): give the short time limit only to the case that needs it` | The one test line agreed in R46; 527 of 527 tests in the two affected files and the test type check pass; opens session 36 |
 
 ### Session 1 delta log (historical)
 
@@ -6734,6 +6739,7 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 33 | 26.12.2026 | Resumed at `24b263d` in a new workspace, without the earlier sessions. Rules, plan and hosted logs reviewed; AC1c started with a separate review beside it. [Session 33 audit](#session-33-audit). |
 | 34 | 26.12.2026 | Resumed at `93aa93b` in a new workspace, without the earlier sessions. Rules and plan reviewed; independent round-4 check of the last three account fixes, one finding (R4-1). [Session 34 audit](#session-34-audit). |
 | 35 | 26.12.2026 and 27.12.2026 | Resumed at `5bf3c09` in a new workspace, without the earlier sessions. Rules, plan and full suite checked; E4c.2 planned, approved and started. [Session 35 audit](#session-35-audit). |
+| 36 | 27.12.2026 and 28.12.2026 | Resumed at `6c64345` in a new workspace, without the earlier sessions. Rules, plan and full suite checked; one test line repaired (R46). [Session 36 audit](#session-36-audit). |
 
 ### Session 28 audit
 
@@ -8576,3 +8582,44 @@ GitHub's run [52126790693](https://github.com/scapesnovel/AFTERZERO/actions/runs
 
 The run of `b79e182` before it was red on Node 20 with one failed test of 5,732, `maps network failure to lost_reply`. The code did nothing wrong: the test allows 10 ms
 for a whole call, and the loaded machine needed longer. It is an existing test, so the one-line repair waits in §5 for the owner's yes.
+
+### Session 36 audit
+
+New assistant, new workspace, no access to the earlier chats. Times are UTC.
+
+**36.1 · 27.12.2026, 15:35 UTC · User**
+
+> hey i want you to give the like to connect my repo using token PAT
+
+**36.1 · Assistant action**
+
+Gave a connection form for a token. The User saved the token there; it never entered the chat, a file or a command. Reading worked, and
+the token reaches this repository only. Named three things that could come first: the test of 35.15, a shorter version of this file, and E4c.4b.
+
+**36.2 · 28.12.2026, 04:33 UTC · User**
+
+> now i want you to read after zero and undrstand all rules then tell me where we stand and the next step
+
+**36.2 · Assistant review and reply**
+
+Read in full at `6c64345`: `AGENTS.md`, the constitution, the vision, §0 to §4, §6, §9, the plans of E4 and E4c, the audit of session 35, and
+every message of the User since session 28. The records of finished steps only in part. Ran the full suite there: 5,793 of 5,793 in 262 files on
+Node 22.23.5; both type checks pass. GitHub's run [52128211880](https://github.com/scapesnovel/AFTERZERO/actions/runs/52128211880) of `be8e224` is
+green on both versions; its logs were not read, because this connection does not follow GitHub's link to them.
+
+Reported: healthy, nothing live, $0 earned so far. Of E4c the agent's look-only tools (E4c.4b) and the closure (E4c.4c) are left, then E4d to E4g
+before a first real job. Next step: E4c.4b. Two rows were missing in §10 and §9 was one step behind; both are corrected here. The assistant takes
+the User for the owner named at the top of this file and told him so.
+
+**36.3 · 28.12.2026 · User**
+
+Approved this commit on a card that named the change of the existing test (R46).
+
+**36.3 · Assistant action: the time limit that could turn a run red by chance**
+
+`work-source.test.ts` gives the 10 ms only to the case `timeout` now. Checked on Node 22.23.5: with the pretend server 20 ms late on purpose the
+old line fails 10 of 10 times and the new one passes 10 of 10. On a merely busy machine the old line failed for this reason once in 121
+runs, so the fault is rare. Runs that failed because the machine had no free port left, from too many copies at once, are not counted.
+
+Pushes go through a tool of their own on the connection: one commit to `main` of this repository, never forced, nothing under `.github/`, and no
+existing test that is not named as agreed.

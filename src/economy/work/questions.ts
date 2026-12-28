@@ -1,6 +1,6 @@
 /** The questions AFTERZERO may put to the one local model in a round (E4c.3, rule two), shared out so that no source, no ad and no model that
  * is away keeps it from the others. What they are and what becomes of an answer is in judge.ts. */
-import type { Ask } from "./judge.js";
+import { readJudgment, type Ask } from "./judge.js";
 import type { WorkRegistry } from "./protected-store.js";
 
 /** The most questions to the model in one round. The next round goes on with the others. */
@@ -8,12 +8,16 @@ export const QUESTIONS_PER_ROUND = 24;
 /** A call that fails may have lasted a minute and a half, so it counts for four: a model that is away is asked six times in a round at most. */
 const FAILED_CALL = 4;
 const MINUTE = 60_000;
-/** Words the model could not answer: how many of them one source may ask about again in a round, and how long they wait: 15 minutes, then twice
- * as long each time, at most four hours. A wait ends ten minutes early, because the question came some minutes after its round began. */
+/** Words the model could not answer: how many of them one source may ask about again in a round without a readable answer in between, and how
+ * long they wait: 15 minutes, then twice as long each time, at most four hours. A wait ends ten minutes early, because the question came some
+ * minutes after its round began. */
 const AGAIN = 3, pause = (times: number) => (Math.min(15 * 2 ** (times - 1), 240) - 10) * MINUTE;
 
 /** Kept while the program runs: the turn each source last had, and that of words without an answer because the model was away. */
 const turns = new WeakMap<WorkRegistry, Map<string, number>>();
+/** Kept with it: the words blamed in a round in which something was readable, and when that last was so. A blame from a round of pure nonsense
+ * says nothing about the words once the model makes sense again, and after a restart every blame counts as one of those. */
+const recovery = new WeakMap<WorkRegistry, { firm: Set<string>; senseMs: number }>();
 let turn = 0;
 
 export class Questions {
@@ -21,12 +25,15 @@ export class Questions {
   readonly #memory: WorkRegistry["memory"];
   readonly #call: Ask;
   readonly #turns: Map<string, number>;
+  readonly #recovery: { firm: Set<string>; senseMs: number };
   /** The words asked about in this round. */
   readonly #words = new Set<string>();
-  #used = 0; #start = 0; #share = 0; #again = 0; #last = ""; #answered = false; #away = false;
+  #used = 0; #start = 0; #share = 0; #again = 0; #last = ""; #answered = false; #sense = false; #away = false;
   constructor(registry: WorkRegistry, call: Ask) {
     this.#memory = registry.memory; this.#call = call; this.#turns = turns.get(registry) ?? new Map<string, number>();
     turns.set(registry, this.#turns);
+    this.#recovery = recovery.get(registry) ?? { firm: new Set<string>(), senseMs: 0 };
+    recovery.set(registry, this.#recovery);
   }
 
   /** The source whose turn is longest ago comes first. */
@@ -51,7 +58,7 @@ export class Questions {
     if (times || this.#turns.has(key)) {
       // Not the first try. It leaves room for a question further down, and until the model has answered something a few show whether it is back.
       if (this.#used > this.#start && this.#used + FAILED_CALL >= this.#share) return false;
-      if (times && Date.now() < lastMs + pause(times)) return false;
+      if (times && (this.#recovery.firm.has(key) || lastMs >= this.#recovery.senseMs) && Date.now() < lastMs + pause(times)) return false;
       if ((times || !this.#answered) && ++this.#again > AGAIN) return false;
     }
     this.#used++; this.asked++; this.#last = key; this.#words.add(key);
@@ -61,6 +68,9 @@ export class Questions {
     try {
       const text = await this.#call(messages, signal);
       this.#answered = true;
+      if (readJudgment(text)) {
+        this.#sense = true; this.#recovery.senseMs = Date.now(); this.#again = 0;
+      }
       return text;
     } catch (error) {
       this.#used += FAILED_CALL - 1;
@@ -73,7 +83,10 @@ export class Questions {
   end(): void {
     for (const key of this.#words) {
       if (this.#memory.get(key)) continue;
-      if (this.#answered) this.#memory.missed(key); else this.#turns.set(key, ++turn);
+      if (this.#answered) {
+        this.#memory.missed(key);
+        if (this.#sense) this.#recovery.firm.add(key); else this.#recovery.firm.delete(key);
+      } else this.#turns.set(key, ++turn);
     }
   }
 }

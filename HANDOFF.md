@@ -6698,6 +6698,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4c.4c | `docs(work): describe the separate decision program and shared WAL layout [skip ci]` | Docs only. ARCHITECTURE.md and docs/PHASE2.md no longer say that nothing calls the reader; the payments guide points to the shared layout |
 | 28.12.2026 | E4c.4c | `perf(work): poll only the protected stop switch between rounds` | Both strict checks on Node 22.23.5; 30/30 targeted tests including two new poll guards; 50-source policy, 0.044 ms cheap look versus 27.417 ms full status |
 | 28.12.2026 | E4c.4c | `fix(work): keep running when the output pipe loses its reader` | Both strict checks; 30/30 targeted Node 22 tests, including two entry-process pipe failures reproduced before the repair and passing after it |
+| 28.12.2026 | E4c.4c | `fix(work): release stale word waits once model answers make sense` | Both strict checks on Node 22.23.5; 44/44 new and unchanged review tests, six removed recovery mechanisms all noticed; original blame and pinned backoff kept |
 
 ### Session 1 delta log (historical)
 
@@ -8855,3 +8856,21 @@ error produces one fixed message and requests a controlled end. The two new `wor
 and pass afterward, including staying alive without a reader and then exiting cleanly on SIGTERM with no stderr. Both strict checks
 and **30/30** targeted tests pass on Node **22.23.5**. No existing test changed. The final compiled/two-user repeats and both-runtime
 suites are still pending; this is not a claim that all E4c.4c is closed or anything is live.
+
+
+**36.16 · 28.12.2026 · Assistant repair: release stale blame when the model makes sense again**
+
+The first attempt changed when words were blamed and failed two pinned review cases. It was not pushed. The coordinator directed a
+replacement that keeps the old blame exactly: any model reply counts as answered, and `end()` records the same misses. Process-local
+evidence per registry now records which blames came from a round with a readable answer (`firm`) and the last readable time (`senseMs`).
+A later all-nonsense blame removes its key from firm. A wait holds only when firm or last blamed no earlier than senseMs. Thus a new
+readable answer releases older nonsense-only waits; after reopening the registry, firm starts empty and each old blame gets another try
+after the next readable answer. Readable means the existing closed `readJudgment` parser accepts it, including uncertainty.
+
+Second tries stop after three in vain in a row; a readable answer resets that count. Shares, question room and ordering stay unchanged.
+Six new `work-questions-readable.test.ts` cases prove four nonsense hours over 24 ads recover within two rounds after a new readable ad;
+readable definite or uncertain peers preserve exponential waits; restart releases persisted blames; a new nonsense-only blame clears
+old firm evidence; three vain second tries stop, and readability resets them. Each of the six recovery mechanisms was removed separately
+and the tests noticed all **6/6**. Both strict checks and **44/44** tests, including all **38 unchanged work-decide-review tests**, pass
+on Node **22.23.5**: the pinned 24-then-4 and 15/30/60/120/240 cases are unchanged. No existing test changed. Final full suites, compiled
+proof and remaining E4c.4c closure are still pending; nothing live.

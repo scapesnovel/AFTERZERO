@@ -42,11 +42,11 @@ A separate reviewer read the code twice and wrote tests of its own. In both look
 - **Second look, `045457d`:** six more, all repaired in `25388e4` (37.13). Its nine cases pass there word for word.
 - **Not done:** nobody but the builder has read the last repairs.
 
-**One known loss stays.** If an ad is closed for a moment while the store is full and a new job wants the place, its result is deleted, and that job is not done again. The repair needs registry version 6, so it belongs to E4f.
+**One known loss stays.** If an ad is closed for a moment while the store is full and a new job wants the place, its result is deleted, and that job is not done again. The repair needs registry version 6, so it belongs to E4f. **Repaired in E4f.1** (HANDOFF.md, 37.18 and 37.19): such a job is done once more when its ad is open again.
 
 ## What the E4f plan must settle
 
-1. A finished job whose result was given up for room can be done again (registry version 6).
+1. A finished job whose result was given up for room can be done again (registry version 6). Built in E4f.1.
 2. Once a package was sent, no ad that means the same job of that request is taken again, also when its result has left the store. `duplicate` must also look at what was delivered.
 3. A result whose sending is not settled is not overdue. Nothing may follow `withdrawn`, so a late receipt needs a place of its own.
 4. The package is built again right before sending. A new README makes a new row, as long as nothing was sent.

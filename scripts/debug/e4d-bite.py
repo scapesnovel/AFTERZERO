@@ -20,10 +20,9 @@ cases = [
  ("protected-finish-CAS", P, '(before?.sequence ?? 0) !== expected || latest?.sha256', 'false || latest?.sha256', "store"),
  ("protected-result-hash", R, 'row.result_sha256 !== resultDigest(row.payload)', 'false', "store"),
  # The guard against changed results is in version 5 now: e4e-bite.py, results-never-change.
- ("protected-terminal-no-retake", P, 'if (this.#db.prepare("SELECT 1 FROM taken WHERE basisSha256 = ? AND state IN (\'completed\',\'failed\')").get(job.basisSha256)) return withheld("active", job.ref);', '', "store"),
+ # What is never taken again is one question now: e4f-bite.py, never-again.
  ("fresh-observation", E, 'now - observation.receivedMs > OBSERVATION_MAX_AGE_MS', 'false', "service"),
  ("capture-bound", E, 'observations.size >= 16', 'observations.size >= 9999', "service"),
- ("completed-bases-free-capacity", D, '!completed.has(basis(each)) && ', '', "service"),
  ("near-deadline-running", D, '(running.has(job.id) && record?.now.reasons.every(why => why === "too_late"))', 'false', "service"),
  ("epoch-binding", E, 'epoch, revision: record.revision', 'epoch: expected?.epoch ?? epoch, revision: record.revision', "service"),
  ("publication-idempotence", W, "continue;", "/* removed idempotent continuation */", "views"),

@@ -99,8 +99,8 @@ export function takeWhatFits(db: Database.Database, registry: WorkRegistry, exec
     const booked = active.reduce((sum, each) => sum + each.minutes, 0);
     const minutes = Math.floor((hours.endMs - now) / MINUTE) - booked, gone = registry.gone();
     const decided = (record: WorkRecord): Decided => jobOf(record.ref, record.revision, record.facts, record.now.netIfPaidCents, basis(record));
-    const completed = new Set(executions.filter(row => row.state === "verified" || row.state === "failed").map(row => row.basis_sha256));
-    const ready = records.filter(each => !completed.has(basis(each)) && (!executing || executing.canTake(each)) && each.ready && !gone.has(each.ref) && !gone.has(requestOf(each.facts))).map(record => ({ record, job: decided(record) }));
+    const over = registry.over(); // What was done stays done. A result that was given up for room is the one exception, once.
+    const ready = records.filter(each => !over.has(basis(each)) && (!executing || executing.canTake(each)) && each.ready && !gone.has(each.ref) && !gone.has(requestOf(each.facts))).map(record => ({ record, job: decided(record) }));
     const seen = registry.saw(ready.map(({ job }) => job.basisSha256));
     const candidates = ready.filter(({ job }) => {
       const why = pastLimit(policy, job, now, now + (booked + job.minutes) * MINUTE) ?? (seen.has(job.basisSha256) ? null : "unseen");

@@ -73,7 +73,7 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
   initial.transaction(() => { if (!currentWorkEpoch(initial)) rotateWorkEpoch(initial); }).immediate();
   reconcileExecutions(registry, { owner: readLocalIdentity({ raw: initial })!.id, epoch: currentWorkEpoch(initial)! });
   publishExecutions(initial, registry);
-  const observations = new Map<string, Observation>(), terminal = new Set(latest(registry).filter(row => row.state === "verified" || row.state === "failed").map(row => row.basis_sha256));
+  const observations = new Map<string, Observation>(), over = registry.over();
   let bytes = 0;
   const late = new Set<string>();
   /** Whether an ad may be looked at again in time, if its source may be read again at `nextMs`: a round before the hours close, before the owner's
@@ -94,7 +94,7 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
     const found = assess("r000001", facts, now, false), policy = registry.status().limits?.policy;
     if (found.state !== "ready" || !policy) return;
     const basis = basisOf(rulesSha256(rules), policy.model.name, facts), request = `${rules.source}:${facts.sourceRefSha256}`;
-    if (terminal.has(basis)) return;
+    if (over.has(basis)) return;
     const active = registry.status().taken.find(job => job.state === "active" && job.basisSha256 === basis), accepted = active !== undefined;
     const done = registry.done(request, adSha256(listed.request!)) || registry.waiting().some(each => each.request === request && sameJob(listed, each.job, receivedMs)), possible = inTime(rules, facts.due, nextMs);
     if (!done && !possible) { late.add(request); report.waits.late_look = late.size; }

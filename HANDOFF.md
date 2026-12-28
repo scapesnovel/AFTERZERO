@@ -45,7 +45,7 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 28.12.2026, session 36: **E4d is closed on `262e154` (36.38)**. AFTERZERO does accepted pretend CSV jobs, independently verifies them and keeps private results; its model only reads historical metadata. Node 20/22: both strict checks/builds/audits and **5,961/5,961 tests in 283 identical files**, zero pending; last-code hosted run **52272812247 green**, all job logs read. Reviewer confirmed faults 1–7 through `07bb0b8`; fault 8 was found after that and repaired with red-first regression, reviewer probes and final runtime/hosted checks. The reviewer then checked that last code too (36.39). The review probes are in `scripts/debug/e4d-review-*.ts` (36.40). Nothing live, delivered, paid or earned. |
+| Last updated | 28.12.2026, session 37: the log of E4d is complete and the E4e plan comes next (37.3). Session 36: **E4d is closed on `262e154` (36.38)**. AFTERZERO does accepted pretend CSV jobs, independently verifies them and keeps private results; its model only reads historical metadata. Node 20/22: both strict checks/builds/audits and **5,961/5,961 tests in 283 identical files**, zero pending; last-code hosted run **52272812247 green**, all job logs read. Reviewer confirmed faults 1–7 through `07bb0b8`; fault 8 was found after that and repaired with red-first regression, reviewer probes and final runtime/hosted checks. The reviewer then checked that last code too (36.39). The review probes are in `scripts/debug/e4d-review-*.ts` (36.40). Nothing live, delivered, paid or earned. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4a, E4b and E4c closed, the last on 28.12.2026 (R42, R44, 36.22); E4d closed on `262e154` (36.38); E4e to E4g open. |
 | Where to continue | **Write the E4e plan.** Settle source cells starting - + = @ (reviewer's pick: safely invalid rows to exceptions), exception files over 200,000 bytes, looking at the ad again immediately before sending, and result retention/deletion/backup because the 16 MiB private store eventually fills and then no job starts. E4d is closed (36.38; docs/E4D_VERIFICATION.md); run its review probes again after E4e changes how a job is done (`scripts/debug/e4d-review-*.ts`, 36.40). Owner action for each job: nothing. Delivery/outbox/settlement, R43 order-form planning, E4g and E3w remain later; no live authority is added. Push every checked small change immediately. |
@@ -238,7 +238,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Closed 25.12.2026. All W1.4/W1.5 checks passed; local and hosted Node 20/22 full suites 3,652/3,652. No live use authorized. |
 | AP1 | Bounded autonomous payments through a separate releaser | Closed on `671d57b`, reopened for AP1f and closed again 25.12.2026 (§5, AP1f.6d). Pretend money only; default off, no live authority. Manual `pay` unchanged except refusing a bill with an automatic twin. |
 | AC1 | Autonomous eligible ordinary account creation and durable account registry | Closed 26.12.2026 on `990bc02`: AC1a to AC1d built and checked, hosted Node 20/22 full suites 4,266/4,266. No per-account ask inside legitimate standing scope; human/financial/identity/restricted cases stop. Pretend services only; no daily report or live activation. Points to settle before live use: §9. |
-| E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | E4a closed 26.12.2026 on `9bcecb2` (§5, R36), hosted Node 20/22 full suites 4,611/4,611. E4b closed 26.12.2026 on `3d0dc17` (§5, R37), hosted Node 20/22 full suites 5,337/5,337. E4c.1 closed 26.12.2026 on `f8621aa` (§5, R40); E4c.2 closed 27.12.2026 on `7591d91` (§5, R42), hosted Node 20/22 full suites 5,581/5,581; E4c.3 closed the same day on `ce29a72` (§5, R44), hosted Node 20/22 full suites 5,770/5,770; E4c.4, the program that runs it, is in work. Code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
+| E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | E4a closed 26.12.2026 on `9bcecb2` (§5, R36), hosted Node 20/22 full suites 4,611/4,611. E4b closed 26.12.2026 on `3d0dc17` (§5, R37), hosted Node 20/22 full suites 5,337/5,337. E4c.1 closed 26.12.2026 on `f8621aa` (§5, R40); E4c.2 closed 27.12.2026 on `7591d91` (§5, R42), hosted Node 20/22 full suites 5,581/5,581; E4c.3 closed the same day on `ce29a72` (§5, R44), hosted Node 20/22 full suites 5,770/5,770; E4c.4 and with it E4c closed 28.12.2026 on `a55d208` (36.22), full suites 5,868/5,868; E4d closed the same day on `262e154` (36.38), full suites 5,961/5,961. E4e to E4g open. Code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -4743,7 +4743,7 @@ Round 4 adds a bound to this item: a provider that ignores the repeat key, loses
 whose status keeps naming the first account can still open up to three extra accounts, because
 no mismatch is ever seen.
 
-### E4 plan — a bounded autonomous paid-work loop (revised 25.12.2026; E4a to E4c built, E4d to E4g open)
+### E4 plan — a bounded autonomous paid-work loop (revised 25.12.2026; E4a to E4d built, E4e to E4g open)
 
 **Status and goal.** W1 is closed; AP1 and AC1 precede E4. Revised after 31.10/31.11: AFTERZERO
 should decide, accept ordinary work, produce/check it, and deliver on its own **inside
@@ -5598,7 +5598,7 @@ old line fails 10 of 10 times (`lost_reply` and `broken`) and the new one passes
 
 **What the owner does for each job: nothing.** AFTERZERO does the accepted work and checks it itself inside his limits.
 One builder, the existing CSV cleanup only, pretend sources/models and disposable homes. Aim for one focused hour of
-building and the normal checks, not another framework. E4c is closed on `a55d208` (36.22); E4d.1 is built (36.25); E4d.2/E4d.3 remain open.
+building and the normal checks, not another framework. E4c is closed on `a55d208` (36.22); E4d.1 to E4d.3 are closed on `262e154` (36.38).
 
 **Keep what already works.** `cleanup.ts` is the producer; `isolate.ts` runs only our reviewed, self-contained build
 functions, with its existing process/heap/output/time limits. `verify.ts` already has a separately written parser,
@@ -5827,6 +5827,7 @@ capabilities remain outside this plan. No other owner decision blocks the preten
 | R44 | **35.6:** AFTERZERO makes its own decision on each job; the owner approves no job and no wording. The least pay is one cent. Reading of the main chat: limits it checks itself stay (R30's payment limits, no cost to get a job, nothing unlawful, no hiring, no personal data), and only a contract, a bank or payment account or a legal entity waits for the owner. | 27.12.2026 | In force. Replaces the word-for-word match of the E4c plan (§5, change of direction). Code and tests with pretend sources only; nothing live. |
 | R45 | **35.7:** make sure that the mistake of 35.6 never happens again in a later session. Rule two at the top of this file, §1 rule 10, `AGENTS.md`, the front page, and a test of its own. | 27.12.2026 | In force. It wins over every older plan. Changing `src/__tests__/owner-rules.test.ts` needs the owner's yes by name. |
 | R46 | **36.3:** the owner approved, by name, the exact update of `src/__tests__/work-source.test.ts` printed in §5 (E4c.4 plan). | 28.12.2026 | In force. One line of one test, nothing weakened. No other pushed test, no workflow file, nothing live. |
+| R47 | **37.3:** a commit to `main` goes through without asking, by a narrow tool of the connection: never forced, nothing under `.github/`, not `constitution.md`, no test file that existed at `0635aa9`. The same card named the assistant's four picks for E4e: a row with a cell that starts with - + = @ goes to the exceptions; a file whose exceptions pass 200,000 bytes is refused before the job is taken; the ad is read again right before sending; a job's files are deleted 30 days after delivery and its record is kept. | 28.12.2026 | In force. The picks are the assistant's, taken with the approval; the owner can change each. No existing test, no workflow file, nothing live. |
 
 ### Open (needed from the user)
 Nothing for E4c: E4c.4 has a program of its own, so `work-find-boundary.test.ts` stays as it is (§5, E4c.4 plan). The earlier scoped AP1 → AC1 → E4 direction remains the development plan, not live permission. The five named existing-test
@@ -6887,7 +6888,23 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4c.4c | `test(work): let chance build the worlds AFTERZERO decides in` | A new test of four pretend worlds; 192 others pass on the same code; 17 rules broken one at a time, all noticed; both strict checks and the full suite, 5,868 of 5,868 in 277 files, on Node 22.23.5 |
 | 28.12.2026 | E4c | `docs(handoff): close E4c on its green hosted run [skip ci]` | Docs only. The hosted run of `a55d208` is green on Node 20 and 22 and its logs were read |
 | 28.12.2026 | E4d plan | `docs(handoff): plan E4d, doing an accepted job and checking the result [skip ci]` | Docs only. Three slices, one CSV capability; independent verification first, then protected execution and its read-only view, then closing proofs. One question names three old tests; no live work |
+| 28.12.2026 | E4d | `docs(handoff): record owner approval to build and push E4d [skip ci]` | Docs only. 36.24; the yes covers the three named test edits |
+| 28.12.2026 | E4d.1 | `feat(work): independently verify accepted CSV cleanup` | 36.25: both strict checks; full suite 5,898 of 5,898 in 278 files on Node 22.23.5 |
+| 28.12.2026 | E4d.2 | `feat(work): persist protected execution claims and outcomes` | 36.26: both strict checks, 137 of 137 affected tests in 9 files |
+| 28.12.2026 | E4d.2 | `feat(work): expose bounded historical execution metadata` | 36.27: both strict checks, 356 affected tests in 9 files and 10 new ones in 2 files |
+| 28.12.2026 | E4d.2 | `feat(work): execute accepted pretend jobs under fresh source bindings` | 36.28: both strict checks, 163 of 163 affected tests in 9 files |
+| 28.12.2026 | E4d.3 | `test(work): prove execution restart boundaries and guard refusals` | 36.29: both strict checks, 76 of 76 new tests in 6 files, compiled kill proof on Node 22 |
+| 28.12.2026 | E4d.3 | `fix(work): preserve quoted source line endings in independent audit` | 36.30: both strict checks, 57 of 57 affected tests |
+| 28.12.2026 | E4d.3 | `fix(work): preserve interruptions and poll stops between execution stages` | 36.31: ten red cases first, then both strict checks and 115 of 115 affected tests in 7 files |
+| 28.12.2026 | E4d.3 | `fix(work): publish execution metadata in one checked linear batch` | 36.32: red first, then both strict checks and 42 of 42 affected tests in 3 files |
+| 28.12.2026 | E4d.3 | `test(work): catch execution guard removal and real process stops` | 36.33: both strict checks, 91 of 91 E4d tests in 6 files. GitHub's run was red on Node 20 only (37.2) |
+| 28.12.2026 | E4d.3 | `fix(work): keep bounded round observations usable for slow local models` | 36.34: red first, then both strict checks and 118 of 118 affected tests in 7 files |
+| 28.12.2026 | E4d.3 | `test(work): bind final execution proof inventory to reviewed runtime` | 36.35: compiled proof on Node 22, 23 of 23 guard groups noticed |
+| 28.12.2026 | E4d.3 | `fix(work): book execution places only for captured current-round inputs` | 36.37 and 36.38: red first, both strict checks, 176 of 176 affected tests in 9 files, then both full suites |
 | 28.12.2026 | E4d closed | `docs(handoff): close E4d on final runtime and hosted evidence [skip ci]` | Last code `262e154`; both full runtimes 5,961/5,961 in 283 files; hosted run 52272812247 green and read; review confirmed through `07bb0b8`, final fault 8 repaired/tested afterward; next E4e plan |
+| 28.12.2026 | E4d | `docs(handoff): record the reviewer's check of the last E4d code [skip ci]` | Docs only. 36.39 |
+| 28.12.2026 | E4d | `test(work): add the E4d review probes and record that everything is pushed` | 36.40: four probe scripts, all 46 checks ran on Node 22.23.5. No program code |
+| 28.12.2026 | session 37 | `docs(handoff): open session 37 and complete the log of E4d [skip ci]` | Docs only. The log compared with `git log`: 15 commits were missing |
 
 ### Session 1 delta log (historical)
 
@@ -6944,6 +6961,7 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 34 | 26.12.2026 | Resumed at `93aa93b` in a new workspace, without the earlier sessions. Rules and plan reviewed; independent round-4 check of the last three account fixes, one finding (R4-1). [Session 34 audit](#session-34-audit). |
 | 35 | 26.12.2026 and 27.12.2026 | Resumed at `5bf3c09` in a new workspace, without the earlier sessions. Rules, plan and full suite checked; E4c.2 planned, approved and started. [Session 35 audit](#session-35-audit). |
 | 36 | 27.12.2026 and 28.12.2026 | Resumed at `6c64345` in a new workspace, without the earlier sessions. Rules, plan and full suite checked; one test line repaired (R46). [Session 36 audit](#session-36-audit). |
+| 37 | 28.12.2026 | Resumed at `0635aa9` in a new workspace, without the earlier sessions. Rules, plan and hosted runs reviewed; both file gaps of E4e tried in a throwaway copy. [Session 37 audit](#session-37-audit). |
 
 ### Session 28 audit
 
@@ -9266,3 +9284,56 @@ Answer: yes. Everything of AFTERZERO is on `main`, and nothing is half done.
 - Four probes of the separate E4d review existed only on the assistant's side. They are now `scripts/debug/e4d-review-fuzz.ts`, `e4d-review-more.ts`, `e4d-review-probes.ts` and `e4d-review-stuck.ts`, each with its purpose and how to run it. At `91396d7` on Node 22.23.5 all 46 ran again, and `scripts/debug/e4d-review.proof.txt` holds what they wrote. They assert nothing, so compare the lines. E4e needs them, because it changes what happens to cells that start with - + = @ and to long lists of problem rows.
 
 To resume: "Where to continue" in the table at the top. The next step is still to write the E4e plan. No program code and no existing test changed in this commit, and nothing is live. Owner action for each job: nothing.
+
+
+### Session 37 audit
+
+New assistant, new workspace, no access to the earlier chats. Times are UTC.
+
+**37.1 · 28.12.2026, 11:54 UTC · User**
+
+> hey i want you to give the like to connect my repo using token PAT
+
+**37.1 · Assistant action**
+
+Gave a connection form for a token. The User saved the token there; it never entered the chat, a file or a command. Reading worked. The
+repository is public, so that does not show which repositories the token was given or whether it may write.
+
+**37.2 · 28.12.2026, 12:03 UTC · User**
+
+> now i want you to read after zero and undrstand all rules then tell me where we stand and the next step
+
+**37.2 · Assistant review and reply**
+
+Read at `0635aa9`: `AGENTS.md`, the constitution, §0 to §3, §6, §9, the E4 and E4d plans, vision §11 and Phase 2, `owner-rules.test.ts`,
+most of the E4d closing records of session 36 and `docs/E4D_VERIFICATION.md` (without its file inventory). Not read then: the finished steps in detail, and the rest of the vision.
+GitHub's runs 52278242835 (`0635aa9`) and 52272812247 (`262e154`) are green on Node 20 and 22; their logs were not read, because this
+connection does not follow GitHub's link to them. The full suite was not run here.
+
+Tried in a throwaway copy, Node 22: (1) the checker's formula test for output only, not for the customer's file; (2) the 200,000-byte limit
+inside the cleaner, so that acceptance refuses the file. Five kinds of cell (- + = @ in units, price and text) end in the exceptions and the good row is
+kept; the oversized file is refused before it is taken. Type check passes. `vitest related` on the three files: 716 of 716 before, 722 of 722
+after (6 new), no existing test changed. Parsing the cleaner's output in `judge.ts` instead breaks tests in `work-decide-turns.test.ts`,
+because they let the tool answer "ok".
+
+Found: §10 misses the 15 commits from `69eadd8` to `0635aa9`; the E4 row of §5, the heading of the E4 plan and the first paragraph of the E4d plan still
+call E4c.4 or E4d open; `src/agent/local-cycle.ts:50` tells the model that `run_work` is not implemented. GitHub's run
+[52269892094](https://github.com/scapesnovel/AFTERZERO/actions/runs/52269892094) of `04d9ebb` was red on Node 20 only and is not in the record of session 36:
+`work-find.test.ts:144`, which writes 10,000 requests, passed its limit of 30 seconds. The later runs passed it. Alone it takes 8.8 seconds on
+this session's machine, so a busy machine is the likely cause; that is not proven, and the test is unchanged. `work-views.test.ts:109` expects
+packing to be missing, so E4e will need the owner's yes for that line at least.
+
+**37.3 · 28.12.2026 · Assistant question**
+
+One card, on the same message: pushes to `main` of this repository without asking, through a narrow tool, against rule one until then. The
+message named the four picks for E4e and said that approving takes them into the plan.
+
+**37.3 · 28.12.2026, 12:15 UTC · User**
+
+Pressed Approve, without further words and without changing a pick.
+
+**37.3 · Assistant action**
+
+Read as R47. Only the narrow tool stopped asking; the general writing calls of the connection still ask. This commit is the first write of the
+session. It adds this record and the 15 missing rows of §10 and corrects the three outdated lines. Docs only, no test result is claimed.
+Next: the E4e plan in §5.

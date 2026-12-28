@@ -45,10 +45,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 28.12.2026, session 36: E4c.4b's six look-only tools are complete; 5,830/5,830 tests in 267 files and both strict checks pass locally on Node 20.20.2 and 22.23.5. E4c.4c is next. Since session 35: **AFTERZERO decides on each job by itself; no job waits for the owner's approval (35.6, R44).** His limits (E4c.2) and its own decisions (E4c.3) are closed, the latter on `ce29a72` with full suites 5,770/5,770 on Node 20 and 22. Nothing is live. |
+| Last updated | 28.12.2026, session 36: **E4c is closed on `a55d208` (36.22).** AFTERZERO finds, judges, plans and takes jobs by itself inside the owner's limits, stops within a second when he says so (five at most while it checks a file), and its agent can look at all of it. 5,868/5,868 tests in 277 files on Node 20 and 22, hosted. E4d is next. Since session 35: **AFTERZERO decides on each job by itself; no job waits for the owner's approval (35.6, R44).** His limits (E4c.2) and its own decisions (E4c.3) are closed, the latter on `ce29a72` with full suites 5,770/5,770 on Node 20 and 22. Nothing is live. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4c.1, E4c.2 and E4c.3 (own decisions) closed; E4c.4 (the program that runs them) in work (R42, R44). |
-| Where to continue | The E4c.4 plan in §5, slice E4c.4c. E4c.4a and E4c.4b are built; 36.8 maps every tool proof to passing tests. Finish the guides, compiled/two-user and guard checks, separate review, builds, audit and hosted-run verification. Only the program of E4c.4a reaches E4c.2 and E4c.3; E4c.4 needs no further yes, because it is a program of its own. Each checked small change goes straight to `main` with this file (R38/R39). Nothing live. |
+| Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4a, E4b and E4c closed, the last on 28.12.2026 (R42, R44, 36.22); E4d to E4g open. |
+| Where to continue | E4d (§5, E4 plan): do an accepted job and verify the result independently, with pretend jobs only. Write its own plan in §5 first and push it; the go is in R30. After it E4e and E4f. The owner's own order form (R43) has no plan yet; E4g and E3w wait for it. Only the program of E4c.4a reaches E4c.2 and E4c.3. Each checked small change goes straight to `main` with this file (R38/R39). Nothing live. |
 
 ---
 
@@ -4743,7 +4743,7 @@ Round 4 adds a bound to this item: a provider that ignores the repeat key, loses
 whose status keeps naming the first account can still open up to three extra accounts, because
 no mismatch is ever seen.
 
-### E4 plan — a bounded autonomous paid-work loop (revised 25.12.2026; not implemented)
+### E4 plan — a bounded autonomous paid-work loop (revised 25.12.2026; E4a to E4c built, E4d to E4g open)
 
 **Status and goal.** W1 is closed; AP1 and AC1 precede E4. Revised after 31.10/31.11: AFTERZERO
 should decide, accept ordinary work, produce/check it, and deliver on its own **inside
@@ -5184,7 +5184,7 @@ takes away 60 protections one by one, and the tests notice every one.
 rows in the log, a read of ten pages with 500 known requests takes 2.7 s of work, without the second
 between two calls. The list takes 0.5 s.
 
-### E4c plan — decide which ordinary requests to accept (26.12.2026, session 34; E4c.1 closed, E4c.2 in work)
+### E4c plan — decide which ordinary requests to accept (26.12.2026, session 34; closed 28.12.2026 on `a55d208`, 36.22)
 
 **Goal.** Automatically assess, plan and accept ordinary pretend requests. Acceptance reserves work; it never contacts customers, executes, delivers, books income or pays. Nothing live.
 
@@ -5532,7 +5532,7 @@ them. Their services do, so nothing is open there today; the registry of E4c now
 
 **Stop** if an existing test would have to change or anything would have to be wired.
 
-### E4c.4 plan — the program that runs AFTERZERO's decisions (27.12.2026, session 35; go in R30, direction in R44)
+### E4c.4 plan — the program that runs AFTERZERO's decisions (27.12.2026, session 35; go in R30, direction in R44; closed on `a55d208`)
 
 **What the owner does for each job: nothing.** He writes one private config and his limits, switches it on and starts the
 program once, as a user of its own. From there it finds, judges and takes jobs until he stops it. Code and tests with a
@@ -5577,7 +5577,7 @@ queue stays on record unused until a step needs one. This also keeps the agent's
 |---|---|---|---|
 | E4c.4a | `service.ts`, `main.ts` | A real process over a pretend day: jobs taken without the owner; stop, SIGTERM and SIGKILL at any moment, and a new start; a busy, replaced, foreign or damaged database; no word of an ad in the output; a second program refused | 27.12.2026, 23 tests |
 | E4c.4b | The agent's tools | The three agreed edits and no other; they work inside a real local turn; nothing on record changes; hostile arguments refused; damaged records give one fixed text; no word of an ad; the main program still cannot reach the sources, the limits or the decisions | 28.12.2026; 37 new tests, every proof mapped in 36.8; full local suites and both strict checks green on Node 20 and 22 |
-| E4c.4c | Closure of E4c | Guides; two real Linux users with the compiled program; guards taken away once each; a separate review of E4c.3d and E4c.4; full suites on Node 20 and 22, builds, audit, hosted logs | |
+| E4c.4c | Closure of E4c | Guides; two real Linux users with the compiled program; guards taken away once each; a separate review of E4c.3d and E4c.4; full suites on Node 20 and 22, builds, audit, hosted logs | 28.12.2026, closed on `a55d208`; every proof in 36.22 |
 
 **Stop** if an existing test outside R31's three edits would have to change, or if anything live would be needed.
 
@@ -6278,7 +6278,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is closed (§5, 34.10). E4b is closed (§5, 34.18). E4c.1 is closed on `f8621aa` (schema 24, storage and restore epochs); E4c.2 is closed on `7591d91`; E4c.3 is closed on `ce29a72`; E4c.4 is in work (R42, R44): E4c.4a is on `main` with `be8e224`; E4c.4b is complete (36.8: six look-only tools, 5,830/5,830 tests and both strict checks locally on Node 20 and 22). E4c.4c is next: guides, compiled/two-user and guard checks, independent review, builds, audit and hosted-run verification. Follow its plan in §5, slice by slice. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is closed (§5, 34.10). E4b is closed (§5, 34.18). E4c.1 is closed on `f8621aa` (schema 24, storage and restore epochs); E4c.2 is closed on `7591d91`; E4c.3 is closed on `ce29a72`; E4c.4, and with it E4c, is closed on `a55d208` (36.22). E4d is next: write its plan in §5, push it, then build it slice by slice with pretend jobs. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -6703,6 +6703,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4c.4c | `test(work): notice removed service view and recovery guards` | 16 new guard tests pass; all 88 mutations noticed in four independent parts, zero survivors/broken cases; both strict checks green on Node 22.23.5 |
 | 28.12.2026 | E4c.4c | `docs(handoff): record both-runtime work guard verification [skip ci]` | Node 20.20.2 and 22.23.5: full 5,864/5,864 in 276 files, both strict checks, builds and compiled real-two-user baseline/pending-call/busy-stop repeats green |
 | 28.12.2026 | E4c.4c | `test(work): let chance build the worlds AFTERZERO decides in` | A new test of four pretend worlds; 192 others pass on the same code; 17 rules broken one at a time, all noticed; both strict checks and the full suite, 5,868 of 5,868 in 277 files, on Node 22.23.5 |
+| 28.12.2026 | E4c | `docs(handoff): close E4c on its green hosted run [skip ci]` | Docs only. The hosted run of `a55d208` is green on Node 20 and 22 and its logs were read |
 
 ### Session 1 delta log (historical)
 
@@ -8925,4 +8926,30 @@ others, about 14 seconds together. `scripts/debug/e4c4-bite.py worlds` breaks 17
 
 Not covered here: a real source, a real model, more than two sources and hours that cross midnight; the last two have their own tests. Nothing is
 live and no existing test changed.
+
+**36.21 · 28.12.2026, 06:01 UTC · User**
+
+> how far to finish these step
+
+**36.21 · Assistant reply**
+
+About 30 minutes for the closing check, then E4c is closed. Still to come before a first real job: do it, pack it, deliver it with proof of payment
+(E4d to E4f, one to one and a half hours each, going by the last five steps) and the owner's own order form, which needs a plan first. Going live
+needs his yes. The slow stop he had been told about is repaired, and a second, smaller fault was in its last tests (36.16).
+
+**36.22 · 28.12.2026 · Assistant: E4c is closed**
+
+| Proof the plan asks for | Where |
+|---|---|
+| Guides | 36.12 and 36.13. Run as printed by two separate Linux users, which also showed that the payment guide's file rights kept the main program out of its own database when the work program started first; both guides give the shared rule now |
+| Two real users, compiled program | 36.12 and 36.19, in both start orders on Node 20.20.2 and 22.23.5: 20 attempts of the model's user to reach the limits, the history or the witness denied; SIGKILL and restart take nothing twice; no job after a stop |
+| Guards taken away once each | 36.18: 88 of 88 in the tools and the program. The 170 of E4c.3 were run again by the first reviewer, all noticed. 36.20: 17 more against the pretend worlds |
+| Separate review of E4c.3d and E4c.4 | Six faults, all repaired: the stop waited for a model or a source (36.11) and for a locked database (36.10); each look at the switch read all limits (36.14); a closed output ended the program (36.15); good jobs stayed held for hours after the model had talked nonsense (36.16); two readers shared a name (36.17) |
+| Full suites | 5,868 of 5,868 in 277 files. Locally on Node 22.23.5; GitHub's run [52238491053](https://github.com/scapesnovel/AFTERZERO/actions/runs/52238491053) of `a55d208` on Node 20.20.2 and 22.24.0, logs read |
+| Builds, audit | Builds on both versions (36.19). The audit in the same run: no known vulnerability |
+
+One limit stays. A file check of a job runs in one piece, so a stop during it counts when it ends, after five seconds at the latest.
+
+Everything ran on pretend sources and pretend models. Nothing is live, nothing was sent, paid or signed up for, and no existing test changed except
+the one line of R46. **Next:** the plan of E4d.
 

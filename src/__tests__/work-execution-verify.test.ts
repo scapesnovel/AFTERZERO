@@ -109,3 +109,15 @@ describe("independent accepted CSV verification", () => {
   });
 
 });
+
+it("preserves distinct source LF/CRLF inside quoted fields when classifying normalized repeats", () => {
+  const first = row.replace("Widget", '"Widget\nline"');
+  const second = row.replace("Widget", '"Widget\r\nline"');
+  const s = header + first + second;
+  const a = "1,ORD-000001:1,kept,1,1,1,2,description,first_agreement";
+  const b = "2,ORD-000001:1,duplicate,1,1,1,2,description,same_after_normalization";
+  const c = { cleaned: header + row.replace("Widget", "Widget line"),
+    accounting: map + "\r\n" + a + "\r\n" + b + "\r\n",
+    exceptions: candidate.exceptions + b + ",,,See kept source\r\n" };
+  expect(check(s, c)).toMatchObject({ kept: 1, duplicates: 1, identical: 0, normalizedRepeats: 1 });
+});

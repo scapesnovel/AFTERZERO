@@ -28,8 +28,11 @@ export function auditOrders(input: string): string {
   // Sticky whole-cell tokens rather than the cleaner's character scanner. V1 source and artifacts
   // always end in CRLF. Also check minimal quoting of every output cell, not just its value.
   function table(text: string, header: string[], original = false) {
-    requireMatch(typeof text === "string" && text.length <= 200_000 && text.endsWith("\r\n") && !/[^ -~\r\n]/.test(text));
-    const cell = /(?:"((?:[^"]|"")*)"|([^",\r\n]*))(,|\r\n)/y;
+    requireMatch(typeof text === "string" && text.length <= 200_000 && !/[^ -~\r\n]/.test(text));
+    requireMatch((original && general === true) || text.endsWith("\r\n"));
+    if (original && general && !text.endsWith("\n")) text += "\n";
+    const cell = original && general ? /(?:"((?:[^"]|"")*)"|([^",\r\n]*))(,|\r?\n)/y :
+      /(?:"((?:[^"]|"")*)"|([^",\r\n]*))(,|\r\n)/y;
     const result: string[][] = [];
     let row: string[] = [];
     while (cell.lastIndex < text.length) {
@@ -56,8 +59,7 @@ export function auditOrders(input: string): string {
     requireMatch(typeof source === "string" && source.length <= 163_840 &&
       !/[^ -~\r\n]|\r(?!\n)/.test(source) &&
       (source.startsWith(fields.join(",") + "\r\n") || source.startsWith(fields.join(",") + "\n")));
-    original = source.replace(/\r?\n/g, "\r\n");
-    if (!original.endsWith("\r\n")) original += "\r\n";
+
   }
   const raw = table(original, fields, true);
   requireMatch(raw.length > 0 && raw.every(row => row.every(value => value.length <= 128)));

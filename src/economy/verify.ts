@@ -1,7 +1,7 @@
 /** Verify the v1 trial, not unknown CSVs. No producer parsing, formatting or grouping logic here. */
 import { createHash } from "node:crypto";
 import { cleanOrders, type Candidate } from "./cleanup.js";
-import { runStage } from "./isolate.js";
+import { runStage, StageAway } from "./isolate.js";
 import { ORACLE } from "./orders.js";
 
 type Metric = Exclude<keyof typeof ORACLE, "sourceSha256">;
@@ -15,7 +15,7 @@ export type Evidence = Record<Metric, number> & {
 
 /** This whole function runs in a separate process on text alone, never on producer objects. */
 export function auditOrders(input: string): string {
-  const { source, files, second }: { source: string; files: Candidate; second: string } = JSON.parse(input);
+  const { source, files, second, general }: { source: string; files: Candidate; second: string; general?: boolean } = JSON.parse(input);
   function requireMatch(condition: boolean): void {
     if (!condition) throw new Error("CSV reconciliation failed.");
   }
@@ -50,11 +50,21 @@ export function auditOrders(input: string): string {
     requireMatch(JSON.stringify(result.shift()) === JSON.stringify(header));
     return result;
   }
-  const raw = table(source, fields, true);
+  // Only the general entry point accepts source LF/EOF; artifacts remain canonical CRLF.
+  let original = source;
+  if (general) {
+    requireMatch(typeof source === "string" && source.length <= 163_840 &&
+      !/[^ -~\r\n]|\r(?!\n)/.test(source) &&
+      (source.startsWith(fields.join(",") + "\r\n") || source.startsWith(fields.join(",") + "\n")));
+    original = source.replace(/\r?\n/g, "\r\n");
+    if (!original.endsWith("\r\n")) original += "\r\n";
+  }
+  const raw = table(original, fields, true);
+  requireMatch(raw.length > 0 && raw.every(row => row.every(value => value.length <= 128)));
   const clean = table(files.cleaned, fields);
   const map = table(files.accounting, mapping);
   const queue = table(files.exceptions, issues);
-  requireMatch(map.length === raw.length && clean.length + queue.length === raw.length && clean.length > 0);
+  requireMatch(map.length === raw.length && clean.length + queue.length === raw.length && (general || clean.length > 0));
 
   function calendar(text: string): string {
     let year: number, month: number, day: number;
@@ -192,5 +202,35 @@ export function verifyOrders(source: string, candidate: Candidate): Evidence {
     return evidence;
   } catch {
     throw new Error("Trial verification failed. No review package.");
+  }
+}
+
+
+/** Verify any accepted CSV against its frozen input digest, not against the producer's opinion.
+ * The caller's gate is checked between synchronous children; a stop never starts another one.
+ */
+export function verifyCleanup(source: string, candidate: Candidate, expectedInputSha256: string,
+  gate: () => void = () => {}): Evidence {
+  try {
+    gate();
+    if (typeof source !== "string" || !/^[0-9a-f]{64}$/.test(expectedInputSha256) ||
+        createHash("sha256").update(JSON.stringify(["work-input-1", source])).digest("hex") !== expectedInputSha256 ||
+        !candidate || typeof candidate !== "object" || Array.isArray(candidate) ||
+        Reflect.ownKeys(candidate).length !== 3 ||
+        !["cleaned", "accounting", "exceptions"].every(key => Object.hasOwn(candidate, key) &&
+          typeof candidate[key as keyof Candidate] === "string" &&
+          Buffer.byteLength(candidate[key as keyof Candidate]) <= 200_000)) throw new Error();
+    const input = JSON.stringify({ source, files: candidate, second: candidate.cleaned, general: true });
+    const evidence: Evidence = JSON.parse(runStage(auditOrders, input));
+    gate();
+    if (evidence.kept) {
+      const again: Candidate = JSON.parse(runStage(cleanOrders, candidate.cleaned));
+      if (again.cleaned !== candidate.cleaned) throw new Error();
+      gate();
+    } else if (candidate.cleaned !== "order_id,line_no,order_date,sku,description,units,unit_price_usd,region\r\n") throw new Error();
+    return evidence;
+  } catch (error) {
+    if (error instanceof StageAway) throw error;
+    throw new Error("Work verification failed. No verified result.");
   }
 }

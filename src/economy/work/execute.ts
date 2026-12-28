@@ -1,9 +1,10 @@
 /** The sole private execution coordinator. One closed capability; no customer code, path or external effect. */
+import { setImmediate as turn } from "node:timers/promises";
 import type Database from "better-sqlite3";
 import { readLocalIdentity } from "../../identity/local.js";
 import { cleanOrders, type Candidate } from "../cleanup.js";
 import { runStage, StageAway } from "../isolate.js";
-import { auditOrders, verifyCleanup } from "../verify.js";
+import { auditOrders, verifyCleanup, verifyCleanupAsync, verifyCleanupSteps } from "../verify.js";
 import { currentWorkEpoch, rotateWorkEpoch } from "./commands.js";
 import { basisOf, decideRound, notNow, takeWhatFits, type Round } from "./decide.js";
 import type { Execution, ExecutionBinding } from "./execution-records.js";
@@ -12,15 +13,18 @@ import { publishExecution } from "./execution-views.js";
 import type { Observe } from "./find.js";
 import { judged, minutesOf, wordsKey, type Ask } from "./judge.js";
 import { WorkRegistry, type Taken } from "./protected-store.js";
+import { assess } from "./request.js";
 import { factsFor, rulesSha256, whyNot, type SourceRules } from "./rules.js";
 import type { Listed } from "./source.js";
 import { alike, inside, recordsIn, sha256, type WorkRecord } from "./store.js";
 
-export const CAPABILITY_SHA256 = sha256(["csv-cleanup-v1", cleanOrders.toString(), auditOrders.toString(), verifyCleanup.toString()]);
+export const CAPABILITY_SHA256 = sha256(["csv-cleanup-v1", cleanOrders.toString(), auditOrders.toString(), verifyCleanup.toString(), verifyCleanupAsync.toString(), verifyCleanupSteps.toString()]);
 export interface ExecutionReport { started: number; verified: number; failed: number; interrupted: number; waits: Record<string, number> }
-type Observation = { rules: SourceRules; listed: Listed; receivedMs: number };
+type Observation = { rules: SourceRules; listed: Listed; receivedMs: number; accepted: boolean; bytes: number };
 class Wait extends Error { constructor(readonly reason: string) { super("Execution withheld."); } }
 const latest = (registry: WorkRegistry) => [...new Map(registry.executions().map(row => [row.taken_id, row])).values()];
+const poll = async () => { await turn(); await turn(); }; // Two check phases guarantee an intervening poll even when entered from I/O.
+const passingDatabase = (error: unknown) => /^(SQLITE_BUSY|SQLITE_LOCKED|SQLITE_READONLY_DBMOVED|ENOENT)/.test(String((error as { code?: unknown })?.code));
 const head = (registry: WorkRegistry) => registry.executions().at(-1)?.sequence ?? 0;
 
 /** Reconcile unfinished local attempts before any new decision. This never restarts a child. */
@@ -63,19 +67,30 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
   let bytes = 0;
   const observe: Observe = (rules, listed, receivedMs) => {
     const facts = observed(registry, rules, listed, receivedMs), input = listed.request?.input;
-    if (!facts || typeof input !== "string") return;
+    if (!facts || typeof input !== "string" || !["cleanup", "dedupe"].includes(facts.skill) ||
+        assess("r000001", facts, Date.now(), false).state !== "ready") return;
     const policy = registry.status().limits?.policy;
     if (!policy || terminal.has(basisOf(rulesSha256(rules), policy.model.name, facts))) return;
+    const accepted = registry.status().taken.some(job => job.state === "active" &&
+      job.basisSha256 === basisOf(rulesSha256(rules), policy.model.name, facts));
     const key = `${rules.source}:${facts.sourceRefSha256}`, size = Buffer.byteLength(JSON.stringify(listed));
-    const old = observations.get(key), previous = old ? Buffer.byteLength(JSON.stringify(old.listed)) : 0;
+    const old = observations.get(key), previous = old?.bytes ?? 0;
+    while ((!old && observations.size >= 16 || bytes - previous + size > 2_097_152) && accepted) {
+      const evict = [...observations].find(([other, seen]) => other !== key && !seen.accepted);
+      if (!evict) break;
+      observations.delete(evict[0]); bytes -= evict[1].bytes; wait("inputs_omitted");
+    }
     if (!old && observations.size >= 16 || bytes - previous + size > 2_097_152) { wait("inputs_omitted"); return; }
     bytes += size - previous;
-    observations.set(key, { rules, listed, receivedMs });
+    observations.set(key, { rules, listed, receivedMs, accepted, bytes: size });
   };
-  const round = await decideRound(agent(), registry, signal, ask, observe), attempted = new Set<number>();
+  const round = await decideRound(agent(), registry, signal, ask, observe), attempted = new Set<number>(), allTaken = [...round.taken];
   /** No source/network/child while a database writer lock is held. */
-  function checked<T>(job: Taken, observation: Observation, expected: ExecutionBinding | null, fresh: boolean,
-    change: (db: Database.Database, binding: ExecutionBinding, record: WorkRecord) => T): T {
+  async function checked<T>(job: Taken, observation: Observation, expected: ExecutionBinding | null, fresh: boolean,
+    change: (db: Database.Database, binding: ExecutionBinding, record: WorkRecord) => T): Promise<T> {
+    await poll();
+    let changing = false;
+    try {
     if (signal?.aborted || registry.off()) throw new Wait("stopped");
     const db = agent();
     if (db !== initial) throw new Wait("binding_changed");
@@ -96,13 +111,20 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
           basisOf(rulesSha256(rules), limits.policy.model.name, facts) !== job.basisSha256 ||
           sha256(["work-input-1", input]) !== facts.inputSha256 ||
           (!record.ready && !(expected && record.now.reasons.length > 0 && record.now.reasons.every(why => why === "too_late")))) throw new Wait("binding_changed");
-      const busy = notNow(db, limits.policy).waits;
-      if (busy) throw new Wait(busy);
+      if (fresh) {
+        const busy = notNow(db, limits.policy).waits;
+        if (busy) throw new Wait(busy);
+      }
       const binding: ExecutionBinding = { taken_id: job.id, owner, epoch, revision: record.revision, last_step: record.step,
         basis_sha256: job.basisSha256, capability_sha256: CAPABILITY_SHA256, input_sha256: facts.inputSha256! };
       if (expected && (Object.keys(binding) as (keyof ExecutionBinding)[]).some(key => expected[key] !== binding[key])) throw new Wait("binding_changed");
+      changing = true;
       return change(db, binding, record);
     });
+    } catch (error) {
+      if (error instanceof Wait || changing) throw error;
+      throw new Wait(passingDatabase(error) ? "database" : "binding_changed");
+    }
   }
   try {
     for (;;) {
@@ -116,37 +138,45 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
         if (!observation) { wait("fresh_input"); continue; }
         let claim: Execution | undefined, phase = "producer";
         try {
-          claim = checked(job, observation, null, true, (_db, binding) => registry.claimExecution(binding, head(registry)));
+          claim = await checked(job, observation, null, true, (_db, binding) => registry.claimExecution(binding, head(registry)));
           report.started++;
-          const gate = () => checked(job, observation, claim!, false, () => {});
-          gate();
+          const gate = async () => { await checked(job, observation, claim!, false, () => {}); };
+          await gate();
           const candidate: Candidate = JSON.parse(runStage(cleanOrders, observation.listed.request!.input!));
           phase = "verification";
-          gate();
-          const evidence = verifyCleanup(observation.listed.request!.input!, candidate, claim.input_sha256, gate);
+          await gate();
+          const evidence = await verifyCleanupAsync(observation.listed.request!.input!, candidate, claim.input_sha256, gate);
           const payload = JSON.stringify({ source: observation.listed.request!.input!, candidate, evidence });
-          checked(job, observation, claim, false, () => registry.finishExecution(claim!, head(registry), "verified", null, payload, resultDigest(payload)));
+          phase = "commit";
+          await checked(job, observation, claim, false, () => registry.finishExecution(claim!, head(registry), "verified", null, payload, resultDigest(payload)));
           report.verified++; finished = true;
         } catch (error) {
           if (!claim) { wait(error instanceof Wait ? error.reason : "store_capacity_or_attempts"); continue; }
-          let reason = error instanceof Wait ? error.reason : error instanceof StageAway ? "stage_away" : null;
-          // A verifier masks caller errors: recheck the binding to distinguish stop/revocation from bad data.
-          try { checked(job, observation, claim, false, () => {}); } catch (changed) { reason = changed instanceof Wait ? changed.reason : "binding_changed"; }
+          let reason = error instanceof Wait ? error.reason : error instanceof StageAway ? "stage_away" : phase === "commit" ? "binding_changed" : null;
+          if (!reason) {
+            try { await checked(job, observation, claim, false, () => {}); }
+            catch (changed) { reason = changed instanceof Wait ? changed.reason : "binding_changed"; }
+          }
+          if (!reason) {
+            try {
+              await checked(job, observation, claim, false, () => registry.finishExecution(claim!, head(registry), "failed",
+                phase === "producer" ? "producer_failed" : "verification_failed"));
+              report.failed++; finished = true;
+            } catch (changed) { reason = changed instanceof Wait ? changed.reason : "binding_changed"; }
+          }
           if (reason) {
             const code = ["stage_away", "stopped", "hours_closed", "deadline"].includes(reason) ? reason : "binding_changed";
             registry.finishExecution(claim, head(registry), "interrupted", code as "binding_changed");
             report.interrupted++; wait(reason);
-          } else {
-            checked(job, observation, claim, false, () => registry.finishExecution(claim!, head(registry), "failed",
-              phase === "producer" ? "producer_failed" : "verification_failed"));
-            report.failed++; finished = true;
           }
         }
         publishExecutions(agent(), registry);
       }
       if (!finished) break;
-      takeWhatFits(agent(), registry); // Released capacity is available now, without another read or model answer.
+      await poll();
+      if (signal?.aborted || registry.off()) break;
+      allTaken.push(...takeWhatFits(agent(), registry).taken); // Report jobs placed into freed capacity too.
     }
-    return { round, execution: report };
+    return { round: { ...round, taken: allTaken, left: round.left.filter(row => !allTaken.some(job => job.ref === row.ref)) }, execution: report };
   } finally { observations.clear(); }
 }

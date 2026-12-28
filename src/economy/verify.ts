@@ -208,31 +208,54 @@ export function verifyOrders(source: string, candidate: Candidate): Evidence {
 }
 
 
-/** Verify any accepted CSV against its frozen input digest, not against the producer's opinion.
- * The caller's gate is checked between synchronous children; a stop never starts another one.
- */
-export function verifyCleanup(source: string, candidate: Candidate, expectedInputSha256: string,
-  gate: () => void = () => {}): Evidence {
-  try {
-    gate();
-    if (typeof source !== "string" || !/^[0-9a-f]{64}$/.test(expectedInputSha256) ||
-        createHash("sha256").update(JSON.stringify(["work-input-1", source])).digest("hex") !== expectedInputSha256 ||
-        !candidate || typeof candidate !== "object" || Array.isArray(candidate) ||
-        Reflect.ownKeys(candidate).length !== 3 ||
-        !["cleaned", "accounting", "exceptions"].every(key => Object.hasOwn(candidate, key) &&
-          typeof candidate[key as keyof Candidate] === "string" &&
-          Buffer.byteLength(candidate[key as keyof Candidate]) <= 200_000)) throw new Error();
-    const input = JSON.stringify({ source, files: candidate, second: candidate.cleaned, general: true });
-    const evidence: Evidence = JSON.parse(runStage(auditOrders, input));
-    gate();
-    if (evidence.kept) {
-      const again: Candidate = JSON.parse(runStage(cleanOrders, candidate.cleaned));
-      if (again.cleaned !== candidate.cleaned) throw new Error();
-      gate();
-    } else if (candidate.cleaned !== "order_id,line_no,order_date,sku,description,units,unit_price_usd,region\r\n") throw new Error();
-    return evidence;
-  } catch (error) {
-    if (error instanceof StageAway) throw error;
-    throw new Error("Work verification failed. No verified result.");
+
+interface VerificationStage { stage: (input: string) => string; text: string }
+/** Shared oracle steps. Drivers differ only in whether a gate may await an event-loop turn. */
+export function* verifyCleanupSteps(source: string, candidate: Candidate, expectedInputSha256: string):
+  Generator<VerificationStage, Evidence, string> {
+  if (typeof source !== "string" || !/^[0-9a-f]{64}$/.test(expectedInputSha256) ||
+      createHash("sha256").update(JSON.stringify(["work-input-1", source])).digest("hex") !== expectedInputSha256 ||
+      !candidate || typeof candidate !== "object" || Array.isArray(candidate) ||
+      Reflect.ownKeys(candidate).length !== 3 ||
+      !["cleaned", "accounting", "exceptions"].every(key => Object.hasOwn(candidate, key) &&
+        typeof candidate[key as keyof Candidate] === "string" &&
+        Buffer.byteLength(candidate[key as keyof Candidate]) <= 200_000)) throw new Error();
+  const input = JSON.stringify({ source, files: candidate, second: candidate.cleaned, general: true });
+  const evidence: Evidence = JSON.parse(yield { stage: auditOrders, text: input });
+  if (evidence.kept) {
+    const again: Candidate = JSON.parse(yield { stage: cleanOrders, text: candidate.cleaned });
+    if (again.cleaned !== candidate.cleaned) throw new Error();
+  } else if (candidate.cleaned !== "order_id,line_no,order_date,sku,description,units,unit_price_usd,region\r\n") throw new Error();
+  return evidence;
+}
+function verificationFailure(error: unknown): never {
+  if (error instanceof StageAway) throw error;
+  throw new Error("Work verification failed. No verified result.");
+}
+/** Synchronous standalone API; the private execute mode uses the asynchronous gated driver below. */
+export function verifyCleanup(source: string, candidate: Candidate, expectedInputSha256: string, gate: () => void = () => {}): Evidence {
+  const steps = verifyCleanupSteps(source, candidate, expectedInputSha256);
+  let output = "";
+  for (;;) {
+    gate(); // Gate failures are never classified as a data/verifier refusal.
+    try {
+      const next = steps.next(output);
+      if (next.done) return next.value;
+      output = runStage(next.value.stage, next.value.text);
+    } catch (error) { verificationFailure(error); }
+  }
+}
+/** Await the caller's binding/stop gate before each child and before returning evidence. */
+export async function verifyCleanupAsync(source: string, candidate: Candidate, expectedInputSha256: string,
+  gate: () => Promise<void>): Promise<Evidence> {
+  const steps = verifyCleanupSteps(source, candidate, expectedInputSha256);
+  let output = "";
+  for (;;) {
+    await gate(); // Intentionally outside the refusal mask: passing faults remain interruptions.
+    try {
+      const next = steps.next(output);
+      if (next.done) return next.value;
+      output = runStage(next.value.stage, next.value.text);
+    } catch (error) { verificationFailure(error); }
   }
 }

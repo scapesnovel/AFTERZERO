@@ -17,7 +17,8 @@ import { policyFor } from "./work-policy-fixture.js";
 import { rulesFor } from "./work-rules-fixture.js";
 import { listed, pretendSource } from "./work-source-server.js";
 import type { SourceRequest } from "../economy/work/source.js";
-vi.mock("../hosting/capacity.js", () => ({ measureCapacity: () => ({ memoryUsedPct: 10, diskUsedPct: 10 }) }));
+const capacity = vi.hoisted(() => ({ memory: 10 }));
+vi.mock("../hosting/capacity.js", () => ({ measureCapacity: () => ({ memoryUsedPct: capacity.memory, diskUsedPct: 10 }) }));
 const OPENS = Date.parse("2026-12-28T05:00Z"), MINUTE = 60_000;
 const header = "order_id,line_no,order_date,sku,description,units,unit_price_usd,region\r\n";
 const ad = (n: number, change: Partial<SourceRequest> = {}) => listed(`job-${n}`, {
@@ -27,7 +28,7 @@ let root: string, place: Place, registry: WorkRegistry, state: ReturnType<typeof
 let source: Awaited<ReturnType<typeof pretendSource>>, model: Awaited<ReturnType<typeof pretendModel>>;
 const round = (signal?: AbortSignal) => executeRound(() => state.raw, registry, signal);
 beforeEach(async () => {
-  clock = OPENS; ads = [ad(1)]; next = null;
+  clock = OPENS; ads = [ad(1)]; next = null; capacity.memory = 10;
   vi.spyOn(Date, "now").mockImplementation(() => clock);
   root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "execution-round-")));
   fs.mkdirSync(path.join(root, "home"), { mode: 0o700 }); vi.stubEnv("HOME", path.join(root, "home"));
@@ -152,4 +153,51 @@ it("retries public publication without rerunning the already committed result", 
   await round(); const rows = registry.executions();
   publishExecutions(state.raw, registry); publishExecutions(state.raw, registry);
   expect(registry.executions()).toEqual(rows); expect(executionView(state.raw).total).toBe(1);
+});
+
+it("sees event-loop cancellation between synchronous children and takes no more jobs", async () => {
+  ads = [ad(1), ad(2), ad(3), ad(4)];
+  const abort = new AbortController(), real = isolation.runStage; let after = 0, requested = false;
+  vi.spyOn(isolation, "runStage").mockImplementation((stage, text) => {
+    const out = real(stage, text);
+    if (registry.executions().some(row => row.state === "running")) {
+      if (requested) after++; else { requested = true; setImmediate(() => abort.abort()); }
+    }
+    return out;
+  });
+  const result = await round(abort.signal);
+  expect(abort.signal.aborted).toBe(true); expect(after).toBe(0);
+  expect(result.execution.verified).toBe(0); expect(registry.status().total).toBe(2);
+});
+it.each([1, 2, 3, 4, 5])("interrupts rather than permanently failing a one-look database hiccup at gate %i", async at => {
+  let calls = 0;
+  const agent = () => {
+    if ([...new Map(registry.executions().map(row => [row.taken_id, row.state])).values()].includes("running") && ++calls === at)
+      throw Object.assign(new Error("Busy briefly"), { code: "SQLITE_BUSY" });
+    return state.raw;
+  };
+  const first = await executeRound(agent, registry);
+  expect(first.execution.failed).toBe(0);
+  expect(registry.executions().at(-1)?.state).toBe("interrupted");
+  clock += 15 * MINUTE; expect((await round()).execution.verified).toBe(1);
+});
+it("checks measured capacity before claim, not as a reason to condemn a running file", async () => {
+  const real = isolation.runStage;
+  vi.spyOn(isolation, "runStage").mockImplementation((stage, text) => {
+    const out = real(stage, text);
+    if (registry.executions().some(row => row.state === "running")) capacity.memory = 99;
+    return out;
+  });
+  expect((await round()).execution).toMatchObject({ started: 1, verified: 1, failed: 0 });
+});
+it.each(["rights", "other-work"])("does not let sixteen %s ads starve an accepted job", async kind => {
+  ads = [...Array.from({ length: 16 }, (_, n) => ad(n+1, kind === "rights" ? { rights: "denied" } : { title: "Translate" })), ad(17)];
+  const first = await executeRound(() => state.raw, registry, undefined, async messages =>
+    fits(JSON.stringify(messages).includes("Translate") ? { same_work: false } : {}));
+  expect(first.execution.verified).toBe(1);
+});
+it("reports every protected acceptance, including jobs placed after earlier completions", async () => {
+  ads = [ad(1), ad(2), ad(3), ad(4)];
+  const result = await round();
+  expect(result.round.taken).toHaveLength(4); expect(result.round.taken.map(job => job.id)).toEqual([1,2,3,4]);
 });

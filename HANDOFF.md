@@ -6693,6 +6693,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4c.4b | `docs(handoff): close the six look-only work tools on both runtimes [skip ci]` | Final local suites 5,830/5,830 in 267 files and both strict checks on Node 20.20.2 and 22.23.5; all E4c.4b proofs mapped; baseline test diff checked |
 | 28.12.2026 | E4c.4c | `docs(handoff): plan the work program lifecycle closing repairs [skip ci]` | Records the checked closing findings, exact repair/proof plan and synchronous-file-tool limit; no code or old test changed |
 | 28.12.2026 | E4c.4c | `fix(state): preserve transient locks from the first work database check` | Both strict checks; 36/36 targeted tests on Node 22.23.5; exclusive-open SQLITE_BUSY retained with 500 ms service timeout and failed handles closed |
+| 28.12.2026 | E4c.4c | `fix(work): cancel pending rounds when the owner stops the program` | Both strict checks; 157/157 targeted Node 22 tests; pending source/model stop within one second, no line, read closed, no blamed words, once-abort and cleanup |
 
 ### Session 1 delta log (historical)
 
@@ -8764,3 +8765,20 @@ its lock after rollback, so that new fixture now closes the owner connection bef
 
 Observed on Node 22.23.5: both strict checks and 36/36 targeted tests (new opening tests, unchanged service tests and local tools). No existing
 test changed. Owner-stop cancellation during pending network work is the next small change; full suites follow the complete repair.
+
+
+**36.11 · 28.12.2026 · Assistant repair: stop reaches a round on its way**
+
+New loopback tests reproduced pending source/model owner-stop delays: all waited for their 1.5-second system-abort fallback instead of observing
+the owner within one second. The service now checks revocation every 200 ms during pending network work and combines it with the system's end
+signal. The same signal reaches source and model calls; the interval/listener are removed on exit. A cut-off round exits before any line or
+once-success. The first round already changes the wait signature, so the redundant once clause before say was removed.
+
+A cancelled decision round no longer calls Questions.end to charge earlier unanswered words, nor publishes seen bases; judge refuses a late
+answer from a caller that ignored cancellation. `work-service-lifecycle.test.ts` checks pending source and model stop, stopped read-log endings,
+no output or taken job, earlier invalid words uncharged despite a successful answer, once told_to_end, monitor cleanup, database close and no
+further rest after abort. The short database wait is observed as 500 ms. The aborted-rest guard now has a test with an observable rest-call count.
+
+Observed on Node 22.23.5: both strict checks and 157/157 targeted tests in six files, including the original service, judge and decision suites
+unchanged. A generated newline typo was caught by the source type check and corrected before this result. The compiled/two-real-user repeat,
+closed pipe, remaining guard tests and mutation script follow; no existing test changed and nothing live was used.

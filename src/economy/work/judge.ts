@@ -120,6 +120,7 @@ export async function judge(rules: SourceRules, model: string, listed: Listed, f
   if (title.length + task.length + terms.length > JUDGE_LIMITS.words || !may(key)) return null;
   let answer: string;
   try { answer = await ask([{ role: "system", content: QUESTIONS }, { role: "user", content: JSON.stringify({ title, task, terms }) }], signal); } catch { return null; }
+  if (signal?.aborted) return null; // A caller that ignored cancellation cannot publish its late answer.
   const judgment = readJudgment(answer), earlier = memory.get(key);
   if (earlier) return made(earlier); // The same words were judged meanwhile. The first answer stays.
   if (!judgment) return null;

@@ -154,8 +154,8 @@ export async function decideRound(db: Database.Database, registry: WorkRegistry,
     };
     reads.push(await readSource(db, rules, signal, judging, page => questions.sort(page, ({ request }) => request ? wordsKey(name, request) : "")));
     const recorded = onRecord(db, source, [...found.keys()]), kept = [...found].filter(([ref, after]) => { const was = recorded.get(ref); return was && alike(was, after); });
-    if (kept.length) registry.see(kept.map(([, after]) => ({ basis: basisOf(digest, name, after), request: requestOf(after) })));
+    if (!signal?.aborted && kept.length) registry.see(kept.map(([, after]) => ({ basis: basisOf(digest, name, after), request: requestOf(after) })));
   }
-  questions.end();
+  if (!signal?.aborted) questions.end(); // A cut-off round says nothing about the words or the model.
   return signal?.aborted ? wait(null, questions.asked) : { ...takeWhatFits(db, registry), reads, asked: questions.asked };
 }

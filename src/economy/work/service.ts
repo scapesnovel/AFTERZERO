@@ -63,28 +63,41 @@ export interface Running {
 }
 /** One round a minute. Most only look whether something may be taken now: a source is read only when its time has come. It ends when the owner
  * or a change of his limits switched it off, or with the program. Everything else it waits for, and goes on by itself. */
-export async function runWork(place: Place, database: string, { once, signal, say, everyMs = 60_000, lookMs = 1_000,
+export async function runWork(place: Place, database: string, { once, signal, say, everyMs = 60_000, lookMs = 200,
   rest = (ms, end) => pause(ms, undefined, { signal: end }) }: Running): Promise<{ readonly ended: Off | "told_to_end" | "once" }> {
   const registry = WorkRegistry.open(place), agent = new AgentDatabase(database, place.modelUid), sources: Record<string, string> = {};
   /** A clock that is behind the last decision is no end: it catches up. */
   const off = (): Off | null => { const why = registry.status().off; return why === "clock" ? null : why; };
-  let before = "";
+  let before = "", fault: unknown;
+  const ending = new AbortController(), stop = () => ending.abort();
+  signal.addEventListener("abort", stop, { once: true });
+  if (signal.aborted) stop();
+  // A pending network call must see the owner's stop, not just the next round.
+  // Synchronous file-tool work cannot be interrupted; its bounded exception is in the plan.
+  const monitor = setInterval(() => {
+    try { if (off()) stop(); } catch (error) { fault = error; stop(); }
+  }, Math.min(lookMs, 200));
   try {
-    while (!signal.aborted && !off()) {
+    while (!ending.signal.aborted && !off()) {
       let round: Round | null = null;
-      try { round = await decideRound(agent.raw(), registry, signal); } catch (error) { if (!passes(error)) throw error; }
+      try { round = await decideRound(agent.raw(), registry, ending.signal); } catch (error) { if (!passes(error)) throw error; }
+      if (ending.signal.aborted) break; // No line or once-success from a cut-off round.
       for (const { source, end } of round?.reads ?? []) if (source) sources[source] = end;
       const left: Record<string, number> = {}, taken = (round?.taken ?? []).map(({ id, ref, source, minutes, netCents }) => ({ id, ref, source, minutes, netCents }));
       for (const { why } of round?.left ?? []) left[why] = (left[why] ?? 0) + 1;
       const line: Line = { at: new Date(Date.now()).toISOString(), waits: round ? round.waits : "database", sources: { ...sources }, asked: round?.asked ?? 0, taken, left, forOwner: round?.forOwner ?? 0 };
       const now = JSON.stringify([line.waits, line.sources, line.forOwner]);
-      if (!signal.aborted && (once || taken.length || now !== before)) say(line);
+      if (taken.length || now !== before) say(line);
       before = now;
-      if (once && !signal.aborted) return { ended: "once" };
-      for (let waited = 0; waited < everyMs && !signal.aborted && !off(); waited += lookMs) await rest(lookMs, signal).catch(() => {});
+      if (once) return { ended: "once" };
+      for (let waited = 0; waited < everyMs && !ending.signal.aborted && !off(); waited += lookMs) await rest(lookMs, ending.signal).catch(() => {});
     }
+    if (fault) throw fault;
     return { ended: off() ?? "told_to_end" };
-  } finally { try { agent.close(); } finally { registry.close(); } }
+  } finally {
+    clearInterval(monitor); signal.removeEventListener("abort", stop);
+    try { agent.close(); } finally { registry.close(); }
+  }
 }
 
 const ENDED = "The program ended. Look at the status first: every job it took is there. Then check the private config, the separate service user, the agent's database, the witness and the history. Nothing was sent or paid.";

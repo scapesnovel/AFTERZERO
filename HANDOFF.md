@@ -6695,6 +6695,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4c.4c | `fix(state): preserve transient locks from the first work database check` | Both strict checks; 36/36 targeted tests on Node 22.23.5; exclusive-open SQLITE_BUSY retained with 500 ms service timeout and failed handles closed |
 | 28.12.2026 | E4c.4c | `fix(work): cancel pending rounds when the owner stops the program` | Both strict checks; 157/157 targeted Node 22 tests; pending source/model stop within one second, no line, read closed, no blamed words, once-abort and cleanup |
 | 28.12.2026 | E4c.4c | `test(work): prove the separate-user guide with both compiled programs` | Guide in DOCUMENTATION.md; `scripts/debug/e4c4-two-users.sh` runs its commands as printed: both start orders on Node 20.20.2 and 22.23.5, 20 protected attempts denied, SIGKILL and restart, owner's stop in 104 and 106 ms |
+| 28.12.2026 | E4c.4c | `docs(work): describe the separate decision program and shared WAL layout [skip ci]` | Docs only. ARCHITECTURE.md and docs/PHASE2.md no longer say that nothing calls the reader; the payments guide points to the shared layout |
 
 ### Session 1 delta log (historical)
 
@@ -8811,3 +8812,20 @@ including all protected denials and restart checks; owner stop is now **104/106 
 pass on that code. The guide's one-second stop during pending calls/database waits is covered separately by 36.9–36.11; this idle-stop proof
 does not establish it by itself. The payments guide will cross-link the bilateral ACL layout too. Full closing suites/audit/hosted logs
 remain with the coordinating closure stream. No real acceptance, delivery, payment, income or deployment is claimed.
+
+
+**36.13 · 28.12.2026 · Assistant: align architecture and paid-request notes with E4c**
+
+Corrected the old “nothing calls the reader” descriptions in `ARCHITECTURE.md` and `docs/PHASE2.md`: the separate work executable now
+runs its own minute rounds, protected limits and closed local judgements, while the main program only sees coded snapshots through its six
+tools. Clarified E4b's conservative fallback versus E4c's autonomous callback, and transient wording in the separate bounded judge versus
+no ad prose in lasting records/main-agent context. Cross-linked the executed two-user guide and made the automatic-payments guide point
+to its bilateral default ACL layout. The guide explicitly says that payments needs the same two default ACL entries for service-first WAL.
+No command block changed since the successful rebased proof in 36.12; every guide command has been executed as printed.
+
+Additional observed evidence before the rebase: the full Node **22.23.5** suite passed **5,830/5,830** in 267 files at `2142497`, with these
+documentation corrections present. That is a baseline result, not a claim about the concurrent repair's eight new tests; 36.11 and the
+coordinating final closure own the final full suites. This docs-only change passes diff whitespace and local link-target checks. There is no
+repository lint command. `src/`, existing tests and workflows are unchanged by 36.12–36.13. No source, provider, customer, money or deployment
+was made live. E4c.4c as a whole is not closed by these two guide commits; final independent/guard/full-runtime/audit/hosted evidence remains
+with the coordinating stream. What the owner does per job stays **nothing**.

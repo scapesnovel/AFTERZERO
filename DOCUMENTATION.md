@@ -1625,8 +1625,10 @@ The model-owned SQLite database is only a public projection. The releaser derive
 separate private chain view from the owner's approved node and never trusts a model-written
 nonce, finality claim or reset budget. Host setup must give the service narrowly scoped
 access to that public projection without granting the model access to private service
-files. No host, permissions/ACL layout, process supervisor or notice destination has
-been deployed or approved by this software work.
+files. For shared WAL sidecars in either startup order, use the bilateral default
+ACL layout in the [separate work-user guide](#paid-work-as-a-separate-linux-user-e4c),
+not a service-only default ACL. No host, permissions/ACL layout, process supervisor
+or notice destination has been deployed or approved by this software work.
 
 Use one active writer on a local filesystem. A private config file (mode `0600`, owned by
 the service UID, outside Git and agent checkpoints) has these **path-only** fields.

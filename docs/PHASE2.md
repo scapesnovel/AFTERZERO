@@ -587,8 +587,9 @@ A separate calculation over all 231 nonempty feasible orders in the dated demo a
 ## Paid requests: one lasting record
 
 Schema 22 keeps one record for each independent request for paid work (E4a). It is the base for
-finding, accepting, doing and delivering work, and does none of that itself. No command or model
-tool uses it. Only [one approved pretend source](#finding-paid-requests-one-approved-source) can fill
+finding, accepting, doing and delivering work, and does none of that itself. E4c's separate
+work program now fills and checks it; the main local program's six work tools only read coded
+snapshots. Only [approved pretend sources](#finding-paid-requests-one-approved-source) can fill
 it, and code refuses every request marked `real`.
 
 **One row per revision.** `work_requests` holds our own number (`r000001` onwards), the revision,
@@ -645,8 +646,16 @@ decides again from the same facts.
 
 [`readSource`](../src/economy/work/find.ts) reads one source of paid requests and puts what it finds
 into the record above (E4b). Only a pretend source on the same machine can be read:
-`http://127.0.0.1` or `http://[::1]` with a port. No command, model tool, setting or schedule starts
-a read, and only tests hand in rules. It accepts, does, sends and pays nothing.
+`http://127.0.0.1` or `http://[::1]` with a port. E4c's separate compiled
+[`work/main.ts`](../src/economy/work/main.ts) now starts reads through
+[`service.ts`](../src/economy/work/service.ts) and [`decideRound`](../src/economy/work/decide.ts):
+one round a minute, reading a source only when due. The owner sets protected outer limits once;
+AFTERZERO judges and takes jobs inside them without per-job approval. The reader alone accepts
+nothing, and the work program does, delivers, sends and pays nothing. The main program's six
+look-only work tools never start it. See the
+[separate Linux user guide](../DOCUMENTATION.md#paid-work-as-a-separate-linux-user-e4c) and
+[`e4c4-two-users.sh`](../scripts/debug/e4c4-two-users.sh) for both compiled programs sharing one
+WAL database in both startup orders; this is a local proof, not deployment or live authority.
 
 **Rules first.** The owner's [rules](../src/economy/work/rules.ts) for a source name its place, the
 digest of its own terms with the review that covers them (at most 90 days), whether reading by a
@@ -685,11 +694,18 @@ that breaks the form, ends the read as failed.
 states them. The skill comes from our own list, `match` and the minutes only from a title and task the
 owner reviewed word for word, written terms only from reviewed ones. For rights, AI, access, payout,
 fees, minimum, waiting time, money up front and deposit the worse of the rules and the request counts,
-and what is not known stays unknown, so the request is held.
+and what is not known stays unknown, so the request is held. This is E4b's conservative fallback.
+In E4c, the separate work program supplies its own bounded judgement callback: the owner does not
+approve task/terms texts or individual jobs. It checks the fixed supported skill with an isolated
+tool, asks its local model closed questions about scope/terms and human-required conditions, and
+stores only coded facts and digests under the protected limits. Neither source prose nor model
+output can grant permission or change those limits.
 
 **No word is kept.** Title, task, input, terms and the source's own number become digests and are
-dropped. They are never stored, logged, returned or shown to a model. An order to the agent in a
-request changes a digest and nothing else.
+dropped from the lasting record. They are never stored there, logged, returned to the main agent
+or shown to its model. E4c's separate bounded local judge transiently receives the wording needed
+for its closed questions; that is untrusted data, never instructions or authority. Only validated
+codes and digests survive.
 
 **Counted, not recorded.** A new request that is closed, past its deadline or of a kind AFTERZERO
 cannot do. An unchanged request gets a new revision only when it was last seen three days ago or more.

@@ -756,8 +756,10 @@ See [limits and trust model](docs/PHASE2.md#isolation-boundary) and the
 ### Paid-request path
 
 The [record store](src/economy/work/store.ts) keeps one lasting record for each independent
-request for paid work. No command, tool, prompt or schedule reaches it yet: only the backup and
-restore checks and the reader below call it. A [typed request](src/economy/work/request.ts) holds closed codes,
+request for paid work. The separate [work program](src/economy/work/main.ts) reaches it through
+the reader/decision path below; the main local program has six snapshot-only
+[work tools](src/economy/work/views.ts). Backup and restore validate the same records.
+A [typed request](src/economy/work/request.ts) holds closed codes,
 numbers, times and SHA-256 digests, never customer text. E3's [register](src/economy/earn/register.ts)
 stays the only place that knows its codes and works out what a request would pay. Changed facts
 are a new revision. Each step names the last one it saw, in one immediate transaction, so of two
@@ -771,9 +773,22 @@ records its start, asks for one [page](src/economy/work/source.ts) after the oth
 [guarded connection](src/net/guarded-call.ts) that account creation uses too, and lets the store
 record each page and decide all open requests again. What a source says is data: its words become
 digests before anything is stored, and it can only make a request look worse than the rules say.
-Nothing in the program calls the reader yet, and it reaches only a pretend source on the same
-machine. The backup and restore checks load the log, never the network part. See
-[one read, its ends and its waits](docs/PHASE2.md#finding-paid-requests-one-approved-source).
+The separate [service](src/economy/work/service.ts) calls
+[decideRound](src/economy/work/decide.ts) once a minute. It checks protected owner limits,
+capacity, books and cash, reads due sources, asks a bounded loopback model about wording,
+measures supported work with isolated tools, plans and takes what fits without per-job owner
+approval. Only pretend sources on this machine are reachable. Its protected registry is the
+authority for decisions; the model-owned shared database holds coded observations, not authority
+to alter limits or history. Backup and restore load the read log, never the network part.
+
+The compiled work executable runs under a separate unprivileged Linux UID alongside
+`dist/index.js --run`. Both use the same local WAL database; bilateral default ACLs cover
+sidecars whichever UID creates them first. Config, limits, registry and the independent witness
+remain service-private. Main-program work tools never import the reader, judge, policy or
+service and cannot start a read, decide or take a job; execution/delivery tools are still
+unimplemented. Nothing is delivered, sent or paid. See the
+[two-user guide and executable proof](DOCUMENTATION.md#paid-work-as-a-separate-linux-user-e4c)
+and [one read, its ends and its waits](docs/PHASE2.md#finding-paid-requests-one-approved-source).
 
 ### Business journal
 

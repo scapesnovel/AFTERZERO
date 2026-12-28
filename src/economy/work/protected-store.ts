@@ -528,14 +528,16 @@ export class WorkRegistry {
     });
   }
   /** The owner's last word on one job, also when it has ended: its request is never taken again. What is taken of it now under a later number
-   * ends too. */
+   * ends too, and every finished result of it is deleted at once. */
   cancel(id: number): void {
     this.#write(now => {
       const { changes } = this.#db.prepare(`UPDATE taken SET state = 'cancelled', endedMs = ? WHERE id = ? OR id IN (
         SELECT jobs.id FROM jobs JOIN jobs AS named ON named.id = ? WHERE jobs.state IN ('active', 'completed') AND
           iif(jobs.request IS NULL OR named.request IS NULL, jobs.ref = named.ref, jobs.request = named.request))`).run(now, id, id);
       if (!changes) workRefusal();
+      for (const { execution, job } of this.waiting()) if (job.state === "cancelled") this.#end(now, execution, "cancelled");
     });
+    guarded(() => this.#cut());
   }
   /** What AFTERZERO made of words it has read, under their digest. The words themselves are nowhere. `missed` and `misses`: that the model gave
    * no answer for them, how often and when last. */
@@ -588,6 +590,10 @@ export class WorkRegistry {
   /** The numbered limits a job was taken under, or null when they do not fit today's form any more. */
   limitsAt(number: number): WorkPolicy | null {
     return guarded(() => { this.#fresh(); const text = limitsText(this.#db, number); try { return parseWorkPolicy(JSON.parse(text)); } catch { return null; } });
+  }
+  /** Whether the owner cancelled this request. */
+  cancelled(request: string): boolean {
+    return guarded(() => { this.#fresh(); return this.#db.prepare("SELECT 1 FROM jobs WHERE state = 'cancelled' AND request = ?").get(request) !== undefined; });
   }
   /** Requests that have their place in the hours open now and those the owner cancelled. They go by the source's own number where it is known,
    * because ours starts again when the agent's database is replaced. */
@@ -697,19 +703,20 @@ export class WorkRegistry {
   /** Ends a finished job whose result cannot go out any more, and deletes the result in the same step. The record stays. Each reason is
    * checked here once more. For `room` that means a full store and the ad as it stands now, which must not be the one that was done. */
   withdraw(execution: number, reason: WithdrawReason, adNow?: string): Delivery {
-    const step = this.#write(now => {
-      const { job, doneMs, packed } = this.waiting().find(each => each.execution === execution) ?? workRefusal();
-      const holds = { cancelled: job.state === "cancelled", too_late: job.dueMs !== null && now >= job.dueMs, kept_too_long: now >= doneMs + KEEP_MS,
-        room: packed !== null && digest(adNow) && adNow !== packed.ad_sha256 && this.room() < 1 }[reason];
-      const row = executionsOf(this.#db).find(each => each.sequence === execution);
-      if (!holds || !row) return workRefusal();
-      const made = this.#appendDelivery({ taken_id: job.id, execution, state: "withdrawn", reason, recipient: null, ad_sha256: null, package_sha256: null, package_bytes: null, rest_sha256: restDigest(row) }, now);
-      this.#db.prepare("UPDATE executions SET payload = ? WHERE sequence = ?").run(REMOVED, execution);
-      executionsOf(this.#db);
-      return made;
-    });
+    const step = this.#write(now => this.#end(now, execution, reason, adNow));
     guarded(() => this.#cut());
     return step;
+  }
+  #end(now: number, execution: number, reason: WithdrawReason, adNow?: string): Delivery {
+    const { job, doneMs, packed } = this.waiting().find(each => each.execution === execution) ?? workRefusal();
+    const holds = { cancelled: job.state === "cancelled", too_late: job.dueMs !== null && now >= job.dueMs, kept_too_long: now >= doneMs + KEEP_MS,
+      room: packed !== null && digest(adNow) && adNow !== packed.ad_sha256 && this.room() < 1 }[reason];
+    const row = executionsOf(this.#db).find(each => each.sequence === execution);
+    if (!holds || !row) return workRefusal();
+    const made = this.#appendDelivery({ taken_id: job.id, execution, state: "withdrawn", reason, recipient: null, ad_sha256: null, package_sha256: null, package_bytes: null, rest_sha256: restDigest(row) }, now);
+    this.#db.prepare("UPDATE executions SET payload = ? WHERE sequence = ?").run(REMOVED, execution);
+    executionsOf(this.#db);
+    return made;
   }
   #appendDelivery(change: Omit<Delivery, "sequence" | "at_ms" | "previous_sha256" | "sha256">, now: number): Delivery {
     const before = deliveriesOf(this.#db).at(-1), row = { ...change, sequence: (before?.sequence ?? 0) + 1, at_ms: now, previous_sha256: before?.sha256 ?? null };

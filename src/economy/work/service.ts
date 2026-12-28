@@ -8,7 +8,7 @@ import type Database from "better-sqlite3";
 import { createDatabase } from "../../state/database.js";
 import { absolute } from "../../state/private-paths.js";
 import type { AutomatonDatabase } from "../../types.js";
-import type { DeliveryReport } from "./delivery.js";
+import { nothingDelivered, withdrawOverdue, type DeliveryReport } from "./delivery.js";
 import { executeRound, type ExecutionReport } from "./execute.js";
 import { decideRound, type Round } from "./decide.js";
 import { parseWorkCommand, readWorkConfig, runWorkCommand, WORK_USAGE, WorkControlError } from "./owner.js";
@@ -72,7 +72,7 @@ export interface Running {
 export async function runWork(place: Place, database: string, { once, execute = false, signal, say, everyMs = 60_000, lookMs = 1_000,
   rest = (ms, end) => pause(ms, undefined, { signal: end }) }: Running): Promise<{ readonly ended: Off | "told_to_end" | "once" }> {
   const registry = WorkRegistry.open(place), agent = new AgentDatabase(database, place.modelUid), sources: Record<string, string> = {};
-  let held = "";
+  let held = "", delivery = nothingDelivered();
   /** A clock that is behind the last decision is no end: it catches up. */
   const off = (): Off | null => registry.off();
   let before = "", fault: unknown;
@@ -85,10 +85,12 @@ export async function runWork(place: Place, database: string, { once, execute = 
     try { if (off()) stop(); } catch (error) { fault = error; stop(); }
   }, Math.min(lookMs, 200));
   try {
-    while (!ending.signal.aborted && !off()) {
-      let round: Round | null = null, execution: ExecutionReport | undefined, delivery: DeliveryReport | undefined;
+    withdrawOverdue(registry, delivery); // Also when it is off and ends right here.
+    for (; !ending.signal.aborted && !off(); delivery = nothingDelivered()) {
+      let round: Round | null = null, execution: ExecutionReport | undefined;
+      withdrawOverdue(registry, delivery);
       try {
-        if (execute) { const result = await executeRound(() => agent.raw(), registry, ending.signal); round = result.round; execution = result.execution; delivery = result.delivery; }
+        if (execute) { const result = await executeRound(() => agent.raw(), registry, ending.signal, undefined, delivery); round = result.round; execution = result.execution; }
         else round = await decideRound(agent.raw(), registry, ending.signal);
       } catch (error) { if (!passes(error)) throw error; }
       if (ending.signal.aborted) break; // No line or once-success from a cut-off round.
@@ -98,9 +100,9 @@ export async function runWork(place: Place, database: string, { once, execute = 
       const line: Line = { at: new Date(Date.now()).toISOString(), waits: round ? round.waits : "database", sources: { ...sources }, asked: round?.asked ?? 0, taken, left, forOwner: round?.forOwner ?? 0 };
       if (execution) Object.assign(line, { execution });
       // Finished work that waits is named once and again when that changes, not at every look.
-      const holding = delivery && JSON.stringify([delivery.clear, delivery.waits]), looked = delivery && (delivery.clear > 0 || Object.keys(delivery.waits).length > 0);
-      const moved = delivery && (delivery.packed > 0 || delivery.withdrawn > 0 || (looked && holding !== held));
-      if (moved) { Object.assign(line, { delivery }); held = looked ? holding! : held; }
+      const holding = JSON.stringify([delivery.clear, delivery.waits]), looked = delivery.clear > 0 || Object.keys(delivery.waits).length > 0;
+      const moved = delivery.packed > 0 || delivery.withdrawn > 0 || (looked && holding !== held);
+      if (moved) { Object.assign(line, { delivery }); held = looked ? holding : held; }
       const now = JSON.stringify([line.waits, line.sources, line.forOwner, ...(execute ? [execution] : [])]);
       if (taken.length || moved || now !== before) say(line);
       before = now;

@@ -19,7 +19,7 @@ cases = [
  ("protected-claim-CAS", P, '(before?.sequence ?? 0) !== expected || !status.on', 'false || !status.on', "store"),
  ("protected-finish-CAS", P, '(before?.sequence ?? 0) !== expected || latest?.sha256', 'false || latest?.sha256', "store"),
  ("protected-result-hash", R, 'row.result_sha256 !== resultDigest(row.payload)', 'false', "store"),
- ("protected-append-only", P, "CREATE TRIGGER execution_fixed BEFORE UPDATE ON executions BEGIN SELECT RAISE(ABORT, 'executions never change'); END;", "", "store"),
+ ("protected-append-only", P, "CREATE TRIGGER execution_fixed BEFORE UPDATE ON executions WHEN NOT (", "CREATE TRIGGER execution_fixed BEFORE UPDATE ON executions WHEN 0 AND NOT (", "store"),
  ("protected-terminal-no-retake", P, 'if (this.#db.prepare("SELECT 1 FROM taken WHERE basisSha256 = ? AND state IN (\'completed\',\'failed\')").get(job.basisSha256)) return withheld("active", job.ref);', '', "store"),
  ("fresh-observation", E, 'now - observation.receivedMs > OBSERVATION_MAX_AGE_MS', 'false', "service"),
  ("capture-bound", E, 'observations.size >= 16', 'observations.size >= 9999', "service"),
@@ -37,7 +37,7 @@ cases = [
  ("event-loop-stop", E, 'const poll = async () => { await turn(); await turn(); };', 'const poll = async () => {};', "service"),
  ("accepted-input-priority", E, 'const accepted = registry.status().taken.some(job => job.state === "active" &&\n      job.basisSha256 === basisOf(rulesSha256(rules), policy.model.name, facts));', 'const accepted = false;', "service"),
  ("gate-interruptions", V, '    await gate(); // Intentionally outside the refusal mask: passing faults remain interruptions.', '    try { await gate(); } catch {}', "service"),
- ("input-backed-acceptance", D, "(!canTake || canTake(each)) && ", "", "service"),
+ ("input-backed-acceptance", E, "if (!observations.has(`${facts.source}:${facts.sourceRefSha256}`)) return false;", "", "service"),
 ]
 chosen = [c for c in cases if len(sys.argv) < 2 or sys.argv[1] in c[0]]
 results = []

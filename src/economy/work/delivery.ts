@@ -1,5 +1,5 @@
 /** What goes back for a finished job, and whether it may go out at this moment (E4e). One package, made of the checked result and nothing
- * else. Nothing is sent from here: E4f sends right where `look` says clear. */
+ * else. Nothing is sent from here: E4f sends right where a look says clear, and notes that first. */
 import { createHash } from "node:crypto";
 import type { Candidate } from "../cleanup.js";
 import { storedZip } from "../package.js";
@@ -82,10 +82,14 @@ export function packResult(registry: WorkRegistry, execution: number, request: S
 
 /** The oldest look that may let a package out. No question to a model lies between, so this covers only a slow machine or a clock that jumped. */
 export const LOOK_MAX_AGE_MS = 60_000;
+/** All the questions of a round can take this long. A finished job that is due sooner is looked at before a model is asked anything. */
+export const URGENT_MS = 40 * 60_000;
 export type Hold = "off" | "hours" | "limits" | "cancelled" | "too_late" | "old_look" | "before_done" | "not_seen" | "not_packed" | "closed" | "changed" | "duplicate";
-/** What keeps the package of a finished job from going out now, or null. `found` is every ad with its number on the page that just came. An
- * ad that is there twice must be unchanged both times. Nothing is asked and nothing is written. */
-export function hold(registry: WorkRegistry, { job, doneMs, packed }: Waiting, rules: SourceRules, found: readonly Listed[], receivedMs: number): Hold | null {
+/** What keeps the package of a finished job from going out now, or null. `found` is every ad with its number on the page that just came; one
+ * that is there twice must be right both times. `same` says whether an ad is still what the job was done for. Nothing is asked and
+ * nothing is written. */
+export function hold(registry: WorkRegistry, { job, doneMs, packed }: Waiting, rules: SourceRules, found: readonly Listed[], receivedMs: number,
+  same: (listed: Listed) => boolean): Hold | null {
   const { on, open, limits } = registry.status(), now = Date.now(), today = limits?.policy.sources.find(each => each.source === job.source);
   if (!on) return "off";
   if (!open) return "hours";
@@ -96,37 +100,66 @@ export function hold(registry: WorkRegistry, { job, doneMs, packed }: Waiting, r
   if (receivedMs <= doneMs) return "before_done";
   if (!found.length) return "not_seen";
   if (found.some(({ request }) => request?.status === "closed")) return "closed";
+  if (!found.every(same)) return "changed";
   if (!packed) return "not_packed";
-  if (found.some(({ request }) => !request || adSha256(request) !== packed.ad_sha256)) return "changed";
   // The ad is as it was. What the owner allows at its source may not be.
   const { facts } = factsFor(today, found[0], now);
   return facts?.rights === "clear" && facts.ai === "allowed" && facts.access === "ready" && facts.payout === "verified" ? null : "limits";
 }
-/** One look at a page for every finished job of its source. `sameJob` says whether an ad is still what a job was taken for; it is asked only for a
- * job whose package was never noted, after a kill. Returns the jobs it decided on. */
-export function look(registry: WorkRegistry, rules: SourceRules, page: readonly Listed[], receivedMs: number, report: DeliveryReport,
-  sameJob: (listed: Listed, job: Waiting["job"]) => boolean): number[] {
-  const seen: number[] = [], gone: { execution: number; ad: string }[] = [], cleared = new Set<string>();
-  for (let each of registry.waiting()) {
-    const found = page.filter(({ id }) => `${rules.source}:${refSha256(id)}` === each.request);
-    if (!found.length) continue;
-    if (!each.packed && found.every(one => one.request && sameJob(one, each.job))) {
-      // A note that fails again ends nothing. The next look tries once more.
-      try { packResult(registry, each.execution, found[0].request!, "synthetic"); report.packed++; } catch { /* It says not_packed below. */ }
-      each = registry.waiting().find(({ execution }) => execution === each.execution)!;
+/** The looks of one round over all its pages. A finished job says clear at most once, and so does a request: E4f sends at that moment. */
+export class Looks {
+  readonly #holds = new Map<number, Hold | null>();
+  /** The request of each result that was clear. */
+  readonly #cleared = new Set<string>();
+  /** Results whose ad now says something else, with that ad. */
+  readonly #gone = new Map<number, string>();
+  /** `sameJob`: whether AFTERZERO would take this ad for the very job it did, by the limits of that time. A change that means nothing to the
+   * job, such as a payout that is now said to be ready, is no change. */
+  constructor(private readonly registry: WorkRegistry, private readonly report: DeliveryReport, private readonly sameJob: (listed: Listed, job: Waiting["job"], receivedMs: number) => boolean) {}
+  page(rules: SourceRules, page: readonly Listed[], receivedMs: number): void {
+    for (let each of this.registry.waiting()) {
+      const found = page.filter(({ id }) => `${rules.source}:${refSha256(id)}` === each.request), { execution, job } = each;
+      if (!found.length || this.#holds.get(execution) === null) continue;
+      const same = (listed: Listed) => listed.request !== null && (adSha256(listed.request) === each.packed?.ad_sha256 || this.sameJob(listed, job, receivedMs));
+      if (!each.packed && found.every(same)) {
+        // A note that was lost is made up for here. One that fails again ends nothing: the next look tries once more.
+        try { packResult(this.registry, execution, found[0].request!, "synthetic"); this.report.packed++; } catch { /* It says not_packed below. */ }
+        each = this.registry.waiting().find(other => other.execution === execution)!;
+      }
+      const why = hold(this.registry, each, rules, found, receivedMs, same) ?? (this.#cleared.has(each.request!) ? "duplicate" : null);
+      this.#holds.set(execution, why);
+      if (!why) this.#cleared.add(each.request!);
+      const now = why === "closed" || why === "changed" ? found.find(({ request }) => request && adSha256(request) !== each.packed?.ad_sha256)?.request : null;
+      if (now && each.packed) this.#gone.set(execution, adSha256(now));
     }
-    // One result for one request, even if a job was done twice.
-    const why = hold(registry, each, rules, found, receivedMs) ?? (cleared.has(each.request!) ? "duplicate" : null);
-    if (why) report.waits[why] = (report.waits[why] ?? 0) + 1; else { report.clear++; cleared.add(each.request!); }
-    const ad = why === "closed" || why === "changed" ? found.map(({ request }) => request && adSha256(request)).find(now => now && now !== each.packed?.ad_sha256) : null;
-    if (ad) gone.push({ execution: each.execution, ad });
-    seen.push(each.execution);
   }
-  // A full store stops new work. What nobody wants any more makes room, the oldest first, and nothing that can still go out.
-  for (const { execution, ad } of gone) { if (registry.room() >= 1) break; registry.withdraw(execution, "room", ad); report.withdrawn++; }
-  return seen;
+  /** Whether a finished job of these sources is due so soon that its ad must be looked at before a model is asked anything. */
+  urgent(sources: ReadonlySet<string>): boolean {
+    const now = Date.now();
+    return sources.size > 0 && this.registry.waiting().some(({ execution, job }) => sources.has(job.source) && !this.#holds.has(execution) && job.dueMs !== null && now < job.dueMs && job.dueMs - now < URGENT_MS);
+  }
+  /** A full store stops new work. After all pages, what nobody wants any more makes room: a changed ad first, because that is a job of its own,
+   * then a closed one, each time the oldest. Nothing that can still go out, and nothing that no page showed. */
+  makeRoom(): void {
+    for (const kind of ["changed", "closed"] as const) for (const [execution, ad] of [...this.#gone].sort(([a], [b]) => a - b)) {
+      if (this.#holds.get(execution) !== kind) continue;
+      if (this.registry.room() >= 1) return;
+      this.registry.withdraw(execution, "room", ad); this.#gone.delete(execution); this.report.withdrawn++;
+    }
+  }
+  /** What the round says about finished work. `read`: the sources that were read, whatever came of it. */
+  finish(read: ReadonlySet<string | null>): void {
+    const { limits } = this.registry.status(), now = Date.now(), allowed = new Set(limits?.policy.sources.filter(rules => !whyNot(rules, now)).map(rules => rules.source));
+    const holds = this.registry.waiting().flatMap(({ execution, job }): (Hold | null)[] => {
+      const why = this.#holds.get(execution);
+      // A source that the owner's limits do not allow any more is never read. That is said beside the looks, or always when nothing may be read.
+      return why !== undefined ? [why] : read.has(job.source) ? ["not_seen"] : !allowed.has(job.source) && (read.size > 0 || !allowed.size) ? ["limits"] : [];
+    });
+    for (const why of holds) if (why) this.report.waits[why] = (this.report.waits[why] ?? 0) + 1; else this.report.clear++;
+  }
 }
-/** Results that cannot go out any more are deleted, first of all in every round and also outside the hours. The registry checks each reason itself. */
+/** Results that cannot go out any more are deleted, at every start and first of all in every round, also outside the hours and also when only jobs are
+ * taken. The registry checks each reason itself. */
 export function withdrawOverdue(registry: WorkRegistry, report: DeliveryReport): void {
   const now = Date.now();
   for (const { execution, doneMs, job } of registry.waiting()) {

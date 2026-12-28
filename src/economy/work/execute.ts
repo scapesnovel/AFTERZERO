@@ -6,20 +6,20 @@ import { cleanOrders, type Candidate } from "../cleanup.js";
 import { runStage, StageAway } from "../isolate.js";
 import { auditOrders, verifyCleanup, verifyCleanupAsync, verifyCleanupSteps } from "../verify.js";
 import { currentWorkEpoch, rotateWorkEpoch } from "./commands.js";
-import { basisOf, decideRound, notNow, takeWhatFits, type Round } from "./decide.js";
-import { adSha256, look, nothingDelivered, packResult, withdrawOverdue, type DeliveryReport } from "./delivery.js";
+import { basisOf, decideRound, jobOf, notNow, takeWhatFits, type Executing, type Round } from "./decide.js";
+import { adSha256, Looks, nothingDelivered, packResult, withdrawOverdue, type DeliveryReport } from "./delivery.js";
 import type { Execution, ExecutionBinding } from "./execution-records.js";
 import { resultDigest } from "./execution-records.js";
 import { publishExecutionBatch } from "./execution-views.js";
 import type { PageHooks } from "./find.js";
-import { nextHours, openHours } from "./policy.js";
-import { lastRead } from "./reads.js";
+import { nextHours, openHours, pastLimit } from "./policy.js";
+import { dueReads, lastRead } from "./reads.js";
 import { judged, minutesOf, wordsKey, type Ask } from "./judge.js";
 import { WorkRegistry, type Taken } from "./protected-store.js";
 import { assess } from "./request.js";
 import { factsFor, rulesSha256, whyNot, type SourceRules } from "./rules.js";
 import type { Listed } from "./source.js";
-import { alike, inside, recordsIn, sha256, type WorkRecord } from "./store.js";
+import { alike, inside, recordOf, recordsIn, sha256, type WorkRecord } from "./store.js";
 
 export const CAPABILITY_SHA256 = sha256(["csv-cleanup-v1", cleanOrders.toString(), auditOrders.toString(), verifyCleanup.toString(), verifyCleanupAsync.toString(), verifyCleanupSteps.toString()]);
 /** A round can ask 24 questions of up to 90 seconds (36 minutes). Keep this one bounded
@@ -61,11 +61,10 @@ function observed(registry: WorkRegistry, rules: SourceRules, listed: Listed, at
   return known ? judged(rules, listed, facts, known, minutesOf(request.input)) : facts;
 }
 /** One execution-enabled standing round; the old acceptance-only coordinator remains unchanged by default. */
-export async function executeRound(agent: () => Database.Database, registry: WorkRegistry, signal?: AbortSignal, ask?: Ask):
+export async function executeRound(agent: () => Database.Database, registry: WorkRegistry, signal?: AbortSignal, ask?: Ask, delivery: DeliveryReport = nothingDelivered()):
   Promise<{ round: Round; execution: ExecutionReport; delivery: DeliveryReport }> {
   const report: ExecutionReport = { started: 0, verified: 0, failed: 0, interrupted: 0, waits: {} };
   const wait = (reason: string) => { report.waits[reason] = (report.waits[reason] ?? 0) + 1; };
-  const delivery = nothingDelivered();
   withdrawOverdue(registry, delivery);
   const initial = agent();
   initial.transaction(() => { if (!currentWorkEpoch(initial)) rotateWorkEpoch(initial); }).immediate();
@@ -73,15 +72,33 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
   publishExecutions(initial, registry);
   const observations = new Map<string, Observation>(), terminal = new Set(latest(registry).filter(row => row.state === "verified" || row.state === "failed").map(row => row.basis_sha256));
   let bytes = 0;
-  const observe: PageHooks["observe"] = (rules, listed, receivedMs) => {
-    const facts = observed(registry, rules, listed, receivedMs), input = listed.request?.input;
-    if (!facts || typeof input !== "string" || !["cleanup", "dedupe"].includes(facts.skill) ||
-        assess("r000001", facts, Date.now(), false).state !== "ready") return;
-    if (registry.done(`${rules.source}:${facts.sourceRefSha256}`, adSha256(listed.request!))) return; // Never twice, also not for a new model or new rules.
-    const policy = registry.status().limits?.policy;
-    if (!policy || terminal.has(basisOf(rulesSha256(rules), policy.model.name, facts))) return;
-    const accepted = registry.status().taken.some(job => job.state === "active" &&
-      job.basisSha256 === basisOf(rulesSha256(rules), policy.model.name, facts));
+  const late = new Set<string>();
+  /** Whether an ad may be looked at again in time, if its source may be read again at `nextMs`: a round before the hours close, before the owner's
+   * review of the source ends, and before its deadline if it has one. Nothing goes out without that look. */
+  const inTime = (rules: SourceRules, due: string, nextMs: number): boolean => {
+    const { policy } = registry.status().limits!, hours = openHours(policy, nextMs), look = LOOK_MARGIN_MS + (hours && nextMs + LOOK_MARGIN_MS < hours.endMs ? nextMs : nextHours(policy, nextMs).startMs);
+    return look <= Date.parse(rules.validUntil) && (due === "open" || look <= Date.parse(due));
+  };
+  /** Keeps the files of the ads that may become or are a job. An ad that cannot be taken anyway must not use up the few places here. */
+  const observe: PageHooks["observe"] = (rules, listed, receivedMs, nextMs) => {
+    const facts = observed(registry, rules, listed, receivedMs), input = listed.request?.input, now = Date.now();
+    if (!facts || typeof input !== "string" || !["cleanup", "dedupe"].includes(facts.skill)) return;
+    const found = assess("r000001", facts, now, false), policy = registry.status().limits?.policy;
+    if (found.state !== "ready" || !policy) return;
+    const basis = basisOf(rulesSha256(rules), policy.model.name, facts), request = `${rules.source}:${facts.sourceRefSha256}`;
+    if (terminal.has(basis)) return;
+    const active = registry.status().taken.find(job => job.state === "active" && job.basisSha256 === basis), accepted = active !== undefined;
+    const done = registry.done(request, adSha256(listed.request!)), possible = inTime(rules, facts.due, nextMs);
+    if (!done && !possible) { late.add(request); report.waits.late_look = late.size; }
+    if (done || !possible) { // Never twice, also not for a new model or new rules, and nothing that could not go out in time.
+      if (active) registry.release([active.id]); // Taken by the mode that only takes jobs. It would hold its place until the hours end.
+      return;
+    }
+    if (!accepted) {
+      const db = agent(), record = inside(db, false, (owner, at) => recordOf(db, owner, at, rules.source, facts.sourceRefSha256));
+      if (!record || record.now.state !== "ready" || registry.cancelled(request) ||
+          pastLimit(policy, jobOf("r000001", 1, facts, found.netIfPaidCents, basis), now, now + facts.minutes! * 60_000)) return;
+    }
     const key = `${rules.source}:${facts.sourceRefSha256}`, size = Buffer.byteLength(JSON.stringify(listed));
     const old = observations.get(key), previous = old?.bytes ?? 0;
     while ((!old && observations.size >= 16 || bytes - previous + size > 2_097_152) && accepted) {
@@ -93,39 +110,35 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
     bytes += size - previous;
     observations.set(key, { rules, listed, receivedMs, accepted, bytes: size });
   };
-  /** When this source may be looked at again inside the hours, by its own log. Nothing goes out without that look. */
-  const looks = new Map<string, number>(), nextLook = (source: string): number => {
-    let at = looks.get(source);
-    if (at === undefined) {
-      const db = agent(), policy = registry.status().limits!.policy, next = lastRead(db, readLocalIdentity({ raw: db })!.id, source).nextMs ?? Infinity;
-      at = !Number.isFinite(next) || openHours(policy, next) ? next : nextHours(policy, next).startMs;
-      if (at >= Date.parse(policy.sources.find(each => each.source === source)?.validUntil ?? "1970-01-01T00:00Z")) at = Infinity; // The owner's review ends first.
-      looks.set(source, at);
-    }
+  /** By the log of each source, after its read has ended: a failure or a wait it asked for moves the next one. */
+  const nextRead = new Map<string, number>(), nextMsOf = (source: string): number => {
+    let at = nextRead.get(source);
+    if (at === undefined) { const db = agent(); nextRead.set(source, at = lastRead(db, readLocalIdentity({ raw: db })!.id, source).nextMs ?? Number.MAX_SAFE_INTEGER); }
     return at;
   };
-  const late = new Set<string>();
   // Execute mode books a place only while that request's file is actually in this round's capture, and only for a job whose ad can be
-  // looked at again, and before its deadline if it has one. Acceptance-only modes pass no predicate and preserve their existing contract.
-  const canTake = ({ ref, ready, facts }: WorkRecord) => {
-    if (!observations.has(`${facts.source}:${facts.sourceRefSha256}`)) return false;
-    if (!ready || nextLook(facts.source) + LOOK_MARGIN_MS <= (facts.due === "open" ? Number.MAX_SAFE_INTEGER : Date.parse(facts.due))) return true;
-    late.add(ref); report.waits.late_look = late.size;
+  // looked at again in time. Acceptance-only modes pass no predicate and preserve their existing contract.
+  const canTake = ({ ready, facts }: WorkRecord) => {
+    const key = `${facts.source}:${facts.sourceRefSha256}`, seen = observations.get(key);
+    if (!seen) return false;
+    if (!ready || inTime(seen.rules, facts.due, nextMsOf(facts.source))) return true;
+    late.add(key); report.waits.late_look = late.size;
     return false;
   };
-  const room = () => { const slots = registry.room(); if (slots < 1) report.waits.no_room = 1; return slots; };
   // The look right before sending: each page meets the jobs that were finished in earlier rounds before anything else happens with it.
-  const looked = new Set<number>(), arrived: PageHooks["arrived"] = (rules, page, receivedMs) => {
-    for (const execution of look(registry, rules, page, receivedMs, delivery, (listed, job) => {
-      // By the limits it was taken under, so that new ones do not strand it.
-      const policy = registry.limitsAt(job.policy), then = policy?.sources.find(each => each.source === job.source), facts = policy && then ? observed(registry, then, listed, receivedMs, policy) : null;
-      return !!facts && basisOf(rulesSha256(then!), policy!.model.name, facts) === job.basisSha256;
-    })) looked.add(execution);
-  };
-  const executing = { arrived, observe, canTake, room };
+  const looks = new Looks(registry, delivery, (listed, job, receivedMs) => {
+    // By the limits it was taken under, so that new ones do not strand it.
+    const policy = registry.limitsAt(job.policy), then = policy?.sources.find(each => each.source === job.source), facts = policy && then ? observed(registry, then, listed, receivedMs, policy) : null;
+    return !!facts && basisOf(rulesSha256(then!), policy!.model.name, facts) === job.basisSha256;
+  });
+  /** The sources whose pages may still come in this round. */
+  const pending = new Set(inside(initial, false, (owner, now) => dueReads(initial, owner, now, (registry.status().limits?.policy.sources ?? []).filter(each => !whyNot(each, now)))).map(each => each.source));
+  const arrived: PageHooks["arrived"] = (rules, page, receivedMs, last) => { if (last) pending.delete(rules.source); looks.page(rules, page, receivedMs); };
+  const urgent: Executing["urgent"] = ended => { for (const { source } of ended) if (source) pending.delete(source); return looks.urgent(pending); };
+  const room = () => { looks.makeRoom(); const slots = registry.room(); if (slots < 1) report.waits.no_room = 1; return slots; };
+  const executing: Executing = { arrived, observe, canTake, room, urgent };
   const round = await decideRound(agent(), registry, signal, ask, executing), attempted = new Set<number>(), allTaken = [...round.taken];
-  const read = new Set(round.reads.filter(each => each.read !== null).map(each => each.source));
-  for (const { execution, job } of registry.waiting()) if (read.has(job.source) && !looked.has(execution)) delivery.waits.not_seen = (delivery.waits.not_seen ?? 0) + 1;
+  looks.finish(new Set(round.reads.filter(each => each.read !== null).map(each => each.source)));
   /** No source/network/child while a database writer lock is held. */
   async function checked<T>(job: Taken, observation: Observation, expected: ExecutionBinding | null, fresh: boolean,
     change: (db: Database.Database, binding: ExecutionBinding, record: WorkRecord) => T): Promise<T> {

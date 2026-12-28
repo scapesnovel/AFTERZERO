@@ -4,14 +4,17 @@ import os from "node:os";
 import path from "node:path";
 import { vi } from "vitest";
 import { executeRound } from "../economy/work/execute.js";
+import { resultDigest } from "../economy/work/execution-records.js";
 import type { WorkPolicy } from "../economy/work/policy.js";
 import { WorkRegistry, type Place } from "../economy/work/protected-store.js";
+import { runWork, type Line } from "../economy/work/service.js";
 import type { SourceRules } from "../economy/work/rules.js";
 import type { SourceRequest } from "../economy/work/source.js";
+import { sha256 } from "../economy/work/store.js";
 import { getOrCreateLocalIdentity } from "../identity/local.js";
 import { createDatabase } from "../state/database.js";
 import { fits, pretendModel } from "./work-model-server.js";
-import { policyFor } from "./work-policy-fixture.js";
+import { decided, policyFor } from "./work-policy-fixture.js";
 import { rulesFor } from "./work-rules-fixture.js";
 import { listed, pretendSource } from "./work-source-server.js";
 
@@ -35,6 +38,25 @@ export async function world() {
     limits(rules: Partial<SourceRules> = {}, change: Partial<WorkPolicy> = {}) { it.registry.setLimits(it.policy(rules, change)); it.registry.enable(); },
     round: (signal?: AbortSignal) => executeRound(() => state.raw, it.registry, signal),
     later(minutes: number) { now.ms += minutes * MINUTE; },
+    /** Finished jobs of nearly a full slot each, whose ads are on no page. */
+    fill(to: number, from = 0) {
+      const input = (ad(1) as unknown as SourceRequest).input!;
+      for (let n = from; n < to; n++) {
+        const basisSha256 = sha256(["fill", n]), answer = it.registry.take([decided(500 + n, { basisSha256 })]), head = it.registry.executions().length; if (!("taken" in answer)) throw new Error("Not taken.");
+        const claim = it.registry.claimExecution({ taken_id: answer.taken[0].id, owner: "filler", epoch: "e".repeat(64), revision: 1, last_step: 2, basis_sha256: basisSha256, capability_sha256: "c".repeat(64), input_sha256: sha256(["work-input-1", input]) }, head);
+        const result = JSON.stringify({ source: input, candidate: { cleaned: input, accounting: "", exceptions: "" }, evidence: { pad: "x".repeat(1_040_000) } }); it.registry.finishExecution(claim, head + 1, "verified", null, result, resultDigest(result));
+      }
+    },
+    /** The next answers of the source are these pages, and then the first again. */
+    pages(...all: object[][]) { let i = 0; page.reply = () => { const n = i++ % all.length; return { requests: all[n], next: n + 1 < all.length ? `p${n}` : null }; }; },
+    /** The program itself, a minute between two rounds. */
+    async service(rounds: number, execute = true, each: (round: number) => void = () => {}): Promise<Line[]> {
+      const said: Line[] = [], end = new AbortController(); let n = 0; it.registry.close();
+      try {
+        await runWork(place, file, { once: false, execute, signal: end.signal, say: line => said.push(line), everyMs: 1_000, lookMs: 1_000, rest: async () => { now.ms += MINUTE; each(++n); if (n >= rounds) end.abort(); } });
+      } finally { it.registry = WorkRegistry.open(place); }
+      return said;
+    },
     /** The program wants the agent's database to belong to the model's user. A test has only one user, so the file only seems to. */
     seemsForeign() {
       const real = fs.lstatSync;

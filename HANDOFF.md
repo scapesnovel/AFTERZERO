@@ -5811,8 +5811,8 @@ about it, because those questions can take 36 minutes. Only the execute modes us
 
 - AFTERZERO is on, the hours are open, and today's limits still allow the source, its rights and AI use, access and payout.
 - The page arrived after the work ended and at most 60 seconds ago.
-- The ad is on it, open and unchanged: every field of it together has the digest noted when the package was made (changed in 37.9: the whole ad, not our facts about it).
-  Code alone compares. No question goes to the model, so a new model or new questions do not strand a finished job.
+- The ad is on it, open, and still what the job was done for: either every field is as it was (one digest, noted with the package), or what has changed means nothing to the job, because its basis under the
+  limits of that time is the same (37.12). Code alone compares. No question goes to the model, so a new model, new questions or new limits do not strand a finished job.
 - The job is not cancelled and its deadline has not passed.
 
 "Clear" is never written down. It counts for this moment only, so no old permission can be used again, also not after a restore. E4f sends inside this hook.
@@ -7013,6 +7013,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4e.2 | `feat(work): pack finished jobs and delete results that cannot go out` | 37.9: both strict checks, 1,664 of 1,664 related tests in 77 files on Node 22; version 5 pinned with the agreed line, and the agreed time limit in `work-find.test.ts` |
 | 28.12.2026 | E4e.3 | `feat(work): look at the ad again before a package may go out` | 37.10: both strict checks, 1,024 of 1,024 related tests in 61 files on Node 22, then the changed files again; the agreed line in `work-views.test.ts`; three points of the separate review repaired |
 | 28.12.2026 | E4e.4 | `fix(work): hold every result of a cancelled request and make up for a lost note` | 37.11: three faults that a new test of chance found; both strict checks, 452 of 452 related tests in 27 files, 100 worlds of 30 looks each on Node 22 |
+| 28.12.2026 | E4e.4 | `fix(work): repair what the separate review of E4e showed` | 37.12: eleven defects, each with a test that failed on `454a49e`; both strict checks, 1,858 of 1,858 related tests in 87 files and 60 random worlds on Node 22 |
 
 ### Session 1 delta log (historical)
 
@@ -9545,3 +9546,29 @@ After the repairs, 100 worlds of 30 looks each, by hand: 3,152 jobs done, 10,625
 `WORK_WORLDS=1-100` repeats the search. Both strict checks and 452 of 452 related tests in 27 files on Node 22.
 
 GitHub's runs of `4e2d1e0` (5,985 of 5,985 in 285 files) and `a071293` (6,053 of 6,053 in 288 files) are green on Node 20 and 22 with no known vulnerability, logs read.
+
+**37.12 · 28.12.2026 · Assistant: the separate review and its repairs**
+
+A second reviewer with another model read `0781229..454a49e` and wrote tests of its own. It found eleven defects and said E4e was not ready to close. No case was found in which `clear` was said against the ad, the limits, the hours or the
+deadline of that moment. Repaired, each with its test in `work-delivery-review.test.ts`:
+
+1. **The program could end and end again at every start:** a full store, a result without a note and its ad closed. Such a result is no longer offered for `room`.
+2. **A finished job could be stranded** by a change that means nothing to it, such as a payout now said to be ready: the look said changed, and the job was never done again. Its basis decides now, not every field. This takes back
+   part of 37.9.
+3. **Sixteen ads that are never taken hid every good one behind them** from the 16 places for files. Too cheap, too late, cancelled and repeated ads keep no place now. This is older than E4e.
+4. A slow model on page 1 could cost a finished job on page 2 its deadline. No question goes out while a job due within 40 minutes waits for its page.
+6. One ad on two pages said clear twice, and a result could be deleted for `room` although the next page would have let it out. Both are decided once for the whole round now.
+7. `run` could take a done ad again after a change of the model, and it held a place all day. Execute gives such a place back, and also one of a job that could not go out in time.
+8. A look in the last two minutes of the hours no longer counts as possible.
+9. Results stayed while the program was off or only took jobs. A cancel deletes at once now, and every start and every round of every mode deletes what is overdue.
+10. A deletion was not in the owner's line when the agent's database was away in that round.
+11. Finished work whose source the limits no longer allow is named now (`limits`).
+
+**Defect 5 stays, written down:** if an ad is closed for a moment while the store is full, its result may go, and the same ad is not done again, because version 4 never takes a finished basis twice. Now the results of changed ads go first, because those
+are jobs of their own. The rest needs registry version 6, so it belongs to E4f.
+
+For E4f, from the same review: a result whose sending is not settled must not count as overdue; `duplicate` must also look at what was delivered; the package is built again right before sending, and a new README makes a new row; the 100,000 rows of
+`deliveries` are shared by all states; and nothing may follow `withdrawn`, so a late receipt has no place there. Version 5 does not stand in the way.
+
+What it tried and found right: hours over midnight, a new epoch or agent database, a stop between two pages, a second page that fails, ten pages, 16 jobs at once, 40,000 random files, and 4,000 old jobs with a nearly full store: an idle round takes 1.0 s,
+one with a job 3.5 s, and deleting 16 large results at once 3.4 s, during which a stop has to wait.

@@ -58,7 +58,7 @@ describe("how a result was packed", () => {
     const done = finish(1); registry.pack(done, AD, MADE);
     for (const wrong of [() => registry.pack(done, "b".repeat(64), MADE), () => registry.pack(done, "b", MADE), () => registry.pack(done - 1, AD, MADE), () => registry.pack(99, AD, MADE), () => registry.pack(done, AD, { ...MADE, bytes: 0 }),
       () => registry.pack(done, AD, { ...MADE, bytes: 1_048_577 }), () => registry.pack(done, AD, { ...MADE, sha256: "" })]) expect(wrong).toThrow();
-    registry.cancel(1); expect(() => registry.pack(done, AD, { ...MADE, bytes: 6_000 })).toThrow(); expect(registry.deliveries()).toHaveLength(1);
+    expect(registry.deliveries()).toHaveLength(1); registry.cancel(1); expect(() => registry.pack(done, AD, { ...MADE, bytes: 6_000 })).toThrow();
   });
   it("comes from the stored result alone", () => {
     const done = finish(1), ad = order(); packResult(registry, done, ad, "synthetic");
@@ -71,17 +71,22 @@ describe("how a result was packed", () => {
 });
 
 describe("a result that cannot go out any more", () => {
-  const cases = { cancelled: () => registry.cancel(1), too_late: () => { clock = NOW + 60 * MINUTE; }, kept_too_long: () => { clock = NOW + KEEP_MS; } };
+  const cases = { too_late: () => { clock = NOW + 60 * MINUTE; }, kept_too_long: () => { clock = NOW + KEEP_MS; } };
   it.each(Object.keys(cases) as (keyof typeof cases)[])("is deleted when it is %s, and its record stays", reason => {
     const done = finish(1, reason === "too_late" ? { dueMs: NOW + 60 * MINUTE } : {}), other = finish(2); registry.pack(done, AD, MADE); const before = registry.executions();
     const none = nothingDelivered(); withdrawOverdue(registry, none); expect(none.withdrawn).toBe(0); expect(() => registry.withdraw(done, reason)).toThrow();
-    cases[reason](); if (reason !== "cancelled") { clock -= 1; expect(() => registry.withdraw(done, reason)).toThrow(); clock += 1; }
+    cases[reason](); clock -= 1; expect(() => registry.withdraw(done, reason)).toThrow(); clock += 1;
     const report = nothingDelivered(); withdrawOverdue(registry, report); expect(report).toMatchObject({ withdrawn: reason === "kept_too_long" ? 2 : 1 });
     expect(registry.deliveries()[1]).toMatchObject({ execution: done, state: "withdrawn", reason, recipient: null, package_sha256: null });
     const now = registry.executions(); expect(now[done - 1]).toEqual({ ...before[done - 1], payload: REMOVED }); expect(now).toHaveLength(before.length);
     expect(() => registry.result(done)).toThrow(); expect(() => registry.withdraw(done, reason)).toThrow(); expect(() => registry.pack(done, AD, MADE)).toThrow();
     if (reason !== "kept_too_long") { expect(registry.waiting().map(each => each.execution)).toEqual([other]); expect(registry.result(other)).toBe(payload()); }
     shut(); again(); expect(registry.executions()).toEqual(now); // Its row is checked without the result from now on.
+  });
+  it("is deleted together with the cancel of its request, and nothing is packed after it", () => {
+    const done = finish(1), other = finish(2); registry.pack(done, AD, MADE); const { generation } = registry.executionHead(); registry.cancel(1); expect(registry.executionHead().generation).toBe(generation + 1); // One step, not two.
+    expect(registry.deliveries()).toMatchObject([{ state: "packed" }, { state: "withdrawn", reason: "cancelled", execution: done }]); expect(() => registry.result(done)).toThrow(); expect(registry.result(other)).toBe(payload());
+    expect(() => registry.withdraw(done, "cancelled")).toThrow(); expect(registry.cancelled(request(1))).toBe(true); expect(registry.cancelled(request(2))).toBe(false);
   });
   it("is not deleted for a reason that does not hold", () => {
     const done = finish(1, { dueMs: NOW + 60 * MINUTE }); for (const reason of ["cancelled", "too_late", "kept_too_long", "room", "x" as "room"] as const) expect(() => registry.withdraw(done, reason), reason).toThrow();
@@ -99,14 +104,17 @@ describe("a result that cannot go out any more", () => {
   });
   it("leaves nothing of the customer's in the file, in its log or in a later backup", () => {
     const done = finish(1, {}, 300_000), all = () => [file(), `${file()}-wal`].filter(each => fs.existsSync(each)).map(each => fs.readFileSync(each).includes(MARK));
-    const kept = finish(2); expect(all()).toContain(true); registry.cancel(1); registry.withdraw(done, "cancelled"); registry.cancel(2); registry.withdraw(kept, "cancelled"); expect(all()).not.toContain(true);
+    const kept = finish(2); expect(all()).toContain(true); registry.cancel(1); registry.cancel(2); expect(all()).not.toContain(true);
     registry.setLimits(policyFor()); const copy = path.join(root, "copy"); registry.backup(copy); expect(fs.readFileSync(copy).includes(MARK)).toBe(false);
   });
   it.each(["the next round", "the next opening"])("is gone from the log at %s when somebody was looking", when => {
     const left = () => [file(), `${file()}-wal`].filter(each => fs.existsSync(each)).some(each => fs.readFileSync(each).includes(MARK));
     const done = finish(1), looking = new Database(file(), { readonly: true }); looking.exec("BEGIN"); looking.prepare("SELECT count(*) FROM taken").get();
-    registry.cancel(1); registry.withdraw(done, "cancelled"); expect(registry.executions()[1].payload).toBe(REMOVED); expect(left()).toBe(true); looking.close();
-    if (when === "the next round") registry.waiting(); else { shut(); again(); } expect(left()).toBe(false);
+    registry.cancel(1); expect(registry.executions()[1].payload).toBe(REMOVED); expect(left()).toBe(true); looking.close();
+    if (when === "the next round") registry.waiting(); else { // As after a kill: the log is still there when the next one opens it.
+      const files = [file(), `${file()}-wal`].map(each => [each, fs.readFileSync(each)] as const); shut(); for (const [each, bytes] of files) fs.writeFileSync(each, bytes, { mode: 0o600 }); expect(left()).toBe(true); again();
+    }
+    expect(left()).toBe(false);
   }, 20_000);
 });
 
@@ -120,17 +128,21 @@ describe("the guards of version 5", () => {
     registry.pack(finish(1), AD, MADE); finish(2); const good = row({ package_sha256: "9".repeat(64) }), wrong = row(change); shut();
     expect(() => raw(insert(wrong))).toThrow(/invalid delivery step|constraint/i); raw(insert(good)); again(); expect(registry.deliveries()).toHaveLength(2);
   });
+  it("refuse a package after a withdrawal", () => {
+    const done = finish(1, { dueMs: NOW + 60 * MINUTE }); registry.pack(done, AD, MADE); clock = NOW + 60 * MINUTE; registry.withdraw(done, "too_late"); const last = registry.deliveries()[1];
+    const more = { ...last, ...row({ sequence: 3, previous_sha256: last.sha256 }) }; shut(); expect(() => raw(insert(more))).toThrow(/invalid delivery step/);
+  });
   it("refuse a change, a deletion, and any other change of a result than its deletion", () => {
     const done = finish(1); registry.pack(done, AD, MADE); finish(2); shut();
     const change = (sql: string) => () => raw(db => db.prepare(sql).run());
     for (const sql of ["UPDATE deliveries SET at_ms = 1", "DELETE FROM deliveries", `UPDATE executions SET payload = '${REMOVED}' WHERE sequence = 2`, "DELETE FROM executions WHERE sequence = 2", "UPDATE executions SET payload = NULL WHERE sequence = 2"]) expect(change(sql), sql).toThrow();
-    again(); registry.cancel(1); registry.withdraw(done, "cancelled"); shut();
+    again(); registry.cancel(1); shut();
     for (const sql of [`UPDATE executions SET payload = '${REMOVED}' WHERE sequence = 2`, `UPDATE executions SET payload = '${payload().replaceAll("'", "''")}' WHERE sequence = 2`, `UPDATE executions SET payload = '${REMOVED}', at_ms = 1 WHERE sequence = 4`]) expect(change(sql), sql).toThrow();
     again(); expect(registry.result(4)).toBe(payload());
   });
   /** Past the guards: whatever is altered, the next opening notices. */
   it.each([...DELIVERY_FIELDS.map(name => ["deliveries", name] as const), ...EXECUTION_FIELDS.map(name => ["executions", name] as const)])("notice a changed %s.%s", (table, name) => {
-    const done = finish(1); registry.pack(done, AD, MADE); registry.cancel(1); registry.withdraw(done, "cancelled"); finish(2); shut();
+    const done = finish(1); registry.pack(done, AD, MADE); registry.cancel(1); finish(2); shut();
     const values: Record<string, unknown> = { sequence: 7, taken_id: 2, execution: 4, state: table === "deliveries" ? "withdrawn" : "failed", reason: table === "deliveries" ? "room" : "verification_failed", package_bytes: 4_999, payload: payload(), attempt: 2, owner: "other", revision: 2, last_step: 3, at_ms: NOW - 1 };
     const place_ = name === "reason" && table === "deliveries" ? 2 : table === "deliveries" ? name === "rest_sha256" ? 2 : 1 : 2;
     const altered = raw(db => { db.pragma("foreign_keys = OFF"); db.pragma("ignore_check_constraints = ON"); return db.prepare(`UPDATE ${table} SET ${name} = ? WHERE sequence = ?`).run(values[name] ?? "0".repeat(64), place_).changes; }, table === "deliveries" ? "delivery_fixed" : "execution_fixed");
@@ -138,7 +150,7 @@ describe("the guards of version 5", () => {
   });
   it("notice a result that was deleted without a word, and a withdrawal without a deletion", () => {
     const done = finish(1); shut(); raw(db => db.prepare("UPDATE executions SET payload = ? WHERE sequence = ?").run(REMOVED, done), "execution_fixed"); expect(again).toThrow();
-    raw(db => db.prepare("UPDATE executions SET payload = ? WHERE sequence = ?").run(payload(), done), "execution_fixed"); again(); registry.cancel(1); registry.withdraw(done, "cancelled"); shut();
+    raw(db => db.prepare("UPDATE executions SET payload = ? WHERE sequence = ?").run(payload(), done), "execution_fixed"); again(); registry.cancel(1); shut();
     raw(db => db.prepare("UPDATE executions SET payload = ? WHERE sequence = ?").run(payload(), done), "execution_fixed"); expect(again).toThrow();
   });
 });
@@ -151,7 +163,7 @@ describe("another version, another place", () => {
     expect(registry.pack(done, AD, MADE)).toMatchObject({ sequence: 1 });
   });
   it("keeps results, packages and withdrawals through a backup and its restore", () => {
-    const done = finish(1), other = finish(2); registry.pack(done, AD, MADE); registry.pack(other, AD, MADE); registry.cancel(2); registry.withdraw(other, "cancelled");
+    const done = finish(1), other = finish(2); registry.pack(done, AD, MADE); registry.pack(other, AD, MADE); registry.cancel(2);
     registry.setLimits(policyFor()); const kept = { executions: registry.executions(), deliveries: registry.deliveries() }, copy = path.join(root, "copy"); registry.backup(copy); shut();
     registry = WorkRegistry.restore({ ...place, root: path.join(root, "second") }, copy); expect(registry.status()).toMatchObject({ on: false, off: "restored" });
     expect({ executions: registry.executions(), deliveries: registry.deliveries() }).toEqual(kept); expect(registry.result(done)).toBe(payload()); expect(registry.waiting()).toMatchObject([{ execution: done, packed: { sequence: 1 } }]);

@@ -185,6 +185,11 @@ export function onRecord(db: Db, source: string, refs: readonly string[]): Reado
   });
 }
 
+/** One request by the source's own number as it stands now, or null when it is not on record. */
+export function recordOf(db: Db, owner: string, now: number, source: string, sourceRefSha256: string): WorkRecord | null {
+  const ref = refsOf(db).get(source, sourceRefSha256);
+  return ref === undefined ? null : describe(db, loader(db, owner)(ref), now);
+}
 /** Record a request that is new here. The same one again changes nothing and returns the record that exists, also when it is a
  * late copy of an older revision. */
 export function receiveRequest(db: Db, input: unknown): Receipt {

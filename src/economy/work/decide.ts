@@ -62,7 +62,14 @@ export interface Executing extends PageHooks {
   readonly canTake: (record: WorkRecord) => boolean;
   /** How many more jobs may be taken at all. */
   readonly room: () => number;
+  /** Finished work is waiting for a page that may let it out before its deadline, so no model is asked now. `ended`: the reads that are over. */
+  readonly urgent: (ended: readonly ReadReport[]) => boolean;
 }
+/** One request as a job, by its facts and what it leaves after fees. */
+export const jobOf = (ref: string, revision: number, facts: WorkFacts, netIfPaidCents: number | null, basisSha256: string): Decided => ({
+  ref, revision, source: facts.source, minutes: facts.minutes!, netCents: netIfPaidCents!, costCents: facts.upfrontCents! + facts.balanceCents!,
+  dueMs: facts.due === "open" ? null : Date.parse(facts.due), special: [], basisSha256,
+});
 /** Plans and takes while the agent's own database is locked, so that no request changes between the two. */
 export function takeWhatFits(db: Database.Database, registry: WorkRegistry, executing?: Pick<Executing, "canTake" | "room">): Omit<Round, "reads" | "asked"> {
   return inside(db, true, (owner, now) => {
@@ -89,11 +96,7 @@ export function takeWhatFits(db: Database.Database, registry: WorkRegistry, exec
     registry.release(counting.filter(each => !holds(each)).map(each => each.id));
     const booked = active.reduce((sum, each) => sum + each.minutes, 0);
     const minutes = Math.floor((hours.endMs - now) / MINUTE) - booked, places = Math.min(policy.maxOutstanding - active.length, executing?.room() ?? Infinity), gone = registry.gone();
-    const decided = (record: WorkRecord): Decided => {
-      const { ref, revision, facts, now: found } = record;
-      return { ref, revision, source: facts.source, minutes: facts.minutes!, netCents: found.netIfPaidCents!, costCents: facts.upfrontCents! + facts.balanceCents!,
-        dueMs: facts.due === "open" ? null : Date.parse(facts.due), special: [], basisSha256: basis(record) };
-    };
+    const decided = (record: WorkRecord): Decided => jobOf(record.ref, record.revision, record.facts, record.now.netIfPaidCents, basis(record));
     const completed = new Set(executions.filter(row => row.state === "verified" || row.state === "failed").map(row => row.basis_sha256));
     const ready = records.filter(each => !completed.has(basis(each)) && (!executing || executing.canTake(each)) && each.ready && !gone.has(each.ref) && !gone.has(requestOf(each.facts))).map(record => ({ record, job: decided(record) }));
     const seen = registry.saw(ready.map(({ job }) => job.basisSha256));
@@ -151,7 +154,7 @@ export async function decideRound(db: Database.Database, registry: WorkRegistry,
     };
     const goesOn = () => !signal?.aborted && Boolean(rules());
     questions.begin(source, due.length - i);
-    const may = (key: string) => goesOn() && questions.may(key);
+    const may = (key: string) => goesOn() && !executing?.urgent(reads) && questions.may(key);
     const tool = (input: string) => {
       try { return minutesFor(input, () => failures < TOOL_TRIES && goesOn()); } catch (error) { failures++; throw error; }
     };

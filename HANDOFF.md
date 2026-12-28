@@ -48,7 +48,7 @@
 | Last updated | 28.12.2026, session 36: **E4c is closed on `a55d208` (36.22).** AFTERZERO finds, judges, plans and takes jobs by itself inside the owner's limits, stops within a second when he says so (five at most while it checks a file), and its agent can look at all of it. 5,868/5,868 tests in 277 files on Node 20 and 22, hosted. E4d is next. Since session 35: **AFTERZERO decides on each job by itself; no job waits for the owner's approval (35.6, R44).** His limits (E4c.2) and its own decisions (E4c.3) are closed, the latter on `ce29a72` with full suites 5,770/5,770 on Node 20 and 22. Nothing is live. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4a, E4b and E4c closed, the last on 28.12.2026 (R42, R44, 36.22); E4d to E4g open. |
-| Where to continue | E4d (§5, E4 plan): do an accepted job and verify the result independently, with pretend jobs only. Write its own plan in §5 first and push it; the go is in R30. After it E4e and E4f. The owner's own order form (R43) has no plan yet; E4g and E3w wait for it. Only the program of E4c.4a reaches E4c.2 and E4c.3. Each checked small change goes straight to `main` with this file (R38/R39). Nothing live. |
+| Where to continue | The E4d plan in §5 (36.23): E4d.1, the independent CSV verifier, needs no old-test edit and comes first. Before E4d.2 ask the one question naming three existing tests; no yes for those edits yet. Then the same private work program does accepted jobs automatically and E4d.3 closes the proof. Pretend jobs only, owner action per job: nothing. E4e/E4f follow; the order form (R43), E4g and E3w remain later. Each checked small change goes straight to `main` with this file (R38/R39). Nothing live. |
 
 ---
 
@@ -5594,6 +5594,188 @@ old line fails 10 of 10 times (`lost_reply` and `broken`) and the new one passes
 +  expect(await new WorkSource(server.origin, reason === "timeout" ? 10 : 5_000).page(null, () => true)).toEqual({ kind: "failed", reason, waitMs: 0 });
 ```
 
+### E4d plan — do an accepted job and check its result (28.12.2026, session 36; software go in R30, test question below)
+
+**What the owner does for each job: nothing.** AFTERZERO does the accepted work and checks it itself inside his limits.
+One builder, the existing CSV cleanup only, pretend sources/models and disposable homes. Aim for one focused hour of
+building and the normal checks, not another framework. E4c is closed on `a55d208` (36.22); this is a plan, not working E4d.
+
+**Keep what already works.** `cleanup.ts` is the producer; `isolate.ts` runs only our reviewed, self-contained build
+functions, with its existing process/heap/output/time limits. `verify.ts` already has a separately written parser,
+calendar, decimal arithmetic and source-to-output reconciliation. Its `verifyOrders` wrapper is deliberately tied to
+E1's frozen synthetic source and ORACLE totals: it cannot verify a newly accepted job. Extend the independent audit
+and add a general wrapper, rather than compare two calls of the cleaner or replace the trial's oracle. `package.ts`
+stays unchanged: its synthetic ZIP/guide is not a package for a customer's request.
+
+**One capability, no customer program.** The compiled registry has only `csv-cleanup-v1`: the eight order columns and
+normalization/grouping/accounting rules of `cleanOrders`, including duplicates, invalid singles and whole conflicting
+groups. Dispatch by our closed skill mapping (`cleanup`, including its existing `dedupe` alias), never by a command,
+path or code in an ad. Other skills wait as unsupported. Input is primitive text, at most 163,840 ASCII bytes and
+1,000 data records, with the cleaner's field bounds. Source LF/CRLF and an absent final newline are supported; output
+is canonical CRLF. A wholly invalid/conflicting batch may have a header-only cleaned file, but every original record
+must appear exactly once in accounting and its proper exception group. No guessed values, locale guesses or rounding.
+Formula-leading source cells, non-ASCII/invalid encoding, malformed CSV and oversized input/output fail closed.
+No shell, dependency install, downloads, URL fetch for a file, filesystem input, ZIP extraction or customer-selected
+output name. Strings resembling paths/symlinks remain data, not filesystem operations.
+
+**Independent verification, not a success message.** Add `verifyCleanup(source, candidate, expectedInputSha256)` to
+`src/economy/verify.ts`. Check exact candidate keys/types and byte bounds; hash the frozen original against the accepted
+input digest, using the existing `sha256(["work-input-1", source])` convention from `rules.ts` (JSON array encoding,
+not plain SHA-256 of the source bytes). In a fresh bounded child, the independent audit derives every normalized value, group, destination,
+exception reason, record count, units and integer cents from that original. It checks exact output framing, formula
+safety, row preservation and order. Generalize only its source framing and zero-kept case; output checks stay strict.
+Keep `verifyOrders` and its original source hash and ORACLE comparisons intact. After the independent audit, actually
+clean the cleaned file once more in another child and require identical cleaned bytes; for zero kept rows independently
+require the exact header-only file instead. This rerun is an extra idempotence check, never the acceptance oracle.
+Check the owner's stop/signal, hours and current binding between every child, and before recording success.
+The existing exception is still one synchronous child, at most five seconds, not three children after a stop.
+
+**Reach it without breaking E4c's acceptance-only contract.** Extend the same private program in `work/service.ts`
+with `execute` and `execute-once`, taking the same config and agent database as `run` and `once`. `execute` runs the
+existing minute loop and also finishes accepted work, sequentially; `execute-once` does one such round. These are
+standing program modes, not commands the owner or the model gives for each job. Keep old `run`/`once`, their line shape
+and their regression tests acceptance-only. No new service, process owner, config version, scheduler or live switch.
+Update `owner.ts`'s usage and the work guide to make the two modes unambiguous.
+
+Add an optional observation hook to `find.ts`/`decideRound`, supplied only in execute mode. It carries the current
+round's raw input and trusted receive time in memory, not into a prompt, request history, model tool or stdout.
+A source observation is usable only from a successful authorized page in this execute round and at most 60 seconds
+old at claim; its source, request-ID digest, input, words, terms and resulting basis must all match the protected
+acceptance and current request revision/step. Reuse the closed judgment already held by the registry, not a new model
+answer. This is a current source check, not the public record's up-to-seven-day recollection. No extra endpoint or
+forced read bypasses E4b's spacing, page limits, backoff or next-read time. A missing, closed, changed, too-old or
+unseen request does not run. Partial/failed scans cannot prove absence or cancel a job; they leave a coded wait.
+Limit the in-memory capture to 16 inputs and 2 MiB, discard it after the round and name omitted/fresh-input waits;
+completed bases do not keep occupying that capture. A job lacking a fresh input waits for the next permitted source
+read; do not pretend it was checked. A source can change after any response: E4d proves the checked observation, not
+an external reservation or customer acceptance.
+
+Before each claim recheck registry/witness/switch, policy number, local installation and recovery epoch, exact
+revision/step and basis, source rights/AI/terms, skill, actual deadline, open hours, current books/cash floor and
+measured memory/disk capacity. Reuse E4c's basis and capacity code, exporting small helpers rather than copying it.
+Do not acquire the agent database lock across a network call or child. Claim under the one protected writer while
+the expected agent snapshot is locked; after each stage and at finish check that binding again. A new database,
+epoch, policy, cancellation, stop or changed terms cannot inherit a previous acceptance.
+
+**Lasting truth stays out of the model's reach.** Append registry **version 4**, after version 3 at
+`src/economy/work/protected-store.ts:100` on the base commit; never edit versions 1–3. Add one STRICT append-only
+`executions` table. Its columns are `sequence`, `taken_id`, `attempt`, `owner`, `epoch`, `revision`, `last_step`,
+`basis_sha256`, `capability_sha256`, `input_sha256`, `state`, `reason`, `result_sha256`, `payload`, `at_ms`,
+`previous_sha256`, `sha256`. `taken_id` references the immutable acceptance; the capability digest covers the reviewed
+producer/verifier version. States are `running`, `verified`, `failed`, `interrupted`; reasons are a closed code enum.
+Payload/result hash exist only for `verified`. Payload is canonical JSON of the original source, the three exact
+candidate strings and independent evidence, at most 1 MiB. No ad wording is stored. Hashes cover every binding and
+the previous event; exact-shape, sequence, foreign-key, transition and no-update/delete checks follow the registry.
+Claim/finish methods require the expected last execution sequence, so a retry cannot overwrite or invent a result.
+Use a global event sequence/hash chain, capped at 100,000 rows. `reason` is null for running/verified;
+failed reasons are `producer_failed`/`verification_failed`; interrupted reasons are `stage_away`, `stopped`,
+`binding_changed`, `hours_closed`, `deadline`, `restored`, `process_lost`. The registry's integrity check validates
+these rows and payload hashes too, including when a removed guard is restored.
+
+Only the claim method starts an attempt. Only a matching verified/failed finish may set its `taken` row to the new
+terminal state `completed`/`failed`, in the **same protected transaction**. Version 4 replaces the relevant triggers,
+retaining all earlier protections, including cancellation by the source's request identity. Completed/failed bases
+are not automatically taken again, even after a public database replacement or on another day; a changed observation
+time alone is not a new basis. Other genuinely revised bases may be judged again. Terminal work returns its place
+and booked minutes at that commit. In `decide.ts` do not release a *running* job merely because its remaining deadline
+is now less than its original estimate. This does not extend its actual due time, its hours, revoked rights or a stop.
+The next plan sees the freed capacity; no fictitious full-job minutes remain charged after completion.
+
+Reserve room before claim: retained synthetic verified payloads total at most 16 MiB, including the next 1 MiB slot.
+Full/unknown capacity is a wait, not deletion or a false pass. Keep these pretend payloads privately for E4e; no
+automatic deletion or copying into the agent database. This deliberately finite pretend store is not a real-customer
+retention policy. E4e must settle retention/deletion and permitted private-data backup before live use.
+
+**Recovery and failure.** Persist `running` before the first producer call. A kill before claim leaves no attempt;
+a kill after claim leaves an unfinished one, never a success. On restart reconcile it before new decisions: append
+`interrupted`, then retry only after a fresh matching source observation and all current gates. Pure local work may
+be deterministically rerun; no external action is being replayed. At most two starts per basis in an open-hours
+window, at most one per round; transient `StageAway` waits until a later round/window, without inventing bad data.
+A deterministic producer/verifier refusal ends `failed` with no payload. An unavailable/missing verifier never
+records success or releases a package. Stop/changed binding discards unfinished candidate bytes; it cannot publish
+them as verified. A kill after verified commit returns that same result without running again.
+
+Existing registry backup/manifest/witness and restore retirement apply to version 4: preserve historical results,
+retire unfinished attempts with their acceptances, remain off after restore, and never use a historical result as
+authority to run/deliver. The private payload is inside the existing registry backup, not a new sidecar or checkpoint
+member. The agent checkpoint format is unchanged. A replaced agent database/epoch invalidates an unfinished claim;
+it cannot reset protected completion history. No automatic failover or second writer.
+
+**Agent view, not execution authority.** Add public migration **25** (`MIGRATION_V25`, appended after migration 24
+at `src/state/schema.ts:1322`; change `SCHEMA_VERSION` at line 8 from 24 to 25). Wire it after migration 24 in
+`src/state/database.ts:866–869`. It creates the single STRICT append-only table `work_execution_views`, with columns
+`sequence`, `owner`, `epoch`, `store_sha256`, `generation`, `execution_sequence`, `taken_id`, `ref`, `revision`,
+`basis_sha256`, `capability_sha256`, `input_sha256`, `state`, `reason`, `result_sha256`, `at_ms`, `previous_sha256`,
+`digest`. Require sequential rows, valid closed states/reasons/hashes, current local identity/epoch at publication,
+unique `(owner, epoch, store_sha256, execution_sequence)`, and no update/delete. No paths, payload, ad words or permission.
+Add a small network-free `work/execution-views.ts` for checked, idempotent publication/reading and schema validation.
+Protected outcome commits first; publication retries after a busy/replaced agent database without rerunning work.
+Only current-epoch rows enter the view; retain old ones as history. Add its validation to `state/checkpoint-db.ts`
+for schema 25, with migration/restore tests and no network edge. Existing request/event states and digests stay intact.
+If no recovery epoch exists yet, create the first one in a separate service transaction before claim, using
+`currentWorkEpoch`/`rotateWorkEpoch`; never initialize it in a model tool or treat a replacement database as the old epoch.
+
+`run_work` in `views.ts` remains argument-free and look-only: return `kind: "synthetic-only"`,
+`execution: "historical_unconfirmed"`, total, latest-state counts (`running`, `verified`, `failed`, `interrupted`),
+newest at most 50 checked metadata rows and exact omitted count, within the existing 10,000-character limit. A missing
+identity, table, guard or bad row gives `WORK_UNAVAILABLE`. Reading it in a local turn changes no work record, sends
+nothing and cannot claim a job. Neither it nor the main model can reach the source, registry, payload or runner.
+`prepare_delivery` stays the exact E4e stub. In execute mode only, add bounded execution codes/counts to service output;
+never print source text or payload. A model-written public “verified” row is not trusted by E4e.
+
+| Slice | Change | Proof | Done |
+|---|---|---|---|
+| E4d.1 | General independent verification in `verify.ts`; new `work-execution-verify.test.ts`. Needs no old-test edit or yes; do this first | Handwritten source, all three expected artifacts and totals, not expected values from `cleanOrders`; LF/CRLF/EOF, all-exception input, decimals/leap dates, duplicate/conflict groups; altered input/output, lost/extra/reordered rows, formula/encoding/size hazards; broken or absent verifier; frozen trial suites unchanged | |
+| E4d.2 | Registry v4, public migration 25, `work/execute.ts`, `work/execution-views.ts`, observation hook and execute modes, bounded look-only `run_work`; the exact old-test edits below, only after yes | New `work-execution-store.test.ts`, `work-execution-schema.test.ts`, `work-execution-service.test.ts`, `work-execution-recovery.test.ts`, `work-execution-views.test.ts`: upgrade 1/2/3 with every row kept; current source/binding and all gates; a day of automatic sequential work and freed capacity, including near-deadline running jobs; wrong skill/no shell/path access; CPU/heap/wall/output limits; stop between children, process loss, two writers; SIGKILL before/after claim and result commit and publication; deterministic restart and no duplicate completion after restore/replaced database; no send, spend or changed books | |
+| E4d.3 | Close E4d, no extra service or capability | Keep a focused guard-removal script in `scripts/debug/e4d-bite.py`; every new authority/transition/hash/oracle guard removed once must be noticed, not merely a producer/verifier agreement. Separate review of the new execution path, not another E4c audit; compiled execute mode with two actual Linux users, hostile model-user payload/registry attempts, real kills and restart. Both strict checks and affected tests per small push; full unfiltered Node 20/22 suites with exact counts/inventory, builds, audit and hosted logs read. Update `DOCUMENTATION.md`, `ARCHITECTURE.md` and the work guide in the relevant code commit | |
+
+New production code is expected to be about **550–750 lines**, tests/support about **800–1,100**, reusing the existing
+cleaner, audit, isolation and protected files. These are sizing estimates, not promised test counts or an observed
+finish time. One builder works in order; independent review is a closing check. A slice is a proof boundary, not
+permission to hold unrelated changes: push each small healthy logical piece with its HANDOFF update. Do not buy
+another framework or widen the step if a review finds work; record the gap and repair it.
+
+**One question for the owner, before E4d.2: may these exact existing-test lines change? My pick is yes.**
+The rest of every named test file stays byte-for-byte as it is. Line numbers below are at `a55d208`; content wins if
+documentation moves them. This is permission to update obsolete expectations, not permission to weaken a guard.
+No yes has been given for these edits yet; R30 covers E4d.1's pretend software, not these edits.
+
+1. `src/__tests__/work-registry-versions.test.ts:10–11`: insert **one hash line** after the existing third hash
+   and before `  ]);`. The inserted line is exactly four spaces, a double quote, the 64 lowercase hex characters
+   of SHA-256 over the final `REGISTRY_VERSIONS[3]` SQL string, then `",`. Compute that literal in the commit
+   bringing version 4; it does not exist yet and is not guessed here. No other byte of this test changes.
+   All three old hashes and the full-array assertion remain. Do not replace the array with a prefix check,
+   compute the expected hash dynamically in the assertion or add a second migration-hash test: the guard-removal
+   script deliberately excludes this one file, because the migration pin would notice every altered SQL guard.
+
+2. `src/__tests__/work-views.test.ts:106,108`:
+
+   ```diff
+   -it("explicitly refuses execution and delivery as not implemented", () => {
+   +it("reads execution history without acting and still refuses delivery as not implemented", () => {
+   -  expect(view("run_work")).toEqual({ status: "not_implemented", step: "E4d" });
+   +  expect(view("run_work")).toEqual({ kind: "synthetic-only", execution: "historical_unconfirmed", total: 0, counts: { running: 0, verified: 0, failed: 0, interrupted: 0 }, newest: [], omitted: 0 });
+   ```
+
+   Keep the `prepare_delivery` refusal and before/after snapshot assertion unchanged.
+
+3. `src/__tests__/local-work.test.ts:96`:
+
+   ```diff
+   -    expect(JSON.parse(result.turn.toolCalls[4].result)).toEqual({ status: "not_implemented", step: "E4d" });
+   +    expect(JSON.parse(result.turn.toolCalls[4].result)).toEqual({ kind: "synthetic-only", execution: "historical_unconfirmed", total: 0, counts: { running: 0, verified: 0, failed: 0, interrupted: 0 }, newest: [], omitted: 0 });
+   ```
+
+   Same empty view, inside a real local turn. Keep every no-write, no-source/secret-leak and approval-boundary assertion.
+
+**Not E4d.** E4e binds a verified result to a private immutable delivery package, recipient, channel, message and
+standing delivery policy, with content/data/retention checks; E4d neither calls `buildReview` nor exports a deliverable
+ZIP. E4f owns the pretend outbox, receipts, customer acceptance, settlement and no-duplicate external operations;
+verified work is not delivery, accepted work or income. E4g owns the integrated regression and separately authorized
+real-case gate. The owner's own order form (R43) still needs its plan and intake work; no customer is asked for here.
+Live intake/model/host/channel, accounts, deployment, money, extra existing-test edits, workflow changes and new
+capabilities remain outside this plan. No other owner decision blocks the pretend E4d design.
+
 ## 6. Decisions
 
 ### Made
@@ -6278,7 +6460,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is closed (§5, 34.10). E4b is closed (§5, 34.18). E4c.1 is closed on `f8621aa` (schema 24, storage and restore epochs); E4c.2 is closed on `7591d91`; E4c.3 is closed on `ce29a72`; E4c.4, and with it E4c, is closed on `a55d208` (36.22). E4d is next: write its plan in §5, push it, then build it slice by slice with pretend jobs. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is closed (§5, 34.10). E4b is closed (§5, 34.18). E4c.1 is closed on `f8621aa` (schema 24, storage and restore epochs); E4c.2 is closed on `7591d91`; E4c.3 is closed on `ce29a72`; E4c.4, and with it E4c, is closed on `a55d208` (36.22). E4d is planned in §5 (36.23): build E4d.1 first with pretend jobs; before E4d.2 obtain the one named yes for three existing-test edits, then finish and check execution. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -6704,6 +6886,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4c.4c | `docs(handoff): record both-runtime work guard verification [skip ci]` | Node 20.20.2 and 22.23.5: full 5,864/5,864 in 276 files, both strict checks, builds and compiled real-two-user baseline/pending-call/busy-stop repeats green |
 | 28.12.2026 | E4c.4c | `test(work): let chance build the worlds AFTERZERO decides in` | A new test of four pretend worlds; 192 others pass on the same code; 17 rules broken one at a time, all noticed; both strict checks and the full suite, 5,868 of 5,868 in 277 files, on Node 22.23.5 |
 | 28.12.2026 | E4c | `docs(handoff): close E4c on its green hosted run [skip ci]` | Docs only. The hosted run of `a55d208` is green on Node 20 and 22 and its logs were read |
+| 28.12.2026 | E4d plan | `docs(handoff): plan E4d, doing an accepted job and checking the result [skip ci]` | Docs only. Three slices, one CSV capability; independent verification first, then protected execution and its read-only view, then closing proofs. One question names three old tests; no live work |
 
 ### Session 1 delta log (historical)
 
@@ -8952,4 +9135,13 @@ One limit stays. A file check of a job runs in one piece, so a stop during it co
 
 Everything ran on pretend sources and pretend models. Nothing is live, nothing was sent, paid or signed up for, and no existing test changed except
 the one line of R46. **Next:** the plan of E4d.
+
+**36.23 · 28.12.2026 · Assistant: E4d planned**
+
+The plan in §5 builds on E4c's closed `a55d208` and closing record `0903e4f`. One builder, CSV cleanup only: general
+independent verification; protected, recoverable execution in the existing work program with a look-only agent view;
+closing proofs. The owner does nothing for a single job. E4d.1 needs no existing-test edit and comes first.
+One question asks for three precisely named existing-test changes before E4d.2; none is approved yet. E4e/E4f, the
+order form and the real-case/live gate remain separate. Expected new code 550–750 lines, tests/support 800–1,100.
+Docs only: no code or test changed and no test result is claimed. Next: E4d.1 and the named test question.
 

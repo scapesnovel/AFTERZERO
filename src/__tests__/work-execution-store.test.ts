@@ -100,3 +100,10 @@ it("retires unfinished attempts when restoring the registry", () => {
   expect(registry.executions().at(-1)).toMatchObject({ state: "interrupted", reason: "restored" });
   expect(registry.status().taken[0].state).toBe("restored");
 });
+
+it("checks the global expected sequence even when claiming a different job", () => {
+  registry.take([decided(2, { basisSha256: "d".repeat(64) })]);
+  registry.claimExecution(binding(), 0);
+  expect(() => registry.claimExecution({ ...binding(2), basis_sha256: "d".repeat(64) }, 0)).toThrow();
+  expect(registry.executions()).toHaveLength(1);
+});

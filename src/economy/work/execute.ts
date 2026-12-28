@@ -24,8 +24,13 @@ const latest = (registry: WorkRegistry) => [...new Map(registry.executions().map
 const head = (registry: WorkRegistry) => registry.executions().at(-1)?.sequence ?? 0;
 
 /** Reconcile unfinished local attempts before any new decision. This never restarts a child. */
-export function reconcileExecutions(registry: WorkRegistry): void {
-  for (const row of latest(registry)) if (row.state === "running") registry.finishExecution(row, head(registry), "interrupted", "process_lost");
+export function reconcileExecutions(registry: WorkRegistry, binding?: { owner: string; epoch: string }): void {
+  for (const row of latest(registry)) {
+    const changed = binding && (row.owner !== binding.owner || row.epoch !== binding.epoch);
+    if (row.state === "running") registry.finishExecution(row, head(registry), "interrupted", changed ? "binding_changed" : "process_lost");
+    if (changed && row.state !== "verified" && row.state !== "failed" &&
+        registry.status().taken.some(job => job.id === row.taken_id && job.state === "active")) registry.release([row.taken_id]);
+  }
 }
 /** Current epoch publication retries independently of execution. A replaced DB cannot inherit old payloads. */
 export function publishExecutions(db: Database.Database, registry: WorkRegistry): void {
@@ -50,9 +55,9 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
   Promise<{ round: Round; execution: ExecutionReport }> {
   const report: ExecutionReport = { started: 0, verified: 0, failed: 0, interrupted: 0, waits: {} };
   const wait = (reason: string) => { report.waits[reason] = (report.waits[reason] ?? 0) + 1; };
-  reconcileExecutions(registry);
   const initial = agent();
   initial.transaction(() => { if (!currentWorkEpoch(initial)) rotateWorkEpoch(initial); }).immediate();
+  reconcileExecutions(registry, { owner: readLocalIdentity({ raw: initial })!.id, epoch: currentWorkEpoch(initial)! });
   publishExecutions(initial, registry);
   const observations = new Map<string, Observation>(), terminal = new Set(latest(registry).filter(row => row.state === "verified" || row.state === "failed").map(row => row.basis_sha256));
   let bytes = 0;

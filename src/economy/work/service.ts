@@ -8,6 +8,7 @@ import type Database from "better-sqlite3";
 import { createDatabase } from "../../state/database.js";
 import { absolute } from "../../state/private-paths.js";
 import type { AutomatonDatabase } from "../../types.js";
+import type { DeliveryReport } from "./delivery.js";
 import { executeRound, type ExecutionReport } from "./execute.js";
 import { decideRound, type Round } from "./decide.js";
 import { parseWorkCommand, readWorkConfig, runWorkCommand, WORK_USAGE, WorkControlError } from "./owner.js";
@@ -44,6 +45,8 @@ class AgentDatabase {
 export interface Line {
   readonly at: string;
   readonly execution?: ExecutionReport;
+  /** What became of finished work, only when there is something to say. */
+  readonly delivery?: DeliveryReport;
   /** Null when nothing is in the way. `database`: the agent's own database is busy or not there. */
   readonly waits: Round["waits"] | "database";
   /** How the last read of each source ended. */
@@ -82,9 +85,9 @@ export async function runWork(place: Place, database: string, { once, execute = 
   }, Math.min(lookMs, 200));
   try {
     while (!ending.signal.aborted && !off()) {
-      let round: Round | null = null, execution: ExecutionReport | undefined;
+      let round: Round | null = null, execution: ExecutionReport | undefined, delivery: DeliveryReport | undefined;
       try {
-        if (execute) { const result = await executeRound(() => agent.raw(), registry, ending.signal); round = result.round; execution = result.execution; }
+        if (execute) { const result = await executeRound(() => agent.raw(), registry, ending.signal); round = result.round; execution = result.execution; delivery = result.delivery; }
         else round = await decideRound(agent.raw(), registry, ending.signal);
       } catch (error) { if (!passes(error)) throw error; }
       if (ending.signal.aborted) break; // No line or once-success from a cut-off round.
@@ -93,7 +96,8 @@ export async function runWork(place: Place, database: string, { once, execute = 
       for (const { why } of round?.left ?? []) left[why] = (left[why] ?? 0) + 1;
       const line: Line = { at: new Date(Date.now()).toISOString(), waits: round ? round.waits : "database", sources: { ...sources }, asked: round?.asked ?? 0, taken, left, forOwner: round?.forOwner ?? 0 };
       if (execution) Object.assign(line, { execution });
-      const now = JSON.stringify([line.waits, line.sources, line.forOwner, ...(execute ? [execution] : [])]);
+      if (delivery && (delivery.packed || delivery.withdrawn || Object.keys(delivery.waits).length)) Object.assign(line, { delivery });
+      const now = JSON.stringify([line.waits, line.sources, line.forOwner, ...(execute ? [execution, line.delivery] : [])]);
       if (taken.length || now !== before) say(line);
       before = now;
       if (once) return { ended: "once" };

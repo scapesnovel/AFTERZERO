@@ -7,6 +7,7 @@ import { runStage, StageAway } from "../isolate.js";
 import { auditOrders, verifyCleanup, verifyCleanupAsync, verifyCleanupSteps } from "../verify.js";
 import { currentWorkEpoch, rotateWorkEpoch } from "./commands.js";
 import { basisOf, decideRound, notNow, takeWhatFits, type Round } from "./decide.js";
+import { nothingDelivered, packResult, withdrawOverdue, type DeliveryReport } from "./delivery.js";
 import type { Execution, ExecutionBinding } from "./execution-records.js";
 import { resultDigest } from "./execution-records.js";
 import { publishExecutionBatch } from "./execution-views.js";
@@ -63,9 +64,11 @@ function observed(registry: WorkRegistry, rules: SourceRules, listed: Listed, at
 }
 /** One execution-enabled standing round; the old acceptance-only coordinator remains unchanged by default. */
 export async function executeRound(agent: () => Database.Database, registry: WorkRegistry, signal?: AbortSignal, ask?: Ask):
-  Promise<{ round: Round; execution: ExecutionReport }> {
+  Promise<{ round: Round; execution: ExecutionReport; delivery: DeliveryReport }> {
   const report: ExecutionReport = { started: 0, verified: 0, failed: 0, interrupted: 0, waits: {} };
   const wait = (reason: string) => { report.waits[reason] = (report.waits[reason] ?? 0) + 1; };
+  const delivery = nothingDelivered();
+  withdrawOverdue(registry, delivery);
   const initial = agent();
   initial.transaction(() => { if (!currentWorkEpoch(initial)) rotateWorkEpoch(initial); }).immediate();
   reconcileExecutions(registry, { owner: readLocalIdentity({ raw: initial })!.id, epoch: currentWorkEpoch(initial)! });
@@ -176,8 +179,10 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
           const evidence = await verifyCleanupAsync(observation.listed.request!.input!, candidate, claim.input_sha256, gate);
           const payload = JSON.stringify({ source: observation.listed.request!.input!, candidate, evidence });
           phase = "commit";
-          await checked(job, observation, claim, false, () => registry.finishExecution(claim!, head(registry), "verified", null, payload, resultDigest(payload)));
+          const done = await checked(job, observation, claim, false, () => registry.finishExecution(claim!, head(registry), "verified", null, payload, resultDigest(payload)));
           report.verified++; finished = true;
+          // The job is finished whatever happens here. Without this note the next look at its unchanged ad makes it.
+          try { packResult(registry, done.sequence, observation.listed.request!, "synthetic"); delivery.packed++; } catch { delivery.waits.not_packed = (delivery.waits.not_packed ?? 0) + 1; }
         } catch (error) {
           if (!claim) { wait(error instanceof Wait ? error.reason : "store_capacity_or_attempts"); continue; }
           let reason = error instanceof Wait ? error.reason : error instanceof StageAway ? "stage_away" : phase === "commit" ? "binding_changed" : null;
@@ -205,6 +210,6 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
       if (signal?.aborted || registry.off()) break;
       allTaken.push(...takeWhatFits(agent(), registry, canTake, room).taken); // Report jobs placed into freed capacity too.
     }
-    return { round: { ...round, taken: allTaken, left: round.left.filter(row => !allTaken.some(job => job.ref === row.ref)) }, execution: report };
+    return { round: { ...round, taken: allTaken, left: round.left.filter(row => !allTaken.some(job => job.ref === row.ref)) }, execution: report, delivery };
   } finally { observations.clear(); }
 }

@@ -1,5 +1,5 @@
-/** The protected registry of the owner's limits (E4c.2): numbered limits that never change, the owner's switch, and the jobs AFTERZERO
- * took under them. It runs as the service's own user, never the model's, outside the model's home, with AC1's rules: private
+/** The protected registry of the owner's limits (E4c.2): numbered limits that never change, the owner's switch, the jobs AFTERZERO
+ * took under them, and what became of their results. It runs as the service's own user, never the model's, outside the model's home, with AC1's rules: private
  * single-link files, one live writer, FULL sync and a witness kept elsewhere. Missing, damaged or rolled-back history stops
  * everything and is never replaced. The limits are checked here once more at the moment a job is taken, so that no mistake outside
  * goes past them. Nothing here reads a source, does work, sends or pays, and no tool or command reaches it. */
@@ -13,7 +13,8 @@ import {
   isDecided, nextHours, openHours, parseWorkPolicy, pastLimit, policySha256, policyText, type Decided, type PastLimit, type WorkPolicy,
 } from "./policy.js";
 import type { Judgment, Memory } from "./judge.js";
-import { executionDigest, executionsOf, EXECUTION_FIELDS, type Execution, type ExecutionBinding, type ExecutionReason } from "./execution-records.js";
+import { deliveriesOf, deliveryDigest, DELIVERY_FIELDS, KEEP_MS, type Delivery, type WithdrawReason } from "./delivery-records.js";
+import { executionDigest, executionsOf, EXECUTION_FIELDS, REMOVED, restDigest, type Execution, type ExecutionBinding, type ExecutionReason } from "./execution-records.js";
 import { sha256 } from "./store.js";
 
 export class WorkRegistryError extends Error {}
@@ -39,6 +40,8 @@ export interface Taken {
   readonly takenMs: number;
   readonly state: "active" | Ended | "completed" | "failed"; readonly endedMs: number | null;
 }
+/** A finished job whose result is still here, and how it was packed last. */
+export interface Waiting { readonly execution: number; readonly doneMs: number; readonly job: Taken; readonly packed: Delivery | null }
 /** A job that AFTERZERO itself found in order at a source: what that rests on, and its request by the source's own number. */
 export interface Seen { readonly basis: string; readonly request: string }
 export type Answer = { readonly taken: readonly Taken[] } | { readonly withheld: Off | "clock" | "no_limits" | "closed" | "places" | "time" | "cancelled" | "active" | PastLimit; readonly ref: string | null };
@@ -149,7 +152,43 @@ export const REGISTRY_VERSIONS: readonly string[] = [`
     OR EXISTS (SELECT 1 FROM jobs LEFT JOIN seen AS mine ON mine.basis = NEW.basisSha256 WHERE jobs.state = 'cancelled' AND
       iif(jobs.request IS NULL OR mine.request IS NULL, jobs.ref = NEW.ref, jobs.request = mine.request))
     BEGIN SELECT RAISE(ABORT, 'job cannot be taken'); END;
-  PRAGMA user_version = 4;`];
+  PRAGMA user_version = 4;`, `
+  CREATE TABLE deliveries(
+    sequence INTEGER PRIMARY KEY CHECK(sequence BETWEEN 1 AND 100000), taken_id INTEGER NOT NULL REFERENCES taken(id),
+    execution INTEGER NOT NULL REFERENCES executions(sequence), state TEXT NOT NULL, reason TEXT, recipient TEXT CHECK(recipient IS NULL OR length(recipient) = 70),
+    ad_sha256 TEXT CHECK(ad_sha256 IS NULL OR (length(ad_sha256) = 64 AND ad_sha256 NOT GLOB '*[^0-9a-f]*')),
+    package_sha256 TEXT CHECK(package_sha256 IS NULL OR (length(package_sha256) = 64 AND package_sha256 NOT GLOB '*[^0-9a-f]*')),
+    package_bytes INTEGER CHECK(package_bytes IS NULL OR package_bytes BETWEEN 1 AND 1048576),
+    rest_sha256 TEXT CHECK(rest_sha256 IS NULL OR (length(rest_sha256) = 64 AND rest_sha256 NOT GLOB '*[^0-9a-f]*')),
+    at_ms INTEGER NOT NULL CHECK(at_ms >= 0), previous_sha256 TEXT, sha256 TEXT NOT NULL CHECK(length(sha256) = 64 AND sha256 NOT GLOB '*[^0-9a-f]*')
+  ) STRICT;
+  CREATE INDEX deliveries_execution ON deliveries(execution);
+  CREATE TRIGGER delivery_next BEFORE INSERT ON deliveries WHEN
+    NEW.sequence IS NOT (SELECT coalesce(max(sequence),0)+1 FROM deliveries) OR
+    NEW.previous_sha256 IS NOT (SELECT sha256 FROM deliveries ORDER BY sequence DESC LIMIT 1) OR
+    NOT EXISTS (SELECT 1 FROM executions WHERE sequence = NEW.execution AND taken_id = NEW.taken_id AND state = 'verified') OR
+    EXISTS (SELECT 1 FROM deliveries WHERE execution = NEW.execution AND state = 'withdrawn') OR
+    NOT ((NEW.state = 'packed' AND NEW.reason IS NULL AND NEW.rest_sha256 IS NULL AND NEW.ad_sha256 IS NOT NULL AND
+        NEW.package_sha256 IS NOT NULL AND NEW.package_bytes IS NOT NULL AND NEW.recipient IS NOT NULL AND
+        (SELECT state FROM taken WHERE id = NEW.taken_id) IS 'completed' AND
+        NEW.recipient IS (SELECT request FROM seen WHERE basis = (SELECT basisSha256 FROM taken WHERE id = NEW.taken_id)) AND
+        NOT EXISTS (SELECT 1 FROM deliveries WHERE execution = NEW.execution AND ad_sha256 IS NOT NEW.ad_sha256)) OR
+      (NEW.state = 'withdrawn' AND NEW.reason IS NOT NULL AND NEW.reason IN ('cancelled','too_late','kept_too_long','room') AND NEW.rest_sha256 IS NOT NULL AND
+        coalesce(NEW.recipient, NEW.ad_sha256, NEW.package_sha256, NEW.package_bytes) IS NULL AND
+        (NEW.reason != 'cancelled' OR (SELECT state FROM taken WHERE id = NEW.taken_id) IS 'cancelled')))
+    BEGIN SELECT RAISE(ABORT, 'invalid delivery step'); END;
+  CREATE TRIGGER delivery_fixed BEFORE UPDATE ON deliveries BEGIN SELECT RAISE(ABORT, 'deliveries never change'); END;
+  CREATE TRIGGER delivery_kept BEFORE DELETE ON deliveries BEGIN SELECT RAISE(ABORT, 'deliveries are kept'); END;
+  DROP TRIGGER execution_fixed;
+  CREATE TRIGGER execution_fixed BEFORE UPDATE ON executions WHEN NOT (OLD.state = 'verified' AND NEW.payload IS '{"removed":true}' AND
+    OLD.payload IS NOT NEW.payload AND EXISTS (SELECT 1 FROM deliveries WHERE execution = OLD.sequence AND rest_sha256 IS NOT NULL) AND
+    NEW.sequence IS OLD.sequence AND NEW.taken_id IS OLD.taken_id AND NEW.attempt IS OLD.attempt AND NEW.owner IS OLD.owner AND
+    NEW.epoch IS OLD.epoch AND NEW.revision IS OLD.revision AND NEW.last_step IS OLD.last_step AND
+    NEW.basis_sha256 IS OLD.basis_sha256 AND NEW.capability_sha256 IS OLD.capability_sha256 AND NEW.input_sha256 IS OLD.input_sha256 AND
+    NEW.state IS OLD.state AND NEW.reason IS OLD.reason AND NEW.result_sha256 IS OLD.result_sha256 AND NEW.at_ms IS OLD.at_ms AND
+    NEW.previous_sha256 IS OLD.previous_sha256 AND NEW.sha256 IS OLD.sha256)
+    BEGIN SELECT RAISE(ABORT, 'executions never change'); END;
+  PRAGMA user_version = 5;`];
 const VERSION = REGISTRY_VERSIONS.length;
 
 interface Meta { store: string; modelUid: number; generation: number; off: Off | null; lastMs: number }
@@ -212,6 +251,10 @@ function checkHistory(db: Db, modelUid: number): void {
           (last?.state === "verified" && !["completed", "cancelled"].includes(job.state)) ||
           (last?.state === "failed" && !["failed", "cancelled"].includes(job.state))) workRefusal();
     }
+  }
+  if (version > 4) {
+    const requests = new Map(seenOf(db).map(({ basis, request }) => [basis, request])), jobs = new Map(takenOf(db).map(job => [job.id, job]));
+    for (const { taken_id, recipient } of deliveriesOf(db)) if (recipient !== null && requests.get(jobs.get(taken_id)!.basisSha256) !== recipient) workRefusal();
   }
 }
 
@@ -277,7 +320,10 @@ export class WorkRegistry {
     // The locks keep a second writer out. This waits only for somebody who is looking.
     this.#db = new Database(file, { fileMustExist: true, readonly: release === null, timeout: 1_000 });
     try {
-      if (release) { this.#db.pragma("journal_mode = WAL"); this.#db.pragma("synchronous = FULL"); this.#db.pragma("foreign_keys = ON"); }
+      if (release) {
+        this.#db.pragma("journal_mode = WAL"); this.#db.pragma("synchronous = FULL"); this.#db.pragma("foreign_keys = ON");
+        this.#db.pragma("secure_delete = ON"); // Without it a deleted result stays readable in the file and in every later backup.
+      }
       checkHistory(this.#db, place.modelUid);
       // A witness exactly one step behind is a write that was cut off after its commit. Anything else is another history.
       if (release && this.#behind() === 1) files.privateWrite(place.witness, headOf(this.#db), true);
@@ -287,6 +333,7 @@ export class WorkRegistry {
         for (const sql of REGISTRY_VERSIONS.slice(versionOf(this.#db))) this.#db.exec(sql);
         this.#db.prepare("UPDATE meta SET lastMs = lastMs").run(); // A new version is a step of its own.
       });
+      if (release) this.#cut(); // A kill may have come between a deletion and this.
     } catch (error) { this.#db.close(); throw error; }
   }
   static #open(place: Place): WorkRegistry {
@@ -408,6 +455,8 @@ export class WorkRegistry {
       return result;
     });
   }
+  /** The write-ahead log still holds what was deleted until it is cut. Somebody who is looking can delay that; then the next deletion or opening does it. */
+  #cut(): void { this.#db.pragma("wal_checkpoint(TRUNCATE)"); }
   #off(): Off | null { return files.stopRequests(this.#place.root).length ? "stopped" : metaOf(this.#db).off; }
 
   /** New limits under the next number. They switch off and end everything taken before. */
@@ -603,6 +652,57 @@ export class WorkRegistry {
         .run(state === "verified" ? "completed" : "failed", now, claim.taken_id);
       return row;
     });
+  }
+
+  /** Every step of finished work towards its customer. Never exposed to a model tool. */
+  deliveries(): readonly Delivery[] {
+    return guarded(() => { this.#fresh(); return this.#db.transaction(() => deliveriesOf(this.#db))(); });
+  }
+  /** The finished jobs whose results are still here, oldest first, each with the way it was packed last. */
+  waiting(): readonly Waiting[] {
+    return guarded(() => { this.#fresh(); return this.#db.transaction(() => {
+      const last = this.#db.prepare<[number], Delivery>("SELECT * FROM deliveries WHERE execution = ? ORDER BY sequence DESC LIMIT 1");
+      return this.#db.prepare<[], { sequence: number; taken_id: number; at_ms: number }>(`SELECT sequence, taken_id, at_ms FROM executions WHERE state = 'verified'
+          AND NOT EXISTS (SELECT 1 FROM deliveries WHERE execution = executions.sequence AND state = 'withdrawn') ORDER BY sequence`).all().map(({ sequence, taken_id, at_ms }) =>
+        ({ execution: sequence, doneMs: at_ms, job: takenOf(this.#db, "WHERE id = ?", taken_id)[0] ?? workRefusal(), packed: last.get(sequence) ?? null }));
+    })(); });
+  }
+  /** The checked result of a finished job, read with the whole history. */
+  result(execution: number): string {
+    return guarded(() => { this.#fresh(); const row = executionsOf(this.#db).find(each => each.sequence === execution);
+      return row?.state === "verified" && row.payload !== null && row.payload !== REMOVED ? row.payload : workRefusal(); });
+  }
+  /** Notes how a result was packed and for which ad. The way back comes from what this registry saw, never from the caller. The same
+   * package again is no step. A later version of the package is one, for the same ad only. */
+  pack(execution: number, ad: string, { sha256: made, bytes }: { readonly sha256: string; readonly bytes: number }): Delivery {
+    return this.#write(now => {
+      const { job, packed } = this.waiting().find(each => each.execution === execution) ?? workRefusal();
+      if (packed && packed.ad_sha256 === ad && packed.package_sha256 === made && packed.package_bytes === bytes) return packed;
+      const recipient = seenOf(this.#db, "WHERE basis = ?", job.basisSha256)[0]?.request ?? workRefusal();
+      return this.#appendDelivery({ taken_id: job.id, execution, state: "packed", reason: null, recipient, ad_sha256: ad, package_sha256: made, package_bytes: bytes, rest_sha256: null }, now);
+    });
+  }
+  /** Ends a finished job whose result cannot go out any more, and deletes the result in the same step. The record stays. */
+  withdraw(execution: number, reason: WithdrawReason): Delivery {
+    const step = this.#write(now => {
+      const { job, doneMs } = this.waiting().find(each => each.execution === execution) ?? workRefusal();
+      const holds = { cancelled: job.state === "cancelled", too_late: job.dueMs !== null && now >= job.dueMs, kept_too_long: now >= doneMs + KEEP_MS, room: this.room() < 1 }[reason];
+      const row = executionsOf(this.#db).find(each => each.sequence === execution);
+      if (!holds || !row) return workRefusal();
+      const made = this.#appendDelivery({ taken_id: job.id, execution, state: "withdrawn", reason, recipient: null, ad_sha256: null, package_sha256: null, package_bytes: null, rest_sha256: restDigest(row) }, now);
+      this.#db.prepare("UPDATE executions SET payload = ? WHERE sequence = ?").run(REMOVED, execution);
+      executionsOf(this.#db);
+      return made;
+    });
+    guarded(() => this.#cut());
+    return step;
+  }
+  #appendDelivery(change: Omit<Delivery, "sequence" | "at_ms" | "previous_sha256" | "sha256">, now: number): Delivery {
+    const before = deliveriesOf(this.#db).at(-1), row = { ...change, sequence: (before?.sequence ?? 0) + 1, at_ms: now, previous_sha256: before?.sha256 ?? null };
+    const stored: Delivery = { ...row, sha256: deliveryDigest(row) };
+    this.#db.prepare(`INSERT INTO deliveries (${[...DELIVERY_FIELDS, "sha256"].join(",")}) VALUES (${[...DELIVERY_FIELDS, "sha256"].map(key => "@" + key).join(",")})`).run(stored);
+    deliveriesOf(this.#db);
+    return stored;
   }
 
   /** Cheap service revocation check: private files, witness and switch only, never the policy or job history.

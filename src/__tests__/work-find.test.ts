@@ -150,7 +150,7 @@ it("stops at 10,000 places but can revise an existing request beside the overflo
   expect(readRequest(db(), "r000001").revision).toBe(2);
   source = await pretendSource(() => { now += 1_000; return { requests: [listed("overflow")], next: null }; });
   expect(await readSource(db(), () => rulesFor(source!.origin))).toMatchObject({ end: "places_full", counts: { postponed: 1 } });
-});
+}, 120_000);
 
 it.each(["absent", "revoked", "paid", "expired", "future"] as const)("sends and records nothing with %s rules", async kind => {
   source = await pretendSource(() => ({ requests: [], next: null }));

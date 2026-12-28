@@ -16,6 +16,9 @@ export type ExecutionBinding = Pick<Execution, "taken_id" | "owner" | "epoch" | 
 export const EXECUTION_FIELDS = ["sequence", "taken_id", "attempt", "owner", "epoch", "revision", "last_step", "basis_sha256",
   "capability_sha256", "input_sha256", "state", "reason", "result_sha256", "payload", "at_ms", "previous_sha256"] as const;
 export const executionDigest = (row: Omit<Execution, "sha256">) => sha256(["work-execution-1", ...EXECUTION_FIELDS.map(key => row[key])]);
+/** What stands in place of a deleted result. Its `withdrawn` row in `deliveries` keeps a digest of everything else in the row (E4e). */
+export const REMOVED = '{"removed":true}';
+export const restDigest = (row: Execution) => sha256(["work-execution-rest-1", ...EXECUTION_FIELDS.filter(key => key !== "payload").map(key => row[key]), row.sha256]);
 export const resultDigest = (payload: string) => sha256(["work-execution-result-1", payload]);
 export const digest = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{64}$/.test(v);
 export function executionState(state: unknown, reason: unknown, result: unknown): boolean {
@@ -38,14 +41,20 @@ export function checkPayload(row: Execution): void {
       !Object.values(candidate).every(v => typeof v === "string" && v.length <= 200_000 && !/[^ -~\r\n]/.test(v)) ||
       !evidence || typeof evidence !== "object" || Array.isArray(evidence)) throw new Error("Invalid execution payload.");
 }
+/** The results that were deleted, each with the digest of the rest of its row. Before version 5 there are none. */
+const removedOf = (db: Database.Database): Map<number, string> => new Map((db.pragma("user_version", { simple: true }) as number) < 5 ? [] :
+  db.prepare<[], { execution: number; rest_sha256: string }>("SELECT execution, rest_sha256 FROM deliveries WHERE rest_sha256 IS NOT NULL").all().map(row => [row.execution, row.rest_sha256]));
 /** Replay all transitions and hashes, including after a SQL guard has been put back. */
 export function executionsOf(db: Database.Database): Execution[] {
-  const rows = db.prepare<[], Execution>("SELECT * FROM executions ORDER BY sequence").all(), last = new Map<number, Execution>();
+  // Both reads belong to one moment, also for somebody who only looks while the writer deletes a result.
+  const [rows, removed] = db.transaction(() => [db.prepare<[], Execution>("SELECT * FROM executions ORDER BY sequence").all(), removedOf(db)] as const)();
+  const last = new Map<number, Execution>();
   let previous: Execution | undefined;
   for (const row of rows) {
     const old = last.get(row.taken_id);
     if (Object.keys(row).length !== EXECUTION_FIELDS.length + 1 || row.sequence !== (previous?.sequence ?? 0) + 1 ||
-        row.sequence > 100_000 || row.previous_sha256 !== (previous?.sha256 ?? null) || row.sha256 !== executionDigest(row) ||
+        row.sequence > 100_000 || row.previous_sha256 !== (previous?.sha256 ?? null) || !digest(row.sha256) ||
+        (removed.has(row.sequence) ? row.payload !== REMOVED || removed.get(row.sequence) !== restDigest(row) : row.sha256 !== executionDigest(row)) ||
         !executionState(row.state, row.reason, row.result_sha256) || !digest(row.epoch) ||
         ![row.basis_sha256, row.capability_sha256, row.input_sha256].every(digest) || !row.owner ||
         !Number.isSafeInteger(row.at_ms) || row.at_ms < 0 || row.revision < 1 || row.last_step < 1 ||
@@ -54,7 +63,8 @@ export function executionsOf(db: Database.Database): Execution[] {
           old?.state !== "running" || row.attempt !== old.attempt ||
           (["taken_id", "owner", "epoch", "revision", "last_step", "basis_sha256", "capability_sha256", "input_sha256"] as const)
             .some(key => row[key] !== old[key]))) throw new Error("Invalid execution history.");
-    checkPayload(row); last.set(row.taken_id, row); previous = row;
+    if (!removed.has(row.sequence)) checkPayload(row);
+    last.set(row.taken_id, row); previous = row;
   }
   return rows;
 }

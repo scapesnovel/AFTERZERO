@@ -49,7 +49,7 @@ function digest(data: string | Buffer): string {
 
 // Classic ZIP, stored method only. Fixed ASCII names, lengths, CRC-32, DOS epoch;
 // no platform zlib or wall-clock variability, ZIP64, extraction or caller-controlled paths.
-function storedZip(files: Record<string, string>): Buffer {
+export function storedZip(files: Record<string, string>, limit = MAX_PACKAGE_BYTES): Buffer {
   const records: Buffer[] = [], entries: Buffer[] = [];
   let offset = 0;
   for (const [name, text] of Object.entries(files)) {
@@ -84,7 +84,7 @@ function storedZip(files: Record<string, string>): Buffer {
   end.writeUInt32LE(central.length, 12);
   end.writeUInt32LE(offset, 16);
   const archive = Buffer.concat([...records, central, end]);
-  if (archive.length > MAX_PACKAGE_BYTES) throw new Error("Trial package too large.");
+  if (archive.length > limit) throw new Error("Trial package too large.");
   return archive;
 }
 

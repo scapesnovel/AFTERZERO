@@ -48,7 +48,7 @@
 | Last updated | 28.12.2026, session 37: the log of E4d is complete and the E4e plan is in §5 (37.4). Session 36: **E4d is closed on `262e154` (36.38)**. AFTERZERO does accepted pretend CSV jobs, independently verifies them and keeps private results; its model only reads historical metadata. Node 20/22: both strict checks/builds/audits and **5,961/5,961 tests in 283 identical files**, zero pending; last-code hosted run **52272812247 green**, all job logs read. Reviewer confirmed faults 1–7 through `07bb0b8`; fault 8 was found after that and repaired with red-first regression, reviewer probes and final runtime/hosted checks. The reviewer then checked that last code too (36.39). The review probes are in `scripts/debug/e4d-review-*.ts` (36.40). Nothing live, delivered, paid or earned. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4a, E4b and E4c closed, the last on 28.12.2026 (R42, R44, 36.22); E4d closed on `262e154` (36.38); E4e planned 28.12.2026 (§5), E4f and E4g open. |
-| Where to continue | **Build E4e.1** (§5, E4e plan): take only jobs that can be finished and sent. It needs no yes. E4e.2 and E4e.3 each need one of the three named test lines; ask once for all three, and do not wait with E4e.1. E4d is closed (36.38; docs/E4D_VERIFICATION.md); run its review probes again with E4e.1 (`scripts/debug/e4d-review-*.ts`, 36.40). Owner action for each job: nothing. Sending, receipts and payment (E4f), the order form's plan (R43), E4g and E3w remain later; no live authority is added. Push every checked small change immediately. |
+| Where to continue | **Build E4e.1** (§5, E4e plan): take only jobs that can be finished and sent. Then E4e.2 to E4e.4. The three named test lines are agreed (R48). E4d is closed (36.38; docs/E4D_VERIFICATION.md); run its review probes again with E4e.1 (`scripts/debug/e4d-review-*.ts`, 36.40). Owner action for each job: nothing. Sending, receipts and payment (E4f), the order form's plan (R43), E4g and E3w remain later; no live authority is added. Push every checked small change immediately. |
 
 ---
 
@@ -5926,9 +5926,10 @@ E4g has the whole run and the real case. No live source, model, host, channel, a
 | R45 | **35.7:** make sure that the mistake of 35.6 never happens again in a later session. Rule two at the top of this file, §1 rule 10, `AGENTS.md`, the front page, and a test of its own. | 27.12.2026 | In force. It wins over every older plan. Changing `src/__tests__/owner-rules.test.ts` needs the owner's yes by name. |
 | R46 | **36.3:** the owner approved, by name, the exact update of `src/__tests__/work-source.test.ts` printed in §5 (E4c.4 plan). | 28.12.2026 | In force. One line of one test, nothing weakened. No other pushed test, no workflow file, nothing live. |
 | R47 | **37.3:** a commit to `main` goes through without asking, by a narrow tool of the connection: never forced, nothing under `.github/`, not `constitution.md`, no test file that existed at `0635aa9`. The same card named the assistant's four picks for E4e: a row with a cell that starts with - + = @ goes to the exceptions; a file whose exceptions pass 200,000 bytes is refused before the job is taken; the ad is read again right before sending; a job's files are deleted 30 days after delivery and its record is kept. | 28.12.2026 | In force. The picks are the assistant's, taken with the approval; the owner can change each. No existing test, no workflow file, nothing live. |
+| R48 | **37.7:** the owner approved, by name, the three lines in three existing tests printed at the end of the E4e plan (§5), and the building of all of E4e. | 28.12.2026 | In force. Each of the three files changes once, in that line only; the push tool holds that. No other existing test, no workflow file, nothing live. |
 
 ### Open (needed from the user)
-**E4e:** the yes, by name, for three lines in three existing tests (§5, E4e plan). E4e.1 does not wait for it.
+**E4e:** the yes, by name, for three lines in three existing tests (§5, E4e plan): given, R48. Nothing else is needed for E4e.
 
 Nothing for E4c: E4c.4 has a program of its own, so `work-find-boundary.test.ts` stays as it is (§5, E4c.4 plan). The earlier scoped AP1 → AC1 → E4 direction remains the development plan, not live permission. The five named existing-test
 edits are agreed in R31; any other old-test change stops for agreement. Start only after
@@ -6561,7 +6562,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. The E4e plan is in §5 (37.4). Next: E4e.1, which takes only jobs that can be finished and sent; then, with the owner's yes for three named test lines, the package, the store and the look right before sending. No per-job owner approval. The R43 order form still needs its plan and must share a finishable input domain; delivery, outbox and settlement follow their own steps. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. The E4e plan is in §5 (37.4). Next: E4e.1, which takes only jobs that can be finished and sent; then the package, the store and the look right before sending. The three named test lines are agreed (R48). No per-job owner approval. The R43 order form still needs its plan and must share a finishable input domain; delivery, outbox and settlement follow their own steps. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -7007,6 +7008,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | session 37 | `docs(handoff): open session 37 and complete the log of E4d [skip ci]` | Docs only. The log compared with `git log`: 15 commits were missing |
 | 28.12.2026 | E4e plan | `docs(handoff): plan E4e, packing a result and looking at its ad again [skip ci]` | Docs only. Four slices; two gaps nobody had named (a deadline before the next look, a full store); the owner's 30 days without a store that fills up; three named test lines |
 | 28.12.2026 | E4e.1 | `fix(agent): tell the model what run_work does` | 37.6: a new test red on both old texts, then both strict checks and 435 of 435 related tests in 25 files on Node 22 |
+| 28.12.2026 | E4e | `docs(handoff): record the owner's yes to three test lines and to building E4e [skip ci]` | Docs only. 37.7, R48 |
 
 ### Session 1 delta log (historical)
 
@@ -9456,7 +9458,7 @@ The first commit of this session, `d23c6c0`, carries the address of the first 22
 
 **37.5 · 28.12.2026 · Assistant question**
 
-The yes, by name, for the three lines in three existing tests printed at the end of the E4e plan. E4e.1 needs none of them. (Answer: to be added.)
+The yes, by name, for the three lines in three existing tests printed at the end of the E4e plan. E4e.1 needs none of them. (Answer: 37.7.)
 
 **37.6 · 28.12.2026 · Assistant: the model is told what `run_work` does**
 
@@ -9464,3 +9466,12 @@ E4d built `run_work` as a look at past work, but the instructions of a local tur
 the separate work program recorded and starts nothing. The new `work-told.test.ts` holds the texts to the tools: "not implemented" may stand exactly for the tools that answer so. It was red on both
 old texts and will notice the same slip when E4f builds the view of deliveries. On `d2f6dce` with this change: both strict checks and 435 of 435 related tests in 25 files, Node 22. No existing test changed. The
 full suites run on GitHub with this commit; their result is not claimed here. Next: the rest of E4e.1.
+
+**37.7 · 28.12.2026, 12:32 UTC · User**
+
+Pressed Approve on the card of 37.5, without further words. The message had named the three lines, the two points that differ from the picks, about an hour of work and the credits it will use.
+
+**37.7 · Assistant action**
+
+Read as R48. The new push tool may change those three lines, once each, and nothing else in tests that existed at `0635aa9`. It writes commits with GitHub's private address again. The old tool is deleted.
+Next: E4e.1.

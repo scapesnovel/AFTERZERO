@@ -48,7 +48,7 @@
 | Last updated | 28.12.2026, session 37: the log of E4d is complete and the E4e plan is in §5 (37.4). Session 36: **E4d is closed on `262e154` (36.38)**. AFTERZERO does accepted pretend CSV jobs, independently verifies them and keeps private results; its model only reads historical metadata. Node 20/22: both strict checks/builds/audits and **5,961/5,961 tests in 283 identical files**, zero pending; last-code hosted run **52272812247 green**, all job logs read. Reviewer confirmed faults 1–7 through `07bb0b8`; fault 8 was found after that and repaired with red-first regression, reviewer probes and final runtime/hosted checks. The reviewer then checked that last code too (36.39). The review probes are in `scripts/debug/e4d-review-*.ts` (36.40). Nothing live, delivered, paid or earned. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4a, E4b and E4c closed, the last on 28.12.2026 (R42, R44, 36.22); E4d closed on `262e154` (36.38); E4e planned 28.12.2026 (§5), E4f and E4g open. |
-| Where to continue | **Build E4e.1** (§5, E4e plan): take only jobs that can be finished and sent. Then E4e.2 to E4e.4. The three named test lines are agreed (R48). E4d is closed (36.38; docs/E4D_VERIFICATION.md); run its review probes again with E4e.1 (`scripts/debug/e4d-review-*.ts`, 36.40). Owner action for each job: nothing. Sending, receipts and payment (E4f), the order form's plan (R43), E4g and E3w remain later; no live authority is added. Push every checked small change immediately. |
+| Where to continue | **Build E4e.2** (§5, E4e plan): the package, registry version 5 and deleting what cannot go out. E4e.1 is closed (37.8). Then E4e.3 and E4e.4. The three named test lines are agreed (R48). E4d is closed (36.38; docs/E4D_VERIFICATION.md); its review probes ran again with E4e.1 (37.8). Owner action for each job: nothing. Sending, receipts and payment (E4f), the order form's plan (R43), E4g and E3w remain later; no live authority is added. Push every checked small change immediately. |
 
 ---
 
@@ -5847,7 +5847,7 @@ The program's line gets `delivery` with counts only (packed, clear, withdrawn, w
 
 | Slice | Change | Proof | Done |
 |---|---|---|---|
-| E4e.1 | Take only what can be finished and sent: `verify.ts`, `cleanup.ts`, `execute.ts`. Before it, the two texts that still tell the model that `run_work` is not implemented (`src/agent/local-cycle.ts:50`, `src/agent/local-tools.ts:192`). Needs no yes | New `work-finishable.test.ts`: the five cells beside good rows; each output at and over its limit; a deadline before, at and after the next look, over closing hours and midnight; a full store; a random world in which no job that was taken may fail for its file or miss its look. The trial suites unchanged. The four review probes of E4d again, their lines compared (36.40) | The two texts are done (37.6); the rest is open |
+| E4e.1 | Take only what can be finished and sent: `verify.ts`, `cleanup.ts`, `execute.ts`. Before it, the two texts that still tell the model that `run_work` is not implemented (`src/agent/local-cycle.ts:50`, `src/agent/local-tools.ts:192`). Needs no yes | New `work-finishable.test.ts`: the five cells beside good rows; each output at and over its limit; a deadline before, at and after the next look, over closing hours and midnight; a full store; a random world in which no job that was taken may fail for its file or miss its look. The trial suites unchanged. The four review probes of E4d again, their lines compared (36.40) | Closed, 37.8 |
 | E4e.2 | The package, registry version 5, packing after the work, deleting what cannot go out. Needs line 1 below | New `work-delivery-package.test.ts` and `work-delivery-store.test.ts`: a package written by hand, opened by another reader; the largest result; the same bytes twice; no ad word, path or key in it; upgrades with every row kept; every guard, wrong order and second deletion refused; old text gone from file, log and backup; room for the next job; restore | |
 | E4e.3 | The hook, the decision and the report. Needs line 2 below | New `work-delivery-service.test.ts`: done at one look, clear at the next, without a click; each field of the ad changed once; closed, missing, second page, failed page; stop, hours, new limits, other model, cancelled; an old look; a page from before the work ended; kills before and after each step; no request but the permitted reads; books unchanged | |
 | E4e.4 | Closing, no new capability | Each guard taken away once in `scripts/debug/e4e-bite.py`; the compiled program with two Linux users and real kills; a separate review of the new path; both strict checks, full suites on Node 20 and 22, builds, audit, hosted logs read; `DOCUMENTATION.md`, `ARCHITECTURE.md` and the work guide with the code they describe | |
@@ -6562,7 +6562,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. The E4e plan is in §5 (37.4). Next: E4e.1, which takes only jobs that can be finished and sent; then the package, the store and the look right before sending. The three named test lines are agreed (R48). No per-job owner approval. The R43 order form still needs its plan and must share a finishable input domain; delivery, outbox and settlement follow their own steps. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. The E4e plan is in §5 (37.4). E4e.1, which takes only jobs that can be finished and sent, is closed (37.8). Next: E4e.2 and E4e.3, the package, the store and the look right before sending. The three named test lines are agreed (R48). No per-job owner approval. The R43 order form still needs its plan and must share a finishable input domain; delivery, outbox and settlement follow their own steps. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -7009,6 +7009,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4e plan | `docs(handoff): plan E4e, packing a result and looking at its ad again [skip ci]` | Docs only. Four slices; two gaps nobody had named (a deadline before the next look, a full store); the owner's 30 days without a store that fills up; three named test lines |
 | 28.12.2026 | E4e.1 | `fix(agent): tell the model what run_work does` | 37.6: a new test red on both old texts, then both strict checks and 435 of 435 related tests in 25 files on Node 22 |
 | 28.12.2026 | E4e | `docs(handoff): record the owner's yes to three test lines and to building E4e [skip ci]` | Docs only. 37.7, R48 |
+| 28.12.2026 | E4e.1 | `feat(work): take only jobs that can be finished and sent` | 37.8: both strict checks, 876 of 876 related tests in 46 files on Node 22, 48 chance worlds, the four review probes of E4d compared line by line |
 
 ### Session 1 delta log (historical)
 
@@ -9475,3 +9476,22 @@ Pressed Approve on the card of 37.5, without further words. The message had name
 
 Read as R48. The new push tool may change those three lines, once each, and nothing else in tests that existed at `0635aa9`. It writes commits with GitHub's private address again. The old tool is deleted.
 Next: E4e.1.
+
+**37.8 · 28.12.2026 · Assistant: E4e.1, take only what can be finished and sent**
+
+As planned, in `verify.ts`, `cleanup.ts`, `decide.ts`, `execute.ts` and `protected-store.ts`. Three details the plan left open:
+
+- When the next look is possible comes from the read log, so backoff counts, and it must lie inside the hours and before the owner's review of the source ends.
+- The room for results limits the number of places, not single jobs, so the planner still picks the best ones. A job that counts holds a full slot of 1 MiB; a small result gives the rest back at once.
+- Only the exceptions can reach 200,000 bytes; 1,000 rows of the other two outputs stay far below it.
+
+`work-finishable.test.ts` has 22 tests: the odd cells, the exceptions at 200,000 bytes and one byte above, deadlines around the next look, over closing hours and midnight, a full store, and three days in
+which chance writes files, deadlines and spacing. By hand 48 such days ran, 24 ads each: no job that was taken failed, and each with a deadline had its ad read again in time. `WORK_WORLDS=1-48` repeats them.
+
+On `bf5c95d` with this change, Node 22: both strict checks and 876 of 876 related tests in 46 files. No existing test changed. All 46 probes of the E4d review ran again. Nine lines say something new, as intended:
+the five cells are "verified" now, and the four files with too long exceptions are refused by the cleaner, so before a job is taken. One more line counts `no_room`. The others differ in milliseconds only.
+
+GitHub's run [52294967793](https://github.com/scapesnovel/AFTERZERO/actions/runs/52294967793) of `0781229` is green: 5,963 of 5,963 in 284 files on Node 20 and on 22, no known vulnerability, logs read.
+
+Found on the way, for the order form's plan (R43): a page of a source may have 256 KiB, and a larger one ends the read (`too_large`), again at each later look, with doubled waits. Pretend ads carry
+their whole file, so two large files on one page are enough. The order form must fill its pages by size.

@@ -124,9 +124,12 @@ export function cleanOrders(csv: string): string {
       queues[outcome].push(record([...mapping, disputed.map(j => names[j]).join("|"), details.join("; "), action]));
     }
   }
-  return JSON.stringify({
+  const made = {
     cleaned: cleaned.join(""), accounting: accounting.join(""),
     exceptions: mapHeader + ",review_fields,source_values,next_step\r\n" +
       queues.conflict.join("") + queues.invalid.join("") + queues.duplicate.join(""),
-  } satisfies Candidate);
+  } satisfies Candidate;
+  // The check takes at most this much of each. A file that needs more is refused here, so before its job is taken.
+  if (Object.values(made).some(text => text.length > 200_000)) reject();
+  return JSON.stringify(made);
 }

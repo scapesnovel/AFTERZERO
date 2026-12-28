@@ -190,6 +190,9 @@ function takenOf(db: Db, where = "", ...values: unknown[]): Taken[] {
 function seenOf(db: Db, where = "", ...values: unknown[]): Seen[] {
   return db.prepare<unknown[], Seen & { id: number; atMs: number; sha256: string }>(`SELECT * FROM seen ${where}`).all(...values).map(row => row.sha256 === seenSha256(row) ? row : workRefusal());
 }
+/** What all results together may take here, and the most that one may. */
+const STORE_BYTES = 16_777_216, RESULT_BYTES = 1_048_576;
+const resultBytes = (db: Db): number => db.prepare<[], number>("SELECT coalesce(sum(length(CAST(payload AS BLOB))), 0) FROM executions").pluck().get()!;
 /** Everything the registry says must still be what was written. This finds damage, not a rewrite by the service's own user. */
 function checkHistory(db: Db, modelUid: number): void {
   const version = versionOf(db);
@@ -550,6 +553,13 @@ export class WorkRegistry {
   executionRef(id: number): string {
     return guarded(() => { this.#fresh(); return takenOf(this.#db, "WHERE id = ?", id)[0]?.ref ?? workRefusal(); });
   }
+  /** How many more jobs may be taken so that each one's result still finds room: every job that counts has a full slot. */
+  room(): number {
+    return guarded(() => {
+      const held = this.status().taken.filter(job => job.counts).length;
+      return Math.floor((STORE_BYTES - resultBytes(this.#db)) / RESULT_BYTES) - held;
+    });
+  }
   executionHead(): { store: string; generation: number } {
     return guarded(() => { this.#fresh(); const { store, generation } = metaOf(this.#db); return { store: sha256(["work-store-1", store]), generation }; });
   }
@@ -562,7 +572,7 @@ export class WorkRegistry {
           job.policy !== status.limits?.number || job.basisSha256 !== binding.basis_sha256 || job.revision !== binding.revision ||
           now < job.startMs || now >= job.endMs || (job.dueMs !== null && now >= job.dueMs) ||
           rows.filter(row => row.state === "running" && row.basis_sha256 === binding.basis_sha256 && row.at_ms >= job.startMs).length >= 2 ||
-          rows.filter(row => row.state === "verified").reduce((n, row) => n + Buffer.byteLength(row.payload!), 0) + 1_048_576 > 16_777_216) workRefusal();
+          resultBytes(this.#db) + RESULT_BYTES > STORE_BYTES) workRefusal();
       const attempt = Math.max(0, ...rows.filter(row => row.taken_id === job.id).map(row => row.attempt)) + 1;
       return this.#appendExecution({ ...binding, sequence: expected + 1, attempt, state: "running", reason: null,
         result_sha256: null, payload: null, at_ms: now, previous_sha256: before?.sha256 ?? null });

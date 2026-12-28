@@ -58,7 +58,7 @@ export const requestOf = ({ source, sourceRefSha256 }: WorkFacts): string => `${
 const byWorth = (a: Decided, b: Decided) => b.netCents * a.minutes - a.netCents * b.minutes || (a.dueMs ?? Infinity) - (b.dueMs ?? Infinity) || 0;
 
 /** Plans and takes while the agent's own database is locked, so that no request changes between the two. */
-export function takeWhatFits(db: Database.Database, registry: WorkRegistry, canTake?: (record: WorkRecord) => boolean): Omit<Round, "reads" | "asked"> {
+export function takeWhatFits(db: Database.Database, registry: WorkRegistry, canTake?: (record: WorkRecord) => boolean, room?: () => number): Omit<Round, "reads" | "asked"> {
   return inside(db, true, (owner, now) => {
     const records = recordsIn(db, owner, now), left: { ref: string; why: Round["left"][number]["why"] }[] = [];
     const forOwner = records.filter(each => each.state === "held" && each.reasons.includes("need_access")).length;
@@ -82,7 +82,7 @@ export function takeWhatFits(db: Database.Database, registry: WorkRegistry, canT
     const counting = taken.filter(each => each.counts), active = counting.filter(holds);
     registry.release(counting.filter(each => !holds(each)).map(each => each.id));
     const booked = active.reduce((sum, each) => sum + each.minutes, 0);
-    const minutes = Math.floor((hours.endMs - now) / MINUTE) - booked, places = policy.maxOutstanding - active.length, gone = registry.gone();
+    const minutes = Math.floor((hours.endMs - now) / MINUTE) - booked, places = Math.min(policy.maxOutstanding - active.length, room?.() ?? Infinity), gone = registry.gone();
     const decided = (record: WorkRecord): Decided => {
       const { ref, revision, facts, now: found } = record;
       return { ref, revision, source: facts.source, minutes: facts.minutes!, netCents: found.netIfPaidCents!, costCents: facts.upfrontCents! + facts.balanceCents!,
@@ -126,7 +126,7 @@ function stands(db: Database.Database, registry: WorkRegistry, rules: SourceRule
 }
 
 /** `registry` is open as the one writer. `ask` is given only by tests; otherwise it is the owner's local model. */
-export async function decideRound(db: Database.Database, registry: WorkRegistry, signal?: AbortSignal, ask?: Ask, observe?: Observe, canTake?: (record: WorkRecord) => boolean): Promise<Round> {
+export async function decideRound(db: Database.Database, registry: WorkRegistry, signal?: AbortSignal, ask?: Ask, observe?: Observe, canTake?: (record: WorkRecord) => boolean, room?: () => number): Promise<Round> {
   const reads: ReadReport[] = [], { on, off, open, limits } = registry.status();
   const wait = (waits: Round["waits"], asked = 0): Round => ({ waits, reads, asked, taken: [], left: [], forOwner: 0 });
   if (!on || !limits) return wait(off ?? "no_limits");
@@ -164,5 +164,5 @@ export async function decideRound(db: Database.Database, registry: WorkRegistry,
     if (!signal?.aborted && kept.length) registry.see(kept.map(([, after]) => ({ basis: basisOf(digest, name, after), request: requestOf(after) })));
   }
   if (!signal?.aborted) questions.end(); // A cut-off round says nothing about the words or the model.
-  return signal?.aborted ? wait(null, questions.asked) : { ...takeWhatFits(db, registry, canTake), reads, asked: questions.asked };
+  return signal?.aborted ? wait(null, questions.asked) : { ...takeWhatFits(db, registry, canTake, room), reads, asked: questions.asked };
 }

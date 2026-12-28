@@ -11,6 +11,8 @@ import type { Execution, ExecutionBinding } from "./execution-records.js";
 import { resultDigest } from "./execution-records.js";
 import { publishExecutionBatch } from "./execution-views.js";
 import type { Observe } from "./find.js";
+import { nextHours, openHours } from "./policy.js";
+import { lastRead } from "./reads.js";
 import { judged, minutesOf, wordsKey, type Ask } from "./judge.js";
 import { WorkRegistry, type Taken } from "./protected-store.js";
 import { assess } from "./request.js";
@@ -23,6 +25,8 @@ export const CAPABILITY_SHA256 = sha256(["csv-cleanup-v1", cleanOrders.toString(
  * capture usable for that round; never force an extra source read. Drop it at round end.
  * The hour still refuses clock jumps or a machine that slept; delivery must recheck the ad. */
 export const OBSERVATION_MAX_AGE_MS = 60 * 60_000;
+/** A round comes once a minute and a page may take ten seconds, so a look counts as possible only this long before a deadline. */
+export const LOOK_MARGIN_MS = 2 * 60_000;
 export interface ExecutionReport { started: number; verified: number; failed: number; interrupted: number; waits: Record<string, number> }
 type Observation = { rules: SourceRules; listed: Listed; receivedMs: number; accepted: boolean; bytes: number };
 class Wait extends Error { constructor(readonly reason: string) { super("Execution withheld."); } }
@@ -87,10 +91,28 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
     bytes += size - previous;
     observations.set(key, { rules, listed, receivedMs, accepted, bytes: size });
   };
-  // Execute mode books a place only while that request's file is actually in this round's capture.
-  // Acceptance-only modes pass no predicate and preserve their existing contract.
-  const canTake = ({ facts }: WorkRecord) => observations.has(`${facts.source}:${facts.sourceRefSha256}`);
-  const round = await decideRound(agent(), registry, signal, ask, observe, canTake), attempted = new Set<number>(), allTaken = [...round.taken];
+  /** When this source may be looked at again inside the hours, by its own log. Nothing goes out without that look. */
+  const looks = new Map<string, number>(), nextLook = (source: string): number => {
+    let at = looks.get(source);
+    if (at === undefined) {
+      const db = agent(), policy = registry.status().limits!.policy, next = lastRead(db, readLocalIdentity({ raw: db })!.id, source).nextMs ?? Infinity;
+      at = !Number.isFinite(next) || openHours(policy, next) ? next : nextHours(policy, next).startMs;
+      if (at >= Date.parse(policy.sources.find(each => each.source === source)?.validUntil ?? "1970-01-01T00:00Z")) at = Infinity; // The owner's review ends first.
+      looks.set(source, at);
+    }
+    return at;
+  };
+  const late = new Set<string>();
+  // Execute mode books a place only while that request's file is actually in this round's capture, and only for a job whose ad can be
+  // looked at again before its deadline. Acceptance-only modes pass no predicate and preserve their existing contract.
+  const canTake = ({ ref, ready, facts }: WorkRecord) => {
+    if (!observations.has(`${facts.source}:${facts.sourceRefSha256}`)) return false;
+    if (!ready || facts.due === "open" || Date.parse(facts.due) >= nextLook(facts.source) + LOOK_MARGIN_MS) return true;
+    late.add(ref); report.waits.late_look = late.size;
+    return false;
+  };
+  const room = () => { const slots = registry.room(); if (slots < 1) report.waits.no_room = 1; return slots; };
+  const round = await decideRound(agent(), registry, signal, ask, observe, canTake, room), attempted = new Set<number>(), allTaken = [...round.taken];
   /** No source/network/child while a database writer lock is held. */
   async function checked<T>(job: Taken, observation: Observation, expected: ExecutionBinding | null, fresh: boolean,
     change: (db: Database.Database, binding: ExecutionBinding, record: WorkRecord) => T): Promise<T> {
@@ -181,7 +203,7 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
       if (!finished) break;
       await poll();
       if (signal?.aborted || registry.off()) break;
-      allTaken.push(...takeWhatFits(agent(), registry, canTake).taken); // Report jobs placed into freed capacity too.
+      allTaken.push(...takeWhatFits(agent(), registry, canTake, room).taken); // Report jobs placed into freed capacity too.
     }
     return { round: { ...round, taken: allTaken, left: round.left.filter(row => !allTaken.some(job => job.ref === row.ref)) }, execution: report };
   } finally { observations.clear(); }

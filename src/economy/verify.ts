@@ -40,7 +40,8 @@ export function auditOrders(input: string): string {
       if (!found) throw new Error("Invalid CSV framing.");
       const quoted = found[1] !== undefined;
       const value = quoted ? found[1].replace(/""/g, '"') : found[2];
-      requireMatch(!/^[=+@-]/.test(value.trimStart()));
+      // A spreadsheet runs what starts like this. None may go out. In a customer's own file its row is an exception, as for every other bad field.
+      if (!(original && general)) requireMatch(!/^[=+@-]/.test(value.trimStart()));
       if (!original) requireMatch(!/[\r\n]/.test(value) && quoted === /[",]/.test(value));
       row.push(value);
       requireMatch(row.length <= header.length);

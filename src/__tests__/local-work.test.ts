@@ -93,7 +93,7 @@ it("runs all six inside a real local model turn and persists results but changes
     const serialized = JSON.stringify([seen, result.turn.toolCalls]);
     expect(serialized).not.toMatch(/advertisement|sourceRefSha256.*http|private-limits|private-registry/);
     expect(JSON.parse(result.turn.toolCalls[2].result)).toMatchObject({ state: "held", ready: false, facts: { evidence: "unknown" } });
-    expect(JSON.parse(result.turn.toolCalls[4].result)).toEqual({ status: "not_implemented", step: "E4d" });
+    expect(JSON.parse(result.turn.toolCalls[4].result)).toEqual({ kind: "synthetic-only", execution: "historical_unconfirmed", total: 0, counts: { running: 0, verified: 0, failed: 0, interrupted: 0 }, newest: [], omitted: 0 });
   } finally {
     server.closeAllConnections(); await new Promise<void>(done => server.close(() => done()));
   }

@@ -131,8 +131,9 @@ filter such as `src/__tests__/state-dir` to the script, not to the full verifica
 synthetic jobs inside the owner's limits without asking about each job. It does not
 do the work, deliver, send an acceptance to a customer, create accounts, sign, pay or
 earn income. Only pretend sources and a pretend model on this same machine are
-allowed. The main local program's six work tools only look; `run_work` and
-`prepare_delivery` report that E4d and E4e are not implemented.
+allowed. The main local program's six work tools only look; `run_work` now reads bounded
+historical execution metadata, labelled synthetic and unconfirmed, not an instruction to run.
+`prepare_delivery` still reports E4e as not implemented. Execution modes are not wired yet.
 
 Build and run the proof from the checkout, as root on a **disposable Linux machine**
 with Node 20 or 22, pnpm, Python 3, Linux user tools and the `acl` package installed:

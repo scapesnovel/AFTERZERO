@@ -64,6 +64,7 @@ import {
   MIGRATION_V22,
   MIGRATION_V23,
   MIGRATION_V24,
+  MIGRATION_V25,
 } from "./schema.js";
 import type {
   RiskLevel,
@@ -744,6 +745,14 @@ export function requireWorkReadsSchema(db: DatabaseType): void {
 }
 
 /** Closed command/result/epoch storage, including exact guard definitions. No repair on open. */
+export function requireWorkExecutionSchema(db: DatabaseType): void {
+  const refusal = "Incomplete work execution metadata or missing protections.";
+  requireObjects(db, "work_execution_views", ["next", "no_update", "no_delete"]
+    .map(guard => `trigger:work_execution_view_${guard}`), refusal);
+  const found = db.prepare<[], string>("SELECT sql FROM sqlite_schema WHERE tbl_name = 'work_execution_views' AND sql IS NOT NULL").pluck().all();
+  if (found.some(sql => !MIGRATION_V25.includes(sql))) throw new Error(refusal);
+}
+
 export function requireWorkCommandSchema(db: DatabaseType): void {
   const refusal = "Incomplete work coordination history or missing protections.";
   for (const name of ["epoch", "command", "result"]) {
@@ -867,6 +876,7 @@ export function applyMigrations(db: DatabaseType): void {
       version: 24,
       apply: () => db.exec(MIGRATION_V24),
     },
+    { version: 25, apply: () => db.exec(MIGRATION_V25) },
   ];
 
   for (const m of migrations) {

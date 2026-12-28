@@ -721,3 +721,8 @@ interval, because the copy misses what was read since the backup.
 **Speed.** With 10,000 requests and 98,000 rows in the log, on a machine with four cores, a read of ten
 pages with 500 known requests takes about 3 seconds of work, without the second between two calls
 ([measure it](../scripts/debug/e4b-speed.ts)).
+
+
+### E4d historical execution metadata
+
+Schema 25 adds `work_execution_views`, an append-only hash chain of coded metadata. The argument-free `run_work` tool reads latest-state counts and newest bounded rows in the current local recovery epoch, with exact omissions. It is synthetic history, not permission to execute or deliver; neither payload nor source text enters it. A missing identity/table/guard or bad digest fails closed. Private protected results commit before idempotent public publication; restore retains old history without making it current authority. E4d execution wiring and closing proofs are still in progress.

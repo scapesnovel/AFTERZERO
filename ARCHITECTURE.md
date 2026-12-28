@@ -785,8 +785,11 @@ The compiled work executable runs under a separate unprivileged Linux UID alongs
 `dist/index.js --run`. Both use the same local WAL database; bilateral default ACLs cover
 sidecars whichever UID creates them first. Config, limits, registry and the independent witness
 remain service-private. Main-program work tools never import the reader, judge, policy or
-service and cannot start a read, decide or take a job; execution/delivery tools are still
-unimplemented. Nothing is delivered, sent or paid. See the
+service and cannot start a read, decide, take or execute a job. Schema 25 adds append-only
+`work_execution_views`: only checked current-epoch metadata enters `run_work`; no private
+payload, registry path or authority. Private outcome commits precede idempotent publication.
+Checkpoint validation checks this history; restore retains old rows and rotates the epoch.
+Delivery remains unimplemented. Nothing is delivered, sent or paid. See the
 [two-user guide and executable proof](DOCUMENTATION.md#paid-work-as-a-separate-linux-user-e4c)
 and [one read, its ends and its waits](docs/PHASE2.md#finding-paid-requests-one-approved-source).
 

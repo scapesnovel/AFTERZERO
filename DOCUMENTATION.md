@@ -125,6 +125,174 @@ Read all three results in `colab-reports/REPORT-latest.md`: typecheck, build and
 The script prints the report even after a failed stage. For a focused check, append a file
 filter such as `src/__tests__/state-dir` to the script, not to the full verification run.
 
+### Paid work as a separate Linux user (E4c)
+
+**Local rehearsal only; nothing is live.** The work program reads, judges and takes
+synthetic jobs inside the owner's limits without asking about each job. It does not
+do the work, deliver, send an acceptance to a customer, create accounts, sign, pay or
+earn income. Only pretend sources and a pretend model on this same machine are
+allowed. The main local program's six work tools only look; `run_work` and
+`prepare_delivery` report that E4d and E4e are not implemented.
+
+Build and run the proof from the checkout, as root on a **disposable Linux machine**
+with Node 20 or 22, pnpm, Python 3, Linux user tools and the `acl` package installed:
+
+```bash
+pnpm build
+bash scripts/debug/e4c4-two-users.sh
+```
+
+It creates two temporary real users and loopback HTTP fixtures, uses both compiled
+executables, and removes its users, processes and temporary files even on failure.
+It runs the following labelled recipe blocks **verbatim**, not copies of their
+commands. Do not run the recipe against a real installation: no deployment or live
+source is authorized. The proof checks both WAL creation orders, a real main-program
+turn using all six tools while work runs, protected-file denials, the single writer,
+SIGKILL/restart without a second acceptance, and the owner's durable stop.
+
+#### Identities, paths and shared WAL
+
+The recipe inputs are absolute paths on a local filesystem: `APP` is the built
+checkout, `NODE` its Node executable, `MODEL` and `SERVICE` are different unprivileged
+Linux users with private `MODEL_HOME` and `SERVICE_HOME`. Neither program runs as
+root. `STATE` is a model-owned directory **only for the shared database**, `DB` is
+its initialized `state.db`, and the model's local profile points at that database.
+Keep the model config, wallet and other secrets outside `STATE`. Parent directories
+must permit traversal by both users; no path may be a symlink. `CONTROL` is a new
+service-owned private directory outside model state and checkpoints. `CONFIG` and
+`LIMITS` are service-owned `0600` files inside it. The proof supplies them below.
+
+SQLite WAL is shared state, not a security boundary. `state.db` stays model-owned,
+but **either** user can create `state.db-wal` and `state.db-shm`. Both need read/write
+access to those files even when the service starts first with its private umask.
+Use explicit default ACL entries for **both users**, not just the service. The
+service-only default ACL in `scripts/debug/ap1f-two-users-common.sh` is insufficient
+here: main-first works, but service-first leaves sidecars the model cannot open.
+This proof reproduces that failure before testing the corrected recipe.
+The automatic payments service needs these same two default ACLs when it starts
+before the main program.
+Never solve it by sharing the service UID, making protected files group-readable,
+or granting access to its private home.
+
+<!-- e4c4:permissions -->
+```bash
+chmod 700 "$CONTROL" "$STATE"
+chown "$SERVICE:$SERVICE" "$CONTROL"
+chown "$MODEL:$MODEL" "$STATE" "$DB"
+setfacl -m "u:$MODEL:rwx,u:$SERVICE:rwx,m::rwx,o::---" "$STATE"
+setfacl -d -m "u::rwx,u:$MODEL:rwx,u:$SERVICE:rwx,g::---,m::rwx,o::---" "$STATE"
+for file in "$DB" "$DB-wal" "$DB-shm"; do
+  if test -f "$file"; then
+    setfacl -m "u:$MODEL:rw,u:$SERVICE:rw,m::rw,o::---" "$file"
+  fi
+done
+```
+
+Stop both programs before changing ACLs, replacing the database or restoring it.
+Reapply and check the ACLs after a restore; default ACLs do not repair files copied
+with preserved permissions. Do not remove live WAL/SHM files. The private config
+has exactly `version: 1`, absolute `root` (a new registry directory inside
+`CONTROL`), absolute `witness` (outside `root`, retained independently), and numeric
+`modelUid` (the real model UID). The limits file follows
+[work policy](src/economy/work/policy.ts): reviewed loopback sources, UTC window,
+capacity/cash/concurrency limits, zero spending ceilings and a loopback model.
+No example terms digest is an approval for real terms.
+
+#### Start, observe, stop
+
+These shell functions keep the two identities explicit and discard inherited
+provider credentials. Use the same variables in each operator shell.
+
+<!-- e4c4:functions -->
+```bash
+as_service() {
+  runuser -u "$SERVICE" -- env -i HOME="$SERVICE_HOME" PATH="$(dirname "$NODE"):/usr/bin:/bin" "$@"
+}
+as_model() {
+  runuser -u "$MODEL" -- env -i HOME="$MODEL_HOME" PATH="$(dirname "$NODE"):/usr/bin:/bin" "$@"
+}
+work() { as_service "$NODE" "$APP/dist/economy/work/main.js" "$@" "$CONFIG"; }
+```
+
+Initialize once. Setting limits switches the program off; enabling is a deliberate
+owner action at startup, not approval of any individual job. Re-enabling after a
+stop is deliberate too. A second writer is refused, not a replacement for the first.
+
+<!-- e4c4:initialize -->
+```bash
+work init
+as_service "$NODE" "$APP/dist/economy/work/main.js" limits "$CONFIG" "$LIMITS"
+work enable
+work status
+```
+
+For this rehearsal, `nohup`, detached input and private redirected output let the
+work program outlive the shell that started it. Its PID file names the Node process,
+not `runuser`. `nohup` is **not** a supervisor: it does not restart after a crash or
+reboot, and cannot defeat a host's policy of killing all user processes at logout.
+A future approved deployment needs a host-managed service under the service UID
+with this command, private working directory/logs and no unconditional automatic
+`enable`. It must not repeatedly restart a durably stopped program.
+
+<!-- e4c4:start -->
+```bash
+as_service sh -c '
+  umask 077
+  nohup "$1" "$2/dist/economy/work/main.js" run "$3" "$4" </dev/null >>"$5/work.log" 2>&1 &
+  echo "$!" >"$5/work.pid"
+' sh "$NODE" "$APP" "$CONFIG" "$DB" "$CONTROL"
+```
+
+The main program runs independently under the model UID using its already saved
+local profile; the proof starts it this way and checks the persisted turn:
+
+<!-- e4c4:main -->
+```bash
+as_model sh -c '
+  umask 077
+  nohup "$1" "$2/dist/index.js" --run </dev/null >>"$3/main.log" 2>&1 &
+  echo "$!" >"$3/main.pid"
+' sh "$NODE" "$APP" "$MODEL_HOME"
+```
+
+The work log is private service output, not an owner notification channel. One JSON
+line appears when a job is taken or its wait/source/owner-attention state changes
+(not necessarily every minute). `at` is UTC; `waits: null` means no round-level
+wait; `database` means it will retry a missing, replaced or busy shared database.
+`sources` maps our source codes to read-end codes, `asked` counts model judgements,
+`taken` lists our job ID/ref/source, estimated minutes and net cents, `left` counts
+reasons for leaving jobs, and `forOwner` counts cases needing a person without
+blocking other jobs. These are synthetic, historical/unconfirmed decisions, not
+delivery, revenue or final customer acceptance. No title, input, source ID or terms
+text belongs in this output. Inspect only as the service owner:
+
+<!-- e4c4:observe -->
+```bash
+work status
+as_service cat "$CONTROL/work.log"
+```
+
+Closed hours, pressure, cash limits, a clock behind the record or an unavailable
+model make it wait and retry by itself. New limits, restore and the durable owner
+stop end it within one second, **including during a source/model call or database
+wait**, with no later job taken. Only a job's file that is being tried at that moment is
+finished first: usually under 50 ms, five seconds at most. SIGTERM/SIGINT end the process too, but unlike the
+owner's stop do not durably switch it off. SIGKILL leaves durable decisions intact;
+restart reads them, never takes them twice, and needs no per-job owner action.
+
+<!-- e4c4:stop -->
+```bash
+work stop
+```
+
+Wait for the Node PID to exit before maintenance. A clean owner stop reports
+`{"ended":"stopped"}` (formatted across lines). A fixed error saying “The program
+ended” means inspect status and the private config, UID, database, witness and
+history before restarting; it does not mean jobs vanished. Do not reset a registry
+or discard its witness to get past an error. Keep protected backups and witness
+independently, outside agent checkpoints; restore only with the owner's control.
+None of these commands authorizes a live source, customer, deployment or money.
+
 ### File locations after setup
 
 AFTERZERO uses `~/.afterzero/` for new installations. Normal startup or `--status` tries to

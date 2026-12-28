@@ -6694,6 +6694,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4c.4c | `docs(handoff): plan the work program lifecycle closing repairs [skip ci]` | Records the checked closing findings, exact repair/proof plan and synchronous-file-tool limit; no code or old test changed |
 | 28.12.2026 | E4c.4c | `fix(state): preserve transient locks from the first work database check` | Both strict checks; 36/36 targeted tests on Node 22.23.5; exclusive-open SQLITE_BUSY retained with 500 ms service timeout and failed handles closed |
 | 28.12.2026 | E4c.4c | `fix(work): cancel pending rounds when the owner stops the program` | Both strict checks; 157/157 targeted Node 22 tests; pending source/model stop within one second, no line, read closed, no blamed words, once-abort and cleanup |
+| 28.12.2026 | E4c.4c | `test(work): prove the separate-user guide with both compiled programs` | Guide in DOCUMENTATION.md; `scripts/debug/e4c4-two-users.sh` runs its commands as printed: both start orders on Node 20.20.2 and 22.23.5, 20 protected attempts denied, SIGKILL and restart, owner's stop in 104 and 106 ms |
 
 ### Session 1 delta log (historical)
 
@@ -8782,3 +8783,31 @@ further rest after abort. The short database wait is observed as 500 ms. The abo
 Observed on Node 22.23.5: both strict checks and 157/157 targeted tests in six files, including the original service, judge and decision suites
 unchanged. A generated newline typo was caught by the source type check and corrected before this result. The compiled/two-real-user repeat,
 closed pipe, remaining guard tests and mutation script follow; no existing test changed and nothing live was used.
+
+
+**36.12 · 28.12.2026 · Assistant: separate work-user guide and compiled two-user proof (E4c.4c)**
+
+Added `DOCUMENTATION.md`'s separate-user recipe and `scripts/debug/e4c4-two-users.sh`. The script executes every labelled shell block in
+that guide verbatim with temporary real Linux users, the compiled `dist/index.js --run` and `dist/economy/work/main.js`, and loopback
+pretend source/model servers. No `src/`, existing test, workflow or live capability changed. What the owner does for each job: **nothing**.
+
+The suspected WAL permission fault is real: with AP1f's service-only default ACL, main-first opens both programs, but work-first creates
+service-owned sidecars and the main executable exits before inference. Bilateral named default ACLs for the model and service on a dedicated
+shared database directory fix both startup orders; private config, limits, registry and independent witness stay service-only. Existing
+sidecars need explicit ACLs too. The guide documents restore permissions, private logs, nohup's logout/reboot limits and a future supervisor's
+need to respect the durable stop. Nothing has been installed as a service or enabled live.
+
+Observed at base `2142497`, Node **22.23.5**: build and both strict checks pass; **44/44** tests in `work-service.test.ts`, `work-owner.test.ts`
+and `local-work.test.ts` pass. `bash -n` and diff whitespace checks pass (there is no repository lint command). Final compiled proof passes
+both orders: a main turn persisted all six successful work tools while the work program was alive; one one-cent job was taken autonomously;
+20 model read/write/delete/rename attempts against private controls/history/witness were denied per order; second writer refused;
+SIGKILL/restart took nothing twice; owner stop ended work in **925/911 ms**. All guide commands, including the top-level build/proof and
+the nohup commands, were run as printed. Earlier harness attempts exposed an invalid assess_work fixture argument and detached-child
+cleanup on a minimal container; both were corrected, not product faults. Linux subreaper cleanup now leaves no temporary user behind.
+
+The recipe also passed unchanged on Node **20.20.2** before rebasing (idle stop **921/932 ms**); both strict checks and the build passed there.
+After rebasing on the stop repair `d0033b8` (36.9–36.11), rebuilt and reran the complete recipe on Node **20.20.2**: both orders pass again,
+including all protected denials and restart checks; owner stop is now **104/106 ms**. Both strict checks and the same **44/44** targeted tests
+pass on that code. The guide's one-second stop during pending calls/database waits is covered separately by 36.9–36.11; this idle-stop proof
+does not establish it by itself. The payments guide will cross-link the bilateral ACL layout too. Full closing suites/audit/hosted logs
+remain with the coordinating closure stream. No real acceptance, delivery, payment, income or deployment is claimed.

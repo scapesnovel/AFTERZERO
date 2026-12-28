@@ -48,7 +48,7 @@
 | Last updated | 28.12.2026, session 36: **E4c is closed on `a55d208` (36.22).** AFTERZERO finds, judges, plans and takes jobs by itself inside the owner's limits, stops within a second when he says so (five at most while it checks a file), and its agent can look at all of it. 5,868/5,868 tests in 277 files on Node 20 and 22, hosted. E4d is next. Since session 35: **AFTERZERO decides on each job by itself; no job waits for the owner's approval (35.6, R44).** His limits (E4c.2) and its own decisions (E4c.3) are closed, the latter on `ce29a72` with full suites 5,770/5,770 on Node 20 and 22. Nothing is live. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4a, E4b and E4c closed, the last on 28.12.2026 (R42, R44, 36.22); E4d to E4g open. |
-| Where to continue | The E4d plan in §5 (36.23): E4d.1, the independent CSV verifier, needs no old-test edit and comes first. Before E4d.2 ask the one question naming three existing tests; no yes for those edits yet. Then the same private work program does accepted jobs automatically and E4d.3 closes the proof. Pretend jobs only, owner action per job: nothing. E4e/E4f follow; the order form (R43), E4g and E3w remain later. Each checked small change goes straight to `main` with this file (R38/R39). Nothing live. |
+| Where to continue | The E4d plan in §5 (36.23): E4d.1, the independent CSV verifier, needs no old-test edit and comes first. The owner approved the three precisely named existing-test edits on 28.12.2026 (36.24). Build E4d.1, then E4d.2. Then the same private work program does accepted jobs automatically and E4d.3 closes the proof. Pretend jobs only, owner action per job: nothing. E4e/E4f follow; the order form (R43), E4g and E3w remain later. Each checked small change goes straight to `main` with this file (R38/R39). Nothing live. |
 
 ---
 
@@ -5594,7 +5594,7 @@ old line fails 10 of 10 times (`lost_reply` and `broken`) and the new one passes
 +  expect(await new WorkSource(server.origin, reason === "timeout" ? 10 : 5_000).page(null, () => true)).toEqual({ kind: "failed", reason, waitMs: 0 });
 ```
 
-### E4d plan — do an accepted job and check its result (28.12.2026, session 36; software go in R30, test question below)
+### E4d plan — do an accepted job and check its result (28.12.2026, session 36; software go in R30, named test edits approved in 36.24)
 
 **What the owner does for each job: nothing.** AFTERZERO does the accepted work and checks it itself inside his limits.
 One builder, the existing CSV cleanup only, pretend sources/models and disposable homes. Aim for one focused hour of
@@ -5726,7 +5726,7 @@ never print source text or payload. A model-written public “verified” row is
 | Slice | Change | Proof | Done |
 |---|---|---|---|
 | E4d.1 | General independent verification in `verify.ts`; new `work-execution-verify.test.ts`. Needs no old-test edit or yes; do this first | Handwritten source, all three expected artifacts and totals, not expected values from `cleanOrders`; LF/CRLF/EOF, all-exception input, decimals/leap dates, duplicate/conflict groups; altered input/output, lost/extra/reordered rows, formula/encoding/size hazards; broken or absent verifier; frozen trial suites unchanged | |
-| E4d.2 | Registry v4, public migration 25, `work/execute.ts`, `work/execution-views.ts`, observation hook and execute modes, bounded look-only `run_work`; the exact old-test edits below, only after yes | New `work-execution-store.test.ts`, `work-execution-schema.test.ts`, `work-execution-service.test.ts`, `work-execution-recovery.test.ts`, `work-execution-views.test.ts`: upgrade 1/2/3 with every row kept; current source/binding and all gates; a day of automatic sequential work and freed capacity, including near-deadline running jobs; wrong skill/no shell/path access; CPU/heap/wall/output limits; stop between children, process loss, two writers; SIGKILL before/after claim and result commit and publication; deterministic restart and no duplicate completion after restore/replaced database; no send, spend or changed books | |
+| E4d.2 | Registry v4, public migration 25, `work/execute.ts`, `work/execution-views.ts`, observation hook and execute modes, bounded look-only `run_work`; the exact old-test edits below, approved in 36.24 | New `work-execution-store.test.ts`, `work-execution-schema.test.ts`, `work-execution-service.test.ts`, `work-execution-recovery.test.ts`, `work-execution-views.test.ts`: upgrade 1/2/3 with every row kept; current source/binding and all gates; a day of automatic sequential work and freed capacity, including near-deadline running jobs; wrong skill/no shell/path access; CPU/heap/wall/output limits; stop between children, process loss, two writers; SIGKILL before/after claim and result commit and publication; deterministic restart and no duplicate completion after restore/replaced database; no send, spend or changed books | |
 | E4d.3 | Close E4d, no extra service or capability | Keep a focused guard-removal script in `scripts/debug/e4d-bite.py`; every new authority/transition/hash/oracle guard removed once must be noticed, not merely a producer/verifier agreement. Separate review of the new execution path, not another E4c audit; compiled execute mode with two actual Linux users, hostile model-user payload/registry attempts, real kills and restart. Both strict checks and affected tests per small push; full unfiltered Node 20/22 suites with exact counts/inventory, builds, audit and hosted logs read. Update `DOCUMENTATION.md`, `ARCHITECTURE.md` and the work guide in the relevant code commit | |
 
 New production code is expected to be about **550–750 lines**, tests/support about **800–1,100**, reusing the existing
@@ -5735,10 +5735,10 @@ finish time. One builder works in order; independent review is a closing check. 
 permission to hold unrelated changes: push each small healthy logical piece with its HANDOFF update. Do not buy
 another framework or widen the step if a review finds work; record the gap and repair it.
 
-**One question for the owner, before E4d.2: may these exact existing-test lines change? My pick is yes.**
+**The owner approved these exact existing-test edits on 28.12.2026 (36.24).**
 The rest of every named test file stays byte-for-byte as it is. Line numbers below are at `a55d208`; content wins if
 documentation moves them. This is permission to update obsolete expectations, not permission to weaken a guard.
-No yes has been given for these edits yet; R30 covers E4d.1's pretend software, not these edits.
+His “Yes, build it” approves only the three edits below. No other existing test may change.
 
 1. `src/__tests__/work-registry-versions.test.ts:10–11`: insert **one hash line** after the existing third hash
    and before `  ]);`. The inserted line is exactly four spaces, a double quote, the 64 lowercase hex characters
@@ -6460,7 +6460,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is closed (§5, 34.10). E4b is closed (§5, 34.18). E4c.1 is closed on `f8621aa` (schema 24, storage and restore epochs); E4c.2 is closed on `7591d91`; E4c.3 is closed on `ce29a72`; E4c.4, and with it E4c, is closed on `a55d208` (36.22). E4d is planned in §5 (36.23): build E4d.1 first with pretend jobs; before E4d.2 obtain the one named yes for three existing-test edits, then finish and check execution. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is closed (§5, 34.10). E4b is closed (§5, 34.18). E4c.1 is closed on `f8621aa` (schema 24, storage and restore epochs); E4c.2 is closed on `7591d91`; E4c.3 is closed on `ce29a72`; E4c.4, and with it E4c, is closed on `a55d208` (36.22). E4d is planned in §5 (36.23): build E4d.1 first with pretend jobs; the three named old-test edits are approved (36.24), then finish and check execution. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -9145,3 +9145,12 @@ One question asks for three precisely named existing-test changes before E4d.2; 
 order form and the real-case/live gate remain separate. Expected new code 550–750 lines, tests/support 800–1,100.
 Docs only: no code or test changed and no test result is claimed. Next: E4d.1 and the named test question.
 
+
+
+**36.24 · 28.12.2026 · Owner authorizes E4d**
+
+> Yes, build it
+
+> be sure to push
+
+Answer: build exactly E4d.1–E4d.3 with pretend jobs and push each healthy small piece immediately. The yes covers only the three existing-test edits named in the E4d plan, not any other existing test. No live authority is added. E4d remains open until execution proofs and the separate execution-path review are complete. This authorization commit changes documents only; no test result is claimed.

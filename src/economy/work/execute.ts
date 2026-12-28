@@ -87,7 +87,10 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
     bytes += size - previous;
     observations.set(key, { rules, listed, receivedMs, accepted, bytes: size });
   };
-  const round = await decideRound(agent(), registry, signal, ask, observe), attempted = new Set<number>(), allTaken = [...round.taken];
+  // Execute mode books a place only while that request's file is actually in this round's capture.
+  // Acceptance-only modes pass no predicate and preserve their existing contract.
+  const canTake = ({ facts }: WorkRecord) => observations.has(`${facts.source}:${facts.sourceRefSha256}`);
+  const round = await decideRound(agent(), registry, signal, ask, observe, canTake), attempted = new Set<number>(), allTaken = [...round.taken];
   /** No source/network/child while a database writer lock is held. */
   async function checked<T>(job: Taken, observation: Observation, expected: ExecutionBinding | null, fresh: boolean,
     change: (db: Database.Database, binding: ExecutionBinding, record: WorkRecord) => T): Promise<T> {
@@ -178,7 +181,7 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
       if (!finished) break;
       await poll();
       if (signal?.aborted || registry.off()) break;
-      allTaken.push(...takeWhatFits(agent(), registry).taken); // Report jobs placed into freed capacity too.
+      allTaken.push(...takeWhatFits(agent(), registry, canTake).taken); // Report jobs placed into freed capacity too.
     }
     return { round: { ...round, taken: allTaken, left: round.left.filter(row => !allTaken.some(job => job.ref === row.ref)) }, execution: report };
   } finally { observations.clear(); }

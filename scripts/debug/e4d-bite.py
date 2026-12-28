@@ -23,7 +23,7 @@ cases = [
  ("protected-terminal-no-retake", P, 'if (this.#db.prepare("SELECT 1 FROM taken WHERE basisSha256 = ? AND state IN (\'completed\',\'failed\')").get(job.basisSha256)) return withheld("active", job.ref);', '', "store"),
  ("fresh-observation", E, 'now - observation.receivedMs > OBSERVATION_MAX_AGE_MS', 'false', "service"),
  ("capture-bound", E, 'observations.size >= 16', 'observations.size >= 9999', "service"),
- ("completed-bases-free-capacity", D, '!completed.has(basis(each)) && each.ready', 'each.ready', "service"),
+ ("completed-bases-free-capacity", D, '!completed.has(basis(each)) && ', '', "service"),
  ("near-deadline-running", D, '(running.has(job.id) && record?.now.reasons.every(why => why === "too_late"))', 'false', "service"),
  ("epoch-binding", E, 'epoch, revision: record.revision', 'epoch: expected?.epoch ?? epoch, revision: record.revision', "service"),
  ("publication-idempotence", W, "continue;", "/* removed idempotent continuation */", "views"),
@@ -37,6 +37,7 @@ cases = [
  ("event-loop-stop", E, 'const poll = async () => { await turn(); await turn(); };', 'const poll = async () => {};', "service"),
  ("accepted-input-priority", E, 'const accepted = registry.status().taken.some(job => job.state === "active" &&\n      job.basisSha256 === basisOf(rulesSha256(rules), policy.model.name, facts));', 'const accepted = false;', "service"),
  ("gate-interruptions", V, '    await gate(); // Intentionally outside the refusal mask: passing faults remain interruptions.', '    try { await gate(); } catch {}', "service"),
+ ("input-backed-acceptance", D, "(!canTake || canTake(each)) && ", "", "service"),
 ]
 chosen = [c for c in cases if len(sys.argv) < 2 or sys.argv[1] in c[0]]
 results = []

@@ -2653,3 +2653,5 @@ For a disposable root-only compiled E4d kill/user rehearsal after `pnpm build`, 
 
 
 The E4d compiled proof additionally runs the actual `execute-once` dispatcher and sends real SIGTERM during the first synchronous child of four accepted jobs. Binding/stop gates poll the event loop between children; measured books/capacity are claim preconditions, not later reasons to condemn good input. Focused guard removal covers the script’s explicit 23 grouped cases, not every condition in the program. Formula-leading source cells remain a known acceptance/verification mismatch to resolve for E4e and real order intake (HANDOFF 36.30); do not treat this synthetic proof as a live intake authorization.
+
+Execute modes book a place only for ready jobs whose file is retained in this round’s capture, including when earlier completions free places. Requests omitted from capture or no longer on the page remain ready without a booked place, so they cannot starve newly observed doable work. Acceptance-only `once`/`run` deliberately keep their earlier contract.

@@ -213,3 +213,15 @@ it("finishes twelve jobs in the same round with a slow CPU model", async () => {
   const result = await executeRound(() => state.raw, registry, undefined, async () => { clock += 30_000; return fits(); });
   expect(result.execution).toMatchObject({ started: 12, verified: 12, failed: 0 });
 }, 20_000);
+it("takes only jobs whose file is in this round and leaves uncaptured records without a booked place", async () => {
+  ads = Array.from({ length: 24 }, (_, n) => ad(n+1));
+  const first = await round();
+  expect(first.round.taken).toHaveLength(16);
+  expect(first.execution).toMatchObject({ started: 16, verified: 16 });
+  expect(registry.status().taken.filter(job=>job.state==="active")).toHaveLength(0);
+  expect(state.raw.prepare("SELECT count(DISTINCT ref) FROM work_requests").pluck().get()).toBe(24);
+  clock += 15 * MINUTE; ads = [ad(25), ad(26)];
+  const next = await round();
+  expect(next.round.taken).toHaveLength(2); expect(next.execution.verified).toBe(2);
+  expect(registry.status().taken.filter(job=>job.state==="active")).toHaveLength(0);
+});

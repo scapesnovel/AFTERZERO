@@ -5633,7 +5633,7 @@ The existing exception is still one synchronous child, at most five seconds, not
 **Reach it without breaking E4c's acceptance-only contract.** Extend the same private program in `work/service.ts`
 with `execute` and `execute-once`, taking the same config and agent database as `run` and `once`. `execute` runs the
 existing minute loop and also finishes accepted work, sequentially; `execute-once` does one such round. These are
-standing program modes, not commands the owner or the model gives for each job. Keep old `run`/`once`, their line shape
+standing program modes, not commands the owner or the model gives for each job. In execute modes only, accept a job only if its source/request digest has an input in this round’s bounded capture; uncaptured ready records book no place and wait for a later authorized observation. Pass that same optional check to initial and freed-capacity planning. Keep old `run`/`once`, their line shape
 and their regression tests acceptance-only. No new service, process owner, config version, scheduler or live switch.
 Update `owner.ts`'s usage and the work guide to make the two modes unambiguous.
 
@@ -9221,3 +9221,10 @@ Both strict checks and **118/118 affected tests in 7 files** now pass, including
 **36.35 · 28.12.2026 · Final repaired-runtime stop/guard proof**
 
 On the repaired one-hour-observation runtime, Node 22 build passed, actual compiled execute-once and standing-execute SIGTERM proof passed, all four SIGKILL/restart boundaries passed, and the complete focused guard script reported **23 caught / 23 groups, no unnoticed group** in one run. Only the publication mutation’s whitespace-sensitive anchor needed adjustment after the requested indentation tidy; no runtime protection changed. Every fault was noticed by a behavioral assertion, with migration pins excluded. This remains grouped, not exhaustive per-condition coverage. The final unfiltered Node 20/22 suites and exact inventory/build/audit, hosted last-code run and reviewer confirmation remain open; no closure or live-use claim.
+
+
+**36.37 · 28.12.2026 · Reviewer fault 8: accept only input-backed execution work**
+
+The reviewer confirmed faults 1–7 repaired through `07bb0b8`, then measured a final starvation fault: execute mode accepted ready jobs whose files were omitted or no longer on the page; they held all places and prevented current doable jobs from starting, including the next day. A new regression was observed red before repair. Execute mode now passes an optional in-memory source/request-digest capture predicate into initial and freed-capacity acceptance planning. Only jobs with a file kept in this round book a place; other requests remain ready without consuming one. Old acceptance-only once/run pass no predicate and are unchanged. This is the narrow fault-8 repair after the separately reviewed code, not a claim of another completed independent review. Final affected checks, the reviewer’s T1/T2 probes, the new guard group, both final full suites and hosted last-code run remain to be measured. E4d stays open until those checks pass. No live action.
+
+Fault-8 checks before this push: both strict checks pass; **176/176 affected execution/acceptance/service/random-world tests in 9 files** pass. Removing only the new input-backed acceptance predicate makes the new regression fail (1/1 targeted guard group caught). No existing baseline test changed. The reviewer’s longer T1/T2 probes and final full runtime/hosted checks still follow.

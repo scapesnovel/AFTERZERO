@@ -45,10 +45,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 28.12.2026, session 36: **E4d is closed on `262e154` (36.38)**. AFTERZERO does accepted pretend CSV jobs, independently verifies them and keeps private results; its model only reads historical metadata. Node 20/22: both strict checks/builds/audits and **5,961/5,961 tests in 283 identical files**, zero pending; last-code hosted run **52272812247 green**, all job logs read. Reviewer confirmed faults 1–7 through `07bb0b8`; fault 8 was found after that and repaired with red-first regression, reviewer probes and final runtime/hosted checks. The reviewer then checked that last code too (36.39). Nothing live, delivered, paid or earned. |
+| Last updated | 28.12.2026, session 36: **E4d is closed on `262e154` (36.38)**. AFTERZERO does accepted pretend CSV jobs, independently verifies them and keeps private results; its model only reads historical metadata. Node 20/22: both strict checks/builds/audits and **5,961/5,961 tests in 283 identical files**, zero pending; last-code hosted run **52272812247 green**, all job logs read. Reviewer confirmed faults 1–7 through `07bb0b8`; fault 8 was found after that and repaired with red-first regression, reviewer probes and final runtime/hosted checks. The reviewer then checked that last code too (36.39). The review probes are in `scripts/debug/e4d-review-*.ts` (36.40). Nothing live, delivered, paid or earned. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4a, E4b and E4c closed, the last on 28.12.2026 (R42, R44, 36.22); E4d closed on `262e154` (36.38); E4e to E4g open. |
-| Where to continue | **Write the E4e plan.** Settle source cells starting - + = @ (reviewer's pick: safely invalid rows to exceptions), exception files over 200,000 bytes, looking at the ad again immediately before sending, and result retention/deletion/backup because the 16 MiB private store eventually fills and then no job starts. E4d is closed (36.38; docs/E4D_VERIFICATION.md). Owner action for each job: nothing. Delivery/outbox/settlement, R43 order-form planning, E4g and E3w remain later; no live authority is added. Push every checked small change immediately. |
+| Where to continue | **Write the E4e plan.** Settle source cells starting - + = @ (reviewer's pick: safely invalid rows to exceptions), exception files over 200,000 bytes, looking at the ad again immediately before sending, and result retention/deletion/backup because the 16 MiB private store eventually fills and then no job starts. E4d is closed (36.38; docs/E4D_VERIFICATION.md); run its review probes again after E4e changes how a job is done (`scripts/debug/e4d-review-*.ts`, 36.40). Owner action for each job: nothing. Delivery/outbox/settlement, R43 order-form planning, E4g and E3w remain later; no live authority is added. Push every checked small change immediately. |
 
 ---
 
@@ -9253,3 +9253,16 @@ The separate reviewer read the fault-8 change (`07bb0b8` to `262e154`) and ran i
 - What 36.38 had not repeated on the last code: the compiled proof in `scripts/debug/e4d-two-users.sh` (execute-once, SIGTERM, four SIGKILL points, 16 hostile file operations denied at each point) and the whole guard script, **24 of 24 groups caught**. Node 20 was not repeated for these two.
 
 The two input gaps named for E4e are still there: a file with a cell that starts with - + = @, or with an exceptions output over 200,000 bytes, is accepted and then fails as a whole. No code or test changed in this entry.
+
+
+**36.40 · 28.12.2026 · Owner asks that everything is on GitHub**
+
+> okay ensure everything is pushed so i can resume next time
+
+Answer: yes. Everything of AFTERZERO is on `main`, and nothing is half done.
+
+- Compared before this commit: the assistant's copy and `main` at `91396d7` hold the same files. No branch, stash or uncommitted change is left.
+- The last program code is `262e154`. GitHub's run 52272812247 on it is green: 5,961 of 5,961 tests on Node 20 and on Node 22.
+- Four probes of the separate E4d review existed only on the assistant's side. They are now `scripts/debug/e4d-review-fuzz.ts`, `e4d-review-more.ts`, `e4d-review-probes.ts` and `e4d-review-stuck.ts`, each with its purpose and how to run it. At `91396d7` on Node 22.23.5 all 46 ran again, and `scripts/debug/e4d-review.proof.txt` holds what they wrote. They assert nothing, so compare the lines. E4e needs them, because it changes what happens to cells that start with - + = @ and to long lists of problem rows.
+
+To resume: "Where to continue" in the table at the top. The next step is still to write the E4e plan. No program code and no existing test changed in this commit, and nothing is live. Owner action for each job: nothing.

@@ -7012,6 +7012,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4e.1 | `feat(work): take only jobs that can be finished and sent` | 37.8: both strict checks, 876 of 876 related tests in 46 files on Node 22, 48 chance worlds, the four review probes of E4d compared line by line |
 | 28.12.2026 | E4e.2 | `feat(work): pack finished jobs and delete results that cannot go out` | 37.9: both strict checks, 1,664 of 1,664 related tests in 77 files on Node 22; version 5 pinned with the agreed line, and the agreed time limit in `work-find.test.ts` |
 | 28.12.2026 | E4e.3 | `feat(work): look at the ad again before a package may go out` | 37.10: both strict checks, 1,024 of 1,024 related tests in 61 files on Node 22, then the changed files again; the agreed line in `work-views.test.ts`; three points of the separate review repaired |
+| 28.12.2026 | E4e.4 | `fix(work): hold every result of a cancelled request and make up for a lost note` | 37.11: three faults that a new test of chance found; both strict checks, 452 of 452 related tests in 27 files, 100 worlds of 30 looks each on Node 22 |
 
 ### Session 1 delta log (historical)
 
@@ -9529,3 +9530,18 @@ The separate review runs beside the building. It showed three faults of `a071293
 
 The review's model provider then stopped it as a security risk, as in 36.20. What it had tried and found right: a deletion too early or twice, and a backup with its restore after a deletion. It also read version 5 as no obstacle to E4f. The review of
 the whole path is therefore still open and starts again.
+
+**37.11 · 28.12.2026 · Assistant: chance changes the ads after the work (E4e.4)**
+
+`work-delivery-random.test.ts` changes, closes, removes and restores ads after their jobs were done, cancels, stops, restarts, sets new limits and models, and now and then loses the note about a package. It keeps its own copy of
+each ad as it was done and counts by itself how many packages may go out at each look. It found three faults in `454a49e`, all repaired, each with a test of its own:
+
+1. **A cancelled request could still go out.** `cancel` ended other jobs of the same request only while they were active. An older finished result of it, for an earlier wording of the ad, stayed finished and would
+   have been sent when that wording came back. Now `cancel` covers finished jobs of the request too.
+2. A job whose note was lost and whose limits or model then changed was stranded until its 30 days were over. Now its ad is compared under the limits it was taken with.
+3. When that note failed a second time, during a look, the program ended. Now it says `not_packed` and the next look tries again.
+
+After the repairs, 100 worlds of 30 looks each, by hand: 3,152 jobs done, 10,625 times clear, exactly as counted beside it, 24,903 times held, 132 lost notes made up for. Two of the worlds stay in the suite;
+`WORK_WORLDS=1-100` repeats the search. Both strict checks and 452 of 452 related tests in 27 files on Node 22.
+
+GitHub's runs of `4e2d1e0` (5,985 of 5,985 in 285 files) and `a071293` (6,053 of 6,053 in 288 files) are green on Node 20 and 22 with no known vulnerability, logs read.

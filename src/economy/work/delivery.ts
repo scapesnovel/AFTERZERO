@@ -105,13 +105,14 @@ export function hold(registry: WorkRegistry, { job, doneMs, packed }: Waiting, r
 /** One look at a page for every finished job of its source. `sameJob` says whether an ad is still what a job was taken for; it is asked only for a
  * job whose package was never noted, after a kill. Returns the jobs it decided on. */
 export function look(registry: WorkRegistry, rules: SourceRules, page: readonly Listed[], receivedMs: number, report: DeliveryReport,
-  sameJob: (listed: Listed, basisSha256: string) => boolean): number[] {
+  sameJob: (listed: Listed, job: Waiting["job"]) => boolean): number[] {
   const seen: number[] = [], gone: { execution: number; ad: string }[] = [], cleared = new Set<string>();
   for (let each of registry.waiting()) {
     const found = page.filter(({ id }) => `${rules.source}:${refSha256(id)}` === each.request);
     if (!found.length) continue;
-    if (!each.packed && found.every(one => one.request && sameJob(one, each.job.basisSha256))) {
-      packResult(registry, each.execution, found[0].request!, "synthetic"); report.packed++;
+    if (!each.packed && found.every(one => one.request && sameJob(one, each.job))) {
+      // A note that fails again ends nothing. The next look tries once more.
+      try { packResult(registry, each.execution, found[0].request!, "synthetic"); report.packed++; } catch { /* It says not_packed below. */ }
       each = registry.waiting().find(({ execution }) => execution === each.execution)!;
     }
     // One result for one request, even if a job was done twice.

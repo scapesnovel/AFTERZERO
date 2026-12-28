@@ -93,6 +93,10 @@ describe("a result that cannot go out any more", () => {
     for (const wrong of [undefined, AD, "b"]) expect(() => registry.withdraw(all[0], "room", wrong)).toThrow(); expect(() => registry.withdraw(all[1], "room", other)).toThrow(); // Not without another ad in hand.
     registry.withdraw(all[0], "room", other); expect(registry.room()).toBe(1); expect(finish(17)).toBeGreaterThan(all[15]);
   }, 60_000);
+  it("keeps a full slot for every job that is taken and not done", () => {
+    expect(registry.room()).toBe(16); registry.take([decided(1, { basisSha256: basis(1) }), decided(2, { basisSha256: basis(2) })]); expect(registry.room()).toBe(14);
+    registry.cancel(1); expect(registry.room()).toBe(15); clock = registry.status().hours!.endMs; expect(registry.room()).toBe(16); // Yesterday's jobs hold nothing.
+  });
   it("leaves nothing of the customer's in the file, in its log or in a later backup", () => {
     const done = finish(1, {}, 300_000), all = () => [file(), `${file()}-wal`].filter(each => fs.existsSync(each)).map(each => fs.readFileSync(each).includes(MARK));
     const kept = finish(2); expect(all()).toContain(true); registry.cancel(1); registry.withdraw(done, "cancelled"); registry.cancel(2); registry.withdraw(kept, "cancelled"); expect(all()).not.toContain(true);

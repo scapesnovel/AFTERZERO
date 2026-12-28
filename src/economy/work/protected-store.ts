@@ -532,7 +532,7 @@ export class WorkRegistry {
   cancel(id: number): void {
     this.#write(now => {
       const { changes } = this.#db.prepare(`UPDATE taken SET state = 'cancelled', endedMs = ? WHERE id = ? OR id IN (
-        SELECT jobs.id FROM jobs JOIN jobs AS named ON named.id = ? WHERE jobs.state = 'active' AND
+        SELECT jobs.id FROM jobs JOIN jobs AS named ON named.id = ? WHERE jobs.state IN ('active', 'completed') AND
           iif(jobs.request IS NULL OR named.request IS NULL, jobs.ref = named.ref, jobs.request = named.request))`).run(now, id, id);
       if (!changes) workRefusal();
     });
@@ -584,6 +584,10 @@ export class WorkRegistry {
       const end = this.#db.prepare("UPDATE taken SET state = 'expired', endedMs = ? WHERE id = ? AND state = 'active'");
       for (const id of ids) if (end.run(now, id).changes !== 1) workRefusal();
     });
+  }
+  /** The numbered limits a job was taken under, or null when they do not fit today's form any more. */
+  limitsAt(number: number): WorkPolicy | null {
+    return guarded(() => { this.#fresh(); const text = limitsText(this.#db, number); try { return parseWorkPolicy(JSON.parse(text)); } catch { return null; } });
   }
   /** Requests that have their place in the hours open now and those the owner cancelled. They go by the source's own number where it is known,
    * because ours starts again when the agent's database is replaced. */

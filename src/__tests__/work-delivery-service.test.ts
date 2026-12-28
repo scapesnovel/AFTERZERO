@@ -94,6 +94,9 @@ describe("the look right before sending", () => {
   it("packs a job whose note was lost, only for the ad it was done for", async () => {
     vi.spyOn(WorkRegistry.prototype, "pack").mockImplementationOnce(() => { throw new Error("killed"); }); w.page.ads = [ad(1)]; await w.round(); expect(waiting().packed).toBeNull();
     w.page.ads = [ad(1, { priceCents: 5, status: "open" })]; expect(await next()).toMatchObject({ clear: 0, waits: { not_packed: 1 } }); expect(w.registry.waiting()[0].packed).toBeNull();
+    vi.mocked(WorkRegistry.prototype.pack).mockImplementationOnce(() => { throw new Error("disk"); }); w.page.ads = [ad(1), ad(2)];
+    expect(await next()).toMatchObject({ clear: 0, packed: 1, waits: { not_packed: 1 } }); // It fails again, and the round goes on.
+    w.limits({ newPerDay: 9 }, { model: { origin: w.model.origin, name: "other:1b" } }); // New limits and a new model since then strand nothing.
     w.page.ads = [ad(1)]; expect(await next()).toMatchObject({ packed: 1, clear: 1 }); expect(waiting().packed).toMatchObject({ ad_sha256: digest(ad(1)) });
   });
   it("names what is in the way at that moment", async () => {
@@ -103,6 +106,10 @@ describe("the look right before sending", () => {
     const { doneMs } = waiting(); w.now.ms = doneMs + 1_000; expect(say(doneMs)).toBe("before_done"); expect(say(doneMs + 1)).toBeNull();
     w.now.ms = OPENS + 300 * MINUTE; expect(say()).toBe("too_late"); w.now.ms = OPENS + 480 * MINUTE; expect(say()).toBe("hours"); w.now.ms = now; expect(say()).toBeNull();
     const { requestWorkStop } = await import("../economy/work/protected-store.js"); requestWorkStop(w.place); expect(say()).toBe("off");
+  });
+  it("takes a cancelled request at its word: no other finished result of it goes out", async () => {
+    w.page.ads = [ad(1)]; await w.round(); w.page.ads = [ad(1, { terms: "Paid on acceptance, today." })]; await next(); expect(w.registry.waiting()).toHaveLength(2);
+    w.registry.cancel(2); w.page.ads = [ad(1)]; expect(await next()).toMatchObject({ clear: 0, withdrawn: 2 }); expect(w.registry.deliveries().slice(-2).map(each => each.reason)).toEqual(["cancelled", "cancelled"]); expect(w.registry.waiting()).toEqual([]);
   });
   it("lets nothing out once the owner stopped it or cancelled the job", async () => {
     w.page.ads = [ad(1), ad(2)]; await w.round(); w.registry.cancel(1); expect(await next()).toMatchObject({ clear: 1, withdrawn: 1 });

@@ -54,11 +54,9 @@ export function publishExecutions(db: Database.Database, registry: WorkRegistry)
     publishExecutionBatch(db, registry.executionHead(), entries);
   });
 }
-function observed(registry: WorkRegistry, rules: SourceRules, listed: Listed, at: number) {
+function observed(registry: WorkRegistry, rules: SourceRules, listed: Listed, at: number, policy = registry.status().limits?.policy) {
   const facts = factsFor(rules, listed, at).facts, request = listed.request;
-  if (!facts || !request || request.input === null) return null;
-  const policy = registry.status().limits?.policy;
-  if (!policy) return null;
+  if (!facts || !request || request.input === null || !policy) return null;
   const known = registry.memory.get(wordsKey(policy.model.name, request));
   return known ? judged(rules, listed, facts, known, minutesOf(request.input)) : facts;
 }
@@ -118,9 +116,10 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
   const room = () => { const slots = registry.room(); if (slots < 1) report.waits.no_room = 1; return slots; };
   // The look right before sending: each page meets the jobs that were finished in earlier rounds before anything else happens with it.
   const looked = new Set<number>(), arrived: PageHooks["arrived"] = (rules, page, receivedMs) => {
-    const { limits } = registry.status();
-    for (const execution of look(registry, rules, page, receivedMs, delivery, (listed, basis) => {
-      const facts = observed(registry, rules, listed, receivedMs); return !!facts && !!limits && basisOf(rulesSha256(rules), limits.policy.model.name, facts) === basis;
+    for (const execution of look(registry, rules, page, receivedMs, delivery, (listed, job) => {
+      // By the limits it was taken under, so that new ones do not strand it.
+      const policy = registry.limitsAt(job.policy), then = policy?.sources.find(each => each.source === job.source), facts = policy && then ? observed(registry, then, listed, receivedMs, policy) : null;
+      return !!facts && basisOf(rulesSha256(then!), policy!.model.name, facts) === job.basisSha256;
     })) looked.add(execution);
   };
   const executing = { arrived, observe, canTake, room };

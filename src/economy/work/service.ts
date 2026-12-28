@@ -30,9 +30,8 @@ class AgentDatabase {
     const file = this.#file();
     if (this.#open?.file !== file) {
       this.close();
-      const state = createDatabase(this.place, "all", "existing-local");
+      const state = createDatabase(this.place, "all", "existing-local", 500); // Bound even the first check, so stop can be noticed promptly.
       this.#open = { state, file };
-      state.raw.pragma("busy_timeout = 2000"); // The next round comes in a minute, so there is no need to wait long.
       if (this.#file() !== file) { this.close(); throw Object.assign(new Error("Replaced at this moment."), { code: "ENOENT" }); }
     }
     return this.#open!.state.raw;

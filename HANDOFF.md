@@ -6692,6 +6692,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4c.4b | `perf(work): count displayed row lengths once in bounded advice` | Both strict checks on Node 20.20.2; 39/39 targeted tests; same 9,916-character advice and omission counts, 22.8 ms for comparison and encoding |
 | 28.12.2026 | E4c.4b | `docs(handoff): close the six look-only work tools on both runtimes [skip ci]` | Final local suites 5,830/5,830 in 267 files and both strict checks on Node 20.20.2 and 22.23.5; all E4c.4b proofs mapped; baseline test diff checked |
 | 28.12.2026 | E4c.4c | `docs(handoff): plan the work program lifecycle closing repairs [skip ci]` | Records the checked closing findings, exact repair/proof plan and synchronous-file-tool limit; no code or old test changed |
+| 28.12.2026 | E4c.4c | `fix(state): preserve transient locks from the first work database check` | Both strict checks; 36/36 targeted tests on Node 22.23.5; exclusive-open SQLITE_BUSY retained with 500 ms service timeout and failed handles closed |
 
 ### Session 1 delta log (historical)
 
@@ -8747,3 +8748,19 @@ that JavaScript can interrupt it.
 Nothing live is needed, and the owner does nothing for each job. Guides and the compiled two-user script are being prepared separately; this
 repair slice leaves DOCUMENTATION.md, ARCHITECTURE.md, docs/PHASE2.md and scripts/debug/e4c4-two-users.sh to that work. Final full suites and both
 strict type checks on Node 20 and 22 follow the repairs. Builds/audit/hosted logs and the rest of E4c.4c are not claimed complete by this plan.
+
+
+**36.10 · 28.12.2026 · Assistant repair: a busy agent database during its first open**
+
+Reproduced a real exclusive lock at the existing-local identity/schema check: the old code waited five seconds and replaced SQLITE_BUSY with the
+fixed uninitialized-installation text. `createDatabase` now has an optional lock timeout (ordinary callers keep 5,000 ms), preserves transient
+SQLITE_BUSY/SQLITE_LOCKED codes, and closes a handle on any startup failure, including before migrations. The work service supplies 500 ms from
+the constructor's first query rather than setting a shorter timeout only after opening.
+
+`work-database-open.test.ts` proves the first exclusive-open failure is transient and bounded, the failed handle closes, opening succeeds after
+release, the ordinary default is unchanged, and a pre-migration startup failure closes too. A preliminary IMMEDIATE fixture was invalid as an
+opening-failure test (WAL correctly permits that read); replaced it with a direct startup-cleanup test. An exclusive-mode connection also keeps
+its lock after rollback, so that new fixture now closes the owner connection before reopening.
+
+Observed on Node 22.23.5: both strict checks and 36/36 targeted tests (new opening tests, unchanged service tests and local tools). No existing
+test changed. Owner-stop cancellation during pending network work is the next small change; full suites follow the complete repair.

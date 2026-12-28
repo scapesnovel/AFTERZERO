@@ -125,6 +125,7 @@ export function getLocalActivity(db: AutomatonDatabase, limit = 5) {
 /** The signed history view excludes local turns, not raw SQL or the rest of the database. */
 export function createDatabase(
   dbPath: string, history: "all" | "signed" = "all", mode: "create" | "existing-local" = "create",
+  busyTimeoutMs = 5000,
 ): AutomatonDatabase {
   const existing = mode === "existing-local";
   const dir = path.dirname(dbPath);
@@ -132,63 +133,71 @@ export function createDatabase(
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   }
 
-  const db = new Database(dbPath, { fileMustExist: existing });
-  if (existing) {
-    // Check the same handle before any schema writes. Local identities first shipped on v11.
-    try {
-      const version = db.prepare<[], number>("SELECT max(version) FROM schema_version").pluck().get();
-      if (!version || version < 11 || version > SCHEMA_VERSION || !readLocalIdentity({ raw: db })) {
-        throw new Error();
-      }
-    } catch {
-      db.close();
-      throw new Error("Expected an initialized local database with a supported schema and identity.");
-    }
-  }
-
-  // Enable WAL mode for better concurrent read performance
-  db.pragma("journal_mode = WAL");
-  db.pragma("wal_autocheckpoint = 1000");
-  db.pragma("foreign_keys = ON");
-
-  // Integrity check on startup
-  const integrity = db.pragma("integrity_check") as { integrity_check: string }[];
-  if (integrity[0]?.integrity_check !== "ok") {
-    throw new Error(`Database integrity check failed: ${JSON.stringify(integrity)}`);
-  }
-
-  // Initialize schema in a transaction
-  const createSchema = db.transaction(() => {
-    db.exec(CREATE_TABLES);
-  });
-  createSchema();
-
-  // Never silently recreate a missing history on a database already marked current.
+  const db = new Database(dbPath, { fileMustExist: existing, timeout: busyTimeoutMs });
+  // Opening may fail before migrations too (for example while another process holds an exclusive lock).
   try {
-    applyMigrations(db);
-    requireOpportunitySchema(db);
-    requireTrialSchema(db);
-    requireWalletSchema(db);
-    requireWalletHistorySchema(db);
-    requireProposalSchema(db);
-    requirePaymentSchema(db);
-    requireWorkSchema(db);
-    requireWorkReadsSchema(db);
-    requireWorkCommandSchema(db);
-  } catch (err) {
-    db.close();
-    throw err;
-  }
+    if (existing) {
+      // Check the same handle before any schema writes. Local identities first shipped on v11.
+      try {
+        const version = db.prepare<[], number>("SELECT max(version) FROM schema_version").pluck().get();
+        if (!version || version < 11 || version > SCHEMA_VERSION || !readLocalIdentity({ raw: db })) {
+          throw new Error();
+        }
+      } catch (error) {
+        // A lock is a temporary condition, not an uninitialized installation. The service retries next round.
+        if (/^SQLITE_(BUSY|LOCKED)/.test(String((error as { code?: unknown } | null)?.code))) throw error;
+        throw new Error("Expected an initialized local database with a supported schema and identity.");
+      }
+    }
 
-  // Ensure version is recorded
-  const versionRow = db
-    .prepare("SELECT MAX(version) as v FROM schema_version")
-    .get() as { v: number | null } | undefined;
-  const currentVersion = versionRow?.v ?? 0;
-  if (currentVersion < SCHEMA_VERSION) {
-    db.prepare(
-      "INSERT OR REPLACE INTO schema_version (version, applied_at) VALUES (?, datetime('now'))",
-    ).run(SCHEMA_VERSION);
+    // Enable WAL mode for better concurrent read performance
+    db.pragma("journal_mode = WAL");
+    db.pragma("wal_autocheckpoint = 1000");
+    db.pragma("foreign_keys = ON");
+
+    // Integrity check on startup
+    const integrity = db.pragma("integrity_check") as { integrity_check: string }[];
+    if (integrity[0]?.integrity_check !== "ok") {
+      throw new Error(`Database integrity check failed: ${JSON.stringify(integrity)}`);
+    }
+
+    // Initialize schema in a transaction
+    const createSchema = db.transaction(() => {
+      db.exec(CREATE_TABLES);
+    });
+    createSchema();
+
+    // Never silently recreate a missing history on a database already marked current.
+    try {
+      applyMigrations(db);
+      requireOpportunitySchema(db);
+      requireTrialSchema(db);
+      requireWalletSchema(db);
+      requireWalletHistorySchema(db);
+      requireProposalSchema(db);
+      requirePaymentSchema(db);
+      requireWorkSchema(db);
+      requireWorkReadsSchema(db);
+      requireWorkCommandSchema(db);
+    } catch (err) {
+      db.close();
+      throw err;
+    }
+
+    // Ensure version is recorded
+    const versionRow = db
+      .prepare("SELECT MAX(version) as v FROM schema_version")
+      .get() as { v: number | null } | undefined;
+    const currentVersion = versionRow?.v ?? 0;
+    if (currentVersion < SCHEMA_VERSION) {
+      db.prepare(
+        "INSERT OR REPLACE INTO schema_version (version, applied_at) VALUES (?, datetime('now'))",
+      ).run(SCHEMA_VERSION);
+    }
+
+  } catch (error) {
+    if (db.open) db.close();
+    throw error;
   }
 
   // ─── Identity ────────────────────────────────────────────────

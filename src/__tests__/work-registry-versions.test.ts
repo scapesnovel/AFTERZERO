@@ -8,5 +8,6 @@ it("never changes a version that is on main", () => {
   expect(REGISTRY_VERSIONS.map(sql => createHash("sha256").update(sql).digest("hex"))).toEqual([
     "5e916e0939177dd4e4950e584d0946bb0314e15cd357445c6086dbbc0f589f68", "66129c981118b90107d23b771362ec34b64133c5b1b0cf76368c61919125a0a9",
     "076be98650c3f6639495d5c3f6932efbab67dabca25de35da9333512b3b2ff6a",
+    "57d9514eceac94fca92e89908c2c2a40e99bc6920fe3c67398dc862502cdeb52",
   ]);
 });

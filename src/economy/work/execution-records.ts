@@ -1,0 +1,60 @@
+/** Closed execution data only. No runner, registry path, source or transport edge. */
+import type Database from "better-sqlite3";
+import { sha256 } from "./store.js";
+
+export const EXECUTION_STATES = ["running", "verified", "failed", "interrupted"] as const;
+export const FAILURE_REASONS = ["producer_failed", "verification_failed"] as const;
+export const INTERRUPT_REASONS = ["stage_away", "stopped", "binding_changed", "hours_closed", "deadline", "restored", "process_lost"] as const;
+export type ExecutionState = typeof EXECUTION_STATES[number];
+export type ExecutionReason = typeof FAILURE_REASONS[number] | typeof INTERRUPT_REASONS[number] | null;
+export interface Execution {
+  sequence: number; taken_id: number; attempt: number; owner: string; epoch: string; revision: number; last_step: number;
+  basis_sha256: string; capability_sha256: string; input_sha256: string; state: ExecutionState; reason: ExecutionReason;
+  result_sha256: string | null; payload: string | null; at_ms: number; previous_sha256: string | null; sha256: string;
+}
+export type ExecutionBinding = Pick<Execution, "taken_id" | "owner" | "epoch" | "revision" | "last_step" | "basis_sha256" | "capability_sha256" | "input_sha256">;
+export const EXECUTION_FIELDS = ["sequence", "taken_id", "attempt", "owner", "epoch", "revision", "last_step", "basis_sha256",
+  "capability_sha256", "input_sha256", "state", "reason", "result_sha256", "payload", "at_ms", "previous_sha256"] as const;
+export const executionDigest = (row: Omit<Execution, "sha256">) => sha256(["work-execution-1", ...EXECUTION_FIELDS.map(key => row[key])]);
+export const resultDigest = (payload: string) => sha256(["work-execution-result-1", payload]);
+export const digest = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{64}$/.test(v);
+export function executionState(state: unknown, reason: unknown, result: unknown): boolean {
+  return state === "running" ? reason === null && result === null :
+    state === "verified" ? reason === null && digest(result) :
+      state === "failed" ? FAILURE_REASONS.includes(reason as never) && result === null :
+        state === "interrupted" && INTERRUPT_REASONS.includes(reason as never) && result === null;
+}
+export function checkPayload(row: Execution): void {
+  if ((row.state === "verified") !== (row.payload !== null)) throw new Error("Invalid execution payload.");
+  if (row.payload === null) return;
+  const payload: unknown = JSON.parse(row.payload);
+  if (Buffer.byteLength(row.payload) > 1_048_576 || !payload || typeof payload !== "object" ||
+      Object.keys(payload).join() !== "source,candidate,evidence" || JSON.stringify(payload) !== row.payload ||
+      row.result_sha256 !== resultDigest(row.payload)) throw new Error("Invalid execution payload.");
+  const { source, candidate, evidence } = payload as Record<string, unknown>;
+  if (typeof source !== "string" || source.length > 163_840 || /[^ -~\r\n]/.test(source) ||
+      sha256(["work-input-1", source]) !== row.input_sha256 || !candidate || typeof candidate !== "object" ||
+      Object.keys(candidate).sort().join() !== "accounting,cleaned,exceptions" ||
+      !Object.values(candidate).every(v => typeof v === "string" && v.length <= 200_000 && !/[^ -~\r\n]/.test(v)) ||
+      !evidence || typeof evidence !== "object" || Array.isArray(evidence)) throw new Error("Invalid execution payload.");
+}
+/** Replay all transitions and hashes, including after a SQL guard has been put back. */
+export function executionsOf(db: Database.Database): Execution[] {
+  const rows = db.prepare<[], Execution>("SELECT * FROM executions ORDER BY sequence").all(), last = new Map<number, Execution>();
+  let previous: Execution | undefined;
+  for (const row of rows) {
+    const old = last.get(row.taken_id);
+    if (Object.keys(row).length !== EXECUTION_FIELDS.length + 1 || row.sequence !== (previous?.sequence ?? 0) + 1 ||
+        row.sequence > 100_000 || row.previous_sha256 !== (previous?.sha256 ?? null) || row.sha256 !== executionDigest(row) ||
+        !executionState(row.state, row.reason, row.result_sha256) || !digest(row.epoch) ||
+        ![row.basis_sha256, row.capability_sha256, row.input_sha256].every(digest) || !row.owner ||
+        !Number.isSafeInteger(row.at_ms) || row.at_ms < 0 || row.revision < 1 || row.last_step < 1 ||
+        (row.state === "running" ? old?.state === "running" || old?.state === "verified" || old?.state === "failed" ||
+          row.attempt !== (old?.attempt ?? 0) + 1 :
+          old?.state !== "running" || row.attempt !== old.attempt ||
+          (["taken_id", "owner", "epoch", "revision", "last_step", "basis_sha256", "capability_sha256", "input_sha256"] as const)
+            .some(key => row[key] !== old[key]))) throw new Error("Invalid execution history.");
+    checkPayload(row); last.set(row.taken_id, row); previous = row;
+  }
+  return rows;
+}

@@ -13,6 +13,7 @@ import {
   isDecided, nextHours, openHours, parseWorkPolicy, pastLimit, policySha256, policyText, type Decided, type PastLimit, type WorkPolicy,
 } from "./policy.js";
 import type { Judgment, Memory } from "./judge.js";
+import { executionDigest, executionsOf, EXECUTION_FIELDS, type Execution, type ExecutionBinding, type ExecutionReason } from "./execution-records.js";
 import { sha256 } from "./store.js";
 
 export class WorkRegistryError extends Error {}
@@ -36,7 +37,7 @@ export interface Taken {
   /** The hours it belongs to. It ends with them. */
   readonly startMs: number; readonly endMs: number;
   readonly takenMs: number;
-  readonly state: "active" | Ended; readonly endedMs: number | null;
+  readonly state: "active" | Ended | "completed" | "failed"; readonly endedMs: number | null;
 }
 /** A job that AFTERZERO itself found in order at a source: what that rests on, and its request by the source's own number. */
 export interface Seen { readonly basis: string; readonly request: string }
@@ -97,7 +98,58 @@ export const REGISTRY_VERSIONS: readonly string[] = [`
       OR EXISTS (SELECT 1 FROM jobs LEFT JOIN seen AS mine ON mine.basis = NEW.basisSha256 WHERE jobs.state = 'cancelled' AND
         iif(jobs.request IS NULL OR mine.request IS NULL, jobs.ref = NEW.ref, jobs.request = mine.request))
     BEGIN SELECT RAISE(ABORT, 'job cannot be taken'); END;
-  PRAGMA user_version = 3;`];
+  PRAGMA user_version = 3;`, `
+  CREATE TABLE executions(
+    sequence INTEGER PRIMARY KEY CHECK(sequence BETWEEN 1 AND 100000), taken_id INTEGER NOT NULL REFERENCES taken(id),
+    attempt INTEGER NOT NULL CHECK(attempt > 0), owner TEXT NOT NULL CHECK(length(owner) BETWEEN 1 AND 100),
+    epoch TEXT NOT NULL CHECK(length(epoch) = 64 AND epoch NOT GLOB '*[^0-9a-f]*'),
+    revision INTEGER NOT NULL CHECK(revision > 0), last_step INTEGER NOT NULL CHECK(last_step > 0),
+    basis_sha256 TEXT NOT NULL CHECK(length(basis_sha256) = 64 AND basis_sha256 NOT GLOB '*[^0-9a-f]*'),
+    capability_sha256 TEXT NOT NULL CHECK(length(capability_sha256) = 64 AND capability_sha256 NOT GLOB '*[^0-9a-f]*'),
+    input_sha256 TEXT NOT NULL CHECK(length(input_sha256) = 64 AND input_sha256 NOT GLOB '*[^0-9a-f]*'),
+    state TEXT NOT NULL, reason TEXT, result_sha256 TEXT, payload TEXT,
+    at_ms INTEGER NOT NULL CHECK(at_ms >= 0), previous_sha256 TEXT,
+    sha256 TEXT NOT NULL CHECK(length(sha256) = 64 AND sha256 NOT GLOB '*[^0-9a-f]*'),
+    CHECK((state = 'running' AND reason IS NULL AND result_sha256 IS NULL AND payload IS NULL) OR
+      (state = 'verified' AND reason IS NULL AND result_sha256 IS NOT NULL AND length(result_sha256) = 64 AND result_sha256 NOT GLOB '*[^0-9a-f]*' AND
+        payload IS NOT NULL AND length(CAST(payload AS BLOB)) <= 1048576 AND json_valid(payload)) OR
+      (state = 'failed' AND reason IS NOT NULL AND reason IN ('producer_failed','verification_failed') AND result_sha256 IS NULL AND payload IS NULL) OR
+      (state = 'interrupted' AND reason IS NOT NULL AND reason IN ('stage_away','stopped','binding_changed','hours_closed','deadline','restored','process_lost')
+        AND result_sha256 IS NULL AND payload IS NULL))
+  ) STRICT;
+  CREATE TRIGGER execution_next BEFORE INSERT ON executions WHEN
+    NEW.sequence IS NOT (SELECT coalesce(max(sequence),0)+1 FROM executions) OR
+    NEW.previous_sha256 IS NOT (SELECT sha256 FROM executions ORDER BY sequence DESC LIMIT 1) OR
+    NEW.basis_sha256 IS NOT (SELECT basisSha256 FROM taken WHERE id = NEW.taken_id) OR
+    (NEW.state = 'running' AND (
+      (SELECT state FROM taken WHERE id = NEW.taken_id) IS NOT 'active' OR
+      NEW.attempt IS NOT (SELECT coalesce(max(attempt),0)+1 FROM executions WHERE taken_id = NEW.taken_id) OR
+      EXISTS (SELECT 1 FROM executions WHERE taken_id = NEW.taken_id AND state IN ('verified','failed')) OR
+      (SELECT state FROM executions WHERE taken_id = NEW.taken_id ORDER BY sequence DESC LIMIT 1) = 'running')) OR
+    (NEW.state != 'running' AND NOT EXISTS (
+      SELECT 1 FROM executions e WHERE e.sequence = (SELECT max(sequence) FROM executions WHERE taken_id = NEW.taken_id)
+        AND e.state = 'running' AND e.attempt = NEW.attempt AND e.owner = NEW.owner AND e.epoch = NEW.epoch
+        AND e.revision = NEW.revision AND e.last_step = NEW.last_step AND e.basis_sha256 = NEW.basis_sha256
+        AND e.capability_sha256 = NEW.capability_sha256 AND e.input_sha256 = NEW.input_sha256))
+    BEGIN SELECT RAISE(ABORT, 'invalid execution transition'); END;
+  CREATE TRIGGER execution_fixed BEFORE UPDATE ON executions BEGIN SELECT RAISE(ABORT, 'executions never change'); END;
+  CREATE TRIGGER execution_kept BEFORE DELETE ON executions BEGIN SELECT RAISE(ABORT, 'executions are kept'); END;
+  DROP TRIGGER taken_ends;
+  CREATE TRIGGER taken_ends BEFORE UPDATE ON taken WHEN NOT ${SAME} OR
+    NEW.state NOT IN ('expired','cancelled','new_limits','restored','completed','failed') OR
+    (NEW.state IN ('completed','failed') AND (OLD.state IS NOT 'active' OR NOT EXISTS (
+      SELECT 1 FROM executions WHERE sequence = (SELECT max(sequence) FROM executions WHERE taken_id = OLD.id)
+        AND state = iif(NEW.state = 'completed','verified','failed')))) OR
+    (NEW.state NOT IN ('completed','failed') AND (OLD.state IS 'cancelled' OR (OLD.state IS NOT 'active' AND NEW.state IS NOT 'cancelled')))
+    BEGIN SELECT RAISE(ABORT, 'a job ends once'); END;
+  DROP TRIGGER taken_next;
+  CREATE TRIGGER taken_next BEFORE INSERT ON taken WHEN NEW.id IS NOT (SELECT coalesce(max(id),0)+1 FROM taken) OR NEW.state IS NOT 'active'
+    OR NEW.policy IS NOT (SELECT max(number) FROM policies) OR EXISTS (SELECT 1 FROM taken WHERE ref = NEW.ref AND state = 'active')
+    OR EXISTS (SELECT 1 FROM taken WHERE basisSha256 = NEW.basisSha256 AND state IN ('completed','failed'))
+    OR EXISTS (SELECT 1 FROM jobs LEFT JOIN seen AS mine ON mine.basis = NEW.basisSha256 WHERE jobs.state = 'cancelled' AND
+      iif(jobs.request IS NULL OR mine.request IS NULL, jobs.ref = NEW.ref, jobs.request = mine.request))
+    BEGIN SELECT RAISE(ABORT, 'job cannot be taken'); END;
+  PRAGMA user_version = 4;`];
 const VERSION = REGISTRY_VERSIONS.length;
 
 interface Meta { store: string; modelUid: number; generation: number; off: Off | null; lastMs: number }
@@ -133,7 +185,7 @@ const limitsOf = (db: Db, number: number): WorkPolicy => parseWorkPolicy(JSON.pa
 const newest = (db: Db): number => db.prepare<[], number>("SELECT coalesce(max(number), 0) FROM policies").pluck().get()!;
 function takenOf(db: Db, where = "", ...values: unknown[]): Taken[] {
   return db.prepare<unknown[], Taken & { sha256: string }>(`SELECT * FROM taken ${where} ORDER BY id`).all(...values).map(({ sha256: digest, ...row }) =>
-    digest === takenSha256(row) && ["active", ...ENDED].includes(row.state) ? row : workRefusal());
+    digest === takenSha256(row) && ["active", ...ENDED, "completed", "failed"].includes(row.state) ? row : workRefusal());
 }
 function seenOf(db: Db, where = "", ...values: unknown[]): Seen[] {
   return db.prepare<unknown[], Seen & { id: number; atMs: number; sha256: string }>(`SELECT * FROM seen ${where}`).all(...values).map(row => row.sha256 === seenSha256(row) ? row : workRefusal());
@@ -148,6 +200,16 @@ function checkHistory(db: Db, modelUid: number): void {
   for (let number = newest(db); number > 0; number--) limitsText(db, number);
   takenOf(db);
   if (version > 2) seenOf(db);
+  if (version > 3) {
+    const rows = executionsOf(db), jobs = takenOf(db), latest = new Map(rows.map(row => [row.taken_id, row]));
+    for (const row of rows) if (!jobs.some(job => job.id === row.taken_id && job.basisSha256 === row.basis_sha256)) workRefusal();
+    for (const job of jobs) {
+      const last = latest.get(job.id);
+      if ((job.state === "completed" && last?.state !== "verified") || (job.state === "failed" && last?.state !== "failed") ||
+          (last?.state === "verified" && !["completed", "cancelled"].includes(job.state)) ||
+          (last?.state === "failed" && !["failed", "cancelled"].includes(job.state))) workRefusal();
+    }
+  }
 }
 
 function checkPlace({ root, witness, modelUid }: Place): void {
@@ -277,7 +339,18 @@ export class WorkRegistry {
       try {
         checkHistory(db, place.modelUid);
         if (headOf(db) !== head) workRefusal();
-        db.prepare("UPDATE taken SET state = 'restored', endedMs = ? WHERE state = 'active'").run(Date.now());
+        if (versionOf(db) >= 4) {
+          const rows = executionsOf(db), latest = new Map(rows.map(row => [row.taken_id, row]));
+          let before = rows.at(-1);
+          for (const claim of latest.values()) if (claim.state === "running") {
+            const row = { ...claim, sequence: (before?.sequence ?? 0) + 1, state: "interrupted" as const, reason: "restored" as const,
+              at_ms: Date.now(), previous_sha256: before?.sha256 ?? null };
+            before = { ...row, sha256: executionDigest(row) };
+            db.prepare(`INSERT INTO executions (${[...EXECUTION_FIELDS, "sha256"].join(",")})
+              VALUES (${[...EXECUTION_FIELDS, "sha256"].map(key => "@" + key).join(",")})`).run(before);
+          }
+        }
+        db.prepare("UPDATE taken SET state = 'restored\', endedMs = ? WHERE state = 'active'").run(Date.now());
         db.prepare("UPDATE meta SET off = 'restored', generation = generation + 1").run();
         image = db.serialize();
       } finally { db.close(); }
@@ -390,6 +463,7 @@ export class WorkRegistry {
         if (past) return withheld(past, job.ref);
         if (doneMs > hours.endMs) return withheld("time", job.ref);
         if (rows.some(each => each.ref === job.ref) || before.some(each => each.ref === job.ref)) return withheld("active", job.ref);
+        if (this.#db.prepare("SELECT 1 FROM taken WHERE basisSha256 = ? AND state IN ('completed','failed')").get(job.basisSha256)) return withheld("active", job.ref);
         if (cancelled.get(job.basisSha256, job.ref)) return withheld("cancelled", job.ref);
         const { ref, revision, source, minutes, netCents, dueMs, basisSha256 } = job;
         rows.push({ id: ++id, policy: number, ref, revision, source, minutes, netCents, dueMs, basisSha256, ...hours, takenMs: now, state: "active", endedMs: null });
@@ -465,6 +539,56 @@ export class WorkRegistry {
       const now = Date.now();
       return new Set(this.#db.prepare<[number, number], string>(`SELECT coalesce(request, ref) FROM jobs
         WHERE state = 'cancelled' OR (state = 'active' AND startMs <= ? AND ? < endMs)`).pluck().all(now, now));
+    });
+  }
+
+
+  /** Private result history. Never exposed to a model tool. */
+  executions(): readonly Execution[] {
+    return guarded(() => { this.#fresh(); return executionsOf(this.#db); });
+  }
+  executionHead(): { store: string; generation: number } {
+    return guarded(() => { this.#fresh(); const { store, generation } = metaOf(this.#db); return { store: sha256(["work-store-1", store]), generation }; });
+  }
+  /** Exact sequence CAS under the protected writer, after the caller locked its expected agent snapshot. */
+  claimExecution(binding: ExecutionBinding, expected: number): Execution {
+    return this.#write(now => {
+      const rows = executionsOf(this.#db), before = rows.at(-1), job = takenOf(this.#db, "WHERE id = ?", binding.taken_id)[0];
+      const status = this.status();
+      if ((before?.sequence ?? 0) !== expected || !status.on || !status.open || !job || job.state !== "active" ||
+          job.policy !== status.limits?.number || job.basisSha256 !== binding.basis_sha256 || job.revision !== binding.revision ||
+          now < job.startMs || now >= job.endMs || (job.dueMs !== null && now >= job.dueMs) ||
+          rows.filter(row => row.state === "running" && row.basis_sha256 === binding.basis_sha256 && row.at_ms >= job.startMs).length >= 2 ||
+          rows.filter(row => row.state === "verified").reduce((n, row) => n + Buffer.byteLength(row.payload!), 0) + 1_048_576 > 16_777_216) workRefusal();
+      const attempt = Math.max(0, ...rows.filter(row => row.taken_id === job.id).map(row => row.attempt)) + 1;
+      return this.#appendExecution({ ...binding, sequence: expected + 1, attempt, state: "running", reason: null,
+        result_sha256: null, payload: null, at_ms: now, previous_sha256: before?.sha256 ?? null });
+    });
+  }
+  #appendExecution(row: Omit<Execution, "sha256">): Execution {
+    const stored = { ...row, sha256: executionDigest(row) };
+    this.#db.prepare(`INSERT INTO executions (${[...EXECUTION_FIELDS, "sha256"].join(",")})
+      VALUES (${[...EXECUTION_FIELDS, "sha256"].map(key => "@" + key).join(",")})`).run(stored);
+    executionsOf(this.#db);
+    return stored;
+  }
+  /** Finish and release booked capacity in the same transaction; no result can be overwritten. */
+  finishExecution(claim: Execution, expected: number, state: "verified" | "failed" | "interrupted",
+    reason: ExecutionReason, payload: string | null = null, result: string | null = null): Execution {
+    return this.#write(now => {
+      const rows = executionsOf(this.#db), before = rows.at(-1), latest = rows.filter(row => row.taken_id === claim.taken_id).at(-1);
+      if ((before?.sequence ?? 0) !== expected || latest?.sha256 !== claim.sha256 || latest.state !== "running") workRefusal();
+      const job = takenOf(this.#db, "WHERE id = ?", claim.taken_id)[0];
+      if (state !== "interrupted") {
+        const status = this.status();
+        if (!status.on || !status.open || job?.state !== "active" || job.policy !== status.limits?.number ||
+            now >= job.endMs || (job.dueMs !== null && now >= job.dueMs)) workRefusal();
+      }
+      const row = this.#appendExecution({ ...claim, sequence: expected + 1, state, reason,
+        result_sha256: result, payload, at_ms: now, previous_sha256: before?.sha256 ?? null });
+      if (state !== "interrupted") this.#db.prepare("UPDATE taken SET state = ?, endedMs = ? WHERE id = ? AND state = 'active'")
+        .run(state === "verified" ? "completed" : "failed", now, claim.taken_id);
+      return row;
     });
   }
 

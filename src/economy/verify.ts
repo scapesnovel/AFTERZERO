@@ -54,12 +54,11 @@ export function auditOrders(input: string): string {
     return result;
   }
   // Only the general entry point accepts source LF/EOF; artifacts remain canonical CRLF.
-  let original = source;
+  const original = source;
   if (general) {
     requireMatch(typeof source === "string" && source.length <= 163_840 &&
       !/[^ -~\r\n]|\r(?!\n)/.test(source) &&
       (source.startsWith(fields.join(",") + "\r\n") || source.startsWith(fields.join(",") + "\n")));
-
   }
   const raw = table(original, fields, true);
   requireMatch(raw.length > 0 && raw.every(row => row.every(value => value.length <= 128)));
@@ -206,8 +205,6 @@ export function verifyOrders(source: string, candidate: Candidate): Evidence {
     throw new Error("Trial verification failed. No review package.");
   }
 }
-
-
 
 interface VerificationStage { stage: (input: string) => string; text: string }
 /** Shared oracle steps. Drivers differ only in whether a gate may await an event-loop turn. */

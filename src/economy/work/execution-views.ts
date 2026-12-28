@@ -42,19 +42,19 @@ export function publishExecutionBatch(db: Database.Database, head: { store: stri
     const insert = db.prepare(`INSERT INTO work_execution_views (${[...FIELDS, "digest"].join(",")})
       VALUES (${[...FIELDS, "digest"].map(key => "@" + key).join(",")})`);
     for (const { ref, execution } of entries) {
-    if (execution.owner !== owner || execution.epoch !== epoch) throw new Error("Changed execution binding.");
-    const fields = { owner: execution.owner, epoch: execution.epoch, store_sha256: head.store,
-      execution_sequence: execution.sequence, taken_id: execution.taken_id, ref, revision: execution.revision,
-      basis_sha256: execution.basis_sha256, capability_sha256: execution.capability_sha256, input_sha256: execution.input_sha256,
-      state: execution.state, reason: execution.reason, result_sha256: execution.result_sha256, at_ms: execution.at_ms };
-    const old = known.get(key(fields));
-    if (old) {
-      if ((Object.keys(fields) as (keyof typeof fields)[]).some(key => old[key] !== fields[key])) throw new Error("Conflicting execution metadata.");
-      continue;
-    }
-    const row = { ...fields, sequence: (before?.sequence ?? 0) + 1, generation: head.generation, previous_sha256: before?.digest ?? null };
-    before = { ...row, digest: viewDigest(row) };
-    insert.run(before); known.set(key(before), before);
+      if (execution.owner !== owner || execution.epoch !== epoch) throw new Error("Changed execution binding.");
+      const fields = { owner: execution.owner, epoch: execution.epoch, store_sha256: head.store,
+        execution_sequence: execution.sequence, taken_id: execution.taken_id, ref, revision: execution.revision,
+        basis_sha256: execution.basis_sha256, capability_sha256: execution.capability_sha256, input_sha256: execution.input_sha256,
+        state: execution.state, reason: execution.reason, result_sha256: execution.result_sha256, at_ms: execution.at_ms };
+      const old = known.get(key(fields));
+      if (old) {
+        if ((Object.keys(fields) as (keyof typeof fields)[]).some(key => old[key] !== fields[key])) throw new Error("Conflicting execution metadata.");
+        continue;
+      }
+      const row = { ...fields, sequence: (before?.sequence ?? 0) + 1, generation: head.generation, previous_sha256: before?.digest ?? null };
+      before = { ...row, digest: viewDigest(row) };
+      insert.run(before); known.set(key(before), before);
     }
   }).immediate();
 }

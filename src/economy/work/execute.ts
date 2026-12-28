@@ -19,6 +19,10 @@ import type { Listed } from "./source.js";
 import { alike, inside, recordsIn, sha256, type WorkRecord } from "./store.js";
 
 export const CAPABILITY_SHA256 = sha256(["csv-cleanup-v1", cleanOrders.toString(), auditOrders.toString(), verifyCleanup.toString(), verifyCleanupAsync.toString(), verifyCleanupSteps.toString()]);
+/** A round can ask 24 questions of up to 90 seconds (36 minutes). Keep this one bounded
+ * capture usable for that round; never force an extra source read. Drop it at round end.
+ * The hour still refuses clock jumps or a machine that slept; delivery must recheck the ad. */
+export const OBSERVATION_MAX_AGE_MS = 60 * 60_000;
 export interface ExecutionReport { started: number; verified: number; failed: number; interrupted: number; waits: Record<string, number> }
 type Observation = { rules: SourceRules; listed: Listed; receivedMs: number; accepted: boolean; bytes: number };
 class Wait extends Error { constructor(readonly reason: string) { super("Execution withheld."); } }
@@ -90,36 +94,36 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
     await poll();
     let changing = false;
     try {
-    if (signal?.aborted || registry.off()) throw new Wait("stopped");
-    const db = agent();
-    if (db !== initial) throw new Wait("binding_changed");
-    return inside(db, true, (owner, now) => {
-      const status = registry.status(), limits = status.limits, input = observation.listed.request?.input;
-      if (!status.on) throw new Wait("stopped");
-      if (!status.open || now < job.startMs || now >= job.endMs) throw new Wait("hours_closed");
-      if (job.dueMs !== null && now >= job.dueMs) throw new Wait("deadline");
-      if (fresh && (now < observation.receivedMs || now - observation.receivedMs > 60_000)) throw new Wait("fresh_input");
-      const epoch = currentWorkEpoch(db), rules = limits?.policy.sources.find(each => each.source === job.source);
-      if (!epoch || !limits || limits.number !== job.policy || !rules || whyNot(rules, now) ||
-          rulesSha256(rules) !== rulesSha256(observation.rules) || typeof input !== "string") throw new Wait("binding_changed");
-      const record = recordsIn(db, owner, now).find(each => each.ref === job.ref), facts = observed(registry, rules, observation.listed, observation.receivedMs);
-      const active = status.taken.find(each => each.id === job.id);
-      if (!record || !active?.counts || record.revision !== job.revision || !facts || !alike(record.facts, facts) ||
-          !["cleanup", "dedupe"].includes(facts.skill) || facts.kind !== "synthetic" || facts.evidence === "closed" ||
-          facts.rights !== "clear" || facts.ai !== "allowed" || facts.access !== "ready" ||
-          basisOf(rulesSha256(rules), limits.policy.model.name, facts) !== job.basisSha256 ||
-          sha256(["work-input-1", input]) !== facts.inputSha256 ||
-          (!record.ready && !(expected && record.now.reasons.length > 0 && record.now.reasons.every(why => why === "too_late")))) throw new Wait("binding_changed");
-      if (fresh) {
-        const busy = notNow(db, limits.policy).waits;
-        if (busy) throw new Wait(busy);
-      }
-      const binding: ExecutionBinding = { taken_id: job.id, owner, epoch, revision: record.revision, last_step: record.step,
-        basis_sha256: job.basisSha256, capability_sha256: CAPABILITY_SHA256, input_sha256: facts.inputSha256! };
-      if (expected && (Object.keys(binding) as (keyof ExecutionBinding)[]).some(key => expected[key] !== binding[key])) throw new Wait("binding_changed");
-      changing = true;
-      return change(db, binding, record);
-    });
+      if (signal?.aborted || registry.off()) throw new Wait("stopped");
+      const db = agent();
+      if (db !== initial) throw new Wait("binding_changed");
+      return inside(db, true, (owner, now) => {
+        const status = registry.status(), limits = status.limits, input = observation.listed.request?.input;
+        if (!status.on) throw new Wait("stopped");
+        if (!status.open || now < job.startMs || now >= job.endMs) throw new Wait("hours_closed");
+        if (job.dueMs !== null && now >= job.dueMs) throw new Wait("deadline");
+        if (fresh && (now < observation.receivedMs || now - observation.receivedMs > OBSERVATION_MAX_AGE_MS)) throw new Wait("fresh_input");
+        const epoch = currentWorkEpoch(db), rules = limits?.policy.sources.find(each => each.source === job.source);
+        if (!epoch || !limits || limits.number !== job.policy || !rules || whyNot(rules, now) ||
+            rulesSha256(rules) !== rulesSha256(observation.rules) || typeof input !== "string") throw new Wait("binding_changed");
+        const record = recordsIn(db, owner, now).find(each => each.ref === job.ref), facts = observed(registry, rules, observation.listed, observation.receivedMs);
+        const active = status.taken.find(each => each.id === job.id);
+        if (!record || !active?.counts || record.revision !== job.revision || !facts || !alike(record.facts, facts) ||
+            !["cleanup", "dedupe"].includes(facts.skill) || facts.kind !== "synthetic" || facts.evidence === "closed" ||
+            facts.rights !== "clear" || facts.ai !== "allowed" || facts.access !== "ready" ||
+            basisOf(rulesSha256(rules), limits.policy.model.name, facts) !== job.basisSha256 ||
+            sha256(["work-input-1", input]) !== facts.inputSha256 ||
+            (!record.ready && !(expected && record.now.reasons.length > 0 && record.now.reasons.every(why => why === "too_late")))) throw new Wait("binding_changed");
+        if (fresh) {
+          const busy = notNow(db, limits.policy).waits;
+          if (busy) throw new Wait(busy);
+        }
+        const binding: ExecutionBinding = { taken_id: job.id, owner, epoch, revision: record.revision, last_step: record.step,
+          basis_sha256: job.basisSha256, capability_sha256: CAPABILITY_SHA256, input_sha256: facts.inputSha256! };
+        if (expected && (Object.keys(binding) as (keyof ExecutionBinding)[]).some(key => expected[key] !== binding[key])) throw new Wait("binding_changed");
+        changing = true;
+        return change(db, binding, record);
+      });
     } catch (error) {
       if (error instanceof Wait || changing) throw error;
       throw new Wait(passingDatabase(error) ? "database" : "binding_changed");

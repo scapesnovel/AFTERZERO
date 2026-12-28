@@ -21,7 +21,7 @@ cases = [
  ("protected-result-hash", R, 'row.result_sha256 !== resultDigest(row.payload)', 'false', "store"),
  ("protected-append-only", P, "CREATE TRIGGER execution_fixed BEFORE UPDATE ON executions BEGIN SELECT RAISE(ABORT, 'executions never change'); END;", "", "store"),
  ("protected-terminal-no-retake", P, 'if (this.#db.prepare("SELECT 1 FROM taken WHERE basisSha256 = ? AND state IN (\'completed\',\'failed\')").get(job.basisSha256)) return withheld("active", job.ref);', '', "store"),
- ("fresh-observation", E, 'now - observation.receivedMs > 60_000', 'false', "service"),
+ ("fresh-observation", E, 'now - observation.receivedMs > OBSERVATION_MAX_AGE_MS', 'false', "service"),
  ("capture-bound", E, 'observations.size >= 16', 'observations.size >= 9999', "service"),
  ("completed-bases-free-capacity", D, '!completed.has(basis(each)) && each.ready', 'each.ready', "service"),
  ("near-deadline-running", D, '(running.has(job.id) && record?.now.reasons.every(why => why === "too_late"))', 'false', "service"),

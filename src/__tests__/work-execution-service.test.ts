@@ -90,8 +90,8 @@ it("caps raw capture, then lets completed bases leave room in the next round", a
   clock += 15 * MINUTE;
   expect((await round()).execution.verified).toBe(4);
 }, 20_000);
-it("leaves observations older than 60 seconds unclaimed", async () => {
-  const result = await executeRound(() => state.raw, registry, undefined, async () => { clock += 61_000; return fits(); });
+it("leaves observations older than the one-hour limit unclaimed", async () => {
+  const result = await executeRound(() => state.raw, registry, undefined, async () => { clock += 61 * MINUTE; return fits(); });
   expect(result.execution).toMatchObject({ started: 0, waits: { fresh_input: 1 } });
 });
 it.each(["signal", "stop", "epoch", "cancel", "hours", "deadline"] as const)("discards a candidate when %s changes between children", async kind => {
@@ -207,4 +207,9 @@ it("captures an already accepted job ahead of sixteen newly ready requests", asy
   ads = [...Array.from({ length: 16 }, (_, n) => ad(n+1)), ad(17)];
   await round();
   expect(registry.status().taken.find(job=>job.id===1)?.state).toBe("completed");
+}, 20_000);
+it("finishes twelve jobs in the same round with a slow CPU model", async () => {
+  ads = Array.from({ length: 12 }, (_, n) => ad(n+1));
+  const result = await executeRound(() => state.raw, registry, undefined, async () => { clock += 30_000; return fits(); });
+  expect(result.execution).toMatchObject({ started: 12, verified: 12, failed: 0 });
 }, 20_000);

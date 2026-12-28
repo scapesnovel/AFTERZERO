@@ -12,13 +12,17 @@ import { earnLine } from "./request.js";
 import { recordsIn } from "./store.js";
 import { readSource } from "./reads.js";
 
+/** Matches the local context's per-result limit; the limit test binds the two.
+ * Drop whole rows only, with exact omission counts, never an incomplete JSON prefix. */
+export const WORK_VIEW_LIMIT = 10_000;
 export const WORK_UNAVAILABLE = "The paid-work records are not available. The operator has to check them.";
 export const WORK_NAMES = ["read_work", "find_work", "assess_work", "plan_work", "run_work", "prepare_delivery"] as const;
 export type WorkName = typeof WORK_NAMES[number];
 
 /** Exact, bounded identifiers only. Extra arguments never gain paths, URLs or authority. */
-export function workArguments(name: WorkName, args: Record<string, unknown>): boolean {
-  const keys = Object.keys(args);
+export function workArguments(name: WorkName, input: unknown): boolean {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return false;
+  const args = input as Record<string, unknown>, keys = Object.keys(args);
   if (name === "find_work") return keys.length === 1 && keys[0] === "source" &&
     typeof args.source === "string" && /^o[0-9]{4}$/.test(args.source);
   if (name === "assess_work") return keys.length === 1 && keys[0] === "ref" &&
@@ -45,14 +49,17 @@ export function workView(db: Database.Database, name: WorkName, args: Record<str
       if (name === "read_work") {
         const counts = { received: 0, ready: 0, held: 0, excluded: 0 };
         for (const record of records) counts[record.state]++;
-        return JSON.stringify({
+        const newest = records.sort((a, b) => b.receivedMs - a.receivedMs || b.ref.localeCompare(a.ref)).slice(0, 50)
+          .map(({ ref, revision, step, state, reasons, facts, now: current }) => ({
+            ref, revision, step, state, reasons, netIfPaidCents: current.netIfPaidCents,
+            minutes: facts.minutes, due: facts.due,
+          }));
+        const result = {
           kind: "synthetic-only", acceptance: "historical_unconfirmed", counts, total: records.length,
-          newest: records.sort((a, b) => b.receivedMs - a.receivedMs || b.ref.localeCompare(a.ref)).slice(0, 50)
-            .map(({ ref, revision, step, state, reasons, facts, now: current }) => ({
-              ref, revision, step, state, reasons, netIfPaidCents: current.netIfPaidCents,
-              minutes: facts.minutes, due: facts.due,
-            })),
-        });
+          newest, omitted: records.length - newest.length,
+        };
+        while (JSON.stringify(result).length > WORK_VIEW_LIMIT && newest.length) { newest.pop(); result.omitted++; }
+        return JSON.stringify(result);
       }
       if (name === "assess_work") {
         const record = records.find(each => each.ref === args.ref);
@@ -67,10 +74,27 @@ export function workView(db: Database.Database, name: WorkName, args: Record<str
         csv += line; used++;
       }
       const comparison = used ? compareWork(csv, MAX_BOX, financialReport(db, "parent")) : null;
-      return JSON.stringify({
+      const omitted = { register: 0, plan: 0, maximumNetAlternative: 0, skillGaps: 0 };
+      const result = {
         advice: true, acceptance: "historical_unconfirmed", minutes: MAX_BOX, compared: used, left: ready.length - used,
-        comparison,
-      });
+        comparison, omitted,
+      };
+      if (comparison) {
+        // All totals and counts are for the full comparison. Each list keeps its original prefix;
+        // an omitted row is not a rejected or unselected request.
+        const lists: { name: keyof typeof omitted; rows: unknown[] }[] = [
+          { name: "register", rows: comparison.register }, { name: "plan", rows: comparison.plan.rows },
+          { name: "maximumNetAlternative", rows: comparison.maximumNetAlternative.rows },
+          { name: "skillGaps", rows: comparison.skillGaps },
+        ];
+        while (JSON.stringify(result).length > WORK_VIEW_LIMIT) {
+          const largest = lists.filter(list => list.rows.length)
+            .sort((a, b) => JSON.stringify(b.rows).length - JSON.stringify(a.rows).length)[0];
+          if (!largest) throw new Error();
+          largest.rows.pop(); omitted[largest.name]++;
+        }
+      }
+      return JSON.stringify(result);
     })();
   } catch { throw new Error(WORK_UNAVAILABLE); }
 }

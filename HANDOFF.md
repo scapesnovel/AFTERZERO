@@ -6689,6 +6689,8 @@ The local heartbeat reconciles only its own row. No global change is included in
 
 | 28.12.2026 | E4c.4b | `feat(agent): expose six look-only work tools in local turns` | Both strict checks on Node 22.23.5; 105/105 targeted tests including real local turn, hostile arguments, fixed errors and import boundaries; exactly R31's three edits |
 
+| 28.12.2026 | E4c.4b | `fix(work): bound view results before local context truncates them` | Both strict checks on Node 22.23.5; 38/38 targeted tests, with before/after size measurements and direct non-object refusals |
+
 ### Session 1 delta log (historical)
 
 All three deltas reached the repo in the single commit `505fc7c` (see §7, corrections).
@@ -8660,3 +8662,21 @@ that, and a new assertion verifies they remain gated in signed mode. A new-test 
 
 The token works again (36.4), so each checked small commit goes to main immediately. Full suites on Node 22 and 20, both type checks on
 Node 20, and the closing E4c.4b record are next. E4c.4c and anything live remain open.
+
+
+**36.6 · 28.12.2026 · Assistant check and repair: result sizes and direct arguments**
+
+Reproduced two gaps before fixing them. Fifty requests with long blocker lists produced 19,392 characters from read_work; 250 ready requests
+produced 246,088 from plan_work. The local context cuts each result at 10,000 characters, which would leave incomplete JSON and hide rows
+without an exact count. Direct calls with null also leaked Object.keys' TypeError (the local tool boundary already refused malformed JSON shapes).
+The eight new assertions first failed, then passed with the repair.
+
+The views now drop whole rows before that limit and say exactly how many are omitted, preserving full counts, computed totals and each list's
+original order. read_work shows up to 50 newest records (fewer only for the explicit size limit); omitted includes records beyond 50 too. plan_work
+still computes the full bounded E3 comparison, then limits only its displayed register, two timelines and skill-gap list, with separate omission
+counts. An omitted item is not a rejected job. Non-object arguments give the same fixed invalid-arguments refusal for all six direct views.
+
+Observed: read_work 9,780 characters, 25 shown/25 omitted; plan_work 9,916 characters with 246 register rows and 228 from each timeline omitted.
+All 250 requests were compared, all 250 selected, and total pay-if-paid stays 25,000 cents. The real context builder preserves all six views as
+complete results in one turn: 5,209 estimated tokens against its 50,000 recent-turn budget, no implicit truncation. Both strict checks and 38/38
+targeted tests pass on Node 22.23.5. `work-view-limits.test.ts` keeps these checks. No existing baseline test changed. Full suites are next.

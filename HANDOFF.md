@@ -6696,6 +6696,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4c.4c | `fix(work): cancel pending rounds when the owner stops the program` | Both strict checks; 157/157 targeted Node 22 tests; pending source/model stop within one second, no line, read closed, no blamed words, once-abort and cleanup |
 | 28.12.2026 | E4c.4c | `test(work): prove the separate-user guide with both compiled programs` | Guide in DOCUMENTATION.md; `scripts/debug/e4c4-two-users.sh` runs its commands as printed: both start orders on Node 20.20.2 and 22.23.5, 20 protected attempts denied, SIGKILL and restart, owner's stop in 104 and 106 ms |
 | 28.12.2026 | E4c.4c | `docs(work): describe the separate decision program and shared WAL layout [skip ci]` | Docs only. ARCHITECTURE.md and docs/PHASE2.md no longer say that nothing calls the reader; the payments guide points to the shared layout |
+| 28.12.2026 | E4c.4c | `perf(work): poll only the protected stop switch between rounds` | Both strict checks on Node 22.23.5; 30/30 targeted tests including two new poll guards; 50-source policy, 0.044 ms cheap look versus 27.417 ms full status |
 
 ### Session 1 delta log (historical)
 
@@ -8829,3 +8830,17 @@ coordinating final closure own the final full suites. This docs-only change pass
 repository lint command. `src/`, existing tests and workflows are unchanged by 36.12–36.13. No source, provider, customer, money or deployment
 was made live. E4c.4c as a whole is not closed by these two guide commits; final independent/guard/full-runtime/audit/hosted evidence remains
 with the coordinating stream. What the owner does per job stays **nothing**.
+
+
+**36.14 · 28.12.2026 · Assistant repair: a cheap protected stop look**
+
+Rebased on guide commit `10671c2` before saving this change. The protected registry now exposes `off()`, which checks the existing file
+freshness and stop witness without reading/parsing/comparing the policy. Both service checks use it. The independent monitor remains
+at most 200 ms; resting rounds return to their original 1,000 ms look, since the monitor aborts and wakes that wait immediately. The
+500 ms database timeout, including its first query, is already recorded in 36.10–36.11.
+
+Measured 50 sources, **830,076 bytes** of policy: **0.044 ms/look** for the cheap check versus **27.417 ms/look** for full status
+(a repeat was 0.050 versus 28.225 ms). `work-registry-poll.test.ts` proves the poll does not parse that large policy and still notices
+stops, changed limits, restore/file replacement and witness faults; a clock rollback is not itself an off switch. Both strict checks
+and **30/30** targeted tests pass on Node **22.23.5**. No existing test changed. Final both-runtime suites and the rest of E4c.4c remain
+open; no live authority or owner action per job changes.

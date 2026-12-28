@@ -468,6 +468,10 @@ export class WorkRegistry {
     });
   }
 
+  /** Cheap service revocation check: private files, witness and switch only, never the policy or job history.
+   * A clock behind the history is deliberately not an off switch; the next round waits for it. */
+  off(): Off | null { return guarded(() => { this.#fresh(); return this.#off(); }); }
+
   /** What holds at this moment, whatever was recorded. `counts`: this job may still be done now. */
   status(): {
     /** `clock`: it is behind the last decision, so nothing is taken until it has caught up. */

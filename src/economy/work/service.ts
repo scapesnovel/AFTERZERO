@@ -63,11 +63,11 @@ export interface Running {
 }
 /** One round a minute. Most only look whether something may be taken now: a source is read only when its time has come. It ends when the owner
  * or a change of his limits switched it off, or with the program. Everything else it waits for, and goes on by itself. */
-export async function runWork(place: Place, database: string, { once, signal, say, everyMs = 60_000, lookMs = 200,
+export async function runWork(place: Place, database: string, { once, signal, say, everyMs = 60_000, lookMs = 1_000,
   rest = (ms, end) => pause(ms, undefined, { signal: end }) }: Running): Promise<{ readonly ended: Off | "told_to_end" | "once" }> {
   const registry = WorkRegistry.open(place), agent = new AgentDatabase(database, place.modelUid), sources: Record<string, string> = {};
   /** A clock that is behind the last decision is no end: it catches up. */
-  const off = (): Off | null => { const why = registry.status().off; return why === "clock" ? null : why; };
+  const off = (): Off | null => registry.off();
   let before = "", fault: unknown;
   const ending = new AbortController(), stop = () => ending.abort();
   signal.addEventListener("abort", stop, { once: true });

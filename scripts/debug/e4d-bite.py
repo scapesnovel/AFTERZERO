@@ -26,7 +26,7 @@ cases = [
  ("completed-bases-free-capacity", D, '!completed.has(basis(each)) && each.ready', 'each.ready', "service"),
  ("near-deadline-running", D, '(running.has(job.id) && record?.now.reasons.every(why => why === "too_late"))', 'false', "service"),
  ("epoch-binding", E, 'epoch, revision: record.revision', 'epoch: expected?.epoch ?? epoch, revision: record.revision', "service"),
- ("publication-idempotence", W, '      continue;\n    }\n    const row', '    }\n    const row', "views"),
+ ("publication-idempotence", W, "continue;", "/* removed idempotent continuation */", "views"),
  ("public-row-hash", W, 'row.digest !== viewDigest(row)', 'false', "views"),
  ("public-current-epoch", W, 'row.owner === owner && row.epoch === epoch', 'row.owner === owner', "views"),
  ("protected-transition", P, "CREATE TRIGGER execution_next BEFORE INSERT ON executions WHEN", "CREATE TRIGGER execution_next BEFORE INSERT ON executions WHEN 0 AND", "store"),

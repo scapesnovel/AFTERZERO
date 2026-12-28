@@ -6702,6 +6702,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4c.4c | `refactor(work): name the snapshot log reader lastRead` | Both strict checks on Node 22.23.5; 56/56 view, read-log, new-guard and local-turn tests; no network-reader change |
 | 28.12.2026 | E4c.4c | `test(work): notice removed service view and recovery guards` | 16 new guard tests pass; all 88 mutations noticed in four independent parts, zero survivors/broken cases; both strict checks green on Node 22.23.5 |
 | 28.12.2026 | E4c.4c | `docs(handoff): record both-runtime work guard verification [skip ci]` | Node 20.20.2 and 22.23.5: full 5,864/5,864 in 276 files, both strict checks, builds and compiled real-two-user baseline/pending-call/busy-stop repeats green |
+| 28.12.2026 | E4c.4c | `test(work): let chance build the worlds AFTERZERO decides in` | A new test of four pretend worlds; 192 others pass on the same code; 17 rules broken one at a time, all noticed; both strict checks and the full suite, 5,868 of 5,868 in 277 files, on Node 22.23.5 |
 
 ### Session 1 delta log (historical)
 
@@ -8907,3 +8908,21 @@ and busy-database stop repeats pass on both: no job after the stop, no stderr, n
 That observation is not a more precise stop-latency measurement. No repository lint command exists; diff whitespace checks pass.
 Audit, hosted-run verification and the overall closing record remain with the coordinator. No live part and no existing test changed
 by 36.18–36.19; the top state table, Done cell and section 9 remain untouched for that closing record.
+
+**36.20 · 28.12.2026 · Assistant review of E4c.3d and E4c.4: chance builds the worlds**
+
+The first reviewer's model provider stopped it before it was done. Until then it had seen every guard of E4c.3 noticed and named eight gaps in
+`service.ts`, which 36.18 closed. The coordinator, who wrote none of that code, finished the review with a test that does not know how the
+decisions are made: `work-decide-random.test.ts`. A world lasts two pretend days, 80 rounds, with two sources and about 50 ads. Chance changes
+prices, deadlines and permissions, takes ads down and puts them up again, stops and restarts the program, replaces the agent's database, sets new
+limits, cancels jobs and makes the machine busy. The pretend model fails, is away, has no sensible answer now and then, or talks nonsense for hours.
+After each round every job taken is held against what its source last showed and the owner's limits and hours, a job no longer in order must have
+lost its place, and a good job that was not taken must be named with the limit in its way.
+
+On `205b88c`: 192 worlds, 9,695 ads, 3,296 jobs taken. None was against a limit, a stop or a cancel, and no good job was passed over in silence.
+This is how the fault of 36.16 was found: without that repair world 1047, and only that one of 96, still fails. It stays in the suite with three
+others, about 14 seconds together. `scripts/debug/e4c4-bite.py worlds` breaks 17 rules one at a time, and the four worlds notice all of them.
+
+Not covered here: a real source, a real model, more than two sources and hours that cross midnight; the last two have their own tests. Nothing is
+live and no existing test changed.
+

@@ -131,7 +131,36 @@ add("decisions", QUESTIONS, [
     ("recovery resets second tries after a readable answer", "this.#again = 0;\n      }", "\n      }"),
 ])
 
+REQUEST, POLICY, REGISTER = WORK / "request.ts", WORK / "policy.ts", pathlib.Path("src/economy/earn/register.ts")
+# Pretend worlds with chance in charge (36.20). At least one of the four in the suite must notice each of these.
+add("worlds", JUDGE, [
+    ("worlds unknown other duties are none", 'ours && otherDuties === false ? "match"', 'ours && otherDuties !== true ? "match"'),
+    ("worlds unknown payment is payment", 'paidOnAcceptance !== true ? "request"', 'paidOnAcceptance === false ? "request"'),
+    ("worlds a contract needs nobody", 'needsOne(FOR_OWNER) ? "blocked"', 'false ? "blocked"'),
+    ("worlds work as an employee is taken", 'needsOne(LEFT_ALONE) ? "denied"', 'false ? "denied"'),
+    ("worlds unknown work is ours", "sameWork === true && minutes !== null", "sameWork !== false && minutes !== null"),
+])
+add("worlds", REQUEST, [("worlds unknown AI permission passes", 'if (ai === "unknown") reasons.push("need_ai");', "")])
+add("worlds", REGISTER, [("worlds blocked payout passes", 'if (row.payout !== "verified") reasons.push("need_payout");', "")])
+add("worlds", POLICY, [
+    ("worlds least pay ignored", 'if (job.netCents < policy.minNetCents) return "pays_too_little";', ""),
+    ("worlds an hour more than the owner's hours", "const endMs = startMs + window.minutes * MINUTE;", "const endMs = startMs + (window.minutes + 60) * MINUTE;"),
+])
+add("worlds", DECIDE, [
+    ("worlds a busy machine takes jobs", 'const waits = memory === null || disk === null ? "machine_unknown" : memory > limits.maxMemoryPercent || disk > limits.maxDiskPercent ? "machine_busy" :', "const waits ="),
+    ("worlds a job that changed keeps its place", "return record?.ready === true && basis(record) === job.basisSha256;", "return Boolean(record);"),
+    ("worlds a job left behind is not named", 'if (!done.has(job.ref)) left.push({ ref: job.ref, why: "other_jobs" });', "if (!done.has(job.ref)) void job;"),
+    ("worlds places are named too early", "places = policy.maxOutstanding - active.length", "places = policy.maxOutstanding - active.length - 20"),
+])
+add("worlds", REGISTRY, [("worlds the owner's stop is not seen", 'files.stopRequests(this.#place.root).length ? "stopped" : metaOf(this.#db).off;', "metaOf(this.#db).off;")])
+add("worlds", QUESTIONS, [
+    ("worlds blame from hours of nonsense holds on", "if (times && (this.#recovery.firm.has(key) || lastMs >= this.#recovery.senseMs) && Date.now()", "if (times && Date.now()"),
+    ("worlds words without an answer wait a day", "(Math.min(15 * 2 ** (times - 1), 240) - 10)", "1440"),
+    ("worlds one question in a round", "export const QUESTIONS_PER_ROUND = 24;", "export const QUESTIONS_PER_ROUND = 1;"),
+])
+
 tests = {
+    "worlds": ["work-decide-random"],
     "service": ["work-service", "work-service-lifecycle", "work-service-guards", "work-service-races", "work-registry-poll"],
     "views": ["work-views", "work-view-limits", "work-view-guards"],
     "tools": ["local-tools", "local-work", "local-cycle", "local-payments", "work-view-guards"],
@@ -139,6 +168,7 @@ tests = {
     "decisions": ["work-questions-readable", "work-judge-cancel", "work-service-lifecycle"],
 }
 equivalent = {
+    "worlds: the owner's cancel in gone() or in take() alone": "Each covers the other. Without both the registry refuses the round, and every world notices (36.20).",
     "once || before say": "Removed in 36.11: before starts empty, so the first/only once round always changes the signature.",
     "SQLITE_LOCKED in PASSING": "Defensive SQLite classification: this service's independent, non-shared-cache handles produce SQLITE_BUSY, not SQLITE_LOCKED. There is no shared-cache connection or nested lock holder that can expose a separate LOCKED path here.",
     "clock branch before polling": "Removed by the cheap off() API: it reads the stored switch only. Clock rollback is not an off value; registry.status/decideRound still report clock and existing service tests prove waiting/recovery.",

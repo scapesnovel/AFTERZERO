@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# E4c.4c compiled/two-user proof; root on disposable Linux only, never hosted CI.
+# Compiled two-user proof of doing jobs (E4d) and of packing, looking again and deleting (E4e); root on disposable Linux only, never hosted CI.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 [[ $(id -u) = 0 ]] || { echo "REFUSED: use root on disposable Linux; this creates two users." >&2; exit 1; }
@@ -178,6 +178,23 @@ try {
     assert.equal((await again.gone).code,0,again.err());
     assert.equal(JSON.parse(again.out().split("\n").find(text=>text.startsWith('{"at":'))).execution.started,0);
     console.log("PASS actual compiled execute-once mode: one verified result; second round starts no work");
+    // E4e: packed in that round, looked at again a quarter of an hour later, held when its ad changes, deleted 30 days on.
+    assert.deepEqual(JSON.parse(line).delivery, { packed: 1, clear: 0, withdrawn: 0, waits: {} });
+    const later = async minutes => {
+      const clock = `data:text/javascript,const now=Date.now;Date.now=()=>now()+${minutes}*60000`;
+      const run = launch(svc, f.serviceHome, ["--import", clock, path.join(repo, "dist/economy/work/main.js"), "execute-once", f.config, f.db]);
+      assert.equal((await run.gone).code, 0, run.err()); const said = run.out().split("\n").find(text => text.startsWith('{"at":'));
+      for (const secret of [ad.input, ad.title, ad.id, ad.task, ad.terms, "Notebook"]) assert.ok(!(run.out() + run.err()).includes(secret));
+      return JSON.parse(said).delivery;
+    };
+    const calls = f.sourceCalls;
+    assert.deepEqual(await later(16), { packed: 0, clear: 1, withdrawn: 0, waits: {} }); assert.equal(f.sourceCalls, calls + 1);
+    f.ads = [{ ...ad, status: "closed" }]; assert.deepEqual(await later(32), { packed: 0, clear: 0, withdrawn: 0, waits: { closed: 1 } });
+    f.ads = [ad]; assert.deepEqual(await later(48), { packed: 0, clear: 1, withdrawn: 0, waits: {} });
+    const bytes = () => ["work.db", "work.db-wal"].map(name => path.join(f.place.root, name)).filter(fs.existsSync).some(file => fs.readFileSync(file).includes("Notebook"));
+    assert.ok(bytes(), "the result is still there"); f.ads = [];
+    const gone = await later(31 * 1440); assert.equal(gone.withdrawn, 1); assert.ok(!bytes(), "nothing of the customer's is left");
+    console.log("PASS E4e in the compiled program: packed, clear at the next look, held while the ad is closed, clear again, deleted after 30 days with no text left; no more reads than permitted, no ad word printed");
   }
 
   {
@@ -270,19 +287,46 @@ try {
       if(JSON.stringify(financialReport(db.raw))!==before) throw Error("Changed books");
       const view=executionView(db.raw);
       if(view.total!==1||view.counts.verified!==1||view.execution!=="historical_unconfirmed") throw Error("Bad view");
-      console.log(JSON.stringify(result.execution));
+      console.log(JSON.stringify({ execution: result.execution, delivery: result.delivery }));
       registry.close();db.close();
     `);
     const final = await inspect();
     assert.equal(final.filter(row => row.state === "verified").length, 1);
     assert.equal(final.filter(row => row.state === "interrupted").length, boundary === "after-claim" ? 1 : 0);
-    const report = JSON.parse(resumed);
+    const { execution: report, delivery } = JSON.parse(resumed);
+    // E4e: a job that was finished and not packed when the kill came is packed by the next look. One that is done now is looked at later.
+    assert.deepEqual(delivery, boundary === "after-result" ? { packed: 1, clear: 1, withdrawn: 0, waits: {} } : boundary === "after-publication" ? { packed: 0, clear: 1, withdrawn: 0, waits: {} } : { packed: 1, clear: 0, withdrawn: 0, waits: {} });
     assert.equal(report.started, ["after-result","after-publication"].includes(boundary) ? 0 : 1);
     assert.equal(final.filter(row=>row.payload).length,1);
     for (const secret of [ad.input,ad.title,ad.id,ad.task,ad.terms]) assert.ok(!(running.out()+resumed).includes(secret));
     console.log(`PASS ${boundary}: actual SIGKILL, restart exactly one verified result; ${denied.trim()}; books unchanged`);
   }
-  console.log("ALL E4d EXECUTION KILL/USER CHECKS PASSED; synthetic only, no delivery, spend or income.");
+  // E4e: a kill around the deletion of a result. Before the commit nothing has happened; after it the text may still stand in the log until the next start.
+  for (const boundary of ["before-deletion", "after-deletion"]) {
+    const f = await fixture(boundary), marker = `BOUNDARY:${boundary}`;
+    const first = launch(svc, f.serviceHome, [path.join(repo, "dist/economy/work/main.js"), "execute-once", f.config, f.db]); assert.equal((await first.gone).code, 0, first.err());
+    const running = launch(svc, f.serviceHome, ["--input-type=module", "-e", `
+      import { createRequire } from "node:module"; import { WorkRegistry } from ${JSON.stringify(url("dist/economy/work/protected-store.js"))};
+      const Sqlite = createRequire(${JSON.stringify(path.join(repo, "package.json"))})("better-sqlite3"), { prepare, pragma } = Sqlite.prototype; let armed = false;
+      const halt = () => { process.stdout.write(${JSON.stringify(marker)} + "\\n"); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20000); };
+      Sqlite.prototype.prepare = function (sql) { if (armed && ${boundary === "before-deletion"} && sql.startsWith("UPDATE executions SET payload")) halt(); return prepare.call(this, sql); };
+      Sqlite.prototype.pragma = function (sql, ...rest) { if (armed && ${boundary === "after-deletion"} && sql.startsWith("wal_checkpoint")) halt(); return pragma.call(this, sql, ...rest); };
+      const registry = WorkRegistry.open(${JSON.stringify(f.place)}); armed = true; registry.cancel(1);
+    `]);
+    await waitFor(() => running.out().includes(marker), boundary); await end(running.child.pid, "SIGKILL"); await running.gone;
+    const files = () => ["work.db", "work.db-wal"].map(name => path.join(f.place.root, name)).filter(fs.existsSync).some(file => fs.readFileSync(file).includes("Notebook"));
+    assert.ok(files(), "the kill came before the text was gone");
+    const state = JSON.parse(await evaluate(svc, f.serviceHome, `
+      import { WorkRegistry } from ${JSON.stringify(url("dist/economy/work/protected-store.js"))};
+      const registry = WorkRegistry.open(${JSON.stringify(f.place)}), [job] = registry.status().taken, before = { job: job.state, waiting: registry.waiting().length, deliveries: registry.deliveries().map(each => each.state) };
+      if (before.waiting) registry.cancel(1);
+      console.log(JSON.stringify({ before, after: registry.waiting().length, last: registry.deliveries().at(-1).reason })); registry.close();
+    `));
+    assert.deepEqual(state, { before: boundary === "before-deletion" ? { job: "completed", waiting: 1, deliveries: ["packed"] } : { job: "cancelled", waiting: 0, deliveries: ["packed", "withdrawn"] }, after: 0, last: "cancelled" });
+    assert.ok(!files(), "nothing of the customer's is left");
+    console.log(`PASS ${boundary}: actual SIGKILL; ${boundary === "before-deletion" ? "nothing had happened, and the same cancel then deleted it" : "the deletion stood, and the next start removed the rest from the log"}`);
+  }
+  console.log("ALL E4d AND E4e KILL/USER CHECKS PASSED; synthetic only, nothing sent, spent or earned.");
 } finally {
   for (const pid of pids) await end(pid, "SIGKILL");
   for (const child of children) if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Focused E4d guard-removal evidence. Disposable checkout only; restores every edited file.
 No migration-pin test: each failed run must name a behavioral assertion.
-Run: python3 scripts/debug/e4d-bite.py [name-substring].
+Run: python3 scripts/debug/e4d-bite.py [name-substring] [shard/shards].
 This inventory is explicit, not a claim that every expression is an independent guard.
 """
 import json, pathlib, subprocess, sys
@@ -19,7 +19,7 @@ cases = [
  ("protected-claim-CAS", P, '(before?.sequence ?? 0) !== expected || !status.on', 'false || !status.on', "store"),
  ("protected-finish-CAS", P, '(before?.sequence ?? 0) !== expected || latest?.sha256', 'false || latest?.sha256', "store"),
  ("protected-result-hash", R, 'row.result_sha256 !== resultDigest(row.payload)', 'false', "store"),
- ("protected-append-only", P, "CREATE TRIGGER execution_fixed BEFORE UPDATE ON executions WHEN NOT (", "CREATE TRIGGER execution_fixed BEFORE UPDATE ON executions WHEN 0 AND NOT (", "store"),
+ # The guard against changed results is in version 5 now: e4e-bite.py, results-never-change.
  ("protected-terminal-no-retake", P, 'if (this.#db.prepare("SELECT 1 FROM taken WHERE basisSha256 = ? AND state IN (\'completed\',\'failed\')").get(job.basisSha256)) return withheld("active", job.ref);', '', "store"),
  ("fresh-observation", E, 'now - observation.receivedMs > OBSERVATION_MAX_AGE_MS', 'false', "service"),
  ("capture-bound", E, 'observations.size >= 16', 'observations.size >= 9999', "service"),
@@ -35,11 +35,13 @@ cases = [
  ("start-retry-limit", P, 'row.at_ms >= job.startMs).length >= 2', 'row.at_ms >= job.startMs).length >= 999', "recovery"),
 
  ("event-loop-stop", E, 'const poll = async () => { await turn(); await turn(); };', 'const poll = async () => {};', "service"),
- ("accepted-input-priority", E, 'const accepted = registry.status().taken.some(job => job.state === "active" &&\n      job.basisSha256 === basisOf(rulesSha256(rules), policy.model.name, facts));', 'const accepted = false;', "service"),
+ ("accepted-input-priority", E, 'accepted = active !== undefined;', 'accepted = false;', "service"),
  ("gate-interruptions", V, '    await gate(); // Intentionally outside the refusal mask: passing faults remain interruptions.', '    try { await gate(); } catch {}', "service"),
- ("input-backed-acceptance", E, "if (!observations.has(`${facts.source}:${facts.sourceRefSha256}`)) return false;", "", "service"),
+ ("input-backed-acceptance", E, "if (!seen) return false;", "if (!seen) return true;", "service"),
 ]
-chosen = [c for c in cases if len(sys.argv) < 2 or sys.argv[1] in c[0]]
+args = sys.argv[1:]
+shard, shards = map(int, args.pop().split("/")) if args and "/" in args[-1] else (1, 1)
+chosen = [c for i, c in enumerate(c for c in cases if not args or args[0] in c[0]) if i % shards == shard - 1]
 results = []
 for name, file, old, new, test in chosen:
     p = root / file

@@ -105,6 +105,7 @@ describe("a result that cannot go out any more", () => {
   it("leaves nothing of the customer's in the file, in its log or in a later backup", () => {
     const done = finish(1, {}, 300_000), all = () => [file(), `${file()}-wal`].filter(each => fs.existsSync(each)).map(each => fs.readFileSync(each).includes(MARK));
     const kept = finish(2); expect(all()).toContain(true); registry.cancel(1); registry.cancel(2); expect(all()).not.toContain(true);
+    const late = finish(3, { dueMs: NOW + 60 * MINUTE }); expect(all()).toContain(true); clock = NOW + 60 * MINUTE; registry.withdraw(late, "too_late"); expect(all()).not.toContain(true); // Also without a cancel, and at once.
     registry.setLimits(policyFor()); const copy = path.join(root, "copy"); registry.backup(copy); expect(fs.readFileSync(copy).includes(MARK)).toBe(false);
   });
   it.each(["the next round", "the next opening"])("is gone from the log at %s when somebody was looking", when => {
@@ -128,9 +129,12 @@ describe("the guards of version 5", () => {
     registry.pack(finish(1), AD, MADE); finish(2); const good = row({ package_sha256: "9".repeat(64) }), wrong = row(change); shut();
     expect(() => raw(insert(wrong))).toThrow(/invalid delivery step|constraint/i); raw(insert(good)); again(); expect(registry.deliveries()).toHaveLength(2);
   });
-  it("refuse a package after a withdrawal", () => {
+  it("refuse every further step after a withdrawal", () => {
     const done = finish(1, { dueMs: NOW + 60 * MINUTE }); registry.pack(done, AD, MADE); clock = NOW + 60 * MINUTE; registry.withdraw(done, "too_late"); const last = registry.deliveries()[1];
-    const more = { ...last, ...row({ sequence: 3, previous_sha256: last.sha256 }) }; shut(); expect(() => raw(insert(more))).toThrow(/invalid delivery step/);
+    const more = { ...last, ...row({ sequence: 3, previous_sha256: last.sha256 }) }, twice = row({ ...last, sequence: 3, previous_sha256: last.sha256 }); shut(); for (const each of [more, twice]) expect(() => raw(insert(each)), each.state).toThrow(/invalid delivery step/);
+  });
+  it("refuse a package for a cancelled job whose result is still there", () => {
+    registry.pack(finish(1), AD, MADE); const next = row({ package_sha256: "9".repeat(64) }); shut(); raw(db => db.prepare("UPDATE taken SET state = 'cancelled' WHERE id = 1").run(), "taken_ends"); expect(() => raw(insert(next))).toThrow(/invalid delivery step/);
   });
   it("refuse a change, a deletion, and any other change of a result than its deletion", () => {
     const done = finish(1); registry.pack(done, AD, MADE); finish(2); shut();

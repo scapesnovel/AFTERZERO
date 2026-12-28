@@ -62,8 +62,10 @@ export interface Executing extends PageHooks {
   readonly canTake: (record: WorkRecord) => boolean;
   /** How many more jobs may be taken at all. */
   readonly room: () => number;
-  /** Finished work is waiting for a page that may let it out before its deadline, so no model is asked now. `ended`: the reads that are over. */
-  readonly urgent: (ended: readonly ReadReport[]) => boolean;
+  /** A read of this round is over. */
+  readonly ended: (read: ReadReport) => void;
+  /** Finished work has little time left for the page that may let it out, so no model is asked now. */
+  readonly urgent: () => boolean;
 }
 /** One request as a job, by its facts and what it leaves after fees. */
 export const jobOf = (ref: string, revision: number, facts: WorkFacts, netIfPaidCents: number | null, basisSha256: string): Decided => ({
@@ -95,7 +97,7 @@ export function takeWhatFits(db: Database.Database, registry: WorkRegistry, exec
     const counting = taken.filter(each => each.counts), active = counting.filter(holds);
     registry.release(counting.filter(each => !holds(each)).map(each => each.id));
     const booked = active.reduce((sum, each) => sum + each.minutes, 0);
-    const minutes = Math.floor((hours.endMs - now) / MINUTE) - booked, places = Math.min(policy.maxOutstanding - active.length, executing?.room() ?? Infinity), gone = registry.gone();
+    const minutes = Math.floor((hours.endMs - now) / MINUTE) - booked, gone = registry.gone();
     const decided = (record: WorkRecord): Decided => jobOf(record.ref, record.revision, record.facts, record.now.netIfPaidCents, basis(record));
     const completed = new Set(executions.filter(row => row.state === "verified" || row.state === "failed").map(row => row.basis_sha256));
     const ready = records.filter(each => !completed.has(basis(each)) && (!executing || executing.canTake(each)) && each.ready && !gone.has(each.ref) && !gone.has(requestOf(each.facts))).map(record => ({ record, job: decided(record) }));
@@ -106,6 +108,7 @@ export function takeWhatFits(db: Database.Database, registry: WorkRegistry, exec
       return !why;
     }).sort((a, b) => byWorth(a.job, b.job));
     if (!candidates.length) return nothing(null);
+    const places = Math.min(policy.maxOutstanding - active.length, executing?.room() ?? Infinity); // Asked only now: it may delete old results for a new job.
     if (places < 1 || minutes < 1) return nothing(places < 1 ? "places" : "time");
     const csv = [EARN_HEADER, ...candidates.slice(0, MAX_ROWS).map(({ record }) => earnLine(record.ref, record.facts))].join("\n");
     // The new jobs start after the booked ones, so their deadlines are that much closer.
@@ -154,7 +157,7 @@ export async function decideRound(db: Database.Database, registry: WorkRegistry,
     };
     const goesOn = () => !signal?.aborted && Boolean(rules());
     questions.begin(source, due.length - i);
-    const may = (key: string) => goesOn() && !executing?.urgent(reads) && questions.may(key);
+    const may = (key: string) => goesOn() && !executing?.urgent() && questions.may(key);
     const tool = (input: string) => {
       try { return minutesFor(input, () => failures < TOOL_TRIES && goesOn()); } catch (error) { failures++; throw error; }
     };
@@ -168,7 +171,8 @@ export async function decideRound(db: Database.Database, registry: WorkRegistry,
       if (after && assess("r000001", after, Date.now(), false).state === "ready") found.set(after.sourceRefSha256, after);
       return made;
     };
-    reads.push(await readSource(db, rules, signal, judging, page => questions.sort(page, ({ request }) => request ? wordsKey(name, request) : ""), executing));
+    const read = await readSource(db, rules, signal, judging, page => questions.sort(page, ({ request }) => request ? wordsKey(name, request) : ""), executing);
+    reads.push(read); executing?.ended(read);
     const recorded = onRecord(db, source, [...found.keys()]), kept = [...found].filter(([ref, after]) => { const was = recorded.get(ref); return was && alike(was, after); });
     if (!signal?.aborted && kept.length) registry.see(kept.map(([, after]) => ({ basis: basisOf(digest, name, after), request: requestOf(after) })));
   }

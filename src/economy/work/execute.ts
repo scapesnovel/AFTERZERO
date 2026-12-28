@@ -13,7 +13,7 @@ import { resultDigest } from "./execution-records.js";
 import { publishExecutionBatch } from "./execution-views.js";
 import type { PageHooks } from "./find.js";
 import { nextHours, openHours, pastLimit } from "./policy.js";
-import { dueReads, lastRead } from "./reads.js";
+import { nextReads } from "./reads.js";
 import { judged, minutesOf, wordsKey, type Ask } from "./judge.js";
 import { WorkRegistry, type Taken } from "./protected-store.js";
 import { assess } from "./request.js";
@@ -28,6 +28,9 @@ export const CAPABILITY_SHA256 = sha256(["csv-cleanup-v1", cleanOrders.toString(
 export const OBSERVATION_MAX_AGE_MS = 60 * 60_000;
 /** A round comes once a minute and a page may take ten seconds, so a look counts as possible only this long before a deadline. */
 export const LOOK_MARGIN_MS = 2 * 60_000;
+/** With less time than this left for the look at a finished job, no model is asked anything first: one question lasts up to a minute and a half, and then
+ * come the pages and the jobs of that round and the minute between two rounds. */
+export const URGENT_MS = 10 * 60_000;
 export interface ExecutionReport { started: number; verified: number; failed: number; interrupted: number; waits: Record<string, number> }
 type Observation = { rules: SourceRules; listed: Listed; receivedMs: number; accepted: boolean; bytes: number };
 class Wait extends Error { constructor(readonly reason: string) { super("Execution withheld."); } }
@@ -79,6 +82,11 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
     const { policy } = registry.status().limits!, hours = openHours(policy, nextMs), look = LOOK_MARGIN_MS + (hours && nextMs + LOOK_MARGIN_MS < hours.endMs ? nextMs : nextHours(policy, nextMs).startMs);
     return look <= Date.parse(rules.validUntil) && (due === "open" || look <= Date.parse(due));
   };
+  /** Whether AFTERZERO would take this ad for the very job it did, by the limits that job was taken under, so that new ones do not strand it. */
+  const sameJob = (listed: Listed, job: Taken, receivedMs: number): boolean => {
+    const policy = registry.limitsAt(job.policy), then = policy?.sources.find(each => each.source === job.source), facts = policy && then ? observed(registry, then, listed, receivedMs, policy) : null;
+    return !!facts && basisOf(rulesSha256(then!), policy!.model.name, facts) === job.basisSha256;
+  };
   /** Keeps the files of the ads that may become or are a job. An ad that cannot be taken anyway must not use up the few places here. */
   const observe: PageHooks["observe"] = (rules, listed, receivedMs, nextMs) => {
     const facts = observed(registry, rules, listed, receivedMs), input = listed.request?.input, now = Date.now();
@@ -88,16 +96,17 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
     const basis = basisOf(rulesSha256(rules), policy.model.name, facts), request = `${rules.source}:${facts.sourceRefSha256}`;
     if (terminal.has(basis)) return;
     const active = registry.status().taken.find(job => job.state === "active" && job.basisSha256 === basis), accepted = active !== undefined;
-    const done = registry.done(request, adSha256(listed.request!)), possible = inTime(rules, facts.due, nextMs);
+    const done = registry.done(request, adSha256(listed.request!)) || registry.waiting().some(each => each.request === request && sameJob(listed, each.job, receivedMs)), possible = inTime(rules, facts.due, nextMs);
     if (!done && !possible) { late.add(request); report.waits.late_look = late.size; }
     if (done || !possible) { // Never twice, also not for a new model or new rules, and nothing that could not go out in time.
       if (active) registry.release([active.id]); // Taken by the mode that only takes jobs. It would hold its place until the hours end.
       return;
     }
     if (!accepted) {
+      const hours = openHours(policy, now), endMs = now + facts.minutes! * 60_000; if (!hours || endMs > hours.endMs) return; // Too long for the rest of these hours.
       const db = agent(), record = inside(db, false, (owner, at) => recordOf(db, owner, at, rules.source, facts.sourceRefSha256));
       if (!record || record.now.state !== "ready" || registry.cancelled(request) ||
-          pastLimit(policy, jobOf("r000001", 1, facts, found.netIfPaidCents, basis), now, now + facts.minutes! * 60_000)) return;
+          pastLimit(policy, jobOf("r000001", 1, facts, found.netIfPaidCents, basis), now, endMs)) return;
     }
     const key = `${rules.source}:${facts.sourceRefSha256}`, size = Buffer.byteLength(JSON.stringify(listed));
     const old = observations.get(key), previous = old?.bytes ?? 0;
@@ -110,33 +119,34 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
     bytes += size - previous;
     observations.set(key, { rules, listed, receivedMs, accepted, bytes: size });
   };
-  /** By the log of each source, after its read has ended: a failure or a wait it asked for moves the next one. */
-  const nextRead = new Map<string, number>(), nextMsOf = (source: string): number => {
-    let at = nextRead.get(source);
-    if (at === undefined) { const db = agent(); nextRead.set(source, at = lastRead(db, readLocalIdentity({ raw: db })!.id, source).nextMs ?? Number.MAX_SAFE_INTEGER); }
-    return at;
-  };
+  /** When a page of each source may come at the earliest: by its log, then by the reads of this round. A failure or a wait it asked for moves that. */
+  const nextPage = inside(initial, false, owner => nextReads(initial, owner, registry.status().limits?.policy.sources ?? []));
+  const ended: Executing["ended"] = ({ source, nextMs }) => { if (source) nextPage.set(source, nextMs ?? Infinity); };
   // Execute mode books a place only while that request's file is actually in this round's capture, and only for a job whose ad can be
   // looked at again in time. Acceptance-only modes pass no predicate and preserve their existing contract.
   const canTake = ({ ready, facts }: WorkRecord) => {
     const key = `${facts.source}:${facts.sourceRefSha256}`, seen = observations.get(key);
     if (!seen) return false;
-    if (!ready || inTime(seen.rules, facts.due, nextMsOf(facts.source))) return true;
+    if (!ready || inTime(seen.rules, facts.due, nextPage.get(facts.source) ?? Infinity)) return true;
     late.add(key); report.waits.late_look = late.size;
     return false;
   };
   // The look right before sending: each page meets the jobs that were finished in earlier rounds before anything else happens with it.
-  const looks = new Looks(registry, delivery, (listed, job, receivedMs) => {
-    // By the limits it was taken under, so that new ones do not strand it.
-    const policy = registry.limitsAt(job.policy), then = policy?.sources.find(each => each.source === job.source), facts = policy && then ? observed(registry, then, listed, receivedMs, policy) : null;
-    return !!facts && basisOf(rulesSha256(then!), policy!.model.name, facts) === job.basisSha256;
-  });
-  /** The sources whose pages may still come in this round. */
-  const pending = new Set(inside(initial, false, (owner, now) => dueReads(initial, owner, now, (registry.status().limits?.policy.sources ?? []).filter(each => !whyNot(each, now)))).map(each => each.source));
-  const arrived: PageHooks["arrived"] = (rules, page, receivedMs, last) => { if (last) pending.delete(rules.source); looks.page(rules, page, receivedMs); };
-  const urgent: Executing["urgent"] = ended => { for (const { source } of ended) if (source) pending.delete(source); return looks.urgent(pending); };
+  const looks = new Looks(registry, delivery, sameJob);
+  const arrived: PageHooks["arrived"] = (rules, page, receivedMs, moreMs) => { nextPage.set(rules.source, moreMs); looks.page(rules, page, receivedMs); };
+  /** A finished job can be looked at until its deadline, until the owner's review of its source ends and, unless the next hours leave time for it, until
+   * these close. When that is near and a page of its source may still come before it, everything that can wait does. */
+  const urgent: Executing["urgent"] = () => {
+    const { limits, hours, open } = registry.status(), now = Date.now(); if (!limits || !hours || !open) return false;
+    const later = nextHours(limits.policy, now).startMs + LOOK_MARGIN_MS;
+    return looks.unseen().some(({ source, dueMs }) => {
+      const rules = limits.policy.sources.find(each => each.source === source); if (!rules || whyNot(rules, now)) return false;
+      const end = Math.min(dueMs ?? Infinity, Date.parse(rules.validUntil)), last = Math.min(end, hours.endMs);
+      return later > end && now < last && last - now < URGENT_MS && (nextPage.get(source) ?? Infinity) < last;
+    });
+  };
   const room = () => { looks.makeRoom(); const slots = registry.room(); if (slots < 1) report.waits.no_room = 1; return slots; };
-  const executing: Executing = { arrived, observe, canTake, room, urgent };
+  const executing: Executing = { arrived, observe, ended, canTake, room, urgent };
   const round = await decideRound(agent(), registry, signal, ask, executing), attempted = new Set<number>(), allTaken = [...round.taken];
   looks.finish(new Set(round.reads.filter(each => each.read !== null).map(each => each.source)));
   /** No source/network/child while a database writer lock is held. */

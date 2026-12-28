@@ -7014,6 +7014,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4e.3 | `feat(work): look at the ad again before a package may go out` | 37.10: both strict checks, 1,024 of 1,024 related tests in 61 files on Node 22, then the changed files again; the agreed line in `work-views.test.ts`; three points of the separate review repaired |
 | 28.12.2026 | E4e.4 | `fix(work): hold every result of a cancelled request and make up for a lost note` | 37.11: three faults that a new test of chance found; both strict checks, 452 of 452 related tests in 27 files, 100 worlds of 30 looks each on Node 22 |
 | 28.12.2026 | E4e.4 | `fix(work): repair what the separate review of E4e showed` | 37.12: eleven defects, each with a test that failed on `454a49e`; both strict checks, 1,858 of 1,858 related tests in 87 files and 60 random worlds on Node 22 |
+| 28.12.2026 | E4e.4 | `fix(work): repair what the second look at E4e showed` | 37.13: six more faults, each with a test that failed on `045457d`; both strict checks, 1,761 of 1,761 related tests in 79 files, 93 of 93 guards noticed, 100 random worlds, build and the compiled two-user proof on Node 22 |
 
 ### Session 1 delta log (historical)
 
@@ -9572,3 +9573,27 @@ For E4f, from the same review: a result whose sending is not settled must not co
 
 What it tried and found right: hours over midnight, a new epoch or agent database, a stop between two pages, a second page that fails, ten pages, 16 jobs at once, 40,000 random files, and 4,000 old jobs with a nearly full store: an idle round takes 1.0 s,
 one with a job 3.5 s, and deleting 16 large results at once 3.4 s, during which a stop has to wait.
+
+**37.13 · 28.12.2026 · Assistant: the reviewer's second look and its repairs**
+
+The same reviewer ran its cases again on `045457d`. Those of defects 1 to 4 and 6 to 11 pass, and so did the full suite on Node 22, 6,110 of 6,110. It still said no to closing, because it found six more faults. Again no case was found in which `clear` was said
+against the ad, the limits, the hours or the deadline of that moment. Repaired, each with its test in `work-delivery-review.test.ts` that failed on `045457d` first:
+
+- **A. A finished job still lost its deadline** when its source came due while a slow model was asked about another source. Every source whose page may still come in time counts now, not only those that were due when the round began.
+- **B. Repair 4 of 37.12 was too wide.** One finished job whose ad had gone stopped all questions for up to 40 minutes, and a good new ad was lost. Questions stop now only in the last ten minutes before the last moment for a look. That moment is the deadline
+  or, found while repairing, the end of the owner's review of the source or of the hours, when the next hours come too late. The reviewer tried six minutes; ten also cover the pages, the jobs of that round and the minute between two rounds.
+- **C. A job was done twice** when a change that means nothing came together with a new model or new limits. An ad that would be the same job by the limits of that time counts as done now, also when `run` has taken it.
+- **D.** A deletion at a start that is off was in no line. A last line says it now, also after a round that was cut off.
+- **E.** A clear look was missing in the line when the round broke off later. It is counted at once now, because E4f sends at that moment.
+- **F.** Sixteen jobs too long for the rest of the hours hid a short one. They keep no place for their files now.
+
+Defect 5 of 37.12 is rarer now: a full store gives a result up only when a new job wants the place. The rest of it still needs registry version 6.
+
+**One weakness of the tests themselves:** `toMatchObject` with `waits: {}` accepts any waits. The guard `one-clear-per-job` had lost its only witness that way. Ten assertions of today's tests are exact now, and one of them showed at once what it had passed over: a changed
+ad that is gone again leaves its own result waiting, which is right.
+
+**For E4f, besides the list in 37.12:** once a package was sent, no ad that means the same job of that request may be taken again, also when its result has left the store. A result without a note about its package is never given up for room; only a cancel, its deadline or
+30 days end it (from the reviewer's reading, not tried).
+
+Checks on Node 22.23.5: both strict checks; 1,761 of 1,761 related tests in 79 files, then the two changed test files again, 78 of 78; the reviewer's nine cases word for word, 9 of 9; all 93 guards of `e4e-bite.py` noticed; 100 random worlds; build; the compiled proof with two Linux
+users. Speed is as before: a round with 100 ads and 16 jobs takes 13 to 17 s, and 31 s with ten large results in the store, on `045457d` and now. Nobody but the builder has read these last repairs.

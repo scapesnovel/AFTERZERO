@@ -13,9 +13,9 @@ export type Judge = (rules: SourceRules, listed: Listed, facts: WorkFacts | null
 
 /** Only a private execute round supplies these. */
 export interface PageHooks {
-  /** The page as soon as it has passed its checks, before a model is asked anything about it. Those questions can take half an hour. `last`: no
-   * other page of this source comes in this read. */
-  readonly arrived: (rules: SourceRules, page: readonly Listed[], receivedMs: number, last: boolean) => void;
+  /** The page as soon as it has passed its checks, before a model is asked anything about it. Those questions can take half an hour. `moreMs`: when
+   * another page of this source may come at the earliest, which is now if this read goes on. */
+  readonly arrived: (rules: SourceRules, page: readonly Listed[], receivedMs: number, moreMs: number) => void;
   /** Each ad of a page once it is on record. `nextMs`: when this source may be read again at the earliest. */
   readonly observe: (rules: SourceRules, listed: Listed, receivedMs: number, nextMs: number) => void;
 }
@@ -79,7 +79,7 @@ export async function readSource(db: Database.Database, rules: () => unknown, si
     if (page.kind === "failed") { end = page.reason; waitMs = page.waitMs; break; }
     if (page.next !== null && asked.has(page.next)) { end = "repeated_cursor"; break; }
     if ((end = inTheWay())) break;
-    const seenMs = Date.now(); hooks?.arrived(approved, page.requests, seenMs, page.next === null || counts.pages + 1 >= approved.pages);
+    const seenMs = Date.now(); hooks?.arrived(approved, page.requests, seenMs, page.next === null || counts.pages + 1 >= approved.pages ? read.nextMs : seenMs);
     const facts = new Map(page.requests.map(each => [each, factsFor(approved, each, seenMs)])), judged = new Map<Listed, Awaited<ReturnType<Judge>>>();
     if (judge) for (const each of order(page.requests)) judged.set(each, await judge(approved, each, facts.get(each)!.facts));
     const found = [...facts].flatMap(([each, { sourceRefSha256, facts: code }]): Found[] => {

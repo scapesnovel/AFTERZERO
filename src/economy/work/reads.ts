@@ -100,10 +100,16 @@ export function lastRead(db: Db, owner: string, source: string | null) {
     counts: Object.fromEntries(COUNTS.map(name => [name, row[name]])),
   };
 }
-/** Those of these sources that may be read now, in one look at the log. */
-export function dueReads<T extends Pick<ReadPlan, "source" | "everyMinutes">>(db: Db, owner: string, now: number, plans: readonly T[]): T[] {
+type Spaced = Pick<ReadPlan, "source" | "everyMinutes">;
+/** When each of these sources may be read again at the earliest, in one look at the log. */
+export function nextReads(db: Db, owner: string, plans: readonly Spaced[]): Map<string, number> {
   const log = scan(db, owner);
-  return plans.filter(each => now >= nextAt(log, each.source, each.everyMinutes * MINUTE));
+  return new Map(plans.map(each => [each.source, nextAt(log, each.source, each.everyMinutes * MINUTE)]));
+}
+/** Those of these sources that may be read now. */
+export function dueReads<T extends Spaced>(db: Db, owner: string, now: number, plans: readonly T[]): T[] {
+  const next = nextReads(db, owner, plans);
+  return plans.filter(each => now >= next.get(each.source)!);
 }
 
 /** Record that a read starts, before anything is sent. A crash therefore counts as a read. */

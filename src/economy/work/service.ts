@@ -110,6 +110,8 @@ export async function runWork(place: Place, database: string, { once, execute = 
       for (let waited = 0; waited < everyMs && !ending.signal.aborted && !off(); waited += lookMs) await rest(lookMs, ending.signal).catch(() => {});
     }
     if (fault) throw fault;
+    // A start that is off has no round, and one that was cut off has no line. What became of finished work is said all the same.
+    if (delivery.packed || delivery.clear || delivery.withdrawn) say({ at: new Date(Date.now()).toISOString(), waits: off(), sources: { ...sources }, asked: 0, taken: [], left: {}, forOwner: 0, delivery });
     return { ended: off() ?? "told_to_end" };
   } finally {
     clearInterval(monitor); signal.removeEventListener("abort", stop);

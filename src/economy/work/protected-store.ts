@@ -606,7 +606,6 @@ export class WorkRegistry {
     });
   }
 
-
   /** Private result history. Never exposed to a model tool. */
   executions(): readonly Execution[] {
     return guarded(() => { this.#fresh(); return executionsOf(this.#db); });
@@ -675,8 +674,7 @@ export class WorkRegistry {
     return guarded(() => { this.#fresh(); if (this.#uncut && !this.#db.inTransaction) this.#cut(); return this.#db.transaction(() => {
       const last = this.#db.prepare<[number], Delivery>("SELECT * FROM deliveries WHERE execution = ? ORDER BY sequence DESC LIMIT 1");
       return this.#db.prepare<[], { sequence: number; taken_id: number; at_ms: number }>(`SELECT sequence, taken_id, at_ms FROM executions WHERE state = 'verified'
-          AND NOT EXISTS (SELECT 1 FROM deliveries WHERE execution = executions.sequence AND state = 'withdrawn') ORDER BY sequence`).all().map(({ sequence, taken_id, at_ms }) =>
-{
+          AND NOT EXISTS (SELECT 1 FROM deliveries WHERE execution = executions.sequence AND state = 'withdrawn') ORDER BY sequence`).all().map(({ sequence, taken_id, at_ms }) => {
         const job = takenOf(this.#db, "WHERE id = ?", taken_id)[0] ?? workRefusal();
         return { execution: sequence, doneMs: at_ms, job, request: seenOf(this.#db, "WHERE basis = ?", job.basisSha256)[0]?.request ?? null, packed: last.get(sequence) ?? null };
       });

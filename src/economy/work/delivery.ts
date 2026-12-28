@@ -82,8 +82,6 @@ export function packResult(registry: WorkRegistry, execution: number, request: S
 
 /** The oldest look that may let a package out. No question to a model lies between, so this covers only a slow machine or a clock that jumped. */
 export const LOOK_MAX_AGE_MS = 60_000;
-/** All the questions of a round can take this long. A finished job that is due sooner is looked at before a model is asked anything. */
-export const URGENT_MS = 40 * 60_000;
 export type Hold = "off" | "hours" | "limits" | "cancelled" | "too_late" | "old_look" | "before_done" | "not_seen" | "not_packed" | "closed" | "changed" | "duplicate";
 /** What keeps the package of a finished job from going out now, or null. `found` is every ad with its number on the page that just came; one
  * that is there twice must be right both times. `same` says whether an ad is still what the job was done for. Nothing is asked and
@@ -128,17 +126,14 @@ export class Looks {
       }
       const why = hold(this.registry, each, rules, found, receivedMs, same) ?? (this.#cleared.has(each.request!) ? "duplicate" : null);
       this.#holds.set(execution, why);
-      if (!why) this.#cleared.add(each.request!);
+      if (!why) { this.#cleared.add(each.request!); this.report.clear++; } // Counted at once: E4f sends here, also in a round that breaks off later.
       const now = why === "closed" || why === "changed" ? found.find(({ request }) => request && adSha256(request) !== each.packed?.ad_sha256)?.request : null;
       if (now && each.packed) this.#gone.set(execution, adSha256(now));
     }
   }
-  /** Whether a finished job of these sources is due so soon that its ad must be looked at before a model is asked anything. */
-  urgent(sources: ReadonlySet<string>): boolean {
-    const now = Date.now();
-    return sources.size > 0 && this.registry.waiting().some(({ execution, job }) => sources.has(job.source) && !this.#holds.has(execution) && job.dueMs !== null && now < job.dueMs && job.dueMs - now < URGENT_MS);
-  }
-  /** A full store stops new work. After all pages, what nobody wants any more makes room: a changed ad first, because that is a job of its own,
+  /** Finished jobs whose ad was on no page of this round yet. */
+  unseen(): Waiting["job"][] { return this.registry.waiting().filter(({ execution }) => !this.#holds.has(execution)).map(({ job }) => job); }
+  /** A full store stops new work. After all pages, what nobody wants any more makes room for a new job: a changed ad first, because that is a job of its own,
    * then a closed one, each time the oldest. Nothing that can still go out, and nothing that no page showed. */
   makeRoom(): void {
     for (const kind of ["changed", "closed"] as const) for (const [execution, ad] of [...this.#gone].sort(([a], [b]) => a - b)) {
@@ -155,7 +150,7 @@ export class Looks {
       // A source that the owner's limits do not allow any more is never read. That is said beside the looks, or always when nothing may be read.
       return why !== undefined ? [why] : read.has(job.source) ? ["not_seen"] : !allowed.has(job.source) && (read.size > 0 || !allowed.size) ? ["limits"] : [];
     });
-    for (const why of holds) if (why) this.report.waits[why] = (this.report.waits[why] ?? 0) + 1; else this.report.clear++;
+    for (const why of holds) if (why) this.report.waits[why] = (this.report.waits[why] ?? 0) + 1;
   }
 }
 /** Results that cannot go out any more are deleted, at every start and first of all in every round, also outside the hours and also when only jobs are

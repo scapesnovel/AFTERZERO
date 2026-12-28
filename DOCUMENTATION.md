@@ -129,11 +129,12 @@ filter such as `src/__tests__/state-dir` to the script, not to the full verifica
 
 **Local rehearsal only; nothing is live.** The work program reads, judges and takes
 synthetic jobs inside the owner's limits without asking about each job. It does not
-do the work, deliver, send an acceptance to a customer, create accounts, sign, pay or
-earn income. Only pretend sources and a pretend model on this same machine are
+deliver, send an acceptance to a customer, create accounts, sign, pay or
+earn income. `once`/`run` remain acceptance-only; `execute-once`/`execute` also
+produce and independently verify the existing CSV cleanup capability. Only pretend sources and a pretend model on this same machine are
 allowed. The main local program's six work tools only look; `run_work` now reads bounded
 historical execution metadata, labelled synthetic and unconfirmed, not an instruction to run.
-`prepare_delivery` still reports E4e as not implemented. Execution modes are not wired yet.
+`prepare_delivery` still reports E4e as not implemented. Execution is a standing private mode, never a model tool or a per-job owner command.
 
 Build and run the proof from the checkout, as root on a **disposable Linux machine**
 with Node 20 or 22, pnpm, Python 3, Linux user tools and the `acl` package installed:
@@ -2641,3 +2642,8 @@ The `update_genesis_prompt` tool requires a justification. The saved prompt belo
 Signed setup supports EVM (Base for USDC) and Solana. Support is not identical: x402 payments,
 ERC-8004 registration and the creator CLI's signing path expect EVM. Do not assume a chain
 selection redirects every tool to another network.
+
+
+### Pretend execution modes (E4d)
+
+Use the same private config, separate service UID, ACLs and existing agent database described above. As that service user, `node dist/economy/work/main.js execute-once /absolute/private-config /agent/state.db` does one bounded execution-enabled round; `execute` runs the same minute loop. Old `once` and `run` deliberately only accept jobs. Do not run two writers. Only due authorized loopback source reads supply transient inputs (at most 16 and 2 MiB, at most 60 seconds old at claim); missing inputs wait for the next permitted read, never force another endpoint. The service claims protected `running` history before a child, independently audits the original, checks idempotence separately, and commits a private verified result before publishing metadata. Stops/binding changes between stages discard candidates. Restart first interrupts unfinished attempts and waits for fresh input. Finite synthetic payload retention is 16 MiB with one 1 MiB reservation; full/unknown capacity waits. Verified is not delivered, accepted by a customer, paid or earned. E4e/E4f and closing E4d proofs remain separate.

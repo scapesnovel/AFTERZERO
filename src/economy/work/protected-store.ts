@@ -547,6 +547,9 @@ export class WorkRegistry {
   executions(): readonly Execution[] {
     return guarded(() => { this.#fresh(); return executionsOf(this.#db); });
   }
+  executionRef(id: number): string {
+    return guarded(() => { this.#fresh(); return takenOf(this.#db, "WHERE id = ?", id)[0]?.ref ?? workRefusal(); });
+  }
   executionHead(): { store: string; generation: number } {
     return guarded(() => { this.#fresh(); const { store, generation } = metaOf(this.#db); return { store: sha256(["work-store-1", store]), generation }; });
   }

@@ -8,6 +8,7 @@ import type Database from "better-sqlite3";
 import { createDatabase } from "../../state/database.js";
 import { absolute } from "../../state/private-paths.js";
 import type { AutomatonDatabase } from "../../types.js";
+import { executeRound, type ExecutionReport } from "./execute.js";
 import { decideRound, type Round } from "./decide.js";
 import { parseWorkCommand, readWorkConfig, runWorkCommand, WORK_USAGE, WorkControlError } from "./owner.js";
 import { WorkRegistry, type Off, type Place, type Taken } from "./protected-store.js";
@@ -42,6 +43,7 @@ class AgentDatabase {
 /** What one round came to, in codes, counts and our own numbers. No word of an ad gets here. */
 export interface Line {
   readonly at: string;
+  readonly execution?: ExecutionReport;
   /** Null when nothing is in the way. `database`: the agent's own database is busy or not there. */
   readonly waits: Round["waits"] | "database";
   /** How the last read of each source ended. */
@@ -55,6 +57,7 @@ export interface Line {
 }
 export interface Running {
   readonly once: boolean;
+  readonly execute?: boolean;
   /** The end of the program. */
   readonly signal: AbortSignal;
   readonly say: (line: Line) => void;
@@ -63,7 +66,7 @@ export interface Running {
 }
 /** One round a minute. Most only look whether something may be taken now: a source is read only when its time has come. It ends when the owner
  * or a change of his limits switched it off, or with the program. Everything else it waits for, and goes on by itself. */
-export async function runWork(place: Place, database: string, { once, signal, say, everyMs = 60_000, lookMs = 1_000,
+export async function runWork(place: Place, database: string, { once, execute = false, signal, say, everyMs = 60_000, lookMs = 1_000,
   rest = (ms, end) => pause(ms, undefined, { signal: end }) }: Running): Promise<{ readonly ended: Off | "told_to_end" | "once" }> {
   const registry = WorkRegistry.open(place), agent = new AgentDatabase(database, place.modelUid), sources: Record<string, string> = {};
   /** A clock that is behind the last decision is no end: it catches up. */
@@ -79,14 +82,18 @@ export async function runWork(place: Place, database: string, { once, signal, sa
   }, Math.min(lookMs, 200));
   try {
     while (!ending.signal.aborted && !off()) {
-      let round: Round | null = null;
-      try { round = await decideRound(agent.raw(), registry, ending.signal); } catch (error) { if (!passes(error)) throw error; }
+      let round: Round | null = null, execution: ExecutionReport | undefined;
+      try {
+        if (execute) { const result = await executeRound(() => agent.raw(), registry, ending.signal); round = result.round; execution = result.execution; }
+        else round = await decideRound(agent.raw(), registry, ending.signal);
+      } catch (error) { if (!passes(error)) throw error; }
       if (ending.signal.aborted) break; // No line or once-success from a cut-off round.
       for (const { source, end } of round?.reads ?? []) if (source) sources[source] = end;
       const left: Record<string, number> = {}, taken = (round?.taken ?? []).map(({ id, ref, source, minutes, netCents }) => ({ id, ref, source, minutes, netCents }));
       for (const { why } of round?.left ?? []) left[why] = (left[why] ?? 0) + 1;
       const line: Line = { at: new Date(Date.now()).toISOString(), waits: round ? round.waits : "database", sources: { ...sources }, asked: round?.asked ?? 0, taken, left, forOwner: round?.forOwner ?? 0 };
-      const now = JSON.stringify([line.waits, line.sources, line.forOwner]);
+      if (execution) Object.assign(line, { execution });
+      const now = JSON.stringify([line.waits, line.sources, line.forOwner, ...(execute ? [execution] : [])]);
       if (taken.length || now !== before) say(line);
       before = now;
       if (once) return { ended: "once" };
@@ -104,7 +111,7 @@ const ENDED = "The program ended. Look at the status first: every job it took is
 /** Everything the owner can ask of the program. Every failure is one fixed text, so no path or value gets out. */
 export async function workProgram(options: readonly string[], signal: AbortSignal, say: (line: Line) => void): Promise<unknown> {
   const [kind, config = "", database = ""] = options;
-  if (kind !== "once" && kind !== "run") return runWorkCommand(parseWorkCommand(options));
+  if (kind !== "once" && kind !== "run" && kind !== "execute" && kind !== "execute-once") return runWorkCommand(parseWorkCommand(options));
   if (options.length !== 3 || !absolute(config) || !absolute(database)) throw new WorkControlError(WORK_USAGE);
-  try { return await runWork(readWorkConfig(config), database, { once: kind === "once", signal, say }); } catch { throw new WorkControlError(ENDED); }
+  try { return await runWork(readWorkConfig(config), database, { once: kind === "once" || kind === "execute-once", execute: kind === "execute" || kind === "execute-once", signal, say }); } catch { throw new WorkControlError(ENDED); }
 }

@@ -1586,3 +1586,6 @@ index.ts
 ```
 
 This is a map of the main runtime paths, not every import. The creator CLI is a separate consumer of the root package exports.
+
+
+E4d adds [executeRound](src/economy/work/execute.ts) to that same private service, only in `execute`/`execute-once` modes. The optional reader observation hook retains this round’s successful source pages in bounded memory, never prompts or public storage. It recomputes facts with protected closed judgments, checks the acceptance basis and current request revision/step, current local identity/epoch, policy, source rights/AI/terms, actual deadline/hours, books/cash and capacity before claim and between children. Children never hold the agent writer lock. Registry v4 claims precede execution; verified/failed outcomes and terminal capacity release share a protected transaction. Public metadata publication retries separately. Completed bases are removed from future planning, including after public DB replacement; genuinely revised bases may be judged anew. Only the existing reviewed CSV cleaner and independent audit run. No shell, customer program, delivery or external operation is dispatched.

@@ -9,7 +9,7 @@ import { requestWorkStop, workRefusal, WorkRegistry, type Place } from "./protec
 import { whyNot } from "./rules.js";
 
 export class WorkControlError extends Error {}
-export const WORK_USAGE = "Usage: node dist/economy/work/main.js OP /absolute/private-config; OP: status | init | limits /private/file | enable | stop | cancel ID | backup /private/file | restore /private/file --latest-exclusive | once /agent/state.db | run /agent/state.db, each file after the config. AFTERZERO decides on every job by itself inside the limits. Pretend sources only.";
+export const WORK_USAGE = "Usage: node dist/economy/work/main.js OP /absolute/private-config; OP: status | init | limits /private/file | enable | stop | cancel ID | backup /private/file | restore /private/file --latest-exclusive | once /agent/state.db | run /agent/state.db | execute-once /agent/state.db | execute /agent/state.db, each file after the config. AFTERZERO decides on every job by itself inside the limits. Pretend sources only.";
 const FAILED = "The control stopped. Look at the status first, because the change may already count. Then check the private config, the separate service user, the witness and the history. Nothing was sent or paid.";
 const RUNNING = "The control stopped. The program is running, and only it may write. Stop it first, do this, then enable and start it again. Nothing was sent or paid.";
 const files = protectedFiles(workRefusal);

@@ -6699,6 +6699,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4c.4c | `perf(work): poll only the protected stop switch between rounds` | Both strict checks on Node 22.23.5; 30/30 targeted tests including two new poll guards; 50-source policy, 0.044 ms cheap look versus 27.417 ms full status |
 | 28.12.2026 | E4c.4c | `fix(work): keep running when the output pipe loses its reader` | Both strict checks; 30/30 targeted Node 22 tests, including two entry-process pipe failures reproduced before the repair and passing after it |
 | 28.12.2026 | E4c.4c | `fix(work): release stale word waits once model answers make sense` | Both strict checks on Node 22.23.5; 44/44 new and unchanged review tests, six removed recovery mechanisms all noticed; original blame and pinned backoff kept |
+| 28.12.2026 | E4c.4c | `refactor(work): name the snapshot log reader lastRead` | Both strict checks on Node 22.23.5; 56/56 view, read-log, new-guard and local-turn tests; no network-reader change |
 
 ### Session 1 delta log (historical)
 
@@ -8874,3 +8875,11 @@ old firm evidence; three vain second tries stop, and readability resets them. Ea
 and the tests noticed all **6/6**. Both strict checks and **44/44** tests, including all **38 unchanged work-decide-review tests**, pass
 on Node **22.23.5**: the pinned 24-then-4 and 15/30/60/120/240 cases are unchanged. No existing test changed. Final full suites, compiled
 proof and remaining E4c.4c closure are still pending; nothing live.
+
+
+**36.17 · 28.12.2026 · Assistant review repair: distinguish a last read from a source read**
+
+Renamed the snapshot-only log lookup in `reads.ts` to `lastRead` and its only caller in `views.ts` with it, as the coordinator requested
+after review. `find.ts` keeps its network `readSource`; the main agent's look-only path imports no network reader. Both strict checks
+and **56/56** tests in the view, read-log, new-view-guard and local-turn files pass on Node **22.23.5**. No existing test or behavior
+changed. Full both-runtime and guard closure is still pending; nothing live.

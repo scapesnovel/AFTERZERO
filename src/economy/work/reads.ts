@@ -90,7 +90,7 @@ function nextAt({ newest, starts, restored }: ReturnType<typeof scan>, source: s
 }
 /** Public projection of the checked log, in the caller's snapshot. No rules or source address.
  * nextMs is the recorded lower bound, not permission to read: current private rules may delay it. */
-export function readSource(db: Db, owner: string, source: string | null) {
+export function lastRead(db: Db, owner: string, source: string | null) {
   const log = scan(db, owner), row = source === null ? undefined : log.newest.get(source);
   if (!row) return { status: "never_read" as const, nextMs: null };
   return {

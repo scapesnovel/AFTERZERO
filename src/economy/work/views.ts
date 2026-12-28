@@ -10,7 +10,7 @@ import { EARN_HEADER, EARN_BYTES } from "../earn/register.js";
 import { compareWork, MAX_BOX } from "../earn/select.js";
 import { earnLine } from "./request.js";
 import { recordsIn } from "./store.js";
-import { readSource } from "./reads.js";
+import { lastRead } from "./reads.js";
 
 /** Matches the local context's per-result limit; the limit test binds the two.
  * Drop whole rows only, with exact omission counts, never an incomplete JSON prefix. */
@@ -43,7 +43,7 @@ export function workView(db: Database.Database, name: WorkName, args: Record<str
       requireWorkSchema(db); requireWorkReadsSchema(db);
       const now = Date.now();
       // Check both logs before returning even an empty answer.
-      const source = readSource(db, owner, name === "find_work" ? String(args.source) : null);
+      const source = lastRead(db, owner, name === "find_work" ? String(args.source) : null);
       const records = recordsIn(db, owner, now);
       if (name === "find_work") return JSON.stringify(source);
       if (name === "read_work") {

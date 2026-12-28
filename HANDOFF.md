@@ -6687,6 +6687,8 @@ The local heartbeat reconciles only its own row. No global change is included in
 
 | 28.12.2026 | E4c.4b | `feat(work): add snapshot-only views of the agent's job records` | Both strict checks on Node 22.23.5; 52/52 targeted tests including 15 new view tests and the unchanged boundary |
 
+| 28.12.2026 | E4c.4b | `feat(agent): expose six look-only work tools in local turns` | Both strict checks on Node 22.23.5; 105/105 targeted tests including real local turn, hostile arguments, fixed errors and import boundaries; exactly R31's three edits |
+
 ### Session 1 delta log (historical)
 
 All three deltas reached the repo in the single commit `505fc7c` (see §7, corrections).
@@ -8641,3 +8643,20 @@ Observed on Node 22.23.5: both strict type checks and 52/52 tests in the new fil
 The first run had two failures in the new damage fixtures because the database's CHECK constraints refused the injected text before the view;
 corrected the fixtures to admissible text, restored the exact guards, and saw digest validation refuse it. No existing test changed here.
 The tools are not wired into the catalog yet; that is the next small change. Full suites and Node 20 remain to run.
+
+
+**36.5 · 28.12.2026 · Assistant action: six look-only tools in the local turn**
+
+Appended exactly R31's six tool names, with exactly the three catalog edits printed in E4c. No other existing test changed. Added bounded
+schemas and policy validation, the local-only exemption from approval, and a prompt that distinguishes reads and advice from autonomous
+decisions in the separate work program. Signed and installed tools keep their approval gates. No command is queued and no job waits for a click.
+
+Observed on Node 22.23.5: both strict type checks and 105/105 targeted tests in nine files. `local-work.test.ts` proves all six run through policy,
+refuses hostile extra fields/paths/URLs/types with arguments redacted, returns one fixed damage text, and persists all six results in a real local
+model turn without changing work, books, wallet or identity. `local-work-boundary.test.ts` follows the import graph from the main program, local
+cycle and local tools: none reaches sources, private rules/limits/registry, judgement, decisions or the work service. The old boundary and owner
+rules also pass unchanged. The first integration run caught the inherited generic approval gate; adding only the six local state-only names fixes
+that, and a new assertion verifies they remain gated in signed mode. A new-test type error (a missing query-options argument) was corrected too.
+
+The token works again (36.4), so each checked small commit goes to main immediately. Full suites on Node 22 and 20, both type checks on
+Node 20, and the closing E4c.4b record are next. E4c.4c and anything live remain open.

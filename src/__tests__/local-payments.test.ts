@@ -36,9 +36,10 @@ function wallet(tested = true) {
   recordOwnWallet(db.raw, { address: own, createdMs: 1, testedMs: null });
   if (tested) recordBackupTest(db.raw, 2);
 }
-it("appends exactly one strictly bounded tool, with no release authority", () => {
+it("keeps payment proposals strictly bounded beside work tools, with no release authority", () => {
   expect(tools.definitions.map(each => each.function.name)).toEqual([
     "save_local_note", "list_local_notes", "read_books", "read_wallet", "propose_entry", "propose_payment",
+    "read_work", "find_work", "assess_work", "plan_work", "run_work", "prepare_delivery",
   ]);
   const definition = tools.definitions[5].function;
   expect(definition.parameters).toMatchObject({ additionalProperties: false, required: ["to", "amount_cents", "category", "reason"],

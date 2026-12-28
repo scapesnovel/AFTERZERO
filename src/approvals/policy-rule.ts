@@ -7,6 +7,7 @@ const offline = new Set([
   "create_business", "record_capital", "record_income", "record_expense",
   "record_hold", "release_hold", "financial_report", "save_local_note", "list_local_notes",
   "read_books", "read_wallet", "propose_entry", "propose_payment",
+  "read_work", "find_work", "assess_work", "plan_work", "run_work", "prepare_delivery",
 ]);
 
 export function requiresApproval(name: string, local: boolean): boolean {

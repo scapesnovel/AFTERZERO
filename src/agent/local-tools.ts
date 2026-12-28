@@ -12,6 +12,8 @@ import { createDefaultRules } from "./policy-rules/index.js";
 import { SpendTracker } from "./spend-tracker.js";
 import { executeTool, toolsToInferenceFormat } from "./tools.js";
 
+import { WORK_NAMES, workArguments, workView, type WorkName } from "../economy/work/views.js";
+
 const NOTE_LIMIT = 1000;
 const MAX_CALLS = 10;
 const localRule: PolicyRule = {
@@ -28,6 +30,12 @@ const localRule: PolicyRule = {
     if (read && keys.length === 0) return null;
     if (read) {
       return { rule: "local.tools", action: "deny", reasonCode: "LOCAL_READ_ARGUMENTS", humanMessage: "Use no arguments." };
+    }
+    if ((WORK_NAMES as readonly string[]).includes(tool.name)) {
+      return workArguments(tool.name as WorkName, args) ? null : {
+        rule: "local.tools", action: "deny", reasonCode: "LOCAL_WORK_ARGUMENTS",
+        humanMessage: "Use one source code for find_work, one request reference for assess_work, and no arguments for the other work tools.",
+      };
     }
     if (tool.name === "propose_entry") {
       return parseDraft(args) ? null : {
@@ -174,6 +182,23 @@ export function createLocalTools(db: AutomatonDatabase, identity: LocalIdentity)
         }, "The payment proposal could not be stored.");
       },
     },
+    ...WORK_NAMES.map((name): AutomatonTool<{ db: AutomatonDatabase }> => ({
+      name, category: "memory", riskLevel: "safe",
+      description: ({
+        read_work: "Read counts and the newest 50 synthetic requests. Acceptance is historical/unconfirmed, not permission.",
+        find_work: "Read the last recorded search at one source code. Does not search. nextMs is a recorded lower bound; private rules may delay it.",
+        assess_work: "Read the latest revision of one request and its present blockers as codes. Does not judge or accept it.",
+        plan_work: "Read E3's 480-minute comparison of requests ready now. Advice only, not acceptance, earnings or a work queue.",
+        run_work: "Not implemented (E4d). Does not execute work.",
+        prepare_delivery: "Not implemented (E4e). Does not prepare or send a delivery.",
+      })[name],
+      parameters: name === "find_work"
+        ? { type: "object", additionalProperties: false, required: ["source"], properties: { source: { type: "string", pattern: "^o[0-9]{4}$" } } }
+        : name === "assess_work"
+          ? { type: "object", additionalProperties: false, required: ["ref"], properties: { ref: { type: "string", pattern: "^r[0-9]{6}$" } } }
+          : { type: "object", additionalProperties: false, properties: {} },
+      async execute(args) { return workView(db.raw, name, args); },
+    })),
   ];
   return {
     definitions: toolsToInferenceFormat(tools),

@@ -72,6 +72,8 @@ no verified payload or later job. Four actual SIGKILL/restart boundaries (before
 commit, after publication) each ended with exactly one verified private result. Per runtime, 64 hostile model-user
 private-file operations were denied, books stayed unchanged, and no payload/ad text was printed.
 Those compiled kill/user proofs were not rerun after the narrow acceptance-filter change; the final full suites were.
+The reviewer later read that change and reran both on the last code, Node 22.23.5: the compiled proof passed and the
+whole guard script caught 24 of 24 groups (HANDOFF 36.39).
 Fresh random decision worlds 3001–3004 with nonsense enabled passed 4/4 on the earlier repaired runtime.
 
 Commands: `python3 scripts/debug/e4d-bite.py [group]`; after `pnpm build`, on a disposable Linux root machine only,

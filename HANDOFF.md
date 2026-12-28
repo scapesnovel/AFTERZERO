@@ -5847,7 +5847,7 @@ The program's line gets `delivery` with counts only (packed, clear, withdrawn, w
 
 | Slice | Change | Proof | Done |
 |---|---|---|---|
-| E4e.1 | Take only what can be finished and sent: `verify.ts`, `cleanup.ts`, `execute.ts`. Before it, the two texts that still tell the model that `run_work` is not implemented (`src/agent/local-cycle.ts:50`, `src/agent/local-tools.ts:192`). Needs no yes | New `work-finishable.test.ts`: the five cells beside good rows; each output at and over its limit; a deadline before, at and after the next look, over closing hours and midnight; a full store; a random world in which no job that was taken may fail for its file or miss its look. The trial suites unchanged. The four review probes of E4d again, their lines compared (36.40) | |
+| E4e.1 | Take only what can be finished and sent: `verify.ts`, `cleanup.ts`, `execute.ts`. Before it, the two texts that still tell the model that `run_work` is not implemented (`src/agent/local-cycle.ts:50`, `src/agent/local-tools.ts:192`). Needs no yes | New `work-finishable.test.ts`: the five cells beside good rows; each output at and over its limit; a deadline before, at and after the next look, over closing hours and midnight; a full store; a random world in which no job that was taken may fail for its file or miss its look. The trial suites unchanged. The four review probes of E4d again, their lines compared (36.40) | The two texts are done (37.6); the rest is open |
 | E4e.2 | The package, registry version 5, packing after the work, deleting what cannot go out. Needs line 1 below | New `work-delivery-package.test.ts` and `work-delivery-store.test.ts`: a package written by hand, opened by another reader; the largest result; the same bytes twice; no ad word, path or key in it; upgrades with every row kept; every guard, wrong order and second deletion refused; old text gone from file, log and backup; room for the next job; restore | |
 | E4e.3 | The hook, the decision and the report. Needs line 2 below | New `work-delivery-service.test.ts`: done at one look, clear at the next, without a click; each field of the ad changed once; closed, missing, second page, failed page; stop, hours, new limits, other model, cancelled; an old look; a page from before the work ended; kills before and after each step; no request but the permitted reads; books unchanged | |
 | E4e.4 | Closing, no new capability | Each guard taken away once in `scripts/debug/e4e-bite.py`; the compiled program with two Linux users and real kills; a separate review of the new path; both strict checks, full suites on Node 20 and 22, builds, audit, hosted logs read; `DOCUMENTATION.md`, `ARCHITECTURE.md` and the work guide with the code they describe | |
@@ -7006,6 +7006,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4d | `test(work): add the E4d review probes and record that everything is pushed` | 36.40: four probe scripts, all 46 checks ran on Node 22.23.5. No program code |
 | 28.12.2026 | session 37 | `docs(handoff): open session 37 and complete the log of E4d [skip ci]` | Docs only. The log compared with `git log`: 15 commits were missing |
 | 28.12.2026 | E4e plan | `docs(handoff): plan E4e, packing a result and looking at its ad again [skip ci]` | Docs only. Four slices; two gaps nobody had named (a deadline before the next look, a full store); the owner's 30 days without a store that fills up; three named test lines |
+| 28.12.2026 | E4e.1 | `fix(agent): tell the model what run_work does` | 37.6: a new test red on both old texts, then both strict checks and 435 of 435 related tests in 25 files on Node 22 |
 
 ### Session 1 delta log (historical)
 
@@ -9456,3 +9457,10 @@ The first commit of this session, `d23c6c0`, carries the address of the first 22
 **37.5 · 28.12.2026 · Assistant question**
 
 The yes, by name, for the three lines in three existing tests printed at the end of the E4e plan. E4e.1 needs none of them. (Answer: to be added.)
+
+**37.6 · 28.12.2026 · Assistant: the model is told what `run_work` does**
+
+E4d built `run_work` as a look at past work, but the instructions of a local turn and the tool's own description both still said that it is not implemented. Both say now that it reads what
+the separate work program recorded and starts nothing. The new `work-told.test.ts` holds the texts to the tools: "not implemented" may stand exactly for the tools that answer so. It was red on both
+old texts and will notice the same slip when E4f builds the view of deliveries. On `d2f6dce` with this change: both strict checks and 435 of 435 related tests in 25 files, Node 22. No existing test changed. The
+full suites run on GitHub with this commit; their result is not claimed here. Next: the rest of E4e.1.

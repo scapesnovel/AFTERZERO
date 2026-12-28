@@ -189,7 +189,7 @@ export function createLocalTools(db: AutomatonDatabase, identity: LocalIdentity)
         find_work: "Read the last recorded search at one source code. Does not search. nextMs is a recorded lower bound; private rules may delay it.",
         assess_work: "Read the latest revision of one request and its present blockers as codes. Does not judge or accept it.",
         plan_work: "Read E3's 480-minute comparison of requests ready now. Advice only, not acceptance, earnings or a work queue.",
-        run_work: "Not implemented (E4d). Does not execute work.",
+        run_work: "Read counts and the newest 50 recorded runs of the separate work program. Historical/unconfirmed. Starts nothing.",
         prepare_delivery: "Not implemented (E4e). Does not prepare or send a delivery.",
       })[name],
       parameters: name === "find_work"

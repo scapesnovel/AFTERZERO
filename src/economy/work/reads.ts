@@ -88,6 +88,18 @@ function nextAt({ newest, starts, restored }: ReturnType<typeof scan>, source: s
   const start = starts.get(source);
   return Math.max(newest.get(source)?.nextMs ?? 0, start ? start.atMs + everyMs : 0, restored ? restored.atMs + everyMs : 0);
 }
+/** Public projection of the checked log, in the caller's snapshot. No rules or source address.
+ * nextMs is the recorded lower bound, not permission to read: current private rules may delay it. */
+export function readSource(db: Db, owner: string, source: string | null) {
+  const log = scan(db, owner), row = source === null ? undefined : log.newest.get(source);
+  if (!row) return { status: "never_read" as const, nextMs: null };
+  return {
+    source, status: row.state, reason: row.reason, atMs: row.atMs,
+    nextMs: Math.max(row.nextMs ?? 0, log.restored?.atMs ?? 0),
+    schedule: "recorded_lower_bound" as const,
+    counts: Object.fromEntries(COUNTS.map(name => [name, row[name]])),
+  };
+}
 /** Those of these sources that may be read now, in one look at the log. */
 export function dueReads<T extends Pick<ReadPlan, "source" | "everyMinutes">>(db: Db, owner: string, now: number, plans: readonly T[]): T[] {
   const log = scan(db, owner);

@@ -6685,6 +6685,8 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 27.12.2026 | E4c.3d | `docs(handoff): plan the repairs of AFTERZERO's own decisions [skip ci]` | Docs only; row restored in session 36 |
 | 28.12.2026 | E4c.4 | `test(work): give the short time limit only to the case that needs it` | The one test line agreed in R46; 527 of 527 tests in the two affected files and the test type check pass; opens session 36 |
 
+| 28.12.2026 | E4c.4b | `feat(work): add snapshot-only views of the agent's job records` | Both strict checks on Node 22.23.5; 52/52 targeted tests including 15 new view tests and the unchanged boundary |
+
 ### Session 1 delta log (historical)
 
 All three deltas reached the repo in the single commit `505fc7c` (see §7, corrections).
@@ -8623,3 +8625,19 @@ runs, so the fault is rare. Runs that failed because the machine had no free por
 
 Pushes go through a tool of their own on the connection: one commit to `main` of this repository, never forced, nothing under `.github/`, and no
 existing test that is not named as agreed.
+
+
+**36.4 · 28.12.2026 · Assistant action: the agent's work views (E4c.4b), first small change**
+
+The owner approved the card of 36.3 at 04:58 UTC; it also said that E4c.4b would come next. GitHub rejected the connection's token between
+04:49 and 04:58 UTC, so pushes had to wait for a new token. The User saved a new one at 05:06 UTC; 36.3 reached main as `ec34831` at 05:07 UTC.
+
+Added `work/views.ts` and a checked projection of the source-read log. The four reads use one snapshot, including inside a local turn;
+execution and delivery only report E4d/E4e as not implemented. They never open private limits or the protected registry. Counts and newest
+50, present blockers, a source's last read, and E3's 480-minute advice are checked in `work-views.test.ts` (15 tests). Source nextMs is explicitly
+a recorded lower bound, not current permission: private rules can delay it. Acceptance is historical/unconfirmed, never an agent grant.
+
+Observed on Node 22.23.5: both strict type checks and 52/52 tests in the new file, work reads, requests and the unchanged import boundary.
+The first run had two failures in the new damage fixtures because the database's CHECK constraints refused the injected text before the view;
+corrected the fixtures to admissible text, restored the exact guards, and saw digest validation refuse it. No existing test changed here.
+The tools are not wired into the catalog yet; that is the next small change. Full suites and Node 20 remain to run.

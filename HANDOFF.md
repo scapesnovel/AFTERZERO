@@ -45,10 +45,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 28.12.2026, session 37: the log of E4d is complete and the E4e plan comes next (37.3). Session 36: **E4d is closed on `262e154` (36.38)**. AFTERZERO does accepted pretend CSV jobs, independently verifies them and keeps private results; its model only reads historical metadata. Node 20/22: both strict checks/builds/audits and **5,961/5,961 tests in 283 identical files**, zero pending; last-code hosted run **52272812247 green**, all job logs read. Reviewer confirmed faults 1–7 through `07bb0b8`; fault 8 was found after that and repaired with red-first regression, reviewer probes and final runtime/hosted checks. The reviewer then checked that last code too (36.39). The review probes are in `scripts/debug/e4d-review-*.ts` (36.40). Nothing live, delivered, paid or earned. |
+| Last updated | 28.12.2026, session 37: the log of E4d is complete and the E4e plan is in §5 (37.4). Session 36: **E4d is closed on `262e154` (36.38)**. AFTERZERO does accepted pretend CSV jobs, independently verifies them and keeps private results; its model only reads historical metadata. Node 20/22: both strict checks/builds/audits and **5,961/5,961 tests in 283 identical files**, zero pending; last-code hosted run **52272812247 green**, all job logs read. Reviewer confirmed faults 1–7 through `07bb0b8`; fault 8 was found after that and repaired with red-first regression, reviewer probes and final runtime/hosted checks. The reviewer then checked that last code too (36.39). The review probes are in `scripts/debug/e4d-review-*.ts` (36.40). Nothing live, delivered, paid or earned. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4a, E4b and E4c closed, the last on 28.12.2026 (R42, R44, 36.22); E4d closed on `262e154` (36.38); E4e to E4g open. |
-| Where to continue | **Write the E4e plan.** Settle source cells starting - + = @ (reviewer's pick: safely invalid rows to exceptions), exception files over 200,000 bytes, looking at the ad again immediately before sending, and result retention/deletion/backup because the 16 MiB private store eventually fills and then no job starts. E4d is closed (36.38; docs/E4D_VERIFICATION.md); run its review probes again after E4e changes how a job is done (`scripts/debug/e4d-review-*.ts`, 36.40). Owner action for each job: nothing. Delivery/outbox/settlement, R43 order-form planning, E4g and E3w remain later; no live authority is added. Push every checked small change immediately. |
+| Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4a, E4b and E4c closed, the last on 28.12.2026 (R42, R44, 36.22); E4d closed on `262e154` (36.38); E4e planned 28.12.2026 (§5), E4f and E4g open. |
+| Where to continue | **Build E4e.1** (§5, E4e plan): take only jobs that can be finished and sent. It needs no yes. E4e.2 and E4e.3 each need one of the three named test lines; ask once for all three, and do not wait with E4e.1. E4d is closed (36.38; docs/E4D_VERIFICATION.md); run its review probes again with E4e.1 (`scripts/debug/e4d-review-*.ts`, 36.40). Owner action for each job: nothing. Sending, receipts and payment (E4f), the order form's plan (R43), E4g and E3w remain later; no live authority is added. Push every checked small change immediately. |
 
 ---
 
@@ -4743,7 +4743,7 @@ Round 4 adds a bound to this item: a provider that ignores the repeat key, loses
 whose status keeps naming the first account can still open up to three extra accounts, because
 no mismatch is ever seen.
 
-### E4 plan — a bounded autonomous paid-work loop (revised 25.12.2026; E4a to E4d built, E4e to E4g open)
+### E4 plan — a bounded autonomous paid-work loop (revised 25.12.2026; E4a to E4d built, E4e planned, E4f and E4g open)
 
 **Status and goal.** W1 is closed; AP1 and AC1 precede E4. Revised after 31.10/31.11: AFTERZERO
 should decide, accept ordinary work, produce/check it, and deliver on its own **inside
@@ -4784,7 +4784,7 @@ model tools. No paid-work code is added by this proposal.
 | E4b: discovery/receipt adapter and assessment | A disabled-by-default source interface with fixture transport first. A future live adapter is limited to an explicitly approved source/origin, read scope, rate/cost/retention limits and terms; no generic browser or arbitrary model URL. Convert permitted input to bounded facts with provenance, not instructions. Missing evidence means hold/exclude. Feed independent requests into E1/E3n without regrouping samples into invented demand. | Loopback tests for HTTP/DNS/origin/redirect boundaries, oversized/malformed answers, private-address access, timeouts/429/backoff, cancellation, pagination/cursors, interruption/replay, stale policy and zero default egress. Prompt injection in source prose cannot change a tool catalog, rights, budget or approval. Live source validation requires a later, separately approved plan. |
 | E4c: autonomous assessment, planning and ordinary acceptance | Proposed local tools: `read_work`, `find_work` (approved adapter only), `assess_work`, `plan_work`. A trusted coordinator checks the owner-set standing work policy: allowed capabilities/source/channel/terms, time/cost/concurrency limits, current books and reserves. It accepts eligible ordinary requests on its own; no per-job click. §11/new-binding-terms/out-of-scope-connection/above-limit cases wait for owner authorization bound to that revision; eligible ordinary accounts follow AC1 automatically. Reading alone accepts nothing and grants no signing authority. | Automatically accept eligible ordinary fixtures without a click; refuse material term changes, unscoped live connections, significant commitments, hiring or sensitive data. Malformed fields, untrusted claims, stale grants, concurrency, turn rollback/restart, costs and protected reserves. Missing model/capacity pauses without fake work or provider fallback. |
 | E4d: produce and independently verify | Built and closed on `262e154` (36.38). The private execute/execute-once modes accept only captured current-round inputs, dispatch the one reviewed CSV cleanup capability, independently audit the frozen original and retain verified results privately. `run_work` remains look-only historical metadata; no arbitrary program, path, shell, delivery or income. | Both strict checks, full Node 20/22 5,961-test suites and last-code hosted logs pass; focused grouped guard proof, real compiled SIGTERM/SIGKILL/two-user proofs, separate review through `07bb0b8` and final fault-8 probes are recorded with their exact scope in docs/E4D_VERIFICATION.md. |
-| E4e: verified package and autonomous ordinary delivery decision | Proposed `prepare_delivery` creates a private immutable package/manifest bound to the accepted request/revision, verified hashes and exact recipient/channel/message. The coordinator automatically approves eligible ordinary delivery under standing policy; no per-package review. An unscoped channel, human/financial account requirement, sensitive data, changed binding terms or high-impact action waits for the owner; eligible account setup follows AC1. Keep work, delivery and money authority distinct; an artifact/model statement cannot grant payment authority. | Eligible ordinary packages proceed without a click. Package/recipient/terms drift, unsafe content, sensitive data, stale or replayed exception grants, changed identity, credential exclusion and recovery withhold delivery. Read-only previews cannot send/raise limits; notices do not become approvals. |
+| E4e: verified package and autonomous ordinary delivery decision | **Planned 28.12.2026. Where this cell and the E4e plan below differ, the plan counts.** Proposed `prepare_delivery` creates a private immutable package/manifest bound to the accepted request/revision, verified hashes and exact recipient/channel/message. The coordinator automatically approves eligible ordinary delivery under standing policy; no per-package review. An unscoped channel, human/financial account requirement, sensitive data, changed binding terms or high-impact action waits for the owner; eligible account setup follows AC1. Keep work, delivery and money authority distinct; an artifact/model statement cannot grant payment authority. | Eligible ordinary packages proceed without a click. Package/recipient/terms drift, unsafe content, sensitive data, stale or replayed exception grants, changed identity, credential exclusion and recovery withhold delivery. Read-only previews cannot send/raise limits; notices do not become approvals. |
 | E4f: delivery outbox and payment evidence | Implement against a pretend delivery service first. After separate live-capability activation, ordinary delivery proceeds inside standing channel scope; eligible accounts follow AC1, unscoped connections wait. Persist intent before send, use remote idempotency/status reconciliation, then store the receipt; uncertainty stops blind resends, not silently resets state. Track customer acceptance and due payment apart. Trusted settlement code may automatically associate/book independently verified final job income once, never from model prose; ambiguous/unrelated money stays unreconciled. Outgoing payments use AP1 or explicit above-limit owner action, never the model's key. | SIGKILL before intent/after persistence/after remote acceptance/before reply; duplicates, mismatched receipt, rejection, cancellation, 429, old checkpoint and revoked credentials. No duplicate delivery under the approved protocol. Wrong coin/network/amount, non-final/unrelated transfer, missing payer evidence and one receipt claimed by several jobs cannot become earned income. Customer acceptance, final receipt and usable funds remain distinct. |
 | E4g: integrated regression and the real-case gate | Both strict checks/builds; targeted tests per small direct-main push; unfiltered Node 20/22 suites with exact file inventory; compiled root/model/work/restore controls in disposable homes; audit and every hosted code-push log read. Then undertake E3w's independent real request only under a separately approved intake/execution scope and the real model/host/channel choices. | Source-to-plan-to-verified-package-to-pretend-delivery-to-final-receipt tests, including zero/unknown cash, reserves, restart and loss of the original host. The required real-case result is reported separately with permitted request provenance, checked terms, actual spare capacity, trusted current books, independent acceptance and settlement evidence. If intake is still absent, E3w and E4's live proof remain blocked, not passed by the fixtures. |
 
@@ -5776,6 +5776,104 @@ real-case gate. The owner's own order form (R43) still needs its plan and intake
 Live intake/model/host/channel, accounts, deployment, money, extra existing-test edits, workflow changes and new
 capabilities remain outside this plan. No other owner decision blocks the pretend E4d design.
 
+### E4e plan — pack a checked result and look at its ad again before it goes out (28.12.2026, session 37; software go in R30, picks in R47)
+
+**What the owner does for each job: nothing.** AFTERZERO packs every checked result itself, looks at the ad again and decides whether
+the package may go out. He sets nothing new either: his limits stay as they are. Nothing is sent in E4e; the sending is E4f.
+Pretend sources and models only, disposable homes, one capability (CSV cleanup) as before.
+
+**First: take only what can be finished and sent.** Four kinds of job are taken today and then cannot end well.
+
+| Case | Today | Change |
+|---|---|---|
+| A cell that starts with - + = @, such as units -3 or a dash for a blank | Taken, then the check refuses the whole file (36.39) | `verify.ts` applies its formula test to what goes out and no longer to the customer's own file. Both parsers already call such a row invalid, so it goes to the exceptions, where the cell stands behind its column name. All three outputs keep the strict test. The frozen trial keeps the old rule |
+| An output over 200,000 bytes, such as 1,000 bad rows with long descriptions | Taken, then the check refuses it (36.39) | `cleanOrders` refuses to make it. The trial run before a job is taken then says that the tool cannot process the file. No second tool run, so the tests that count runs stay as they are |
+| A deadline before the ad may be read again | Taken and done, but never sent. Tried on `0635aa9`: due 05:20, one read an hour, done at 05:00, next look at 06:00 | Execute modes take a job only if the next permitted look, inside the hours, comes at least two minutes before the deadline. Otherwise it stays ready and the line counts `late_look` |
+| No room for the result in the 16 MiB store | Taken, then it waits for room and holds its place (read in the code, not tried) | Execute modes take a job only while there is room for its result beside those already taken: 1 MiB each. The line counts `no_room` |
+
+The first two were tried in a throwaway copy (37.2): 716 of 716 related tests as before, 6 new ones pass, no existing test changed. A first form of the other two
+was tried on the execution tests: 42 of 42 as before.
+
+**The package.** New `src/economy/work/delivery.ts`, a pure function of the checked result. It uses the ZIP writer of `package.ts`, which
+gets a size limit as an argument; the trial's archive stays the same byte for byte. Files: `README.txt`, `cleaned.csv`, `exceptions.csv`,
+`accounting.csv`, `SHA256SUMS`. The customer's own file is not sent back; the README names its plain SHA-256.
+The README is fixed text with the numbers of the independent check: rows kept, set aside and why, the rules applied, how to check the hashes. It says that
+AFTERZERO, an autonomous program, did the work and that no person checked it (constitution, law III), and PRETEND JOB while the job is one. No word of the ad
+or of a model, no path, key or number of ours goes in. At most 1 MiB: the largest checked result, three outputs of 200,000 bytes, fits.
+The same result always gives the same bytes. So the registry keeps the digest and the size, and the package is built again from the stored result when it is needed.
+A new README in a later version of the program gives a new digest and a new row, as long as nothing was sent.
+
+**The way back is fixed.** A package goes to the place its request came from, under that request's own number, and nowhere else. The registry already holds the digest
+of that number for each basis (`seen`); the number itself comes from the fresh look and is not kept. A job that asks for another way is not taken (E4c, other duties).
+
+**The look right before sending.** `find.ts` gets one optional hook. It is called with a page as soon as the page has passed its checks and before the model is asked anything
+about it, because those questions can take 36 minutes. Only the execute modes use it. For each finished job of that source it decides at that moment, and says "clear" only if all of this holds:
+
+- AFTERZERO is on, the hours are open, and today's limits still allow the source, its rights and AI use, access and payout.
+- The page arrived after the work ended and at most 60 seconds ago.
+- The ad is on it, open and unchanged: price, fees, terms, task, file, deadline and permissions have the digest noted when the package was made. Code alone compares, under
+  the rules by which the job was taken. No question goes to the model, so a new model or new questions do not strand a finished job.
+- The job is not cancelled and its deadline has not passed.
+
+"Clear" is never written down. It counts for this moment only, so no old permission can be used again, also not after a restore. E4f sends inside this hook.
+Anything else is a wait with its code: `not_seen`, `closed`, `changed`, `old_look`, `hours`, `limits`. An ad that is missing on a page or behind a failed page proves nothing.
+A changed ad is a job of its own, which E4c may take. No extra read: the spacing, page limits and backoff of E4b stay.
+
+**How long files are kept: 30 days (R47), but not in the registry.** Kept there, delivered results would stop the work: 480 minutes a day are up to 22 jobs of 1,000 rows, the
+largest results measured are 536,299 bytes, and the store is full after 29 of them, in less than a day and a half. So:
+
+- *Delivered (E4f):* the registry's copy goes when the delivery is confirmed. The package as sent stays in a private file of its own for 30 days and is then deleted. At
+  22 jobs a day that is about 350 MB, held against the owner's disk limit. The record stays for good: digests, size, times and amounts.
+- *Not delivered:* a result is withdrawn and deleted when the owner cancels its job, when its deadline has passed, or 30 days after the work ended. If the store has
+  no room, the oldest result goes whose ad says closed or changed on this round's page. A result that can still be sent is never deleted for room.
+- Until E4f sends, a full store still stops new work, and the line says so.
+
+Deleted must mean gone. Tried on this SQLite: after the text of 6,000 customer rows was replaced, 5,974 were still in the database file and in a backup copy. With `secure_delete` on
+none was, and the last ones left the log when it was cut. So the writer switches it on and cuts the log after each deletion, and once more when it opens.
+The registry's backup goes on holding results that were not sent, so a restore can still send them. An older backup cannot be restored and may hold files deleted since: the guide
+says to delete it. A backup that leaves the machine must be encrypted; that is settled with the host, before live use.
+
+**Registry version 5**, after version 4, which stays as it is. One STRICT append-only table `deliveries`, with a hash chain like `executions`: `sequence`, `taken_id`, `execution`, `state`,
+`reason`, `recipient`, `facts_sha256`, `package_sha256`, `package_bytes`, `rest_sha256`, `at_ms`, `previous_sha256`, `sha256`. Two states: `packed`, and `withdrawn` with a reason (`cancelled`, `too_late`,
+`kept_too_long`, `room`). Withdrawing and deleting are one transaction. The trigger that keeps `executions` allows exactly one change: the payload of a result with a `withdrawn` row
+becomes the fixed text `{"removed":true}`. Its row can then no longer be hashed as a whole, so `rest_sha256` covers all its other fields and the chain links stay checked.
+Upgrades from 1 to 4 keep every row. E4f adds its own states in its own version.
+
+**After a kill or a restore.** Packing is repeatable and needs a look at the unchanged ad: without its row the next look packs again, with the same bytes. A withdrawal is there completely or not at all.
+A restore keeps finished jobs and their rows, stays off, and only a new look clears anything. Overdue deletions run at the start of each round, also outside the hours.
+
+**What the model sees.** `prepare_delivery` stays a stub and names E4f. Its view and the public table behind it come with E4f, once for all states, so there is one migration and not two.
+The program's line gets `delivery` with counts only (packed, clear, withdrawn, waits), and only when one of them is not zero, so today's lines keep their form.
+
+| Slice | Change | Proof | Done |
+|---|---|---|---|
+| E4e.1 | Take only what can be finished and sent: `verify.ts`, `cleanup.ts`, `execute.ts`. Before it, the two texts that still tell the model that `run_work` is not implemented (`src/agent/local-cycle.ts:50`, `src/agent/local-tools.ts:192`). Needs no yes | New `work-finishable.test.ts`: the five cells beside good rows; each output at and over its limit; a deadline before, at and after the next look, over closing hours and midnight; a full store; a random world in which no job that was taken may fail for its file or miss its look. The trial suites unchanged. The four review probes of E4d again, their lines compared (36.40) | |
+| E4e.2 | The package, registry version 5, packing after the work, deleting what cannot go out. Needs line 1 below | New `work-delivery-package.test.ts` and `work-delivery-store.test.ts`: a package written by hand, opened by another reader; the largest result; the same bytes twice; no ad word, path or key in it; upgrades with every row kept; every guard, wrong order and second deletion refused; old text gone from file, log and backup; room for the next job; restore | |
+| E4e.3 | The hook, the decision and the report. Needs line 2 below | New `work-delivery-service.test.ts`: done at one look, clear at the next, without a click; each field of the ad changed once; closed, missing, second page, failed page; stop, hours, new limits, other model, cancelled; an old look; a page from before the work ended; kills before and after each step; no request but the permitted reads; books unchanged | |
+| E4e.4 | Closing, no new capability | Each guard taken away once in `scripts/debug/e4e-bite.py`; the compiled program with two Linux users and real kills; a separate review of the new path; both strict checks, full suites on Node 20 and 22, builds, audit, hosted logs read; `DOCUMENTATION.md`, `ARCHITECTURE.md` and the work guide with the code they describe | |
+
+Expected: 300 to 400 lines of code and 600 to 800 of tests. These are estimates, not promises.
+
+**Three lines in three existing tests need the owner's yes by name.** Everything else in these files stays byte for byte. No check becomes weaker. No other existing test may change; if one has to, the work stops and asks.
+
+1. `src/__tests__/work-registry-versions.test.ts`: one more hash line after the fourth, `    "<SHA-256 of the final version 5>",`. The four old hashes stay. The value comes with the commit that brings version 5.
+2. `src/__tests__/work-views.test.ts:109`, because the stub names the next step:
+
+   ```diff
+   -  expect(view("prepare_delivery")).toEqual({ status: "not_implemented", step: "E4e" });
+   +  expect(view("prepare_delivery")).toEqual({ status: "not_implemented", step: "E4f" });
+   ```
+
+3. `src/__tests__/work-find.test.ts:153`, the end of the test that writes 10,000 requests. It passed its 30 seconds once on GitHub (37.2). It gets a time limit of its own and checks the same:
+
+   ```diff
+   -});
+   +}, 120_000);
+   ```
+
+**Not E4e.** Sending, receipts, the customer's acceptance, payment and the 30-day files of delivered jobs are E4f. The owner's order form (R43) needs its own plan and must refuse at the form what the four cases above refuse here.
+E4g has the whole run and the real case. No live source, model, host, channel, account, money, workflow file or new capability.
+
 ## 6. Decisions
 
 ### Made
@@ -5830,6 +5928,8 @@ capabilities remain outside this plan. No other owner decision blocks the preten
 | R47 | **37.3:** a commit to `main` goes through without asking, by a narrow tool of the connection: never forced, nothing under `.github/`, not `constitution.md`, no test file that existed at `0635aa9`. The same card named the assistant's four picks for E4e: a row with a cell that starts with - + = @ goes to the exceptions; a file whose exceptions pass 200,000 bytes is refused before the job is taken; the ad is read again right before sending; a job's files are deleted 30 days after delivery and its record is kept. | 28.12.2026 | In force. The picks are the assistant's, taken with the approval; the owner can change each. No existing test, no workflow file, nothing live. |
 
 ### Open (needed from the user)
+**E4e:** the yes, by name, for three lines in three existing tests (§5, E4e plan). E4e.1 does not wait for it.
+
 Nothing for E4c: E4c.4 has a program of its own, so `work-find-boundary.test.ts` stays as it is (§5, E4c.4 plan). The earlier scoped AP1 → AC1 → E4 direction remains the development plan, not live permission. The five named existing-test
 edits are agreed in R31; any other old-test change stops for agreement. Start only after
 this plan push. Live activation, actual host/key-risk choices
@@ -6461,7 +6561,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. E4d is closed on `262e154` (36.38). Next: write the E4e plan, settling formula-leading cells (- + = @; reviewer’s pick: safely invalid rows to exceptions), exception output over 200,000 bytes, a fresh source look immediately before sending, and result retention/deletion/backup before the finite 16 MiB store fills. No per-job owner approval. The R43 order form still needs its plan and must share a finishable input domain; delivery, outbox and settlement follow their own steps. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. The E4e plan is in §5 (37.4). Next: E4e.1, which takes only jobs that can be finished and sent; then, with the owner's yes for three named test lines, the package, the store and the look right before sending. No per-job owner approval. The R43 order form still needs its plan and must share a finishable input domain; delivery, outbox and settlement follow their own steps. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -6905,6 +7005,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4d | `docs(handoff): record the reviewer's check of the last E4d code [skip ci]` | Docs only. 36.39 |
 | 28.12.2026 | E4d | `test(work): add the E4d review probes and record that everything is pushed` | 36.40: four probe scripts, all 46 checks ran on Node 22.23.5. No program code |
 | 28.12.2026 | session 37 | `docs(handoff): open session 37 and complete the log of E4d [skip ci]` | Docs only. The log compared with `git log`: 15 commits were missing |
+| 28.12.2026 | E4e plan | `docs(handoff): plan E4e, packing a result and looking at its ad again [skip ci]` | Docs only. Four slices; two gaps nobody had named (a deadline before the next look, a full store); the owner's 30 days without a store that fills up; three named test lines |
 
 ### Session 1 delta log (historical)
 
@@ -9337,3 +9438,21 @@ Pressed Approve, without further words and without changing a pick.
 Read as R47. Only the narrow tool stopped asking; the general writing calls of the connection still ask. This commit is the first write of the
 session. It adds this record and the 15 missing rows of §10 and corrects the three outdated lines. Docs only, no test result is claimed.
 Next: the E4e plan in §5.
+
+
+**37.4 · 28.12.2026 · Assistant: E4e planned**
+
+The plan is in §5. It takes the four picks of R47. Two points differ from the message in which they were named:
+
+- Pick 4, files for 30 days, would not have kept the store open: at full hours it is full after 29 of the largest jobs measured, in less than a day and a half. The 30 days stay. Delivered packages
+  wait outside the registry instead, and only results that were not sent yet use its room.
+- Two more kinds of job are taken today and cannot end well: a deadline before the ad may be read again, and a full store. The first was tried on `0635aa9`: due 05:20, done at 05:00, next look
+  at 06:00. The second was read in the code and not tried.
+
+Also tried: replaced customer text stayed in the database file and in a backup copy until `secure_delete` was on. No program code and no existing test changed in this commit, and no full suite was run.
+
+The first commit of this session, `d23c6c0`, carries the address of the first 225 commits, which R14 allows. Sessions 31 to 36 used the private address of GitHub; the push tool gets it with its next version.
+
+**37.5 · 28.12.2026 · Assistant question**
+
+The yes, by name, for the three lines in three existing tests printed at the end of the E4e plan. E4e.1 needs none of them. (Answer: to be added.)

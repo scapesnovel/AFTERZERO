@@ -4,7 +4,7 @@ import path from "node:path";
 import Database from "better-sqlite3";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { WorkRegistry, requestWorkStop, type Place } from "../economy/work/protected-store.js";
-import { resultDigest, type ExecutionBinding } from "../economy/work/execution-records.js";
+import { resultDigest, executionDigest, EXECUTION_FIELDS, type ExecutionBinding } from "../economy/work/execution-records.js";
 import { sha256 } from "../economy/work/store.js";
 import { decided, policyFor } from "./work-policy-fixture.js";
 
@@ -106,4 +106,27 @@ it("checks the global expected sequence even when claiming a different job", () 
   registry.claimExecution(binding(), 0);
   expect(() => registry.claimExecution({ ...binding(2), basis_sha256: "d".repeat(64) }, 0)).toThrow();
   expect(registry.executions()).toHaveLength(1);
+});
+
+it("rejects a terminal SQL event with no prior running claim", () => {
+  const db = new Database(path.join(place.root, "work.db"));
+  try {
+    db.pragma("foreign_keys = ON");
+    const row = { ...binding(), sequence: 1, attempt: 1, state: "failed" as const, reason: "producer_failed" as const,
+      result_sha256: null, payload: null, at_ms: now, previous_sha256: null };
+    const stored = { ...row, sha256: executionDigest(row) };
+    expect(() => db.prepare(`INSERT INTO executions (${[...EXECUTION_FIELDS, "sha256"].join(",")})
+      VALUES (${[...EXECUTION_FIELDS, "sha256"].map(k => "@" + k).join(",")})`).run(stored)).toThrow();
+  } finally { db.close(); }
+});
+it("detects tampered protected history even after its update guard is restored", () => {
+  const claim = registry.claimExecution(binding(), 0);
+  registry.finishExecution(claim, 1, "failed", "producer_failed");
+  const db = new Database(path.join(place.root, "work.db"));
+  try {
+    const sql = db.prepare<[], string>("SELECT sql FROM sqlite_schema WHERE name = 'execution_fixed'").pluck().get()!;
+    db.exec("DROP TRIGGER execution_fixed; UPDATE executions SET sha256 = '" + "f".repeat(64) + "' WHERE sequence = 2;");
+    db.exec(sql); registry.close();
+    expect(() => WorkRegistry.open(place)).toThrow();
+  } finally { db.close(); }
 });

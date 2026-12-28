@@ -98,7 +98,7 @@ const ad = {
 };
 const answer = () => JSON.stringify({ choices: [{ message: { role: "assistant", content:
   '{"same_work":true,"other_duties":false,"paid_on_acceptance":true,"needs":[]}' }, finish_reason: "stop" }] });
-const replySource = response => { response.writeHead(200, { "content-type": "application/json" }); response.end(JSON.stringify({ requests: [ad], next: null })); };
+const replySource = response => { response.writeHead(200, { "content-type": "application/json" }); response.end(JSON.stringify({ requests: active.ads ?? [ad], next: null })); };
 const replyModel = response => { response.writeHead(200, { "content-type": "application/json" }); response.end(answer()); };
 
 try {
@@ -166,6 +166,48 @@ try {
     await recipe(f, "initialize"); return f;
   }
 
+
+  {
+    const f = await fixture("execute-mode");
+    const realMode = launch(svc, f.serviceHome, [path.join(repo,"dist/economy/work/main.js"),"execute-once",f.config,f.db]);
+    assert.equal((await realMode.gone).code,0,realMode.err());
+    const line = realMode.out().split("\n").find(text=>text.startsWith('{"at":'));
+    assert.ok(line,"execute-once printed a coded line");
+    assert.equal(JSON.parse(line).execution.verified,1);
+    const again = launch(svc,f.serviceHome,[path.join(repo,"dist/economy/work/main.js"),"execute-once",f.config,f.db]);
+    assert.equal((await again.gone).code,0,again.err());
+    assert.equal(JSON.parse(again.out().split("\n").find(text=>text.startsWith('{"at":'))).execution.started,0);
+    console.log("PASS actual compiled execute-once mode: one verified result; second round starts no work");
+  }
+
+  {
+    const f = await fixture("real-sigterm");
+    f.ads = [1,2,3,4].map(n => ({ ...ad, id:`stop-${n}`, title:`Stop fixture ${n}`, task:`Tidy orders ${n}`,
+      input: ad.input.replace("ORD-000001",`ORD-${String(n).padStart(6,"0")}`) }));
+    const running = launch(svc,f.serviceHome,[path.join(repo,"dist/economy/work/main.js"),"execute",f.config,f.db]);
+    const { createRequire } = await import("node:module");
+    const Sqlite = createRequire(import.meta.url)(path.join(repo,"node_modules/better-sqlite3"));
+    let watched, processing;
+    await waitFor(() => {
+      const kids = text(`/proc/${running.child.pid}/task/${running.child.pid}/children`).trim().split(/\s+/).filter(Boolean).map(Number);
+      if(!kids.length) return false;
+      try {
+        watched ??= new Sqlite(path.join(f.place.root,"work.db"),{readonly:true,fileMustExist:true});
+        const row=watched.prepare("SELECT state FROM executions ORDER BY sequence DESC LIMIT 1").get();
+        if(row?.state!=="running") return false;
+        process.kill(kids[0],"SIGSTOP"); processing=kids[0]; return true;
+      } catch(e) { if(e.code==="ESRCH"||e.code==="SQLITE_BUSY") return false; throw e; }
+    },"first claimed producer child",20000);
+    process.kill(running.child.pid,"SIGTERM"); // The signal is queued while spawnSync waits for its stopped child.
+    await sleep(20); process.kill(processing,"SIGCONT");
+    await running.gone;
+    const rows=watched.prepare("SELECT state,reason,payload FROM executions ORDER BY sequence").all(); watched.close();
+    assert.equal(rows.filter(row=>row.state==="running").length,1,"no later job starts");
+    assert.equal(rows.filter(row=>row.state==="verified").length,0,"no verification after signal");
+    assert.equal(rows.at(-1).state,"interrupted"); assert.equal(rows.at(-1).reason,"stopped");
+    assert.ok(rows.every(row=>row.payload===null));
+    console.log("PASS actual compiled execute + SIGTERM during first child of four accepted jobs: one start, interrupted, no verified result or later child");
+  }
   for (const boundary of ["before-claim", "after-claim", "after-result", "after-publication"]) {
     const f = await fixture(boundary);
     const marker = `BOUNDARY:${boundary}`;

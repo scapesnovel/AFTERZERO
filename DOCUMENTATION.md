@@ -2650,3 +2650,6 @@ Use the same private config, separate service UID, ACLs and existing agent datab
 
 
 For a disposable root-only compiled E4d kill/user rehearsal after `pnpm build`, run `bash scripts/debug/e4d-two-users.sh`. It instruments the compiled coordinator at four kill boundaries and checks private-file denials as another actual Linux UID. `python3 scripts/debug/e4d-bite.py` temporarily removes named guard groups and restores every file, requiring a behavioral test failure (migration pins excluded). Its explicit inventory is focused coverage, not proof of all expressions or of live service use.
+
+
+The E4d compiled proof additionally runs the actual `execute-once` dispatcher and sends real SIGTERM during the first synchronous child of four accepted jobs. Binding/stop gates poll the event loop between children; measured books/capacity are claim preconditions, not later reasons to condemn good input. Focused guard removal covers the script’s explicit 23 grouped cases, not every condition in the program. Formula-leading source cells remain a known acceptance/verification mismatch to resolve for E4e and real order intake (HANDOFF 36.30); do not treat this synthetic proof as a live intake authorization.

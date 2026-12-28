@@ -201,3 +201,10 @@ it("reports every protected acceptance, including jobs placed after earlier comp
   const result = await round();
   expect(result.round.taken).toHaveLength(4); expect(result.round.taken.map(job => job.id)).toEqual([1,2,3,4]);
 });
+it("captures an already accepted job ahead of sixteen newly ready requests", async () => {
+  ads = [ad(17)]; await decideRound(state.raw, registry);
+  clock += 15 * MINUTE;
+  ads = [...Array.from({ length: 16 }, (_, n) => ad(n+1)), ad(17)];
+  await round();
+  expect(registry.status().taken.find(job=>job.id===1)?.state).toBe("completed");
+}, 20_000);

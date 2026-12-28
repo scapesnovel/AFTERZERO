@@ -9,7 +9,7 @@ import { currentWorkEpoch, rotateWorkEpoch } from "./commands.js";
 import { basisOf, decideRound, notNow, takeWhatFits, type Round } from "./decide.js";
 import type { Execution, ExecutionBinding } from "./execution-records.js";
 import { resultDigest } from "./execution-records.js";
-import { publishExecution } from "./execution-views.js";
+import { publishExecutionBatch } from "./execution-views.js";
 import type { Observe } from "./find.js";
 import { judged, minutesOf, wordsKey, type Ask } from "./judge.js";
 import { WorkRegistry, type Taken } from "./protected-store.js";
@@ -40,10 +40,9 @@ export function reconcileExecutions(registry: WorkRegistry, binding?: { owner: s
 export function publishExecutions(db: Database.Database, registry: WorkRegistry): void {
   inside(db, true, owner => {
     const epoch = currentWorkEpoch(db);
-    for (const row of registry.executions()) if (row.owner === owner && row.epoch === epoch) {
-      const ref = registry.executionRef(row.taken_id);
-      if (ref) publishExecution(db, registry.executionHead(), ref, row);
-    }
+    const entries = registry.executions().filter(row => row.owner === owner && row.epoch === epoch)
+      .map(execution => ({ ref: registry.executionRef(execution.taken_id), execution }));
+    publishExecutionBatch(db, registry.executionHead(), entries);
   });
 }
 function observed(registry: WorkRegistry, rules: SourceRules, listed: Listed, at: number) {

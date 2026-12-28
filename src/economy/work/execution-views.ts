@@ -31,24 +31,35 @@ export function checkExecutionViews(db: Database.Database): ExecutionView[] {
   return rows;
 }
 /** Caller holds the same installation/epoch snapshot used to check the protected result. */
-export function publishExecution(db: Database.Database, head: { store: string; generation: number }, ref: string, execution: Execution): void {
+export function publishExecutionBatch(db: Database.Database, head: { store: string; generation: number },
+  entries: readonly { ref: string; execution: Execution }[]): void {
   db.transaction(() => {
-    const rows = checkExecutionViews(db);
-    if (execution.owner !== readLocalIdentity({ raw: db })?.id || execution.epoch !== currentWorkEpoch(db)) throw new Error("Changed execution binding.");
+    const rows = checkExecutionViews(db), owner = readLocalIdentity({ raw: db })?.id, epoch = currentWorkEpoch(db);
+    const key = (row: Pick<ExecutionView, "owner" | "epoch" | "store_sha256" | "execution_sequence">) =>
+      `${row.owner}:${row.epoch}:${row.store_sha256}:${row.execution_sequence}`;
+    const known = new Map(rows.map(row => [key(row), row]));
+    let before = rows.at(-1);
+    const insert = db.prepare(`INSERT INTO work_execution_views (${[...FIELDS, "digest"].join(",")})
+      VALUES (${[...FIELDS, "digest"].map(key => "@" + key).join(",")})`);
+    for (const { ref, execution } of entries) {
+    if (execution.owner !== owner || execution.epoch !== epoch) throw new Error("Changed execution binding.");
     const fields = { owner: execution.owner, epoch: execution.epoch, store_sha256: head.store,
       execution_sequence: execution.sequence, taken_id: execution.taken_id, ref, revision: execution.revision,
       basis_sha256: execution.basis_sha256, capability_sha256: execution.capability_sha256, input_sha256: execution.input_sha256,
       state: execution.state, reason: execution.reason, result_sha256: execution.result_sha256, at_ms: execution.at_ms };
-    const old = rows.find(row => row.owner === fields.owner && row.epoch === fields.epoch &&
-      row.store_sha256 === fields.store_sha256 && row.execution_sequence === fields.execution_sequence);
+    const old = known.get(key(fields));
     if (old) {
       if ((Object.keys(fields) as (keyof typeof fields)[]).some(key => old[key] !== fields[key])) throw new Error("Conflicting execution metadata.");
-      return;
+      continue;
     }
-    const row = { ...fields, sequence: (rows.at(-1)?.sequence ?? 0) + 1, generation: head.generation, previous_sha256: rows.at(-1)?.digest ?? null };
-    db.prepare(`INSERT INTO work_execution_views (${[...FIELDS, "digest"].join(",")})
-      VALUES (${[...FIELDS, "digest"].map(key => "@" + key).join(",")})`).run({ ...row, digest: viewDigest(row) });
+    const row = { ...fields, sequence: (before?.sequence ?? 0) + 1, generation: head.generation, previous_sha256: before?.digest ?? null };
+    before = { ...row, digest: viewDigest(row) };
+    insert.run(before); known.set(key(before), before);
+    }
   }).immediate();
+}
+export function publishExecution(db: Database.Database, head: { store: string; generation: number }, ref: string, execution: Execution): void {
+  publishExecutionBatch(db, head, [{ ref, execution }]);
 }
 export function executionView(db: Database.Database, limit = 10_000) {
   const owner = readLocalIdentity({ raw: db })?.id;

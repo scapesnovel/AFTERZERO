@@ -90,3 +90,23 @@ it("limits transient retries to two starts in an open-hours window", async () =>
   clock += 15 * MINUTE; expect((await round()).execution.started).toBe(0);
   expect(registry.executions().filter(row => row.state === "running")).toHaveLength(2);
 });
+
+it("validates public execution history once per publication batch, including an empty retry", () => {
+  const owner = readLocalIdentity(state)!.id;
+  const epoch = state.raw.transaction(() => rotateWorkEpoch(state.raw).epoch).immediate(), h = "a".repeat(64);
+  const rows = Array.from({ length: 1000 }, (_, i) => ({
+    sequence: i + 1, taken_id: i + 1, attempt: 1, owner, epoch, revision: 1, last_step: 1,
+    basis_sha256: h, capability_sha256: h, input_sha256: h, state: "running" as const, reason: null,
+    result_sha256: null, payload: null, at_ms: OPENS, previous_sha256: null, sha256: h,
+  }));
+  vi.spyOn(registry, "executions").mockReturnValue(rows);
+  vi.spyOn(registry, "executionRef").mockReturnValue("r000001");
+  const prepared = vi.spyOn(state.raw, "prepare");
+  const started = performance.now();
+  publishExecutions(state.raw, registry); const first = performance.now();
+  prepared.mockClear();
+  publishExecutions(state.raw, registry); const retry = performance.now();
+  const scans = prepared.mock.calls.filter(([sql]) => sql === "SELECT * FROM work_execution_views ORDER BY sequence").length;
+  console.log(JSON.stringify({ publicationRows: 1000, firstMs: Math.round(first-started), noNewMs: Math.round(retry-first), fullScansOnRetry: scans }));
+  expect(scans).toBe(1);
+}, 20_000);

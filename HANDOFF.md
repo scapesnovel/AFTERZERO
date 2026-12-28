@@ -45,10 +45,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 28.12.2026, session 36: one line of one test repaired with the owner's yes (R46); the agent's look-only tools (E4c.4b) are next. Since session 35: **AFTERZERO decides on each job by itself; no job waits for the owner's approval (35.6, R44).** His limits (E4c.2) and its own decisions (E4c.3) are closed, the latter on `ce29a72` with full suites 5,770/5,770 on Node 20 and 22. Nothing is live. |
+| Last updated | 28.12.2026, session 36: E4c.4b's six look-only tools are complete; 5,830/5,830 tests in 267 files and both strict checks pass locally on Node 20.20.2 and 22.23.5. E4c.4c is next. Since session 35: **AFTERZERO decides on each job by itself; no job waits for the owner's approval (35.6, R44).** His limits (E4c.2) and its own decisions (E4c.3) are closed, the latter on `ce29a72` with full suites 5,770/5,770 on Node 20 and 22. Nothing is live. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4c.1, E4c.2 and E4c.3 (own decisions) closed; E4c.4 (the program that runs them) in work (R42, R44). |
-| Where to continue | The E4c.4 plan in §5, slice by slice. E4c.4a is on `main`, E4c.4b is next. Only the program of E4c.4a reaches E4c.2 and E4c.3; E4c.4 needs no further yes, because it is a program of its own. Each checked small change goes straight to `main` with this file (R38/R39). Nothing live. |
+| Where to continue | The E4c.4 plan in §5, slice E4c.4c. E4c.4a and E4c.4b are built; 36.8 maps every tool proof to passing tests. Finish the guides, compiled/two-user and guard checks, separate review, builds, audit and hosted-run verification. Only the program of E4c.4a reaches E4c.2 and E4c.3; E4c.4 needs no further yes, because it is a program of its own. Each checked small change goes straight to `main` with this file (R38/R39). Nothing live. |
 
 ---
 
@@ -5574,7 +5574,7 @@ queue stays on record unused until a step needs one. This also keeps the agent's
 | Slice | Change | Proof | Done |
 |---|---|---|---|
 | E4c.4a | `service.ts`, `main.ts` | A real process over a pretend day: jobs taken without the owner; stop, SIGTERM and SIGKILL at any moment, and a new start; a busy, replaced, foreign or damaged database; no word of an ad in the output; a second program refused | 27.12.2026, 23 tests |
-| E4c.4b | The agent's tools | The three agreed edits and no other; they work inside a real local turn; nothing on record changes; hostile arguments refused; damaged records give one fixed text; no word of an ad; the main program still cannot reach the sources, the limits or the decisions | |
+| E4c.4b | The agent's tools | The three agreed edits and no other; they work inside a real local turn; nothing on record changes; hostile arguments refused; damaged records give one fixed text; no word of an ad; the main program still cannot reach the sources, the limits or the decisions | 28.12.2026; 37 new tests, every proof mapped in 36.8; full local suites and both strict checks green on Node 20 and 22 |
 | E4c.4c | Closure of E4c | Guides; two real Linux users with the compiled program; guards taken away once each; a separate review of E4c.3d and E4c.4; full suites on Node 20 and 22, builds, audit, hosted logs | |
 
 **Stop** if an existing test outside R31's three edits would have to change, or if anything live would be needed.
@@ -6276,7 +6276,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is closed (§5, 34.10). E4b is closed (§5, 34.18). E4c.1 is closed on `f8621aa` (schema 24, storage and restore epochs); E4c.2 is closed on `7591d91`; E4c.3 is closed on `ce29a72`; E4c.4 is in work (R42, R44): E4c.4a is on `main` with `be8e224`, E4c.4b is next, then E4c.4c. Follow its plan in §5, slice by slice. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. AC1 and AP1g.3–g.5 are closed (§5, sessions 33 and 34). E4a is closed (§5, 34.10). E4b is closed (§5, 34.18). E4c.1 is closed on `f8621aa` (schema 24, storage and restore epochs); E4c.2 is closed on `7591d91`; E4c.3 is closed on `ce29a72`; E4c.4 is in work (R42, R44): E4c.4a is on `main` with `be8e224`; E4c.4b is complete (36.8: six look-only tools, 5,830/5,830 tests and both strict checks locally on Node 20 and 22). E4c.4c is next: guides, compiled/two-user and guard checks, independent review, builds, audit and hosted-run verification. Follow its plan in §5, slice by slice. R31 permits only named old-test edits. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -6688,6 +6688,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4c.4b | `feat(agent): expose six look-only work tools in local turns` | Both strict checks on Node 22.23.5; 105/105 targeted tests including real local turn, hostile arguments, fixed errors and import boundaries; exactly R31's three edits |
 | 28.12.2026 | E4c.4b | `fix(work): bound view results before local context truncates them` | Both strict checks on Node 22.23.5; 38/38 targeted tests, with before/after size measurements and direct non-object refusals |
 | 28.12.2026 | E4c.4b | `perf(work): count displayed row lengths once in bounded advice` | Both strict checks on Node 20.20.2; 39/39 targeted tests; same 9,916-character advice and omission counts, 22.8 ms for comparison and encoding |
+| 28.12.2026 | E4c.4b | `docs(handoff): close the six look-only work tools on both runtimes [skip ci]` | Final local suites 5,830/5,830 in 267 files and both strict checks on Node 20.20.2 and 22.23.5; all E4c.4b proofs mapped; baseline test diff checked |
 
 ### Session 1 delta log (historical)
 
@@ -8693,3 +8694,31 @@ Both strict checks and 39/39 targeted tests in six files pass on Node 20.20.2. N
 
 Removed the blank lines between this slice's section 10 rows so they remain one table. Full suites and both checks are repeated on this final
 code before E4c.4b closes. E4c.4c (guides, two-user/compiled checks, guard review, independent findings, builds/audit/hosted logs) is still separate.
+
+
+**36.8 · 28.12.2026 · Assistant closure of E4c.4b: the six look-only tools**
+
+Observed on the final code, after 36.7: full suites **5,830 of 5,830 in 267 files** on **Node 20.20.2** (50.42 s) and **Node 22.23.5** (48.91 s).
+`pnpm run typecheck` and `pnpm run typecheck:tests` pass on each. Dependencies were installed frozen and SQLite rebuilt when changing Node;
+each suite used a disposable HOME. These are local results; no hosted log, build, audit or live check is inferred from them.
+
+Every proof of the E4c.4b row is now a test observed passing:
+
+| Proof | Passing evidence |
+|---|---|
+| Exactly R31's three old-test edits | The three catalog expectations and two stale titles match the exact lines printed in the E4c plan; all their other lines are unchanged. Those three files pass (57 tests). R46's separately agreed work-source line belongs to 36.3, not this slice. |
+| All six work in a real local turn | `local-work.test.ts`: a loopback pretend model returns all six calls; the real local cycle runs them inside its savepoint, records the turn and persists all six results without errors. |
+| Nothing on record changes | `work-views.test.ts` snapshots every table around views, including a turn savepoint; `local-work.test.ts` snapshots all work/ledger/wallet/identity tables around actual tools and the actual turn. Only the ordinary turn/policy audit is written. |
+| Hostile arguments refused | Both files check exact fields and bounded codes, extra paths/URLs, wrong types and redacted denials. `work-view-limits.test.ts` checks direct null/array/number/string for all six: one fixed refusal, never TypeError. The existing local-tool malformed-JSON tests still pass. |
+| Damage gives one fixed text | Request/read digest corruption (with exact guards restored), a missing guard and foreign identity in `work-views.test.ts`; the real tool boundary in `local-work.test.ts`. No stored value or raw exception reaches the model. |
+| No word of an ad | Views project only validated coded facts, numbers, times and digests; the damage tests inject advertisement text and receive only fixed errors. The turn test blocks external transport; neither its request nor results expose ad/private-store text. The graph proofs below exclude the modules that could read ads. |
+| Main cannot reach sources, limits or decisions | The old `work-find-boundary.test.ts` passes unchanged. `local-work-boundary.test.ts` follows imports from main, local cycle and local tools and forbids intake/source/rules, owner/protected-store/policy, judge/decide/questions and service/main. |
+| Bounded results remain usable by the model | `work-view-limits.test.ts` proves whole-row omissions before the context limit, complete JSON and all six rendered results in one actual context build; `work-view-encoding.test.ts` preserves exact displayed prefixes/omissions after linear encoding. |
+
+The 37 new tests live in `work-views.test.ts` (15), `local-work.test.ts` (10), `local-work-boundary.test.ts` (3),
+`work-view-limits.test.ts` (8), and `work-view-encoding.test.ts` (1). No other existing baseline test changed. No schema migration, command queue,
+source call, protected registry read/write, judgement, acceptance, execution or delivery was added to the model's tools.
+
+**Next:** E4c.4c's closing work under its existing plan. The independent review is separate; its findings still have to be reconciled. Guides,
+compiled/two-user checks, guards taken away, builds, audit and hosted-run verification are not closed by this record. Nothing is live; the
+owner does nothing for each job. The brief token interruption and the new token's recovery are recorded in 36.4.

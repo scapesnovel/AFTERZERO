@@ -5894,6 +5894,60 @@ A pretend service on this machine, pretend jobs and disposable homes only. No li
 | 6. A result without a note about its package | It stays as it is. Giving it up for room was tried: two tests of E4e hold the opposite, and it would free one of 16 places at most 30 days earlier, only after a kill between two writes and only if its ad has changed as well | Yes |
 | 7. The package as sent | One private file, `sent/<key>.zip`, beside the registry, written and synced before the sending is noted. It goes 30 days after the receipt, and at once after a refusal or the owner's cancel. After a restore it is built again and used only if its digest is the noted one. Above the owner's disk limit no new job is taken, as today. About 350 MB, as in the E4e plan | The folder only |
 
+**How a package goes out.** Right where the look says clear, inside the page hook of `find.ts`, which is awaited from now on. One job after the other, the nearest deadline first:
+
+1. Build the package again. If its digest is not the noted one, note it as `packed`.
+2. Write `sent/<key>.zip` and sync it, unless it is there with this digest.
+3. Note `sending`. In the same transaction the registry checks once more: on, inside the hours, finished and not cancelled, before its deadline, no other sending of this request, fewer than three so far.
+4. Ask for the owner's stop and the age of the look (60 seconds) once more, directly before the call.
+5. Send it once, over the guarded connection, to the origin its request came from and nowhere else.
+6. Note what came back.
+
+The key is the digest of the registry's own number and of the request's. It is the same for every try, also after a restore. So a program that has forgotten a sending repeats it under the same key,
+and the service answers with its first receipt.
+
+| What comes back | What is noted | What follows |
+|---|---|---|
+| A receipt that names exactly our key, request, digest and size | `delivered`. The text leaves the registry in the same transaction | Nothing goes out for this request any more |
+| A refusal in its closed form, with our key | `refused`. Text and file are deleted | The request is over |
+| No connection, or withheld right before the call: nothing left this machine | `absent`, `not_sent` | The next clear look may send again |
+| Anything else: a lost or late reply, a wrong receipt, 409, 429, 5xx, a redirect, a kill, the owner's stop | Nothing. The sending stays open | It is never sent again on a guess. The next read of the source asks |
+
+If the service gave no answer, no second package goes out in that read, so a dead service costs one timeout. `Retry-After` moves the next read of the source, as it does for pages.
+
+**The question.** Once in each read, after its first page and before anything is sent: `GET /v1/deliveries` with at most 50 keys, open sendings first, then delivered ones whose answer or payment is missing, those asked
+longest ago first, for at most 90 days. The service must answer for exactly these keys, each once: `unknown`, `refused`, or `received` with the receipt, the customer's answer and the payment it names. `unknown` is noted
+as `absent`, `not_there`. Only then may the same file go out again, at a clear look. A read comes 15 minutes after the last one at the earliest, so a slow request has had its time; if it arrives later still,
+it is noted as `delivered` all the same. After three sendings that the service does not know the result ends as `not_received`. A question that brings nothing new writes nothing.
+
+**The customer's answer** is `accepted` or `rejected`, as the service says it. The first one stays. A rejection ends the job, because the same tool would make the same result again. Neither is money.
+
+**The payment.** `paid` is noted only if all of this holds, and the work program checks it itself at a node:
+
+- The service names one transfer for exactly this key.
+- It is USDC on Base by the contract in `NETWORKS`, succeeded, stands in a final block and went to the own wallet.
+- It came from the payer that the receipt named before any money moved, after the sending, and is exactly the amount that was agreed after fees.
+- No other job has it. One transfer pays one job. A sum for several jobs is not split by a guess.
+
+Anything else stays unpaid and is counted with its code. The private config gets one optional part for this, set once: the own wallet's public address and the node. Without it nothing is ever called paid. The agent's own
+database is not asked, because the model's user can write there. **A pretend job is never income:** `paid` stands in the registry and in the line, and the books do not change. The entry in the books comes with the order form, where
+real jobs first exist, once per key. Accepted, paid and usable money stay three different things.
+
+**Registry version 6**, after version 5, which stays as it is. One STRICT append-only table `sendings` with a hash chain like `deliveries`: `sequence`, `taken_id`, `execution`, `state`, `reason`, `recipient`, `package_sha256`, `package_bytes`,
+`receipt_sha256`, `payer`, `cents`, `payment`, `at_ms`, `previous_sha256`, `sha256`. States: `sending`, `absent`, `delivered`, `refused`, `accepted`, `rejected`, `paid`. A finished text still leaves by `withdrawn` in `deliveries`, with four new
+reasons: `delivered`, `refused`, `not_received`, `duplicate`. The triggers `delivery_next` and `taken_next` are replaced. So one version covers all of E4f, and `deliveries` keeps its form and its hashes.
+
+| Cut off | What the next start finds |
+|---|---|
+| Before the sending is noted | A file without a sending, which is deleted. The next clear look begins again |
+| After that, up to the note of the receipt | An open sending. The next read asks, and the service has it or does not |
+| By a restore of an older backup | It stays off until the owner enables it. What it has forgotten goes out under the same key and brings the first receipt. If the program makes another package by now, the service holds a different one under our key: noted as `delivered`, `other_package`, and nothing goes out |
+
+**Texts that would become untrue.** "Nothing was sent or paid" stands in the fixed errors of the registry and of the program. In the two new modes they get texts of their own: look at the status, a sending may be open.
+
+**The line** gets `sending` with counts, only in the two new modes and only when one is not zero. **What the model sees:** agent schema 26 with `work_delivery_views`, a chain of coded rows like `work_execution_views`. `prepare_delivery` then
+reads its counts and newest 50 rows. No text, address, key or amount of a customer is in it.
+
 ## 6. Decisions
 
 ### Made
@@ -7038,6 +7092,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4e.4 | `docs(handoff): close E4e on its green hosted run [skip ci]` | Docs only. Both full suites, 6,131 of 6,131 in 290 files, and the hosted run 52315869929 of `25388e4` are green; its logs were read |
 | 28.12.2026 | E4f plan | `docs(handoff): record the owner's go for the E4f plan [skip ci]` | Docs only. 37.15 |
 | 28.12.2026 | E4f plan | `docs(handoff): settle the seven points for E4f [skip ci]` | Docs only. The rules were tried first in a throwaway copy, 37.16 |
+| 28.12.2026 | E4f plan | `docs(handoff): plan how a package is sent and what may count as paid [skip ci]` | Docs only. The states and triggers were tried first in a throwaway copy, 37.16 |
 
 ### Session 1 delta log (historical)
 

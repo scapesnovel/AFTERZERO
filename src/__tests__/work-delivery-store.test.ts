@@ -88,19 +88,22 @@ describe("a result that cannot go out any more", () => {
     expect(registry.result(done)).toBe(payload()); expect(registry.deliveries()).toEqual([]);
   });
   it("gives its room back, and only a full store may ask for that", () => {
-    const all = Array.from({ length: 15 }, (_, i) => finish(i + 1, {}, 1_040_000)); expect(registry.room()).toBe(1); expect(() => registry.withdraw(all[0], "room")).toThrow();
-    all.push(finish(16, {}, 1_040_000)); expect(registry.room()).toBe(0); registry.withdraw(all[0], "room"); expect(registry.room()).toBe(1); expect(finish(17)).toBeGreaterThan(all[15]);
+    const all = Array.from({ length: 15 }, (_, i) => finish(i + 1, {}, 1_040_000)); expect(registry.room()).toBe(1); registry.pack(all[0], AD, MADE); const other = "b".repeat(64); expect(() => registry.withdraw(all[0], "room", other)).toThrow();
+    all.push(finish(16, {}, 1_040_000)); expect(registry.room()).toBe(0);
+    for (const wrong of [undefined, AD, "b"]) expect(() => registry.withdraw(all[0], "room", wrong)).toThrow(); expect(() => registry.withdraw(all[1], "room", other)).toThrow(); // Not without another ad in hand.
+    registry.withdraw(all[0], "room", other); expect(registry.room()).toBe(1); expect(finish(17)).toBeGreaterThan(all[15]);
   }, 60_000);
   it("leaves nothing of the customer's in the file, in its log or in a later backup", () => {
     const done = finish(1, {}, 300_000), all = () => [file(), `${file()}-wal`].filter(each => fs.existsSync(each)).map(each => fs.readFileSync(each).includes(MARK));
     const kept = finish(2); expect(all()).toContain(true); registry.cancel(1); registry.withdraw(done, "cancelled"); registry.cancel(2); registry.withdraw(kept, "cancelled"); expect(all()).not.toContain(true);
     registry.setLimits(policyFor()); const copy = path.join(root, "copy"); registry.backup(copy); expect(fs.readFileSync(copy).includes(MARK)).toBe(false);
   });
-  it("is gone from the log at the next opening when somebody was looking", () => {
+  it.each(["the next round", "the next opening"])("is gone from the log at %s when somebody was looking", when => {
+    const left = () => [file(), `${file()}-wal`].filter(each => fs.existsSync(each)).some(each => fs.readFileSync(each).includes(MARK));
     const done = finish(1), looking = new Database(file(), { readonly: true }); looking.exec("BEGIN"); looking.prepare("SELECT count(*) FROM taken").get();
-    registry.cancel(1); registry.withdraw(done, "cancelled"); expect(registry.executions()[1].payload).toBe(REMOVED); looking.close();
-    shut(); again(); expect([file(), `${file()}-wal`].filter(each => fs.existsSync(each)).some(each => fs.readFileSync(each).includes(MARK))).toBe(false);
-  });
+    registry.cancel(1); registry.withdraw(done, "cancelled"); expect(registry.executions()[1].payload).toBe(REMOVED); expect(left()).toBe(true); looking.close();
+    if (when === "the next round") registry.waiting(); else { shut(); again(); } expect(left()).toBe(false);
+  }, 20_000);
 });
 
 describe("the guards of version 5", () => {

@@ -72,6 +72,7 @@ export interface Running {
 export async function runWork(place: Place, database: string, { once, execute = false, signal, say, everyMs = 60_000, lookMs = 1_000,
   rest = (ms, end) => pause(ms, undefined, { signal: end }) }: Running): Promise<{ readonly ended: Off | "told_to_end" | "once" }> {
   const registry = WorkRegistry.open(place), agent = new AgentDatabase(database, place.modelUid), sources: Record<string, string> = {};
+  let held = "";
   /** A clock that is behind the last decision is no end: it catches up. */
   const off = (): Off | null => registry.off();
   let before = "", fault: unknown;
@@ -96,9 +97,12 @@ export async function runWork(place: Place, database: string, { once, execute = 
       for (const { why } of round?.left ?? []) left[why] = (left[why] ?? 0) + 1;
       const line: Line = { at: new Date(Date.now()).toISOString(), waits: round ? round.waits : "database", sources: { ...sources }, asked: round?.asked ?? 0, taken, left, forOwner: round?.forOwner ?? 0 };
       if (execution) Object.assign(line, { execution });
-      if (delivery && (delivery.packed || delivery.withdrawn || Object.keys(delivery.waits).length)) Object.assign(line, { delivery });
-      const now = JSON.stringify([line.waits, line.sources, line.forOwner, ...(execute ? [execution, line.delivery] : [])]);
-      if (taken.length || now !== before) say(line);
+      // Finished work that waits is named once and again when that changes, not at every look.
+      const holding = delivery && JSON.stringify([delivery.clear, delivery.waits]), looked = delivery && (delivery.clear > 0 || Object.keys(delivery.waits).length > 0);
+      const moved = delivery && (delivery.packed > 0 || delivery.withdrawn > 0 || (looked && holding !== held));
+      if (moved) { Object.assign(line, { delivery }); held = looked ? holding! : held; }
+      const now = JSON.stringify([line.waits, line.sources, line.forOwner, ...(execute ? [execution] : [])]);
+      if (taken.length || moved || now !== before) say(line);
       before = now;
       if (once) return { ended: "once" };
       for (let waited = 0; waited < everyMs && !ending.signal.aborted && !off(); waited += lookMs) await rest(lookMs, ending.signal).catch(() => {});

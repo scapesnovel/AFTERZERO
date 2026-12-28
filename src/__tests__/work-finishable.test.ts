@@ -112,7 +112,8 @@ describe("a deadline and the next look at the ad", () => {
     expect(await late(Date.parse("2026-12-29T01:32Z"))).toEqual({ taken: 1, late: 0 });
   });
   it("does not count on a source whose review ends before", async () => {
-    limits({ everyMinutes: 60, validUntil: minute(OPENS + 60 * MINUTE) }); expect(await late(OPENS + 300 * MINUTE)).toEqual({ taken: 0, late: 1 });
+    limits({ everyMinutes: 60, validUntil: minute(OPENS + 60 * MINUTE) }); ads = [ad(1, { due: minute(OPENS + 300 * MINUTE) }), ad(2, { due: "open" })];
+    expect(await round()).toMatchObject({ round: { taken: [] }, execution: { started: 0, waits: { late_look: 2 } } });
   });
   it("does not matter without a deadline", async () => {
     limits({ everyMinutes: 10_080 }); ads = [ad(1, { due: "open" })]; expect((await round()).round.taken).toHaveLength(1);

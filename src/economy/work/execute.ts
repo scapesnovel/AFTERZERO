@@ -7,11 +7,11 @@ import { runStage, StageAway } from "../isolate.js";
 import { auditOrders, verifyCleanup, verifyCleanupAsync, verifyCleanupSteps } from "../verify.js";
 import { currentWorkEpoch, rotateWorkEpoch } from "./commands.js";
 import { basisOf, decideRound, notNow, takeWhatFits, type Round } from "./decide.js";
-import { nothingDelivered, packResult, withdrawOverdue, type DeliveryReport } from "./delivery.js";
+import { adSha256, look, nothingDelivered, packResult, withdrawOverdue, type DeliveryReport } from "./delivery.js";
 import type { Execution, ExecutionBinding } from "./execution-records.js";
 import { resultDigest } from "./execution-records.js";
 import { publishExecutionBatch } from "./execution-views.js";
-import type { Observe } from "./find.js";
+import type { PageHooks } from "./find.js";
 import { nextHours, openHours } from "./policy.js";
 import { lastRead } from "./reads.js";
 import { judged, minutesOf, wordsKey, type Ask } from "./judge.js";
@@ -75,10 +75,11 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
   publishExecutions(initial, registry);
   const observations = new Map<string, Observation>(), terminal = new Set(latest(registry).filter(row => row.state === "verified" || row.state === "failed").map(row => row.basis_sha256));
   let bytes = 0;
-  const observe: Observe = (rules, listed, receivedMs) => {
+  const observe: PageHooks["observe"] = (rules, listed, receivedMs) => {
     const facts = observed(registry, rules, listed, receivedMs), input = listed.request?.input;
     if (!facts || typeof input !== "string" || !["cleanup", "dedupe"].includes(facts.skill) ||
         assess("r000001", facts, Date.now(), false).state !== "ready") return;
+    if (registry.done(`${rules.source}:${facts.sourceRefSha256}`, adSha256(listed.request!))) return; // Never twice, also not for a new model or new rules.
     const policy = registry.status().limits?.policy;
     if (!policy || terminal.has(basisOf(rulesSha256(rules), policy.model.name, facts))) return;
     const accepted = registry.status().taken.some(job => job.state === "active" &&
@@ -107,15 +108,25 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
   };
   const late = new Set<string>();
   // Execute mode books a place only while that request's file is actually in this round's capture, and only for a job whose ad can be
-  // looked at again before its deadline. Acceptance-only modes pass no predicate and preserve their existing contract.
+  // looked at again, and before its deadline if it has one. Acceptance-only modes pass no predicate and preserve their existing contract.
   const canTake = ({ ref, ready, facts }: WorkRecord) => {
     if (!observations.has(`${facts.source}:${facts.sourceRefSha256}`)) return false;
-    if (!ready || facts.due === "open" || Date.parse(facts.due) >= nextLook(facts.source) + LOOK_MARGIN_MS) return true;
+    if (!ready || nextLook(facts.source) + LOOK_MARGIN_MS <= (facts.due === "open" ? Number.MAX_SAFE_INTEGER : Date.parse(facts.due))) return true;
     late.add(ref); report.waits.late_look = late.size;
     return false;
   };
   const room = () => { const slots = registry.room(); if (slots < 1) report.waits.no_room = 1; return slots; };
-  const round = await decideRound(agent(), registry, signal, ask, observe, canTake, room), attempted = new Set<number>(), allTaken = [...round.taken];
+  // The look right before sending: each page meets the jobs that were finished in earlier rounds before anything else happens with it.
+  const looked = new Set<number>(), arrived: PageHooks["arrived"] = (rules, page, receivedMs) => {
+    const { limits } = registry.status();
+    for (const execution of look(registry, rules, page, receivedMs, delivery, (listed, basis) => {
+      const facts = observed(registry, rules, listed, receivedMs); return !!facts && !!limits && basisOf(rulesSha256(rules), limits.policy.model.name, facts) === basis;
+    })) looked.add(execution);
+  };
+  const executing = { arrived, observe, canTake, room };
+  const round = await decideRound(agent(), registry, signal, ask, executing), attempted = new Set<number>(), allTaken = [...round.taken];
+  const read = new Set(round.reads.filter(each => each.read !== null).map(each => each.source));
+  for (const { execution, job } of registry.waiting()) if (read.has(job.source) && !looked.has(execution)) delivery.waits.not_seen = (delivery.waits.not_seen ?? 0) + 1;
   /** No source/network/child while a database writer lock is held. */
   async function checked<T>(job: Taken, observation: Observation, expected: ExecutionBinding | null, fresh: boolean,
     change: (db: Database.Database, binding: ExecutionBinding, record: WorkRecord) => T): Promise<T> {
@@ -208,7 +219,7 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
       if (!finished) break;
       await poll();
       if (signal?.aborted || registry.off()) break;
-      allTaken.push(...takeWhatFits(agent(), registry, canTake, room).taken); // Report jobs placed into freed capacity too.
+      allTaken.push(...takeWhatFits(agent(), registry, executing).taken); // Report jobs placed into freed capacity too.
     }
     return { round: { ...round, taken: allTaken, left: round.left.filter(row => !allTaken.some(job => job.ref === row.ref)) }, execution: report, delivery };
   } finally { observations.clear(); }

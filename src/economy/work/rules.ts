@@ -109,10 +109,12 @@ function stricter<T extends string>(ours: T | "denied" | "unknown", said: T | "d
 }
 const larger = (ours: number | null, said: number | null): number | null => ours === null || said === null ? null : Math.max(ours, said);
 
+/** Our digest of a source's own number for a request. The number itself is kept nowhere. */
+export const refSha256 = (id: string): string => sha256(["work-source-ref-1", id]);
 /** What the request comes to under the rules. Null facts say that it could not be read. Its words end here as digests. "No input"
  * has a digest too, because the source said so: two orders with the same text and no input are one job. */
 export function factsFor(rules: SourceRules, { id, request }: Listed, now: number): { sourceRefSha256: string; facts: WorkFacts | null } {
-  const sourceRefSha256 = sha256(["work-source-ref-1", id]);
+  const sourceRefSha256 = refSha256(id);
   if (!request) return { sourceRefSha256, facts: null };
   const { title, task, input, terms } = request, inDollars = request.currency === "USD", money = (value: number | null) => inDollars ? value : null;
   const text = taskText(title, task), termsSha256 = termsText(terms);

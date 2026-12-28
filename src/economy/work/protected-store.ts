@@ -14,7 +14,7 @@ import {
 } from "./policy.js";
 import type { Judgment, Memory } from "./judge.js";
 import { deliveriesOf, deliveryDigest, DELIVERY_FIELDS, KEEP_MS, type Delivery, type WithdrawReason } from "./delivery-records.js";
-import { executionDigest, executionsOf, EXECUTION_FIELDS, REMOVED, restDigest, type Execution, type ExecutionBinding, type ExecutionReason } from "./execution-records.js";
+import { digest, executionDigest, executionsOf, EXECUTION_FIELDS, REMOVED, restDigest, type Execution, type ExecutionBinding, type ExecutionReason } from "./execution-records.js";
 import { sha256 } from "./store.js";
 
 export class WorkRegistryError extends Error {}
@@ -40,8 +40,8 @@ export interface Taken {
   readonly takenMs: number;
   readonly state: "active" | Ended | "completed" | "failed"; readonly endedMs: number | null;
 }
-/** A finished job whose result is still here, and how it was packed last. */
-export interface Waiting { readonly execution: number; readonly doneMs: number; readonly job: Taken; readonly packed: Delivery | null }
+/** A finished job whose result is still here: its request by the source's own number, and how it was packed last. */
+export interface Waiting { readonly execution: number; readonly doneMs: number; readonly job: Taken; readonly request: string | null; readonly packed: Delivery | null }
 /** A job that AFTERZERO itself found in order at a source: what that rests on, and its request by the source's own number. */
 export interface Seen { readonly basis: string; readonly request: string }
 export type Answer = { readonly taken: readonly Taken[] } | { readonly withheld: Off | "clock" | "no_limits" | "closed" | "places" | "time" | "cancelled" | "active" | PastLimit; readonly ref: string | null };
@@ -311,6 +311,8 @@ export class WorkRegistry {
   /** Null for a view, which has no lock and is opened for reading only. */
   readonly #release: (() => void) | null;
   #closed = false;
+  /** Something was deleted and may still stand in the log. */
+  #uncut = false;
 
   private constructor(place: Place, release: (() => void) | null) {
     const file = path.join(place.root, FILE);
@@ -455,8 +457,8 @@ export class WorkRegistry {
       return result;
     });
   }
-  /** The write-ahead log still holds what was deleted until it is cut. Somebody who is looking can delay that; then the next deletion or opening does it. */
-  #cut(): void { this.#db.pragma("wal_checkpoint(TRUNCATE)"); }
+  /** The write-ahead log still holds what was deleted until it is cut. Somebody who is looking can delay that; then the next round tries again. */
+  #cut(): void { this.#uncut = (this.#db.pragma("wal_checkpoint(TRUNCATE)") as { busy: number }[])[0]?.busy !== 0; }
   #off(): Off | null { return files.stopRequests(this.#place.root).length ? "stopped" : metaOf(this.#db).off; }
 
   /** New limits under the next number. They switch off and end everything taken before. */
@@ -660,11 +662,14 @@ export class WorkRegistry {
   }
   /** The finished jobs whose results are still here, oldest first, each with the way it was packed last. */
   waiting(): readonly Waiting[] {
-    return guarded(() => { this.#fresh(); return this.#db.transaction(() => {
+    return guarded(() => { this.#fresh(); if (this.#uncut && !this.#db.inTransaction) this.#cut(); return this.#db.transaction(() => {
       const last = this.#db.prepare<[number], Delivery>("SELECT * FROM deliveries WHERE execution = ? ORDER BY sequence DESC LIMIT 1");
       return this.#db.prepare<[], { sequence: number; taken_id: number; at_ms: number }>(`SELECT sequence, taken_id, at_ms FROM executions WHERE state = 'verified'
           AND NOT EXISTS (SELECT 1 FROM deliveries WHERE execution = executions.sequence AND state = 'withdrawn') ORDER BY sequence`).all().map(({ sequence, taken_id, at_ms }) =>
-        ({ execution: sequence, doneMs: at_ms, job: takenOf(this.#db, "WHERE id = ?", taken_id)[0] ?? workRefusal(), packed: last.get(sequence) ?? null }));
+{
+        const job = takenOf(this.#db, "WHERE id = ?", taken_id)[0] ?? workRefusal();
+        return { execution: sequence, doneMs: at_ms, job, request: seenOf(this.#db, "WHERE basis = ?", job.basisSha256)[0]?.request ?? null, packed: last.get(sequence) ?? null };
+      });
     })(); });
   }
   /** The checked result of a finished job, read with the whole history. */
@@ -676,17 +681,22 @@ export class WorkRegistry {
    * package again is no step. A later version of the package is one, for the same ad only. */
   pack(execution: number, ad: string, { sha256: made, bytes }: { readonly sha256: string; readonly bytes: number }): Delivery {
     return this.#write(now => {
-      const { job, packed } = this.waiting().find(each => each.execution === execution) ?? workRefusal();
+      const { job, request: recipient, packed } = this.waiting().find(each => each.execution === execution) ?? workRefusal();
       if (packed && packed.ad_sha256 === ad && packed.package_sha256 === made && packed.package_bytes === bytes) return packed;
-      const recipient = seenOf(this.#db, "WHERE basis = ?", job.basisSha256)[0]?.request ?? workRefusal();
       return this.#appendDelivery({ taken_id: job.id, execution, state: "packed", reason: null, recipient, ad_sha256: ad, package_sha256: made, package_bytes: bytes, rest_sha256: null }, now);
     });
   }
-  /** Ends a finished job whose result cannot go out any more, and deletes the result in the same step. The record stays. */
-  withdraw(execution: number, reason: WithdrawReason): Delivery {
+  /** Whether this very ad of this request was done before, whatever has changed on our side since: the model, its questions or the rules. */
+  done(request: string, ad: string): boolean {
+    return guarded(() => { this.#fresh(); return this.#db.prepare("SELECT 1 FROM deliveries WHERE recipient = ? AND ad_sha256 = ?").get(request, ad) !== undefined; });
+  }
+  /** Ends a finished job whose result cannot go out any more, and deletes the result in the same step. The record stays. Each reason is
+   * checked here once more. For `room` that means a full store and the ad as it stands now, which must not be the one that was done. */
+  withdraw(execution: number, reason: WithdrawReason, adNow?: string): Delivery {
     const step = this.#write(now => {
-      const { job, doneMs } = this.waiting().find(each => each.execution === execution) ?? workRefusal();
-      const holds = { cancelled: job.state === "cancelled", too_late: job.dueMs !== null && now >= job.dueMs, kept_too_long: now >= doneMs + KEEP_MS, room: this.room() < 1 }[reason];
+      const { job, doneMs, packed } = this.waiting().find(each => each.execution === execution) ?? workRefusal();
+      const holds = { cancelled: job.state === "cancelled", too_late: job.dueMs !== null && now >= job.dueMs, kept_too_long: now >= doneMs + KEEP_MS,
+        room: packed !== null && digest(adNow) && adNow !== packed.ad_sha256 && this.room() < 1 }[reason];
       const row = executionsOf(this.#db).find(each => each.sequence === execution);
       if (!holds || !row) return workRefusal();
       const made = this.#appendDelivery({ taken_id: job.id, execution, state: "withdrawn", reason, recipient: null, ad_sha256: null, package_sha256: null, package_bytes: null, rest_sha256: restDigest(row) }, now);

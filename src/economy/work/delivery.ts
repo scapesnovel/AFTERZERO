@@ -1,12 +1,14 @@
-/** What goes back for a finished job (E4e): one package, made of the checked result and nothing else. Nothing is sent from here. */
+/** What goes back for a finished job, and whether it may go out at this moment (E4e). One package, made of the checked result and nothing
+ * else. Nothing is sent from here: E4f sends right where `look` says clear. */
 import { createHash } from "node:crypto";
 import type { Candidate } from "../cleanup.js";
 import { storedZip } from "../package.js";
 import type { Evidence } from "../verify.js";
 import { PACKAGE_BYTES, KEEP_MS, type WithdrawReason } from "./delivery-records.js";
-import type { WorkRegistry } from "./protected-store.js";
+import type { Waiting, WorkRegistry } from "./protected-store.js";
 import type { WorkFacts } from "./request.js";
-import type { SourceRequest } from "./source.js";
+import { factsFor, refSha256, rulesSha256, whyNot, type SourceRules } from "./rules.js";
+import type { Listed, SourceRequest } from "./source.js";
 import { sha256 } from "./store.js";
 
 export interface Package { readonly archive: Buffer; readonly sha256: string; readonly bytes: number }
@@ -67,13 +69,61 @@ export function packageOf(result: string, kind: WorkFacts["kind"]): Package {
 export const adSha256 = (request: SourceRequest): string =>
   sha256(["work-ad-1", ...Object.entries(request).sort(([a], [b]) => a < b ? -1 : 1)]);
 
-/** Counts and codes for the owner's line. */
-export interface DeliveryReport { packed: number; withdrawn: number; waits: Record<string, number> }
-export const nothingDelivered = (): DeliveryReport => ({ packed: 0, withdrawn: 0, waits: {} });
+/** Counts and codes for the owner's line. `clear` holds for the moment of the look only and is written down nowhere else. */
+export interface DeliveryReport { packed: number; clear: number; withdrawn: number; waits: Record<string, number> }
+export const nothingDelivered = (): DeliveryReport => ({ packed: 0, clear: 0, withdrawn: 0, waits: {} });
 
-/** Notes the package of a result that was checked for exactly this ad. */
-export function packResult(registry: WorkRegistry, execution: number, request: SourceRequest, kind: WorkFacts["kind"]): void {
-  registry.pack(execution, adSha256(request), packageOf(registry.result(execution), kind));
+/** The package of a result that was checked for exactly this ad, noted in the registry. The same package again is no step there. */
+export function packResult(registry: WorkRegistry, execution: number, request: SourceRequest, kind: WorkFacts["kind"]): Package {
+  const made = packageOf(registry.result(execution), kind);
+  registry.pack(execution, adSha256(request), made);
+  return made;
+}
+
+/** The oldest look that may let a package out. No question to a model lies between, so this covers only a slow machine or a clock that jumped. */
+export const LOOK_MAX_AGE_MS = 60_000;
+export type Hold = "off" | "hours" | "limits" | "cancelled" | "too_late" | "old_look" | "before_done" | "not_seen" | "not_packed" | "closed" | "changed" | "duplicate";
+/** What keeps the package of a finished job from going out now, or null. `found` is every ad with its number on the page that just came. An
+ * ad that is there twice must be unchanged both times. Nothing is asked and nothing is written. */
+export function hold(registry: WorkRegistry, { job, doneMs, packed }: Waiting, rules: SourceRules, found: readonly Listed[], receivedMs: number): Hold | null {
+  const { on, open, limits } = registry.status(), now = Date.now(), today = limits?.policy.sources.find(each => each.source === job.source);
+  if (!on) return "off";
+  if (!open) return "hours";
+  if (job.state !== "completed") return "cancelled";
+  if (job.dueMs !== null && now >= job.dueMs) return "too_late";
+  if (!today || rulesSha256(today) !== rulesSha256(rules) || whyNot(today, now)) return "limits";
+  if (now < receivedMs || now - receivedMs > LOOK_MAX_AGE_MS) return "old_look";
+  if (receivedMs <= doneMs) return "before_done";
+  if (!found.length) return "not_seen";
+  if (found.some(({ request }) => request?.status === "closed")) return "closed";
+  if (!packed) return "not_packed";
+  if (found.some(({ request }) => !request || adSha256(request) !== packed.ad_sha256)) return "changed";
+  // The ad is as it was. What the owner allows at its source may not be.
+  const { facts } = factsFor(today, found[0], now);
+  return facts?.rights === "clear" && facts.ai === "allowed" && facts.access === "ready" && facts.payout === "verified" ? null : "limits";
+}
+/** One look at a page for every finished job of its source. `sameJob` says whether an ad is still what a job was taken for; it is asked only for a
+ * job whose package was never noted, after a kill. Returns the jobs it decided on. */
+export function look(registry: WorkRegistry, rules: SourceRules, page: readonly Listed[], receivedMs: number, report: DeliveryReport,
+  sameJob: (listed: Listed, basisSha256: string) => boolean): number[] {
+  const seen: number[] = [], gone: { execution: number; ad: string }[] = [], cleared = new Set<string>();
+  for (let each of registry.waiting()) {
+    const found = page.filter(({ id }) => `${rules.source}:${refSha256(id)}` === each.request);
+    if (!found.length) continue;
+    if (!each.packed && found.every(one => one.request && sameJob(one, each.job.basisSha256))) {
+      packResult(registry, each.execution, found[0].request!, "synthetic"); report.packed++;
+      each = registry.waiting().find(({ execution }) => execution === each.execution)!;
+    }
+    // One result for one request, even if a job was done twice.
+    const why = hold(registry, each, rules, found, receivedMs) ?? (cleared.has(each.request!) ? "duplicate" : null);
+    if (why) report.waits[why] = (report.waits[why] ?? 0) + 1; else { report.clear++; cleared.add(each.request!); }
+    const ad = why === "closed" || why === "changed" ? found.map(({ request }) => request && adSha256(request)).find(now => now && now !== each.packed?.ad_sha256) : null;
+    if (ad) gone.push({ execution: each.execution, ad });
+    seen.push(each.execution);
+  }
+  // A full store stops new work. What nobody wants any more makes room, the oldest first, and nothing that can still go out.
+  for (const { execution, ad } of gone) { if (registry.room() >= 1) break; registry.withdraw(execution, "room", ad); report.withdrawn++; }
+  return seen;
 }
 /** Results that cannot go out any more are deleted, first of all in every round and also outside the hours. The registry checks each reason itself. */
 export function withdrawOverdue(registry: WorkRegistry, report: DeliveryReport): void {

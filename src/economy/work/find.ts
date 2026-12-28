@@ -11,8 +11,13 @@ import { decideOpen, inside, recordPage, type Found } from "./store.js";
  * not be tried at this moment, and nothing on record is out of date, so the page goes on without it. */
 export type Judge = (rules: SourceRules, listed: Listed, facts: WorkFacts | null) => Promise<((facts: WorkFacts) => WorkFacts) | null | "later">;
 
-/** Only a private execute round supplies this transient page observation hook. */
-export type Observe = (rules: SourceRules, listed: Listed, receivedMs: number) => void;
+/** Only a private execute round supplies these. */
+export interface PageHooks {
+  /** The page as soon as it has passed its checks, before a model is asked anything about it. Those questions can take half an hour. */
+  readonly arrived: (rules: SourceRules, page: readonly Listed[], receivedMs: number) => void;
+  /** Each ad of a page once it is on record. */
+  readonly observe: (rules: SourceRules, listed: Listed, receivedMs: number) => void;
+}
 
 export interface ReadReport {
   readonly source: string | null;
@@ -32,7 +37,7 @@ export interface ReadReport {
  * a rule taken back counts at once. Stopping sends nothing more and drops the page on its way. `judge` reads the words of a page while they
  * are here; they go no further. `order` says whose turn comes first there. */
 export async function readSource(db: Database.Database, rules: () => unknown, signal?: AbortSignal, judge?: Judge,
-  order: (page: readonly Listed[]) => readonly Listed[] = page => page, observe?: Observe): Promise<ReadReport> {
+  order: (page: readonly Listed[]) => readonly Listed[] = page => page, hooks?: PageHooks): Promise<ReadReport> {
   const counts = Object.fromEntries(COUNTS.map(name => [name, 0])) as Counts;
   const report = (source: string | null, read: number | null, end: ReadReport["end"], nextMs: number | null = null,
     decided: { open: number; ready: number } | null = null): ReadReport =>
@@ -73,7 +78,8 @@ export async function readSource(db: Database.Database, rules: () => unknown, si
     if (page.kind === "failed") { end = page.reason; waitMs = page.waitMs; break; }
     if (page.next !== null && asked.has(page.next)) { end = "repeated_cursor"; break; }
     if ((end = inTheWay())) break;
-    const seenMs = Date.now(), facts = new Map(page.requests.map(each => [each, factsFor(approved, each, seenMs)])), judged = new Map<Listed, Awaited<ReturnType<Judge>>>();
+    const seenMs = Date.now(); hooks?.arrived(approved, page.requests, seenMs);
+    const facts = new Map(page.requests.map(each => [each, factsFor(approved, each, seenMs)])), judged = new Map<Listed, Awaited<ReturnType<Judge>>>();
     if (judge) for (const each of order(page.requests)) judged.set(each, await judge(approved, each, facts.get(each)!.facts));
     const found = [...facts].flatMap(([each, { sourceRefSha256, facts: code }]): Found[] => {
       const made = judged.get(each) ?? null;
@@ -82,7 +88,7 @@ export async function readSource(db: Database.Database, rules: () => unknown, si
     if (judge && (end = inTheWay())) break; // Judging takes time. What changed meanwhile counts.
     const recorded = inside(db, true, (owner, now) => isNewest(db, read) ? recordPage(db, owner, now, code, found, approved.newPerDay) : null);
     if (!recorded) { end = "superseded"; break; }
-    if (observe) for (const each of page.requests) observe(approved, each, seenMs);
+    if (hooks) for (const each of page.requests) hooks.observe(approved, each, seenMs);
     counts.pages++;
     for (const [name, count] of Object.entries(recorded.counts)) counts[name as keyof Counts] += count;
     limit ??= recorded.limit; // New requests wait. Those on record further down still count.

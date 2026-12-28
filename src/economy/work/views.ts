@@ -35,7 +35,7 @@ export function workArguments(name: WorkName, input: unknown): boolean {
 export function workView(db: Database.Database, name: WorkName, args: Record<string, unknown>): string {
   if (!workArguments(name, args)) throw new Error("Invalid paid-work arguments.");
   if (name === "prepare_delivery") {
-    return JSON.stringify({ status: "not_implemented", step: "E4e" });
+    return JSON.stringify({ status: "not_implemented", step: "E4f" });
   }
   try {
     return db.transaction(() => {

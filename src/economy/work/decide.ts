@@ -9,7 +9,7 @@ import { liquidity } from "../earn/cash.js";
 import { EARN_HEADER } from "../earn/register.js";
 import { compareWork } from "../earn/select.js";
 import { StageAway } from "../isolate.js";
-import { readSource, type Judge, type ReadReport, type Observe } from "./find.js";
+import { readSource, type Judge, type PageHooks, type ReadReport } from "./find.js";
 import { judge, judged, localAsk, minutesFor, minutesOf, QUESTIONS_SHA256, wordsKey, type Ask, type Made } from "./judge.js";
 import { pastLimit, type Decided, type WorkPolicy } from "./policy.js";
 import type { Answer, Taken, WorkRegistry } from "./protected-store.js";
@@ -57,8 +57,14 @@ export const requestOf = ({ source, sourceRefSha256 }: WorkFacts): string => `${
 /** What pays most for its time first, then the earliest deadline. */
 const byWorth = (a: Decided, b: Decided) => b.netCents * a.minutes - a.netCents * b.minutes || (a.dueMs ?? Infinity) - (b.dueMs ?? Infinity) || 0;
 
+/** What only a private execute round adds: it sees each page first, keeps the files for the work, and narrows what may be taken. */
+export interface Executing extends PageHooks {
+  readonly canTake: (record: WorkRecord) => boolean;
+  /** How many more jobs may be taken at all. */
+  readonly room: () => number;
+}
 /** Plans and takes while the agent's own database is locked, so that no request changes between the two. */
-export function takeWhatFits(db: Database.Database, registry: WorkRegistry, canTake?: (record: WorkRecord) => boolean, room?: () => number): Omit<Round, "reads" | "asked"> {
+export function takeWhatFits(db: Database.Database, registry: WorkRegistry, executing?: Pick<Executing, "canTake" | "room">): Omit<Round, "reads" | "asked"> {
   return inside(db, true, (owner, now) => {
     const records = recordsIn(db, owner, now), left: { ref: string; why: Round["left"][number]["why"] }[] = [];
     const forOwner = records.filter(each => each.state === "held" && each.reasons.includes("need_access")).length;
@@ -82,14 +88,14 @@ export function takeWhatFits(db: Database.Database, registry: WorkRegistry, canT
     const counting = taken.filter(each => each.counts), active = counting.filter(holds);
     registry.release(counting.filter(each => !holds(each)).map(each => each.id));
     const booked = active.reduce((sum, each) => sum + each.minutes, 0);
-    const minutes = Math.floor((hours.endMs - now) / MINUTE) - booked, places = Math.min(policy.maxOutstanding - active.length, room?.() ?? Infinity), gone = registry.gone();
+    const minutes = Math.floor((hours.endMs - now) / MINUTE) - booked, places = Math.min(policy.maxOutstanding - active.length, executing?.room() ?? Infinity), gone = registry.gone();
     const decided = (record: WorkRecord): Decided => {
       const { ref, revision, facts, now: found } = record;
       return { ref, revision, source: facts.source, minutes: facts.minutes!, netCents: found.netIfPaidCents!, costCents: facts.upfrontCents! + facts.balanceCents!,
         dueMs: facts.due === "open" ? null : Date.parse(facts.due), special: [], basisSha256: basis(record) };
     };
     const completed = new Set(executions.filter(row => row.state === "verified" || row.state === "failed").map(row => row.basis_sha256));
-    const ready = records.filter(each => !completed.has(basis(each)) && (!canTake || canTake(each)) && each.ready && !gone.has(each.ref) && !gone.has(requestOf(each.facts))).map(record => ({ record, job: decided(record) }));
+    const ready = records.filter(each => !completed.has(basis(each)) && (!executing || executing.canTake(each)) && each.ready && !gone.has(each.ref) && !gone.has(requestOf(each.facts))).map(record => ({ record, job: decided(record) }));
     const seen = registry.saw(ready.map(({ job }) => job.basisSha256));
     const candidates = ready.filter(({ job }) => {
       const why = pastLimit(policy, job, now, now + (booked + job.minutes) * MINUTE) ?? (seen.has(job.basisSha256) ? null : "unseen");
@@ -126,7 +132,7 @@ function stands(db: Database.Database, registry: WorkRegistry, rules: SourceRule
 }
 
 /** `registry` is open as the one writer. `ask` is given only by tests; otherwise it is the owner's local model. */
-export async function decideRound(db: Database.Database, registry: WorkRegistry, signal?: AbortSignal, ask?: Ask, observe?: Observe, canTake?: (record: WorkRecord) => boolean, room?: () => number): Promise<Round> {
+export async function decideRound(db: Database.Database, registry: WorkRegistry, signal?: AbortSignal, ask?: Ask, executing?: Executing): Promise<Round> {
   const reads: ReadReport[] = [], { on, off, open, limits } = registry.status();
   const wait = (waits: Round["waits"], asked = 0): Round => ({ waits, reads, asked, taken: [], left: [], forOwner: 0 });
   if (!on || !limits) return wait(off ?? "no_limits");
@@ -159,10 +165,10 @@ export async function decideRound(db: Database.Database, registry: WorkRegistry,
       if (after && assess("r000001", after, Date.now(), false).state === "ready") found.set(after.sourceRefSha256, after);
       return made;
     };
-    reads.push(await readSource(db, rules, signal, judging, page => questions.sort(page, ({ request }) => request ? wordsKey(name, request) : ""), observe));
+    reads.push(await readSource(db, rules, signal, judging, page => questions.sort(page, ({ request }) => request ? wordsKey(name, request) : ""), executing));
     const recorded = onRecord(db, source, [...found.keys()]), kept = [...found].filter(([ref, after]) => { const was = recorded.get(ref); return was && alike(was, after); });
     if (!signal?.aborted && kept.length) registry.see(kept.map(([, after]) => ({ basis: basisOf(digest, name, after), request: requestOf(after) })));
   }
   if (!signal?.aborted) questions.end(); // A cut-off round says nothing about the words or the model.
-  return signal?.aborted ? wait(null, questions.asked) : { ...takeWhatFits(db, registry, canTake, room), reads, asked: questions.asked };
+  return signal?.aborted ? wait(null, questions.asked) : { ...takeWhatFits(db, registry, executing), reads, asked: questions.asked };
 }

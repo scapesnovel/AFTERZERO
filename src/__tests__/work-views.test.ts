@@ -106,6 +106,6 @@ it.each(["request", "read", "guard", "identity"])("gives a single fixed error fo
 it("reads execution history without acting and still refuses delivery as not implemented", () => {
   const before = snapshot();
   expect(view("run_work")).toEqual({ kind: "synthetic-only", execution: "historical_unconfirmed", total: 0, counts: { running: 0, verified: 0, failed: 0, interrupted: 0 }, newest: [], omitted: 0 });
-  expect(view("prepare_delivery")).toEqual({ status: "not_implemented", step: "E4e" });
+  expect(view("prepare_delivery")).toEqual({ status: "not_implemented", step: "E4f" });
   expect(snapshot()).toEqual(before);
 });

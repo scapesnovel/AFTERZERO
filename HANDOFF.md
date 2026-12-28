@@ -45,10 +45,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 28.12.2026, session 37: **E4e is closed on `25388e4` (37.14).** AFTERZERO takes only pretend CSV jobs it can finish and send, packs each checked result, looks at its ad again right before it may go out and deletes what cannot go out any more. Node 20/22: both strict checks/builds/audits, the compiled two-user proof and **6,131/6,131 tests in 290 identical files**, zero pending; hosted run **52315869929 green**, all job logs read. A separate reviewer looked twice and found 17 faults (37.12, 37.13): 16 are repaired, one needs registry version 6 and waits for E4f. The proof is in `docs/E4E_VERIFICATION.md`. Session 36: E4d closed on `262e154` (36.38). Nothing live, delivered, paid or earned. |
+| Last updated | 28.12.2026, session 37: **E4f is planned (§5, 37.16); nothing of it is built.** E4e is closed on `25388e4` (37.14). AFTERZERO takes only pretend CSV jobs it can finish and send, packs each checked result, looks at its ad again right before it may go out and deletes what cannot go out any more. Node 20/22: both strict checks/builds/audits, the compiled two-user proof and **6,131/6,131 tests in 290 identical files**, zero pending; hosted run **52315869929 green**, all job logs read. A separate reviewer looked twice and found 17 faults (37.12, 37.13): 16 are repaired, one needs registry version 6 and waits for E4f. The proof is in `docs/E4E_VERIFICATION.md`. Session 36: E4d closed on `262e154` (36.38). Nothing live, delivered, paid or earned. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4a, E4b and E4c closed, the last on 28.12.2026 (R42, R44, 36.22); E4d closed on `262e154` (36.38); E4e closed on `25388e4` (37.14), E4f and E4g open. |
-| Where to continue | **Write the E4f plan** (§5): send a cleared package through a pretend delivery service, keep its receipt, and keep the customer's acceptance and the payment apart from it. The plan must settle the seven points in `docs/E4E_VERIFICATION.md`. E4e is closed (37.14). Owner action for each job: nothing. The order form's plan (R43), E4g and E3w remain later; no live authority is added. An existing test changes only with the owner's yes by name; the three lines of R48 are used. Push every checked small change immediately. |
+| Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4a, E4b and E4c closed, the last on 28.12.2026 (R42, R44, 36.22); E4d closed on `262e154` (36.38); E4e closed on `25388e4` (37.14), E4f planned (37.16), E4g open. |
+| Where to continue | **Build E4f.1, the record of sendings** (§5, E4f plan), once the owner says yes to it and to the lines of old tests named there. It starts from the trial of 37.16. The plan settles the seven points of `docs/E4E_VERIFICATION.md`. E4e is closed (37.14). Owner action for each job: nothing. The order form's plan (R43), E4g and E3w remain later; no live authority is added. An existing test changes only with the owner's yes by name; the three lines of R48 are used. Push every checked small change immediately. |
 
 ---
 
@@ -238,7 +238,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Closed 25.12.2026. All W1.4/W1.5 checks passed; local and hosted Node 20/22 full suites 3,652/3,652. No live use authorized. |
 | AP1 | Bounded autonomous payments through a separate releaser | Closed on `671d57b`, reopened for AP1f and closed again 25.12.2026 (§5, AP1f.6d). Pretend money only; default off, no live authority. Manual `pay` unchanged except refusing a bill with an automatic twin. |
 | AC1 | Autonomous eligible ordinary account creation and durable account registry | Closed 26.12.2026 on `990bc02`: AC1a to AC1d built and checked, hosted Node 20/22 full suites 4,266/4,266. No per-account ask inside legitimate standing scope; human/financial/identity/restricted cases stop. Pretend services only; no daily report or live activation. Points to settle before live use: §9. |
-| E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | E4a closed 26.12.2026 on `9bcecb2` (§5, R36), hosted Node 20/22 full suites 4,611/4,611. E4b closed 26.12.2026 on `3d0dc17` (§5, R37), hosted Node 20/22 full suites 5,337/5,337. E4c.1 closed 26.12.2026 on `f8621aa` (§5, R40); E4c.2 closed 27.12.2026 on `7591d91` (§5, R42), hosted Node 20/22 full suites 5,581/5,581; E4c.3 closed the same day on `ce29a72` (§5, R44), hosted Node 20/22 full suites 5,770/5,770; E4c.4 and with it E4c closed 28.12.2026 on `a55d208` (36.22), full suites 5,868/5,868; E4d closed the same day on `262e154` (36.38), full suites 5,961/5,961. E4e closed the same day on `25388e4` (37.14), full suites 6,131/6,131. E4f and E4g open. Code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
+| E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | E4a closed 26.12.2026 on `9bcecb2` (§5, R36), hosted Node 20/22 full suites 4,611/4,611. E4b closed 26.12.2026 on `3d0dc17` (§5, R37), hosted Node 20/22 full suites 5,337/5,337. E4c.1 closed 26.12.2026 on `f8621aa` (§5, R40); E4c.2 closed 27.12.2026 on `7591d91` (§5, R42), hosted Node 20/22 full suites 5,581/5,581; E4c.3 closed the same day on `ce29a72` (§5, R44), hosted Node 20/22 full suites 5,770/5,770; E4c.4 and with it E4c closed 28.12.2026 on `a55d208` (36.22), full suites 5,868/5,868; E4d closed the same day on `262e154` (36.38), full suites 5,961/5,961. E4e closed the same day on `25388e4` (37.14), full suites 6,131/6,131. E4f planned (37.16), E4g open. Code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -4743,7 +4743,7 @@ Round 4 adds a bound to this item: a provider that ignores the repeat key, loses
 whose status keeps naming the first account can still open up to three extra accounts, because
 no mismatch is ever seen.
 
-### E4 plan — a bounded autonomous paid-work loop (revised 25.12.2026; E4a to E4d built, E4e planned, E4f and E4g open)
+### E4 plan — a bounded autonomous paid-work loop (revised 25.12.2026; E4a to E4e built, E4f planned, E4g open)
 
 **Status and goal.** W1 is closed; AP1 and AC1 precede E4. Revised after 31.10/31.11: AFTERZERO
 should decide, accept ordinary work, produce/check it, and deliver on its own **inside
@@ -4785,7 +4785,7 @@ model tools. No paid-work code is added by this proposal.
 | E4c: autonomous assessment, planning and ordinary acceptance | Proposed local tools: `read_work`, `find_work` (approved adapter only), `assess_work`, `plan_work`. A trusted coordinator checks the owner-set standing work policy: allowed capabilities/source/channel/terms, time/cost/concurrency limits, current books and reserves. It accepts eligible ordinary requests on its own; no per-job click. §11/new-binding-terms/out-of-scope-connection/above-limit cases wait for owner authorization bound to that revision; eligible ordinary accounts follow AC1 automatically. Reading alone accepts nothing and grants no signing authority. | Automatically accept eligible ordinary fixtures without a click; refuse material term changes, unscoped live connections, significant commitments, hiring or sensitive data. Malformed fields, untrusted claims, stale grants, concurrency, turn rollback/restart, costs and protected reserves. Missing model/capacity pauses without fake work or provider fallback. |
 | E4d: produce and independently verify | Built and closed on `262e154` (36.38). The private execute/execute-once modes accept only captured current-round inputs, dispatch the one reviewed CSV cleanup capability, independently audit the frozen original and retain verified results privately. `run_work` remains look-only historical metadata; no arbitrary program, path, shell, delivery or income. | Both strict checks, full Node 20/22 5,961-test suites and last-code hosted logs pass; focused grouped guard proof, real compiled SIGTERM/SIGKILL/two-user proofs, separate review through `07bb0b8` and final fault-8 probes are recorded with their exact scope in docs/E4D_VERIFICATION.md. |
 | E4e: verified package and autonomous ordinary delivery decision | **Built and closed on `25388e4` (37.14). Where this cell and the E4e plan below differ, the plan counts.** Proposed `prepare_delivery` creates a private immutable package/manifest bound to the accepted request/revision, verified hashes and exact recipient/channel/message. The coordinator automatically approves eligible ordinary delivery under standing policy; no per-package review. An unscoped channel, human/financial account requirement, sensitive data, changed binding terms or high-impact action waits for the owner; eligible account setup follows AC1. Keep work, delivery and money authority distinct; an artifact/model statement cannot grant payment authority. | Eligible ordinary packages proceed without a click. Package/recipient/terms drift, unsafe content, sensitive data, stale or replayed exception grants, changed identity, credential exclusion and recovery withhold delivery. Read-only previews cannot send/raise limits; notices do not become approvals. |
-| E4f: delivery outbox and payment evidence | Implement against a pretend delivery service first. After separate live-capability activation, ordinary delivery proceeds inside standing channel scope; eligible accounts follow AC1, unscoped connections wait. Persist intent before send, use remote idempotency/status reconciliation, then store the receipt; uncertainty stops blind resends, not silently resets state. Track customer acceptance and due payment apart. Trusted settlement code may automatically associate/book independently verified final job income once, never from model prose; ambiguous/unrelated money stays unreconciled. Outgoing payments use AP1 or explicit above-limit owner action, never the model's key. | SIGKILL before intent/after persistence/after remote acceptance/before reply; duplicates, mismatched receipt, rejection, cancellation, 429, old checkpoint and revoked credentials. No duplicate delivery under the approved protocol. Wrong coin/network/amount, non-final/unrelated transfer, missing payer evidence and one receipt claimed by several jobs cannot become earned income. Customer acceptance, final receipt and usable funds remain distinct. |
+| E4f: delivery outbox and payment evidence | **Planned (37.16). Where this cell and the E4f plan below differ, the plan counts.** Implement against a pretend delivery service first. After separate live-capability activation, ordinary delivery proceeds inside standing channel scope; eligible accounts follow AC1, unscoped connections wait. Persist intent before send, use remote idempotency/status reconciliation, then store the receipt; uncertainty stops blind resends, not silently resets state. Track customer acceptance and due payment apart. Trusted settlement code may automatically associate/book independently verified final job income once, never from model prose; ambiguous/unrelated money stays unreconciled. Outgoing payments use AP1 or explicit above-limit owner action, never the model's key. | SIGKILL before intent/after persistence/after remote acceptance/before reply; duplicates, mismatched receipt, rejection, cancellation, 429, old checkpoint and revoked credentials. No duplicate delivery under the approved protocol. Wrong coin/network/amount, non-final/unrelated transfer, missing payer evidence and one receipt claimed by several jobs cannot become earned income. Customer acceptance, final receipt and usable funds remain distinct. |
 | E4g: integrated regression and the real-case gate | Both strict checks/builds; targeted tests per small direct-main push; unfiltered Node 20/22 suites with exact file inventory; compiled root/model/work/restore controls in disposable homes; audit and every hosted code-push log read. Then undertake E3w's independent real request only under a separately approved intake/execution scope and the real model/host/channel choices. | Source-to-plan-to-verified-package-to-pretend-delivery-to-final-receipt tests, including zero/unknown cash, reserves, restart and loss of the original host. The required real-case result is reported separately with permitted request provenance, checked terms, actual spare capacity, trusted current books, independent acceptance and settlement evidence. If intake is still absent, E3w and E4's live proof remain blocked, not passed by the fixtures. |
 
 **State and recovery contract.** Distinguish discovered/held/excluded, assessed/planned,
@@ -5878,8 +5878,8 @@ E4g has the whole run and the real case. No live source, model, host, channel, a
 
 ### E4f plan — send a packed result, keep its receipt, and know what came of it (28.12.2026, session 37; plan go in 37.15, software go in R30)
 
-**What the owner does for each job: nothing.** AFTERZERO sends a finished package by itself when its look at the ad says clear, keeps the receipt and asks what became of it. The owner sets
-nothing new. Sending is a new power, so it gets modes of its own, `deliver-once` and `deliver`: they do all that `execute` does, and send. `execute` goes on sending nothing.
+**What the owner does for each job: nothing.** AFTERZERO sends a finished package by itself when its look at the ad says clear, keeps the receipt and asks what became of it. His limits
+stay as they are; only the proof of payment needs one setting, once. Sending is a new power, so it gets modes of its own, `deliver-once` and `deliver`: they do all that `execute` does, and send. `execute` goes on sending nothing.
 A pretend service on this machine, pretend jobs and disposable homes only. No live source, account, money or workflow file.
 
 **The seven points of [docs/E4E_VERIFICATION.md](docs/E4E_VERIFICATION.md), settled.** Tried means: in a throwaway copy (37.16).
@@ -5890,7 +5890,7 @@ A pretend service on this machine, pretend jobs and disposable homes only. No li
 | 2. Never two for one request | **One request, one sending.** From the moment a sending is noted, no ad under that request's number is taken any more, whatever it says and whatever came of the sending. Another finished result of it is deleted as `duplicate`. That is stricter and simpler than comparing ads. A new order has a new number | Yes |
 | 3. A sending that is not settled | It is not overdue: `too_late` and `room` are refused until it is settled. The owner's cancel and the 30 days still delete the text here. The sending stands in a table of its own and stays open there, so a late receipt has its place | Yes |
 | 4. The package | It is built again right before the sending. If the program makes another one by now, that is noted first. From the first sending on its bytes never change: every further try sends the same file under the same key | The rule, not the file |
-| 5. The 100,000 rows of `deliveries` | The sendings get their own table and their own 100,000. A job uses at most nine. With fewer than 1,000 left in `executions`, `deliveries` or `sendings` no new job is taken (`log_full`), and what was begun still ends properly. At 43 jobs a day, the most that the hours allow, that is after 255 days at the earliest. An archive is a step of its own before then | Counted only |
+| 5. The 100,000 rows of `deliveries` | The sendings get their own table and their own 100,000. A job normally uses four: sending, receipt, answer, payment. With fewer than 1,000 left in `executions`, `deliveries` or `sendings` no new job is taken (`log_full`), and what was begun still ends properly. At 43 jobs a day, the most that the hours allow, that is after a year and a half. An archive is a step of its own before then | Counted only |
 | 6. A result without a note about its package | It stays as it is. Giving it up for room was tried: two tests of E4e hold the opposite, and it would free one of 16 places at most 30 days earlier, only after a kill between two writes and only if its ad has changed as well | Yes |
 | 7. The package as sent | One private file, `sent/<key>.zip`, beside the registry, written and synced before the sending is noted. It goes 30 days after the receipt, and at once after a refusal or the owner's cancel. After a restore it is built again and used only if its digest is the noted one. Above the owner's disk limit no new job is taken, as today. About 350 MB, as in the E4e plan | The folder only |
 
@@ -5898,7 +5898,7 @@ A pretend service on this machine, pretend jobs and disposable homes only. No li
 
 1. Build the package again. If its digest is not the noted one, note it as `packed`.
 2. Write `sent/<key>.zip` and sync it, unless it is there with this digest.
-3. Note `sending`. In the same transaction the registry checks once more: on, inside the hours, finished and not cancelled, before its deadline, no other sending of this request, fewer than three so far.
+3. Note `sending`. In the same transaction the registry checks once more: on, inside the hours, finished and not cancelled, before its deadline, no other sending of this request, fewer than three so far that may have left this machine, and fewer than 20 tries in all.
 4. Ask for the owner's stop and the age of the look (60 seconds) once more, directly before the call.
 5. Send it once, over the guarded connection, to the origin its request came from and nowhere else.
 6. Note what came back.
@@ -5916,7 +5916,7 @@ and the service answers with its first receipt.
 If the service gave no answer, no second package goes out in that read, so a dead service costs one timeout. `Retry-After` moves the next read of the source, as it does for pages.
 
 **The question.** Once in each read, after its first page and before anything is sent: `GET /v1/deliveries` with at most 50 keys, open sendings first, then delivered ones whose answer or payment is missing, those asked
-longest ago first, for at most 90 days. The service must answer for exactly these keys, each once: `unknown`, `refused`, or `received` with the receipt, the customer's answer and the payment it names. `unknown` is noted
+longest ago first, for at most 90 days. It is asked in every read, also when nothing is open: a source that cannot answer it takes no packages, so no new job is taken there in that round (`no_service`). The service must answer for exactly these keys, each once: `unknown`, `refused`, or `received` with the receipt, the customer's answer and the payment it names. `unknown` is noted
 as `absent`, `not_there`. Only then may the same file go out again, at a clear look. A read comes 15 minutes after the last one at the earliest, so a slow request has had its time; if it arrives later still,
 it is noted as `delivered` all the same. After three sendings that the service does not know the result ends as `not_received`. A question that brings nothing new writes nothing.
 
@@ -5947,6 +5947,48 @@ reasons: `delivered`, `refused`, `not_received`, `duplicate`. The triggers `deli
 
 **The line** gets `sending` with counts, only in the two new modes and only when one is not zero. **What the model sees:** agent schema 26 with `work_delivery_views`, a chain of coded rows like `work_execution_views`. `prepare_delivery` then
 reads its counts and newest 50 rows. No text, address, key or amount of a customer is in it.
+
+| Slice | Change | Proof |
+|---|---|---|
+| E4f.1 | The record: registry version 6 with its replay and its methods, one request one sending, a job given up for room done once more (this repairs the known loss of E4e), `duplicate`, `log_full`. No network. Needs lines 1 and 2 below | New `work-sending-store.test.ts`: every order of states, allowed and refused, also by SQL past the registry; three sendings and 20 tries; upgrades from each version with every row kept; two writers; a late receipt after a cancel; one payment for one job; restore; a full log. The random worlds of E4e again, now with jobs done a second time |
+| E4f.2 | The two modes: the awaited hook, the file, the sending, the receipt, the question, the texts of the errors | New `work-sending-service.test.ts` with a pretend service that keeps its own count: done at one look, delivered at the next, without a click; every answer in the table above; real kills between all steps; never two packages for one request in 100 random worlds, by the count of the service; `execute` sends nothing and its lines stay as they are |
+| E4f.3 | The customer's answer and the payment | New `work-sending-paid.test.ts` with the pretend node of W1: each condition broken once; a transfer before the receipt, twice used, too small, for several jobs, not final; no wallet set; the books unchanged |
+| E4f.4 | What the model sees, then closing. Needs lines 3 to 6 below | The guards of the view; each guard taken away once; the compiled program with two Linux users and real kills; a round with a long history timed; a separate review of the new path; both strict checks, full suites on Node 20 and 22, builds, audit, hosted logs read; the guides with the code they describe |
+
+Expected: 600 to 750 lines of code and 900 to 1,200 of tests, about a third more than E4e. **Cost:** all of 28.12.2026 up to the close of E4e, its plan included, used about 28,000 credits for 530 lines of code and 920 of tests. By that
+measure all four slices need 25,000 to 30,000. E4f.1 is put at about 5,000, because its SQL and its first tests exist from the trial. These are estimates, not promises. The use is read after each piece of work, because the counter runs behind while work is going on,
+and each slice gets its own go with its cost.
+
+**Six lines in four existing tests need the owner's yes by name.** Everything else in these files stays byte for byte, and no check becomes weaker. With exactly these lines changed, all 6,131 existing tests passed in the trial. If another line has to change, the work stops and asks.
+
+1. `src/__tests__/work-registry-versions.test.ts`: one more hash line after the fifth, `    "<SHA-256 of the final version 6>",`. The five old hashes stay. The value comes with the commit that brings version 6.
+2. `src/__tests__/work-delivery-store.test.ts:165`. The test builds a registry of version 4 by taking out what came later, so it must take out version 6 as well:
+
+   ```diff
+   -    raw(db => { db.exec(`DROP TABLE deliveries; DROP TRIGGER execution_fixed; ${REGISTRY_VERSIONS[3].match(/CREATE TRIGGER execution_fixed .*?END;/s)![0]} PRAGMA user_version = 4;`); });
+   +    raw(db => { db.exec(`DROP TABLE sendings; DROP TABLE deliveries; DROP TRIGGER execution_fixed; DROP TRIGGER taken_next; ${REGISTRY_VERSIONS[3].match(/CREATE TRIGGER (execution_fixed|taken_next) .*?END;/gs)!.join(" ")} PRAGMA user_version = 4;`); });
+   ```
+
+3. and 4. `src/__tests__/work-execution-schema.test.ts:15` and `:18`, because the agent's database gets a new version:
+
+   ```diff
+   -    db.raw.exec("DROP TABLE work_execution_views; DELETE FROM schema_version WHERE version = 25;");
+   +    db.raw.exec("DROP TABLE work_delivery_views; DROP TABLE work_execution_views; DELETE FROM schema_version WHERE version > 24;");
+   -    expect(db.raw.prepare("SELECT max(version) FROM schema_version").pluck().get()).toBe(25);
+   +    expect(db.raw.prepare("SELECT max(version) FROM schema_version").pluck().get()).toBe(26);
+   ```
+
+5. and 6. `src/__tests__/work-views.test.ts:106` and `:109`, because the tool is built then:
+
+   ```diff
+   -it("reads execution history without acting and still refuses delivery as not implemented", () => {
+   +it("reads execution and delivery history without acting", () => {
+   -  expect(view("prepare_delivery")).toEqual({ status: "not_implemented", step: "E4f" });
+   +  expect(view("prepare_delivery")).toEqual({ kind: "synthetic-only", delivery: "historical_unconfirmed", total: 0, counts: { packed: 0, withdrawn: 0, sending: 0, absent: 0, delivered: 0, refused: 0, accepted: 0, rejected: 0, paid: 0 }, newest: [], omitted: 0 });
+   ```
+
+**Not E4f.** A live service, account or node. The owner's order form (R43) with its HTTPS, its own plan and the entry of real income in the books. A second version of the work after a rejection. The archive of a full log. A file that is deleted is unlinked, not overwritten, so the disk
+of a live host must be encrypted; that is settled with the host. E4g has the whole run from source to payment and the real case.
 
 ## 6. Decisions
 
@@ -6636,7 +6678,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. E4e is closed (37.14). Next: the plan of E4f, sending through a pretend delivery service with its receipt, the customer's acceptance and the payment evidence. It must settle the seven points in `docs/E4E_VERIFICATION.md`. The three named test lines of R48 are used. No per-job owner approval. The R43 order form still needs its plan and must share a finishable input domain; delivery, outbox and settlement follow their own steps. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. E4e is closed (37.14) and E4f is planned (§5, 37.16). Next: E4f.1, the record of sendings, once the owner says yes to it and to the lines of old tests in the plan. The three named test lines of R48 are used. No per-job owner approval. The R43 order form still needs its plan and must share a finishable input domain; delivery, outbox and settlement follow their own steps. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -7093,6 +7135,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4f plan | `docs(handoff): record the owner's go for the E4f plan [skip ci]` | Docs only. 37.15 |
 | 28.12.2026 | E4f plan | `docs(handoff): settle the seven points for E4f [skip ci]` | Docs only. The rules were tried first in a throwaway copy, 37.16 |
 | 28.12.2026 | E4f plan | `docs(handoff): plan how a package is sent and what may count as paid [skip ci]` | Docs only. The states and triggers were tried first in a throwaway copy, 37.16 |
+| 28.12.2026 | E4f plan | `docs(handoff): cut E4f into four slices and name six test lines [skip ci]` | Docs only. With exactly these lines changed, 6,131 of 6,131 existing tests and 8 new ones passed in a throwaway copy on Node 22, 37.16 |
 
 ### Session 1 delta log (historical)
 
@@ -9696,3 +9739,16 @@ E4e is closed on `25388e4`. [docs/E4E_VERIFICATION.md](docs/E4E_VERIFICATION.md)
 This answers the question at the end of the report on E4e: whether to write the E4f plan, and only the plan, because building E4e had used far more than the owner was told.
 So it is the go for the plan. Building gets its own question, with its cost. Every part goes to `main` as soon as it is written (R34, R39): this note first, then what
 the plan settles and how the sending works, then the slices, their proof and the lines of old tests that need a yes. A trial in a throwaway copy runs beside it. Nothing live, sent or paid.
+
+**37.16 · 28.12.2026 · Assistant: E4f planned, its rules tried first**
+
+The plan is in §5. Before it was written down, registry version 6 with all its states, the awaited page hook, the two new modes in the usage text and agent schema 26 were put into a throwaway copy of the program. Nothing of that is on `main`.
+
+- **First trial:** 8 existing tests in 6 files failed. Two of them hold that a result without a note is never given up for room, so point 6 stays as it is. Two noticed that the model's texts still called `prepare_delivery` not implemented. Four need the lines that the plan names.
+- **Second trial,** with exactly the six named lines changed and the model's texts corrected: 6,131 of 6,131 existing tests in 290 files and both strict checks, Node 22. Eight new tests of the rules passed: the order of the states, the tries, a late receipt after a cancel, one sending for one request, a job done
+  once more after `room`, one payment for one job, an upgrade from version 5 with every row, and a folder beside the registry.
+- **Third trial,** after a fault in the plan itself: three tries without a connection would have ended a finished job although the service was only away. Now only sendings that may have left this machine count to three, and 20 tries in all. The rules and the 363 tests around the registry passed again.
+- 100,000 rows were hashed in 144 ms, so the length of the history alone does not make a round slow.
+- **Not tried:** the network, the file, the question to the service and the check at a node. They come with their slices.
+
+**Question to the owner:** whether to build E4f.1. It needs lines 1 and 2; the other four wait for E4f.4. He was told the cost, and that E4e had used more than the last report said, because the counter had been behind.

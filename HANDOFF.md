@@ -6700,6 +6700,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4c.4c | `fix(work): keep running when the output pipe loses its reader` | Both strict checks; 30/30 targeted Node 22 tests, including two entry-process pipe failures reproduced before the repair and passing after it |
 | 28.12.2026 | E4c.4c | `fix(work): release stale word waits once model answers make sense` | Both strict checks on Node 22.23.5; 44/44 new and unchanged review tests, six removed recovery mechanisms all noticed; original blame and pinned backoff kept |
 | 28.12.2026 | E4c.4c | `refactor(work): name the snapshot log reader lastRead` | Both strict checks on Node 22.23.5; 56/56 view, read-log, new-guard and local-turn tests; no network-reader change |
+| 28.12.2026 | E4c.4c | `test(work): notice removed service view and recovery guards` | 16 new guard tests pass; all 88 mutations noticed in four independent parts, zero survivors/broken cases; both strict checks green on Node 22.23.5 |
 
 ### Session 1 delta log (historical)
 
@@ -8883,3 +8884,14 @@ Renamed the snapshot-only log lookup in `reads.ts` to `lastRead` and its only ca
 after review. `find.ts` keeps its network `readSource`; the main agent's look-only path imports no network reader. Both strict checks
 and **56/56** tests in the view, read-log, new-view-guard and local-turn files pass on Node **22.23.5**. No existing test or behavior
 changed. Full both-runtime and guard closure is still pending; nothing live.
+
+
+**36.18 · 28.12.2026 · Assistant: guard-removal proof**
+
+Rebased on `1241920`. Four new test files add **16** checks for service cleanup/entry guards, opening/replacement races, transient
+DBMOVED/recovery, resting stop, late model publication, and empty/damaged view/schema/catalog boundaries. Existing tests unchanged.
+`scripts/debug/e4c4-bite.py`, on the shared runner, noticed **88/88** removed guards in four independent checkouts: **41** service/registry,
+**25** views, **13** tools, **1** pipe, **8** decisions/recovery. Zero survivors or broken mutations; six redundant/unreachable cases have
+explicit reasons in the script. Exact anchors also validate against the rebased tree. Both strict checks and the new tests pass on
+Node **22.23.5**. Final full-suite/build/two-user repeats on the published tree are running on Node 20 and 22; audit, hosted logs and the
+overall E4c.4c closing record remain with the coordinator. Nothing live.

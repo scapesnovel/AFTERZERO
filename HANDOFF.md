@@ -5547,8 +5547,10 @@ each with the private config and the path of the agent's database: `once` runs o
 
 1. **`run`** opens the registry as its one writer and keeps it. Once a minute comes a round (`decideRound`), which reads only the
    sources whose time has come. The turns of E4c.3d live as long as this program, so `run` is how it is used and `once` is for a look.
-2. **It ends** within a second of the owner's stop, new limits or a restore, and when the system tells it to end (SIGTERM, SIGINT). A
-   round on its way takes nothing after that. Closed hours, a busy machine, missing cash, a clock set back or a model that is
+2. **It ends** within a second of the owner's stop, new limits or a restore, and when the system tells it to end (SIGTERM, SIGINT), except
+   while the synchronous file tool `runStage` is running: it cannot be interrupted, is capped at five seconds, and took 30–40 ms on accepted
+   files in the closing check. That one call finishes first; the stop is checked immediately afterwards. A round on its way takes nothing
+   after the stop, says no line when cut off, blames no words for a missing answer, and closes its source-read log when the database is writable. Closed hours, a busy machine, missing cash, a clock set back or a model that is
    away never end it: it waits and goes on by itself.
 3. **The agent's database** belongs to the model's user. It is opened only when it is that user's own regular file with a local
    installation, and again when another file lies there, for example after a restore. When it is busy, the round is left out and the
@@ -6689,6 +6691,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4c.4b | `fix(work): bound view results before local context truncates them` | Both strict checks on Node 22.23.5; 38/38 targeted tests, with before/after size measurements and direct non-object refusals |
 | 28.12.2026 | E4c.4b | `perf(work): count displayed row lengths once in bounded advice` | Both strict checks on Node 20.20.2; 39/39 targeted tests; same 9,916-character advice and omission counts, 22.8 ms for comparison and encoding |
 | 28.12.2026 | E4c.4b | `docs(handoff): close the six look-only work tools on both runtimes [skip ci]` | Final local suites 5,830/5,830 in 267 files and both strict checks on Node 20.20.2 and 22.23.5; all E4c.4b proofs mapped; baseline test diff checked |
+| 28.12.2026 | E4c.4c | `docs(handoff): plan the work program lifecycle closing repairs [skip ci]` | Records the checked closing findings, exact repair/proof plan and synchronous-file-tool limit; no code or old test changed |
 
 ### Session 1 delta log (historical)
 
@@ -8722,3 +8725,25 @@ source call, protected registry read/write, judgement, acceptance, execution or 
 **Next:** E4c.4c's closing work under its existing plan. The independent review is separate; its findings still have to be reconciled. Guides,
 compiled/two-user checks, guards taken away, builds, audit and hosted-run verification are not closed by this record. Nothing is live; the
 owner does nothing for each job. The brief token interruption and the new token's recovery are recorded in 36.4.
+
+
+**36.9 · 28.12.2026 · Assistant closing review and repair plan for E4c.4**
+
+The separate review stopped before its report. The coordinating assistant completed the runs and checked the service and its callers.
+With the compiled program and two real Linux users, owner stop left it alive for over 1.25 seconds while a source/model call was pending and
+4.7 seconds while the agent database was locked; nothing was taken after stop. The service checks stop only between rounds and passes only the
+system's end signal into a round. A busy database at initial open also loses SQLITE_BUSY in the existing-local validation catch after a five-second
+wait and would end the program instead of skipping that round. A closed output pipe still needs reproduction. The existing mutation check left
+unnoticed guards for linked parent, installation-only open, database close, short SQLite wait and once-aborted outcome.
+
+**Repair/proof order, small commits:** preserve transient database codes and bound the service's SQLite wait from the first open, then monitor
+owner revocation during pending rounds and pass a combined cancellation signal through source/model work. Cut-off rounds say no line, do not
+charge words as model failures, and close the started read when writable. Reproduce and handle a closed stdout reader without ending the service.
+Add new tests for every missing service guard, then `scripts/debug/e4c4-bite.py` on the existing shared bite runner for service, views and the six
+tools. Every survivor is repaired or has its exact equivalence/unreachability reason written into that script, not silently ignored. Existing
+tests, including this session's, remain untouched. The synchronous file-tool exception is made explicit in item 2 above rather than promising
+that JavaScript can interrupt it.
+
+Nothing live is needed, and the owner does nothing for each job. Guides and the compiled two-user script are being prepared separately; this
+repair slice leaves DOCUMENTATION.md, ARCHITECTURE.md, docs/PHASE2.md and scripts/debug/e4c4-two-users.sh to that work. Final full suites and both
+strict type checks on Node 20 and 22 follow the repairs. Builds/audit/hosted logs and the rest of E4c.4c are not claimed complete by this plan.

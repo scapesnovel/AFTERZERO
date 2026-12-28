@@ -6697,6 +6697,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4c.4c | `test(work): prove the separate-user guide with both compiled programs` | Guide in DOCUMENTATION.md; `scripts/debug/e4c4-two-users.sh` runs its commands as printed: both start orders on Node 20.20.2 and 22.23.5, 20 protected attempts denied, SIGKILL and restart, owner's stop in 104 and 106 ms |
 | 28.12.2026 | E4c.4c | `docs(work): describe the separate decision program and shared WAL layout [skip ci]` | Docs only. ARCHITECTURE.md and docs/PHASE2.md no longer say that nothing calls the reader; the payments guide points to the shared layout |
 | 28.12.2026 | E4c.4c | `perf(work): poll only the protected stop switch between rounds` | Both strict checks on Node 22.23.5; 30/30 targeted tests including two new poll guards; 50-source policy, 0.044 ms cheap look versus 27.417 ms full status |
+| 28.12.2026 | E4c.4c | `fix(work): keep running when the output pipe loses its reader` | Both strict checks; 30/30 targeted Node 22 tests, including two entry-process pipe failures reproduced before the repair and passing after it |
 
 ### Session 1 delta log (historical)
 
@@ -8844,3 +8845,13 @@ Measured 50 sources, **830,076 bytes** of policy: **0.044 ms/look** for the chea
 stops, changed limits, restore/file replacement and witness faults; a clock rollback is not itself an off switch. Both strict checks
 and **30/30** targeted tests pass on Node **22.23.5**. No existing test changed. Final both-runtime suites and the rest of E4c.4c remain
 open; no live authority or owner action per job changes.
+
+
+**36.15 · 28.12.2026 · Assistant repair: a log reader is not an owner stop**
+
+Reproduced raw EPIPE crashes at the real TypeScript entry process, both with its reader gone before the first write and with the reader
+leaving after one line. The executable now handles stdout errors: EPIPE disables output, but does not abort its work; another output
+error produces one fixed message and requests a controlled end. The two new `work-output-pipe.test.ts` cases fail before this repair
+and pass afterward, including staying alive without a reader and then exiting cleanly on SIGTERM with no stderr. Both strict checks
+and **30/30** targeted tests pass on Node **22.23.5**. No existing test changed. The final compiled/two-user repeats and both-runtime
+suites are still pending; this is not a claim that all E4c.4c is closed or anything is live.

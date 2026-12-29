@@ -7156,6 +7156,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 29.12.2026 | E4f.3 | `feat(work): note the customer's answer, and count a payment only when the program finds it itself` | 38.13: both strict checks, all 6,318 older tests in 296 files and 47 new ones in one on Node 22. The taking away of guards comes next |
 | 29.12.2026 | session 38 | `ci: give the tests 15 minutes on GitHub, as the owner approved [skip ci]` | 38.14, R51: one line of `ci.yml`, sent by the general call of the connection after the owner's click |
 | 29.12.2026 | session 38 | `docs(handoff): record the owner's click for the line in ci.yml [skip ci]` | Docs only. 38.14 |
+| 29.12.2026 | session 38 | `docs(handoff): record the owner's wish for no more cards on workflow files [skip ci]` | Docs only. 38.15 |
 
 ### Session 1 delta log (historical)
 
@@ -10021,3 +10022,13 @@ The owner pressed "Approve" on the card for the one line in `.github/workflows/c
 
 - The line is on `main` in `13b3b48`: the step "Run tests" may take 15 minutes now. Compared afterwards, that commit differs from `dcb879a` in this line only. So the token may change workflow files, and the connection asks before each such change.
 - GitHub's run of `dcb879a` (52542372776) began before that and still has the old limit. The next push of code is the first with the new one.
+
+**38.15 · 29.12.2026, 14:34 UTC · User**
+
+> i meant to press always allow, can youu bring the card up again
+
+**38.15 · Assistant**
+
+- The line in `ci.yml` was already in (38.14), so the new card asks only for the permission: the general write call of the connection (`put`) runs without asking.
+- That call reaches further than workflow files: any file and the merging of pull requests, in every repository the token can write to. The reply says so and names a narrower one, only the workflow files of this repository, as the assistant's pick. The owner chooses.
+- Either way existing tests and `constitution.md` still need the owner's yes by name.

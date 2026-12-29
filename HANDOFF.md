@@ -6441,7 +6441,7 @@ The two steps as they are now (points 1 and 2):
 Checked before the push, on the workbench with Node 22.24.0: `actionlint` 1.7.7 finds no problem in
 the file. The second step, run word for word, passes 293 tests in 31 files and skips the other 3,168
 by name, in 54 s. That a step over its limit fails was read in the source of GitHub's runner
-(`StepsRunner.cs` sets the result to failed). No run has reached a limit since, so it was not seen here.
+(`StepsRunner.cs` sets the result to failed). The first run that reached the limit, on 29.12.2026, failed as read there (38.8).
 
 **Hosted result (24.12.2026): passed.** The fourth try of the
 [run of `a9d8b60`](https://github.com/scapesnovel/AFTERZERO/actions/runs/51625312575) started at 17:38 UTC, once the
@@ -7148,6 +7148,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 29.12.2026 | E4f.2 | `feat(work): send a finished package back, once, and ask what became of it` | 38.5: both strict checks and 692 of 692 related tests in 33 files on Node 22; 45 of them new. Kills, chance and the taking away of guards come next |
 | 29.12.2026 | E4f.2 | `test(work): kill the sending between all steps and let chance try for two packages` | 38.6: tests only; 11 with real SIGKILLs, 3 worlds of chance in the suite, 70 by hand; both strict checks and all 81 tests of the way back on Node 22 |
 | 29.12.2026 | E4f.2 | `feat(work): say when a second result was deleted, and take away each guard of the sending once` | 38.7: 11 more tests, 90 more guards in `e4f-bite.py`; both strict checks, 6,318 of 6,318 tests in 296 files, build and audit on Node 22 |
+| 29.12.2026 | E4f.2 | `test: start the longest small test file first, so GitHub's ten minutes are enough` | 38.8: only the order in which the files start; both strict checks, 6,318 of 6,318 tests in 296 files, the security step, build and audit on Node 22 |
 
 ### Session 1 delta log (historical)
 
@@ -9929,3 +9930,13 @@ Two changes in the program:
 The guide says now that only the two new modes ask about open packages, that a backup does not hold the files in `sent/`, and what follows from that after a restore.
 
 On `ef6abfa` with this change, Node 22: both strict checks, 6,318 of 6,318 tests in 296 files, the build and the audit. All 88 guards of `e4e-bite.py` were taken away once more on this code, and each was noticed. No test from before this session changed.
+
+**38.8 · 29.12.2026 · Assistant: GitHub cut one run off at ten minutes**
+
+GitHub's run of `ef6abfa` (52531925460) is red. On Node 20 all 6,307 tests passed. On Node 22 the step "Run tests" was cut off at its limit of ten minutes: 295 of the 296 files had passed after 8 min 56 s, and the last one, `automatic-soak.test.ts`, was still running. No test failed. The next run, of `b06add8`, holds the same code and more, and is green on both.
+
+GitHub's machines differ: the same suite took between 5 min 44 s and 9 min 17 s in one run today. The new tests of E4f.2 add up to about 40 s. But the soak costs more: Vitest starts the biggest files first, and this small file runs long. In all nine finished jobs looked at it was started last and then ran alone, for 34 to 64 s.
+
+`vitest.config.ts` now starts it first. No test is changed, skipped or shorter. Worked out from the times in GitHub's logs (the same sum gives the real length of each finished job within 4 %), this saves 22 to 56 s. The job that was cut off would have ended after about 9 min 25 s.
+
+So the limit is still close on a slow machine, and E4f.3 and E4f.4 will add tests. The limit itself stands in `ci.yml`. That is a workflow file, so it stays as it is until the owner says yes.

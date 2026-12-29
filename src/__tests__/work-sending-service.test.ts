@@ -2,14 +2,17 @@
  * certain is asked and never guessed. */
 import fs from "node:fs";
 import path from "node:path";
+import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as packages from "../economy/work/delivery.js";
 import { KEEP_MS } from "../economy/work/delivery-records.js";
-import { nothingSent } from "../economy/work/sending.js";
+import { nothingSent, Outbox } from "../economy/work/sending.js";
 import { parseWorkCommand, runWorkCommand, WORK_USAGE } from "../economy/work/owner.js";
-import { requestWorkStop, WorkRegistry, type Waiting } from "../economy/work/protected-store.js";
+import { REGISTRY_VERSIONS, requestWorkStop, WorkRegistry, type Waiting } from "../economy/work/protected-store.js";
 import { SentFiles } from "../economy/work/sent-files.js";
-import { workProgram } from "../economy/work/service.js";
+import { runWork, workProgram, type Line } from "../economy/work/service.js";
+import { WorkSource, type SourceRequest } from "../economy/work/source.js";
+import { sha256 } from "../economy/work/store.js";
 import { financialReport } from "../ledger/reports.js";
 import { GuardedOrigin } from "../net/guarded-call.js";
 import { clock } from "./work-clock.js";
@@ -47,6 +50,12 @@ describe("a finished job", () => {
     await s.next(ad(1)); await s.next(ad(1)); expect(s.files()).toEqual([`${key()}.zip`]); expect(fs.readFileSync(file()).equals(service.posts[0].archive)).toBe(true); expect([fs.statSync(s.folder).mode & 0o777, fs.statSync(file()).mode & 0o777]).toEqual([0o700, 0o600]);
     const at = w.registry.ways()[0].at_ms, sweep = () => { new SentFiles(w.place).sweep(w.registry); return s.files().length; }; w.now.ms = at + KEEP_MS - 1; expect(sweep()).toBe(1); w.now.ms = at + KEEP_MS; expect(sweep()).toBe(0);
   });
+  it("deletes that file at once when the owner cancels, also after it arrived", async () => {
+    await s.next(ad(1)); await s.next(ad(1)); expect(s.files()).toHaveLength(1); w.registry.cancel(1); new SentFiles(w.place).sweep(w.registry); expect(s.files()).toEqual([]);
+  });
+  it("goes to the nearest deadline first, also when that job was done later", async () => {
+    const due = ad(2, { due: "2026-12-28T12:00Z" }); await s.next(ad(1)); await s.next(due); expect([service.posts, w.registry.waiting().map(each => each.job.dueMs !== null)]).toEqual([[], [false, true]]); await s.next(ad(1), due); expect(ids()).toEqual(["job-2", "job-1"]);
+  });
   it("goes in the order of the deadlines, a second apart, and each only once", async () => {
     const ads = [ad(1), ad(2, { due: "2026-12-28T12:00Z" }), ad(3, { due: "2026-12-28T09:00Z" }), ad(4)]; await s.next(...ads); expect((await s.next(...ads)).sending).toEqual(report({ sent: 4, delivered: 4 }));
     expect(ids()).toEqual(["job-3", "job-2", ...ids().slice(2)]); expect(new Set(ids()).size).toBe(4); expect(service.posts.slice(1).every((each, i) => each.atMs - service.posts[i].atMs >= 1_000)).toBe(true); expect(new Set(service.posts.map(each => each.key)).size).toBe(4);
@@ -56,7 +65,8 @@ describe("a finished job", () => {
     expect(service.calls).toEqual(["GET /v1/requests", "GET /v1/deliveries", "POST /v1/deliveries", "GET /v1/requests", "POST /v1/deliveries", "GET /v1/requests", "POST /v1/deliveries"]);
   });
   it("does not go while its ad is closed, changed or gone, and goes when it is as it was", async () => {
-    await s.next(ad(1)); for (const ads of [[ad(1, { status: "closed" })], [ad(1, { task: "Do more." })], [ad(9)]]) await s.next(...ads); expect(ids()).not.toContain("job-1"); await s.next(ad(1)); expect(ids().filter(each => each === "job-1")).toHaveLength(1);
+    await s.next(ad(1)); for (const ads of [[ad(1, { status: "closed" })], [ad(1, { task: "Do more." })], [ad(9)]]) await s.next(...ads); expect(ids()).not.toContain("job-1"); expect(w.registry.waiting()).toHaveLength(3);
+    expect((await s.next(ad(1))).sending).toEqual(report({ sent: 1, delivered: 1, duplicate: 1 })); expect(ids().filter(each => each === "job-1")).toHaveLength(1); expect(w.registry.waiting()).toMatchObject([{ job: { source: "o0001" }, sending: null }]); // The result for the changed ad is gone, and the owner's line says so.
     expect(service.posts.find(each => each.request === "job-1")!.archive.includes(Buffer.from("ORD-000001"))).toBe(true);
   });
   it("keeps who is to pay and how much, as the receipt names it", async () => {
@@ -75,7 +85,7 @@ describe("what comes back", () => {
     expect((await s.next(ad(1))).sending).toEqual(report({ sent: 1, delivered: 1 })); expect(s.files()).toEqual([`${key()}.zip`]); expect(fs.statSync(file()).mtimeMs).toBe(was);
   });
   it.each<[string, () => void]>([["the owner's stop", () => requestWorkStop(w.place)], ["a look that got too old", () => { w.now.ms += 61_000; }], ["the end of the hours", () => { w.now.ms = OPENS + 480 * MINUTE; }]])("%s right before the call: nothing left", async (_name, event) => {
-    atTheLastMoment(event); expect((await s.next(ad(1))).sending).toMatchObject({ sent: 0, not_sent: 1, open: 0 }); expect(service.posts).toEqual([]); expect(s.course()).toEqual(["sending", "absent:not_sent"]);
+    await s.next(ad(2)); atTheLastMoment(event); const { sending } = await s.next(ad(1), ad(2)); expect(sending).toMatchObject({ sent: 0, not_sent: 1, open: 0 }); expect(["off", "old_look", "hours"].some(why => sending.waits[why] === 1), JSON.stringify(sending.waits)).toBe(true); expect(service.posts).toEqual([]); expect(s.course()).toEqual(["sending", "absent:not_sent"]);
     clock.pass = ms => { w.now.ms += ms; }; w.registry.enable(); w.now.ms = OPENS + DAY; expect((await s.next(ad(1))).sending).toEqual(report({ sent: 1, delivered: 1 }));
   });
   it("a lost reply: it stays open, nothing is sent on a guess, and the next question brings the receipt", async () => {
@@ -110,6 +120,13 @@ describe("what comes back", () => {
   it("twenty tries without a connection end it too", async () => {
     noLine(); for (let i = 1; i < 20; i++) expect((await s.next(ad(1))).sending).toEqual(report({ not_sent: 1 })); expect((await s.next(ad(1))).sending).toEqual(report({ not_sent: 1, not_received: 1 })); expect(w.registry.waiting()).toEqual([]);
   });
+  it("a slow service: what comes behind it is not even noted once the look is too old", async () => {
+    await s.next(ad(2)); service.turn = () => { service.turn = () => null; w.now.ms += 61_000; return null; }; expect((await s.next(ad(1), ad(2))).sending).toEqual(report({ sent: 1, delivered: 1, waits: { old_look: 1 } })); expect(s.course()).toEqual(["sending", "delivered"]);
+    expect((await s.next(ad(1), ad(2))).sending).toEqual(report({ sent: 1, delivered: 1 }));
+  });
+  it("a wait that the service asks for stays, also when a later page fails", async () => {
+    let page = 0; w.page.reply = () => page++ ? { status: 500, body: "" } : { requests: [ad(1)], next: "p1" }; service.turn = () => status(503, { "retry-after": "7200" }); w.later(15); const { round } = await s.round(); expect(round.reads[0].end).toBe("refused"); expect(round.reads[0].nextMs).toBeGreaterThan(w.now.ms + 119 * MINUTE);
+  });
   it("a wait that the service asks for moves the next read of the source", async () => {
     service.turn = () => status(429, { "retry-after": "7200" }); const at = w.now.ms + 15 * MINUTE, { round, execution } = await s.next(ad(1), ad(2, { due: "2026-12-28T07:00Z" }), ad(3)); expect(round.reads[0]).toMatchObject({ end: "complete" }); expect(round.reads[0].nextMs).toBeGreaterThanOrEqual(at + 120 * MINUTE);
     expect(round.taken).toHaveLength(1); expect(execution.waits).toMatchObject({ late_look: 1 }); // The one that is due before then could not be looked at again in time.
@@ -124,6 +141,9 @@ describe("the question", () => {
       service.question = () => bad; expect(await s.next(ad(1), ad(2))).toMatchObject({ round: { taken: [], reads: [{ end: "complete" }] }, execution: { started: 0, waits: { no_service: 1 } }, delivery: { clear: 1 } }); }
     expect(service.posts).toEqual([]); expect(w.registry.sendings()).toEqual([]); expect(w.registry.deliveries()).toEqual(before); expect((await s.next(ad(1))).sending).toEqual(report({ waits: { no_service: 1 } })); expect(w.registry.executions().filter(each => each.state === "verified")).toHaveLength(1);
     service.question = () => null; expect(await s.next(ad(1), ad(2))).toMatchObject({ execution: { verified: 1 }, sending: { delivered: 1 } }); expect((await s.next(ad(1), ad(2))).sending).toEqual(report({ sent: 1, delivered: 1 }));
+  });
+  it.each<[string, () => void]>([["a stop", () => requestWorkStop(w.place)], ["the end of the hours", () => { w.now.ms = OPENS + 480 * MINUTE; }]])("does not go out after %s", async (_name, event) => {
+    clock.pass = ms => { w.now.ms += ms; clock.pass = () => {}; event(); }; expect((await s.next(ad(1))).round.taken).toEqual([]); expect(service.calls).toEqual(["GET /v1/requests"]);
   });
   it("is asked in every read, writes nothing when nothing is open, and moves the next read when the service wants to wait", async () => {
     await s.next(); await s.next(); expect(service.asked).toEqual([[], []]); const head = w.registry.executionHead(); await s.next(); expect(w.registry.executionHead()).toEqual(head);
@@ -145,6 +165,21 @@ describe("the question", () => {
     w.registry.close(); expect(await runWorkCommand(parseWorkCommand(["cancel", config, "1"]))).toMatchObject({ packages: { delivered: 0, refused: 0, notThere: 0, open: 1, oldestOpen: [{ job: 1, since: "2026-12-28T05:30Z" }] } }); expect(s.files()).toEqual([]); w.registry = WorkRegistry.open(w.place); expect(w.registry.waiting()).toEqual([]);
     expect((await s.next(ad(1))).sending).toEqual(report({ delivered: 1 })); expect(s.course()).toEqual(["sending", "delivered"]); expect(s.files()).toEqual([]); expect(service.posts).toHaveLength(1);
     w.registry.close(); try { expect(await runWorkCommand(parseWorkCommand(["status", config]))).toMatchObject({ packages: { delivered: 1, open: 0, oldestOpen: [] } }); } finally { w.registry = WorkRegistry.open(w.place); }
+  });
+});
+
+describe("what others can see", () => {
+  it("cannot be used to work out the key of a package, and another registry has another key", async () => {
+    await s.next(ad(1)); const request = waiting().request!, mine = w.registry.key(request), { store } = w.registry.executionHead(); expect(mine).toMatch(/^[0-9a-f]{64}$/); expect(w.registry.key(`${request.slice(0, -1)}${request.endsWith("0") ? "1" : "0"}`)).not.toBe(mine);
+    expect(mine).not.toBe(sha256(["work-delivery-key-1", store, request])); const place = { ...w.place, root: path.join(w.root, "other"), witness: path.join(w.root, "other-witness") }, other = WorkRegistry.init(place); try { expect(other.key(request)).not.toBe(mine); } finally { other.close(); }
+    await s.next(ad(1)); expect(JSON.stringify(w.state.raw.prepare("SELECT * FROM work_execution_views").all())).not.toContain(mine);
+  });
+  it("is a status of codes and times: a package that arrived stays there whatever the customer says, and an older registry still has one", async () => {
+    await s.next(ad(1)); await s.next(ad(1)); w.registry.settleSending(w.registry.ways()[0].execution, { state: "accepted", receipt_sha256: "7".repeat(64) }); expect(w.registry.ways()).toMatchObject([{ state: "delivered" }]); expect(w.registry.kept().size).toBe(1);
+    const config = path.join(w.root, "config.json"); fs.writeFileSync(config, JSON.stringify({ version: 1, ...w.place }), { mode: 0o600 }); expect(await runWorkCommand(parseWorkCommand(["status", config]))).toMatchObject({ packages: { delivered: 1, refused: 0, notThere: 0, open: 0 } });
+    const old = { ...w.place, root: path.join(w.root, "old"), witness: path.join(w.root, "old-witness") }; WorkRegistry.init(old).close(); const db = new Database(path.join(old.root, "work.db"));
+    db.exec(`DROP TABLE sendings; DROP TABLE deliveries; DROP TRIGGER execution_fixed; DROP TRIGGER taken_next; ${REGISTRY_VERSIONS[3].match(/CREATE TRIGGER (execution_fixed|taken_next) .*?END;/gs)!.join(" ")} PRAGMA user_version = 4;`); db.close();
+    const view = WorkRegistry.view(old); try { expect(view.ways()).toEqual([]); } finally { view.close(); }
   });
 });
 
@@ -193,9 +228,20 @@ describe("the program", () => {
   it("stops at once at the owner's stop, also while a package is out, and says so at the end", async () => {
     await s.program(1); service.turn = () => { requestWorkStop(w.place); return new Promise(() => {}); }; const lines = await s.program(30); expect(lines.at(-1)).toMatchObject({ waits: "stopped", sending: { sent: 1, delivered: 0 } }); expect(service.posts).toHaveLength(1); expect(w.registry.ways()).toMatchObject([{ state: "sending" }]);
   });
+  it("deletes a file without a use at every start, also when it is off, and says in a last line what a cut-off round had learned", async () => {
+    await s.program(1); service.turn = () => "lose"; await s.program(17); service.turn = () => null; const orphan = path.join(s.folder, `${"0".repeat(64)}.zip`), put = () => fs.writeFileSync(orphan, "x", { mode: 0o600 }); put(); requestWorkStop(w.place); expect(await s.program(1)).toEqual([]); expect(fs.existsSync(orphan)).toBe(false); w.registry.enable();
+    const end = new AbortController(), said: Line[] = [], real = WorkRegistry.prototype.settleSending; vi.spyOn(WorkRegistry.prototype, "settleSending").mockImplementation(function (this: WorkRegistry, ...given) { const made = real.apply(this, given); end.abort(); return made; });
+    w.page.ads = []; w.later(15); w.registry.close(); try { expect(await runWork(w.place, w.file, { once: true, deliver: true, signal: end.signal, say: line => said.push(line) })).toEqual({ ended: "told_to_end" }); } finally { w.registry = WorkRegistry.open(w.place); } expect(said.map(each => each.sending)).toEqual([report({ delivered: 1 })]);
+    let rounds = 0; put(); await s.program(2, { execute: true }, () => { if (++rounds === 1) { expect(fs.existsSync(orphan)).toBe(false); put(); } }); expect(fs.existsSync(orphan)).toBe(false);
+  });
+  it("sends nothing at all once it was told to end", async () => {
+    await s.next(ad(1)); const end = new AbortController(), sending = nothingSent(), box = new Outbox(w.registry, w.place, sending, end.signal), [rules] = w.policy().sources, source = new WorkSource(w.source.origin), { id, ...request } = ad(1) as unknown as { id: string } & SourceRequest, { execution, job, request: to } = waiting();
+    await box.ask(rules, source); end.abort(); await box.send(rules, [{ execution, job, request: to!, found: [{ id, request }] }], w.now.ms, source); expect(w.registry.sendings()).toEqual([]); expect(sending).toEqual(report()); expect(s.files()).toEqual([]);
+  });
   it("notes nothing for packages that would not go any more when the program is told to end", async () => {
     w.page.ads = [ad(1), ad(2), ad(3)]; await s.next(...w.page.ads); const end = new AbortController(); atTheLastMoment(() => end.abort()); w.later(15); expect((await s.round(end.signal)).sending).toMatchObject({ sent: 0, not_sent: 1, waits: {} }); expect(s.course()).toEqual(["sending", "absent:not_sent"]); expect(service.posts).toEqual([]);
-    clock.pass = ms => { w.now.ms += ms; }; service.turn = () => { end2.abort(); return new Promise(() => {}); }; const end2 = new AbortController(); w.later(15); expect((await s.round(end2.signal)).sending).toMatchObject({ sent: 1, open: 1, waits: {} }); expect(service.posts).toHaveLength(1);
+    clock.pass = ms => { w.now.ms += ms; }; service.turn = () => { end2.abort(); return new Promise(() => {}); }; const end2 = new AbortController(); w.later(15); const cut = await s.round(end2.signal); expect(cut.sending).toMatchObject({ sent: 1, open: 1, waits: {} }); expect(service.posts).toHaveLength(1);
+    expect(cut.round.reads).toMatchObject([{ end: "stopped", counts: { pages: 0 } }]); // The page is not put on record after that.
   });
   it("has texts of its own where one may be on its way", async () => {
     const say = () => {}, signal = new AbortController().signal; await expect(workProgram(["deliver", "/nowhere/config", "/nowhere/state.db"], signal, say)).rejects.toThrow(/every package that may be on its way.*Nothing was paid\.$/); await expect(workProgram(["deliver-once", "/nowhere/config", "/nowhere/state.db"], signal, say)).rejects.toThrow(/every package that may be on its way/);

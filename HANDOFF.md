@@ -7147,6 +7147,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 29.12.2026 | E4f.2 | `feat(work): give a source a way to take a finished package` | 38.4: both strict checks and 1,243 of 1,243 related tests in 38 files on Node 22; 22 of them new. Nothing uses it yet |
 | 29.12.2026 | E4f.2 | `feat(work): send a finished package back, once, and ask what became of it` | 38.5: both strict checks and 692 of 692 related tests in 33 files on Node 22; 45 of them new. Kills, chance and the taking away of guards come next |
 | 29.12.2026 | E4f.2 | `test(work): kill the sending between all steps and let chance try for two packages` | 38.6: tests only; 11 with real SIGKILLs, 3 worlds of chance in the suite, 70 by hand; both strict checks and all 81 tests of the way back on Node 22 |
+| 29.12.2026 | E4f.2 | `feat(work): say when a second result was deleted, and take away each guard of the sending once` | 38.7: 11 more tests, 90 more guards in `e4f-bite.py`; both strict checks, 6,318 of 6,318 tests in 296 files, build and audit on Node 22 |
 
 ### Session 1 delta log (historical)
 
@@ -9907,3 +9908,24 @@ Two things the worlds showed about the plan, both as it is written there:
 An older copy of the registry alone, beside a newer database of the agent, stops the program with a conflict, as E4d built it. The tests bring both back together.
 
 On `ad905f1` with this change, Node 22: both strict checks and 81 of 81 tests in the four files of the way back. Correction: the file in 38.4 had 22 tests, not 21; the number is put right there.
+
+**38.7 · 29.12.2026 · Assistant: E4f.2, each guard taken away once**
+
+`e4f-bite.py` has 90 more cases, 202 in all: 83 take away one guard of the new code each, and 7 break a rule and leave it to chance to notice, by the count of the service. In the first run five went unnoticed, and each has a test now:
+
+- The file of a package that arrived goes at once when the owner cancels.
+- A page is not put on record once the program was told to end.
+- The nearest deadline goes first, also when its job was done later.
+- The last line of a round that was cut off says what that round had learned.
+- One byte that is not UTF-8 spoils an answer, also inside a name.
+
+The three worlds of chance in the suite (1, 4 and 7) are chosen so that together they notice each of the seven broken rules.
+
+Two changes in the program:
+
+- The line has one more count, `duplicate`: other finished results of the same request, deleted when its package goes (point 2 of the plan). Until now the owner's line did not say so.
+- The list of files that are still of use reads the registry's own number once, not once for each file.
+
+The guide says now that only the two new modes ask about open packages, that a backup does not hold the files in `sent/`, and what follows from that after a restore.
+
+On `ef6abfa` with this change, Node 22: both strict checks, 6,318 of 6,318 tests in 296 files, the build and the audit. All 88 guards of `e4e-bite.py` were taken away once more on this code, and each was noticed. No test from before this session changed.

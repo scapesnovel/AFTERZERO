@@ -64,6 +64,9 @@ describe("the form of a word", () => {
     for (const value of values) expect(await says(received({ ...good, [name]: value })), JSON.stringify(value)).toBeNull();
     expect(await says(received({ ...good, [name]: undefined }))).toBeNull(); // It is missing.
   });
+  it("is no word at all when one byte of it is not UTF-8, also inside a name", async () => {
+    const body = Buffer.from(JSON.stringify(received({ request: "job-#" }))); service.turn = () => ({ body }); expect((await send(line, parcel(), yes)).said).not.toBeNull(); body[body.indexOf("#")] = 0xff; expect((await send(line, parcel(), yes)).said).toBeNull();
+  });
   it("knows no other field, state or half of a payment", async () => {
     for (const word of [received({ note: "Pay first." }), received({}, { note: 1 }), received({}, { answer: "maybe" }), received({}, { answer: undefined }), received({}, { payment: "0x1" }), received({}, { payment: `0x${"2".repeat(64)}:01` }), received({}, { payment: undefined }), received({ payer: `0x${"1".repeat(40)}` }), received({ cents: 5 }),
       { ...refused, reason: "" }, { ...refused, reason: "Two words" }, { key: KEY, state: "refused" }, { ...refused, receipt }, { ...unknown, reason: "x" }, { ...received(), state: "delivered" }, { state: "refused", reason: "x" }]) expect(await says(word), JSON.stringify(word)).toBeNull();

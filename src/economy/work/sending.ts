@@ -11,9 +11,10 @@ import type { WorkSource } from "./source.js";
 
 /** So long a source is asked about a package that it said nothing about. */
 const ASK_MS = 90 * 86_400_000;
-const COUNTS = ["sent", "delivered", "other_package", "refused", "not_sent", "not_there", "not_received", "open"] as const;
+const COUNTS = ["sent", "delivered", "other_package", "refused", "not_sent", "not_there", "not_received", "duplicate", "open"] as const;
 /** Counts and codes for the owner's line. `sent`: may have left this machine in this round. `other_package`: those of `delivered` where the service has an older one.
- * `not_sent` and `not_there`: they go again at a clear look, unless `not_received` says that it was the last try. `open`: nobody has said yet what became of them. */
+ * `not_sent` and `not_there`: they go again at a clear look, unless `not_received` says that it was the last try. `duplicate`: other finished results of a request, deleted when
+ * its package went. `open`: nobody has said yet what became of them. */
 export type SendingReport = Record<typeof COUNTS[number], number> & { waits: Record<string, number> };
 export const nothingSent = (): SendingReport => ({ ...Object.fromEntries(COUNTS.map(name => [name, 0])) as Record<typeof COUNTS[number], number>, waits: {} });
 
@@ -62,7 +63,9 @@ export class Outbox {
       const key = registry.key(request), parcel = this.#parcel(each, key);
       if (!parcel) { wait("no_file"); continue; }
       // Noted before it goes. From here on it counts as on its way, whatever happens to this program.
+      const twins = registry.waiting().filter(other => other.request === request).length - 1;
       try { registry.startSending(execution, parcel); } catch { wait("not_noted"); continue; }
+      report.duplicate += twins;
       const { left, withheld, said, waitMs: asks } = await send(source, { key, request: found[0].id, archive: parcel.archive, sha256: parcel.sha256 }, () => inTheWay({ ...each, sending: null }) === null, this.signal);
       waitMs = Math.max(waitMs, asks);
       if (left) report.sent++;

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Purpose: takes away each guard of E4f once and runs the tests that must notice it. So far: the record of sendings (E4f.1).
+Purpose: takes away each guard of E4f once and runs the tests that must notice it. So far: the record of sendings (E4f.1) and the two modes that send (E4f.2).
 A disposable checkout only; every file is put back. No case counts by the pin of the registry's versions, which would notice any change.
 This is a list of named guards, not proof that every expression has a test.
-Introduced: HANDOFF.md, note 37.18 (28.12.2026).
+Introduced: HANDOFF.md, note 37.18 (28.12.2026). E4f.2: note 38.6 (29.12.2026).
 Run from the repository root:
   python3 scripts/debug/e4f-bite.py [part of a name] [shard/shards]     --check only looks whether each guard is still found once
 """
@@ -13,6 +13,8 @@ W = "src/economy/work/"
 E, D, P, N, S = (W + name for name in ("execute.ts", "delivery.ts", "protected-store.ts", "decide.ts", "sending-records.ts"))
 V6 = P + "#6"  # Only the text of version 6. The versions before it hold many of the same words.
 sto, rou, old5 = "work-sending-store", "work-sending-rounds", "work-delivery-store"
+O, H, T, F, M, C = (W + name for name in ("sending.ts", "deliveries-http.ts", "sent-files.ts", "find.ts", "service.ts", "owner.ts"))
+ser, form, chance = "work-sending-service", "work-deliveries-http", "work-sending-random"
 COURSE = "sendings WHERE execution = NEW.execution AND state"
 cases = [
  # The database: the next step of a sending.
@@ -109,6 +111,43 @@ cases = [
   ("word", "(said ? !digest(receipt_sha256) : receipt_sha256 !== null) ||", ""), ("pair", "(payer === null) !== (cents === null) ||", ""), ("payer-place", '(payer !== null ? state !== "delivered" && state !== "paid" : state === "paid") ||', ""),
   ("address", "!/^0x[0-9a-f]{40}$/.test(payer) ||", ""), ("cents", "|| cents! < 1 ||", "||"), ("transfer", '!/^0x[0-9a-f]{64}:(0|[1-9][0-9]{0,8})$/.test(payment ?? "") ||', ""), ("arrived-is-gone", '(state === "delivered" || state === "refused") && !gone.has(execution)', "false"),
   ("gone-has-arrived", '(reason === "delivered" || reason === "refused") && way?.state !== reason', "false"), ("gone-after-tries", 'reason === "not_received" && !(way && (way.left >= MAX_LEFT || way.tries >= MAX_TRIES))', "false"), ("gone-as-duplicate", 'reason === "duplicate" && (other === undefined || other === execution)', "false")]],
+ # The form of the way back (E4f.2).
+ *[(f"form-{name}", H, text, new, form) for name, text, new in [
+  ("only-a-200", "if (status !== 200) return { json: null, waitMs };", ""), ("real-utf8", '"utf-8", { fatal: true }', '"utf-8", { fatal: false }'), ("wait-when-asked", "status === 429 || status === 503 ? waitOf(retryAfter) : 0", "waitOf(retryAfter)"), ("wait-counts", "status === 429 || status === 503 ? waitOf(retryAfter) : 0", "0"),
+  ("as-many-as-asked", "value.length === keys.length && value.every(isSaid)", "value.every(isSaid)"), ("each-in-its-form", "value.length === keys.length && value.every(isSaid)", "value.length === keys.length"), ("each-once", "named.size === keys.length && keys.every(key => named.has(key)) ? said : null", "said"), ("all-of-them", "&& keys.every(key => named.has(key)) ? said", "? said"),
+  ("our-key", "isSaid(json) && json.key === key && json.state", "isSaid(json) && json.state"), ("unknown-is-no-receipt", '&& json.state !== "unknown" ? json', "? json"), ("left-when-connected", 'left: answer.kind !== "not-sent",', "left: true,"), ("left-is-said", 'left: answer.kind !== "not-sent",', "left: false,"), ("withheld", '(answer.reason === "dispatch-withheld" || answer.reason === "stopped")', "true"),
+  ("our-request", "!sent.recipient.endsWith(`:${refSha256(receipt.request)}`) ||", ""), ("possible-size", "(same && receipt.bytes !== sent.package_bytes)", "false"), ("other-package", "...(same ? {} : { reason: \"other_package\" as const }),", ""), ("payer-with-sum", "&& (value.payer === null) === (value.cents === null)", ""), ("who-pays", "...(payer !== null && cents !== null ? { payer, cents } : {})", ""),
+  ("any-name-of-a-request", "encodeURIComponent(request)", "request"), ("digest-of-the-refusal", '"work-refusal-1", said.key, said.reason]', '"work-refusal-1", said.key]'), ("receipt-of-this-key", '"work-receipt-1", said.key, ...', '"work-receipt-1", ...')]],
+ # The files as they went out.
+ ("file-exactly-this", T, '=== made ? archive : null', '.length ? archive : null', ser), ("file-private-folder", T, "files.privateDirectory(this.#folder);", "fs.mkdirSync(this.#folder, { recursive: true });", ser), ("file-half-written", T, "UNFINISHED.test(name) || ", "", ser),
+ ("file-unknown-name", T, "PACKAGE.test(name) && !kept", "!kept", ser), ("file-still-of-use", T, "(PACKAGE.test(name) && !kept.has(name.slice(0, 64)))", "PACKAGE.test(name)", ser), ("file-without-a-use", T, "|| (PACKAGE.test(name) && !kept.has(name.slice(0, 64)))", "", ser),
+ # What the registry says of them.
+ ("key-of-this-registry", P, '"work-delivery-key-1", store, request', '"work-delivery-key-1", request', ser), ("key-nobody-can-work-out", P, '"work-delivery-key-1", store, request', '"work-delivery-key-1", sha256(["work-store-1", store]), request', ser), ("key-of-this-request", P, '"work-delivery-key-1", store, request', '"work-delivery-key-1", store', ser),
+ ("ways-of-an-older-registry", P, "versionOf(this.#db) < 6 ? [] : ", "", ser), ("ways-whatever-is-said-later", P, "WHERE state IN ('sending', 'absent', 'delivered', 'refused') GROUP BY execution", "GROUP BY execution", ser), ("kept-never-after-a-cancel", P, "WHERE taken.state = 'completed' AND\n      (NOT EXISTS", "WHERE\n      (NOT EXISTS", ser),
+ ("kept-while-it-may-go-again", P, "(NOT EXISTS (SELECT 1 FROM deliveries WHERE execution = sendings.execution AND state = 'withdrawn') OR", "(", ser), ("kept-for-30-days", P, "(sendings.state = 'delivered' AND at_ms > ?)", "(sendings.state = 'delivered' AND at_ms > ? - 1)", ser), ("kept-only-what-arrived", P, "(sendings.state = 'delivered' AND at_ms > ?)", "at_ms > ?", ser),
+ # The read that lets it out.
+ ("read-waits-as-asked", F, "waitMs = Math.max(waitMs, await hooks.arrived(", "waitMs = Math.max(waitMs, 0 * await hooks.arrived(", ser), ("read-keeps-the-longer-wait", F, "waitMs = Math.max(waitMs, page.waitMs); break;", "waitMs = page.waitMs; break;", ser), ("read-is-asked-again-after", F, "if ((judge || hooks) && (end = inTheWay())) break;", "", ser),
+ ("clear-comes-out", D, "clear.push({ execution, job, request: each.request!, found });", "", ser), ("question-before-the-look", E, "const asked = await outbox?.ask(rules, source) ?? 0, clear = looks.page(rules, page, receivedMs);", "const clear = looks.page(rules, page, receivedMs), asked = await outbox?.ask(rules, source) ?? 0;", ser),
+ ("no-service-no-job", E, "if (ready && outbox && !outbox.serves(facts.source)) {", "if (false) {", ser), ("open-is-counted", E, "outbox?.finish();", "", ser),
+ # The question and the sending.
+ *[(f"out-{name}", O, text, new, ser) for name, text, new in [
+  ("one-question-a-read", "if (this.#asked.has(rules.source)) return 0;", ""), ("ask-only-open", 'each.state === "sending" && each.recipient', "each.recipient"), ("ask-only-there", "each.recipient.startsWith(`${rules.source}:`) && ", ""), ("ask-90-days", " && Date.now() - each.at_ms < ASK_MS)", ")"), ("ask-fifty", ".slice(0, PER_QUESTION)", ""), ("ask-only-when-allowed", "() => this.#may(rules)", "() => true"),
+  ("ask-in-the-hours", "return on && open && today", "return on && today"), ("ask-while-on", "return on && open && today", "return open && today"), ("no-answer-no-service", 'said ? null : "no_service"', "null"), ("not-about-this-one", "if (outcome) this.#settle(execution, outcome); // Otherwise", "this.#settle(execution, outcome!); // Otherwise"), ("sweep-after-the-question", "if (said?.length) this.#files.sweep(this.registry);", ""),
+  ("nothing-once-told-to-end", "this.signal?.aborted ? [] : [...clear]", "[...clear]"), ("least-tried-first", "tried(a) - tried(b) || ", ""), ("nearest-deadline", "(a.job.dueMs ?? Infinity) - (b.job.dueMs ?? Infinity) || ", ""), ("only-where-served", 'closed === null ? each ? inTheWay(each) : "cancelled" : closed ?? "no_service"', 'each ? inTheWay(each) : "cancelled"'),
+  ("looked-again-before-the-note", 'each ? inTheWay(each) : "cancelled"', 'each ? null : "cancelled"'), ("asked-right-before", "() => inTheWay({ ...each, sending: null }) === null", "() => true"), ("noted-before-it-goes", "try { registry.startSending(execution, parcel); } catch", "try { /* nothing */ } catch"), ("wait-of-the-reply", "waitMs = Math.max(waitMs, asks);", ""),
+  ("never-left-is-absent", '!left ? { state: "absent", reason: "not_sent" } as const : said', "said"), ("refused-file-goes", 'if (outcome?.state === "refused") this.#files.sweep(registry);', ""), ("nothing-after-no-answer", 'if (!withheld && (!left || !outcome)) this.#asked.set(rules.source, "no_answer");', ""), ("held-for-the-real-reason", "if (!withheld && (!left", "if ((!left"),
+  ("nothing-noted-at-the-end", "if (this.signal?.aborted) break;", ""), ("same-file-again", "sending ? this.#files.read(key, noted!) : null", "null"), ("other-package-is-noted", "this.registry.pack(execution, ad!, made); }", "}"), ("file-before-the-note", "this.#files.write(key, made.archive);", ""), ("full-disk-ends-nothing", "catch { return null; } // A full disk", "finally { /* nothing */ } // A full disk"),
+  ("last-try-is-said", "if (was && !here()) report.not_received++;", ""), ("deleted-twin-is-said", "report.duplicate += twins;", ""), ("other-package-is-said", "if (outcome.reason) report.other_package++;", "")]],
+ # The program and the owner.
+ ("only-the-modes-that-send", M, "deliver ? new Outbox(registry, place, sending, ending.signal) : undefined", "new Outbox(registry, place, sending, ending.signal)", ser), ("sweep-at-every-start", M, "    files.sweep(registry);\n    for (", "    for (", ser), ("sweep-in-every-round", M, "      files.sweep(registry);\n", "", ser), ("say-an-open-one-once", M, "&& open !== onTheWay)", ")", ser),
+ ("say-what-went", M, "went = happened(sending) || ", "went = ", ser), ("say-it-at-the-end", M, "|| delivery.withdrawn || happened(sending)) say(", "|| delivery.withdrawn) say(", ser), ("say-that-one-may-be-out", M, "mode.deliver ? ENDED_SENDING : ENDED", "ENDED", ser), ("cancel-deletes-the-file", C, "new SentFiles(place).sweep(registry); }", "}", ser),
+ ("status-names-the-open", C, "    ...packages(registry),\n", "", ser),
+ # Broken rules that chance must notice by itself, by the count of the service and its own books.
+ *[(f"world-{name}", file, text, new, chance) for name, file, text, new in [
+  ("one-key-for-good", P, "return deliveryKey(metaOf(this.#db).store, request); });", "return deliveryKey(`${headOf(this.#db)}`, request); });"), ("never-on-a-guess", O, ": said && outcomeOf(said, {", ': !said ? { state: "absent", reason: "not_there" } as const : outcomeOf(said, {'),
+  ("only-for-the-ad-as-it-stands", D, '  if (found.some(({ request }) => request?.status === "closed")) return "closed";\n  if (!found.every(same)) return "changed";\n', ""), ("open-ones-are-asked", O, 'each.state === "sending" && each.recipient', 'each.state === "absent" && each.recipient'),
+  ("what-is-not-there-goes-again", H, 'if (said.state === "unknown") return { state: "absent", reason: "not_there" };', 'if (said.state === "unknown") return null;'), ("receipt-of-this-request", H, "!sent.recipient.endsWith(`:${refSha256(receipt.request)}`) ||", ""),
+  ("a-refusal-is-an-end", H, 'if (said.state === "refused") return { state: "refused",', 'if (said.state === "refused") return { state: "delivered",')]],
 ]
 # Two guards stand behind each other here, in the program and in the table. Either alone is enough, so both are taken away together.
 both = {"both-late": ("WHEN 'too_late' THEN coalesce(${LAST}, 'absent') = 'absent'", "WHEN 'too_late' THEN 1"), "both-room": ("WHEN 'room' THEN coalesce(${LAST}, 'absent') = 'absent'", "WHEN 'room' THEN 1")}

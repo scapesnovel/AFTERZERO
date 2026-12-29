@@ -277,6 +277,7 @@ interface Judged { id: number; key: string; judgment: string; atMs: number; sha2
 const judgedSha256 = ({ id, key, judgment, atMs }: Omit<Judged, "sha256">) => sha256(["work-judgment-1", id, key, judgment, atMs]);
 const seenSha256 = ({ id, basis, request, atMs }: Seen & { readonly id: number; readonly atMs: number }) => sha256(["work-seen-1", id, basis, request, atMs]);
 const unansweredSha256 = (id: number, key: string, atMs: number) => sha256(["work-unanswered-1", id, key, atMs]);
+const deliveryKey = (store: string, request: string) => sha256(["work-delivery-key-1", store, request]);
 const takenSha256 = (row: Omit<Taken, "state" | "endedMs">) => sha256(["work-taken-1", ...FIXED.map(name => row[name])]);
 
 function blank(version = VERSION): Db {
@@ -827,7 +828,7 @@ export class WorkRegistry {
   /** The name under which the package of a request goes out: the same for every try, also after a restore. It rests on the registry's own number, which stands nowhere else, so nobody
    * outside can work it out. */
   key(request: string): string {
-    return guarded(() => { this.#fresh(); return sha256(["work-delivery-key-1", metaOf(this.#db).store, request]); });
+    return guarded(() => { this.#fresh(); return deliveryKey(metaOf(this.#db).store, request); });
   }
   /** Where each package stands, the oldest step first, without what the customer says or pays later. `sending` says that nobody knows yet what became of it. A registry that is still of an older version
    * has none; a view does not bring it up to date. */
@@ -837,9 +838,9 @@ export class WorkRegistry {
   }
   /** The keys whose file still has a use: the same package may have to go once more, or it arrived less than 30 days ago (R47). Never after the owner's cancel. */
   kept(): ReadonlySet<string> {
-    return guarded(() => { this.#fresh(); return new Set(this.#db.prepare<[number], string>(`SELECT DISTINCT recipient FROM sendings JOIN taken ON taken.id = taken_id WHERE taken.state = 'completed' AND
+    return guarded(() => { this.#fresh(); const { store } = metaOf(this.#db); return new Set(this.#db.prepare<[number], string>(`SELECT DISTINCT recipient FROM sendings JOIN taken ON taken.id = taken_id WHERE taken.state = 'completed' AND
       (NOT EXISTS (SELECT 1 FROM deliveries WHERE execution = sendings.execution AND state = 'withdrawn') OR (sendings.state = 'delivered' AND at_ms > ?))`)
-      .pluck().all(Date.now() - KEEP_MS).map(request => this.key(request))); });
+      .pluck().all(Date.now() - KEEP_MS).map(request => deliveryKey(store, request))); });
   }
   /** Notes that this package leaves now, before it does. From then on its request belongs to this one result: another finished one is deleted, what is
    * taken of it ends, and no ad of it is taken again, whatever comes back. */

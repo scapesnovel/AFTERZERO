@@ -7150,6 +7150,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 29.12.2026 | E4f.2 | `feat(work): say when a second result was deleted, and take away each guard of the sending once` | 38.7: 11 more tests, 90 more guards in `e4f-bite.py`; both strict checks, 6,318 of 6,318 tests in 296 files, build and audit on Node 22 |
 | 29.12.2026 | E4f.2 | `test: start the longest small test file first, so GitHub's ten minutes are enough` | 38.8: only the order in which the files start; both strict checks, 6,318 of 6,318 tests in 296 files, the security step, build and audit on Node 22 |
 | 29.12.2026 | E4f.2 | `docs(handoff): close E4f.2, the two modes that send [skip ci]` | Docs only. 38.9: GitHub's run of the last code commit green on Node 20 and 22, 6,318 of 6,318 tests in 296 files; 202 guards and 100 worlds once more on the code of `b06add8` |
+| 29.12.2026 | session 38 | `docs(handoff): record the message of 14:04 and what waits for the owner [skip ci]` | Docs only. 38.10; the test that reads this file passes |
 
 ### Session 1 delta log (historical)
 
@@ -9964,3 +9965,12 @@ The reply said what E4f.2 does now, how it was tested, why one run was red, that
 2. One line of the step "Run tests" in `.github/workflows/ci.yml`: `timeout-minutes: 10` becomes `timeout-minutes: 15` (38.8). It is not known yet whether the token may change a workflow file. If not, the owner changes the line on GitHub.
 
 Nothing of either is started. Nothing is live, accepted, paid or earned.
+
+**38.10 · 29.12.2026, 14:04 UTC · User**
+
+> what are you working on
+
+**38.10 · Assistant reply**
+
+One message answered this and 38.9: E4f.2 is finished, nothing else is running, and the two things asked in 38.9 wait for the owner. For E4f.3 it names 60 to 90 minutes, for the workflow file the exact line. It also said that the turn should have ended halfway to read the counter, and that E4f.3 will do so.
+Open: the owner's answer, and the real cost of E4f.2.

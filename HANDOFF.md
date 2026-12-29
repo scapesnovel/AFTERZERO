@@ -7144,6 +7144,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4f.1 | `docs(handoff): record the green hosted runs of E4f.1 [skip ci]` | Docs only. Hosted runs 52347782069 of `39386f9` and 52347797753 of `7803bb0` are green on Node 20 and 22; their logs were read. The cost of E4f.1 and what the slices left should cost, 37.20 |
 | 28.12.2026 | E4f.1 | `docs(handoff): count the push in the cost of E4f.1 [skip ci]` | Docs only. The cost of E4f.1 with its push is about 7,500 credits, not 6,800, and the slices left have a high end, 37.20 |
 | 29.12.2026 | session 38 | `docs(handoff): open session 38 and record the owner's yes to E4f.2 [skip ci]` | Docs only. 38.1 to 38.3, R50. The full suite was run on `9774436` before it: 6,226 of 6,226 tests in 292 files, Node 22 |
+| 29.12.2026 | E4f.2 | `feat(work): give a source a way to take a finished package` | 38.4: both strict checks and 1,243 of 1,243 related tests in 38 files on Node 22; 21 of them new. Nothing uses it yet |
 
 ### Session 1 delta log (historical)
 
@@ -9854,3 +9855,18 @@ Pressed Approve, without further words and without correcting the last point.
 
 Read as R50. Only the narrow tool stopped asking; the general writing calls of the connection still ask. This commit is the first write of the session, so it also shows whether the token may write. Docs only, no test result is claimed for it.
 Next: E4f.2 as planned in §5. No existing test changes for it. The use is read halfway, and the work goes on only if the rest fits what the owner was told (37.20).
+
+**38.4 · 29.12.2026 · Assistant: E4f.2, the form in which a source takes a package**
+
+New: `deliveries-http.ts`, the way back of `work-http-v1`, over the same guarded connection and at the same pace as the pages. `POST /v1/deliveries` carries one ZIP as it is, with its key, its digest and the source's own
+number of the request. `GET /v1/deliveries?keys=` asks about up to 50 keys. Only a 200 in the closed form says anything: `unknown`, `refused` with a code, or `received` with a receipt. Everything else, each other status and each unknown field included, is no answer.
+
+What the plan left open and the form settles now:
+
+- The customer's answer and the payment are in the form from the start, so E4f.3 need not change it. Until then nothing reads them.
+- A receipt names the payer and the sum together or neither. Its digest is made of its fields, so the same receipt has the same digest on both ways.
+- A receipt for our key and our request but other bytes is `other_package`, whether it comes as the reply or as the answer to the question. The service keeps the first package under a key, so sending again would change nothing.
+  A receipt for another request, or with our digest and another size, says nothing about this package.
+
+`work-deliveries-http.test.ts` has 21 tests over a real connection: the bytes, each field of a receipt altered, 14 other statuses, lost replies, redirects and the owner's stop. The pretend service in `work-delivery-server.ts` keeps books of its own.
+On `f124dbf` with this change, Node 22: both strict checks and 1,243 of 1,243 related tests in 38 files. No existing test changed, and nothing uses this yet. Next: the two modes.

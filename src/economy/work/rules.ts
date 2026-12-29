@@ -43,16 +43,17 @@ export interface SourceRules extends Costs {
   readonly maxMinutes: number | null;
 }
 
-type Check = (value: unknown) => boolean;
-const oneOf = (...values: unknown[]): Check => value => values.includes(value);
-const between = (min: number, max: number): Check => value => Number.isSafeInteger(value) && Number(value) >= min && Number(value) <= max;
-const orNull = (check: Check): Check => value => value === null || check(value);
+export type Check = (value: unknown) => boolean;
+export const oneOf = (...values: unknown[]): Check => value => values.includes(value);
+export const between = (min: number, max: number): Check => value => Number.isSafeInteger(value) && Number(value) >= min && Number(value) <= max;
+export const orNull = (check: Check): Check => value => value === null || check(value);
 const digest: Check = value => typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
 const cents = orNull(between(0, 999_999_999)), minutes = between(1, 525_600);
 const costs: Record<keyof Costs, Check> = {
   feeBps: orNull(between(0, 10_000)), feesCents: cents, minimumCents: cents, delayMinutes: orNull(between(0, 525_600)),
 };
-function exact(value: unknown, checks: Record<string, Check>): value is Record<string, unknown> {
+/** Exactly these fields, each of them right. */
+export function exact(value: unknown, checks: Record<string, Check>): value is Record<string, unknown> {
   const names = Object.keys(checks);
   return typeof value === "object" && value !== null && !Array.isArray(value) && Reflect.ownKeys(value).length === names.length &&
     names.every(name => Object.hasOwn(value, name) && checks[name]((value as Record<string, unknown>)[name]));

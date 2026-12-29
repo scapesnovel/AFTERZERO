@@ -1,6 +1,6 @@
 /** `work-http-v1` (E4b): one page of paid requests from a pretend source on this machine, over the shared guarded connection. Only
  * the form is checked here. What a request means, and what of it is kept, is decided in rules.ts; its text is data and nothing else. */
-import { GuardedOrigin } from "../../net/guarded-call.js";
+import { GuardedOrigin, type Call, type CallAnswer } from "../../net/guarded-call.js";
 import type { EarlyEnd } from "./reads.js";
 
 export const SOURCE_HTTP = Object.freeze({ maxBytes: 262_144, timeoutMs: 10_000, spacingMs: 1_000 });
@@ -79,7 +79,7 @@ function pageOf(body: Buffer): { requests: Listed[]; next: string | null } | nul
   return found.every(each => each !== null) ? { requests: found, next } : null;
 }
 /** `Retry-After` in seconds or as a date. Without a readable one the wait is ours to choose. */
-function waitOf(header: string | undefined): number {
+export function waitOf(header: string | undefined): number {
   if (header === undefined) return 0;
   if (/^[0-9]{1,12}$/.test(header)) return Number(header) * 1_000;
   const until = Date.parse(header);
@@ -97,6 +97,8 @@ export class WorkSource {
     if (!sourceOrigin(origin)) throw new Error("Not a source on this machine. Live intake is not open.");
     this.#origin = new GuardedOrigin(new URL(origin), { ...SOURCE_HTTP, timeoutMs: Math.min(timeoutMs, SOURCE_HTTP.timeoutMs) });
   }
+  /** What goes back to this source takes the same guarded connection to the same origin and keeps the same pace (deliveries-http.ts). */
+  call(call: Call): Promise<CallAnswer> { return this.#origin.call(call); }
   /** `authorize` is asked right before the call. It never throws for what the source does, and never repeats what it said. */
   async page(cursor: string | null, authorize: () => boolean, signal?: AbortSignal): Promise<PageAnswer> {
     const answer = await this.#origin.call({

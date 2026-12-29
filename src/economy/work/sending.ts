@@ -1,32 +1,53 @@
 /** The way out (E4f.2). A finished package goes back to the source its request came from and nowhere else, right where a look says clear, and never twice:
  * it is noted before it goes, whatever is not certain stays open, and the next read of the source asks what became of it. Only the modes `deliver` and
- * `deliver-once` make one of these. Nobody is asked, and nothing is paid here. */
+ * `deliver-once` make one of these. Nobody is asked, and nothing is paid here.
+ * What comes after a receipt is asked in the same question: the customer's answer, and the transfer that he says has paid (E4f.3). */
 import { hold, packageOf, type Clear, type Hold, type Package } from "./delivery.js";
-import { ask, outcomeOf, PER_QUESTION, send } from "./deliveries-http.js";
-import type { Place, Waiting, WorkRegistry } from "./protected-store.js";
+import { ask, outcomeOf, PER_QUESTION, send, type Said } from "./deliveries-http.js";
+import { LASTING, PaymentNode, type Income, type Unpaid } from "./payment.js";
+import type { Arrived, Place, Waiting, WorkRegistry } from "./protected-store.js";
 import { rulesSha256, whyNot, type SourceRules } from "./rules.js";
-import type { Outcome } from "./sending-records.js";
+import type { Outcome, Sending } from "./sending-records.js";
 import { SentFiles } from "./sent-files.js";
 import type { WorkSource } from "./source.js";
+import { sha256 } from "./store.js";
 
 /** So long a source is asked about a package that it said nothing about. */
 const ASK_MS = 90 * 86_400_000;
-const COUNTS = ["sent", "delivered", "other_package", "refused", "not_sent", "not_there", "not_received", "duplicate", "open"] as const;
+const COUNTS = ["sent", "delivered", "other_package", "refused", "not_sent", "not_there", "not_received", "duplicate", "accepted", "rejected", "paid", "open"] as const;
 /** Counts and codes for the owner's line. `sent`: may have left this machine in this round. `other_package`: those of `delivered` where the service has an older one.
  * `not_sent` and `not_there`: they go again at a clear look, unless `not_received` says that it was the last try. `duplicate`: other finished results of a request, deleted when
- * its package went. `open`: nobody has said yet what became of them. */
-export type SendingReport = Record<typeof COUNTS[number], number> & { waits: Record<string, number> };
-export const nothingSent = (): SendingReport => ({ ...Object.fromEntries(COUNTS.map(name => [name, 0])) as Record<typeof COUNTS[number], number>, waits: {} });
+ * its package went. `accepted` and `rejected`: the customer's first answer. `paid`: the program found the transfer itself. `open`: nobody has said yet what became of them. `unpaid`: the payments
+ * that a service named and that do not count, by what is wrong with them. */
+export type SendingReport = Record<typeof COUNTS[number], number> & { waits: Record<string, number>; unpaid: Record<string, number> };
+export const nothingSent = (): SendingReport => ({ ...Object.fromEntries(COUNTS.map(name => [name, 0])) as Record<typeof COUNTS[number], number>, waits: {}, unpaid: {} });
 
 /** Whether something happened to a package. What only waits is said once and when it changes. */
-export const happened = ({ open: _open, waits: _waits, ...counts }: SendingReport): boolean => Object.values(counts).some(count => count > 0);
+export const happened = ({ open: _open, waits: _waits, unpaid: _unpaid, ...counts }: SendingReport): boolean => Object.values(counts).some(count => count > 0);
+
+/** What is still to come of the packages that arrived. One of these lives as long as the program. It remembers which one it asked about when, and what was wrong with a payment. A new start knows
+ * nothing of that and asks again. */
+export class FollowUp {
+  readonly asked = new Map<number, number>(); readonly found = new Map<number, { readonly payment: string; readonly code: Unpaid }>();
+  /** `income`: null when the owner has named no wallet. Then nothing is ever called paid. */
+  constructor(readonly income: Income | null) {}
+  /** Those that lack an answer or a payment, for 90 days, asked longest ago first. After a start chance decides, so that a program that is started for each round forgets nobody either. */
+  due(arrived: readonly Arrived[]): readonly Arrived[] {
+    const due = arrived.filter(each => Date.now() - each.at_ms < ASK_MS && (each.answer === null || each.paid === null)), left = new Set(due.map(each => each.execution));
+    for (const known of [this.asked, this.found]) for (const execution of known.keys()) if (!left.has(execution)) known.delete(execution);
+    return due.map(each => ({ each, last: this.asked.get(each.execution) ?? 0, chance: Math.random() })).sort((a, b) => a.last - b.last || a.chance - b.chance).map(({ each }) => each);
+  }
+}
 
 /** The way out of one round. */
 export class Outbox {
   readonly #files: SentFiles;
   /** Each source that was asked in this round, with what keeps packages from going there now. */
   readonly #asked = new Map<string, "no_service" | "no_answer" | null>();
-  constructor(private readonly registry: WorkRegistry, place: Place, readonly report: SendingReport, private readonly signal?: AbortSignal) { this.#files = new SentFiles(place); }
+  /** The payments that were named in this round. */
+  readonly #named: { readonly execution: number; readonly payment: string; readonly same: boolean }[] = [];
+  /** Without `after` it only asks about packages that nobody has said anything about yet. */
+  constructor(private readonly registry: WorkRegistry, place: Place, readonly report: SendingReport, private readonly signal?: AbortSignal, private readonly after?: FollowUp) { this.#files = new SentFiles(place); }
 
   /** Whether this source answered in this round what became of its packages. One that cannot takes no packages, so no new work is taken there. */
   serves(source: string): boolean { const why = this.#asked.get(source); return why !== undefined && why !== "no_service"; }
@@ -34,16 +55,44 @@ export class Outbox {
   /** The question, once in a read, before anything is sent there and also when nothing is open. Returns how long the source wants to be left alone. */
   async ask(rules: SourceRules, source: WorkSource): Promise<number> {
     if (this.#asked.has(rules.source)) return 0; // A round reads each source once.
-    const open = this.registry.ways().filter(each => each.state === "sending" && each.recipient.startsWith(`${rules.source}:`) && Date.now() - each.at_ms < ASK_MS).slice(0, PER_QUESTION);
-    const sent = new Map(open.map(each => [this.registry.key(each.recipient), each]));
+    const open = this.registry.ways().filter(each => each.state === "sending" && each.recipient.startsWith(`${rules.source}:`) && Date.now() - each.at_ms < ASK_MS);
+    const arrived = this.after?.due(this.registry.arrived()).filter(each => each.recipient.startsWith(`${rules.source}:`)) ?? [];
+    const sent = new Map([...open, ...arrived].slice(0, PER_QUESTION).map(each => [this.registry.key(each.recipient), each]));
+    for (const { state, execution } of sent.values()) if (state === "delivered") this.after?.asked.set(execution, Date.now());
     const { said, waitMs } = await ask(source, [...sent.keys()], () => this.#may(rules), this.signal);
     this.#asked.set(rules.source, said ? null : "no_service");
     for (const word of said ?? []) {
-      const { execution, ...noted } = sent.get(word.key)!, outcome = outcomeOf(word, noted);
+      const { execution, ...noted } = sent.get(word.key)!, outcome = noted.state === "sending" ? outcomeOf(word, noted) : null;
       if (outcome) this.#settle(execution, outcome); // Otherwise it was not about this package. That one stays open, and the others go on.
     }
     if (said?.length) this.#files.sweep(this.registry);
+    if (said?.length && this.after) this.#hear(said, sent);
     return waitMs;
+  }
+  /** What the service says of packages that have arrived. The first receipt stays, and so does the first answer. A named payment is looked at later, when nothing waits for it. */
+  #hear(said: readonly Said[], sent: ReadonlyMap<string, Sending>): void {
+    const { registry, report } = this, arrived = new Map(registry.arrived().map(each => [each.execution, each]));
+    for (const word of said) {
+      const each = arrived.get(sent.get(word.key)!.execution), outcome = each && outcomeOf(word, each);
+      if (!each || word.state !== "received" || outcome?.state !== "delivered") continue;
+      const same = outcome.receipt_sha256 === each.receipt_sha256, { answer, payment } = word;
+      if (same && answer && !each.answer) { registry.settleSending(each.execution, { state: answer, receipt_sha256: sha256(["work-answer-1", word.key, outcome.receipt_sha256, answer]) }); report[answer]++; }
+      if (payment && !each.paid) this.#named.push({ execution: each.execution, payment, same });
+    }
+  }
+  /** Looks at the payments that were named in this round. At the end of it, so that a slow node holds up no package and no job. */
+  async payments(): Promise<void> {
+    const { registry, report, after, signal } = this; if (!after || !this.worked) return;
+    const arrived = new Map(registry.arrived().map(each => [each.execution, each])), used = new Set([...arrived.values()].map(each => each.paid)), node = after.income && new PaymentNode(after.income, () => registry.off() === null, signal);
+    for (const { execution, payment, same } of this.#named.splice(0)) {
+      const { payer, netCents: cents, at_ms: afterMs } = arrived.get(execution)!, before = after.found.get(execution);
+      const code: Unpaid | null = !same ? "other_receipt" : !node ? "no_wallet" : payer === null ? "no_payer" : used.has(payment) ? "used"
+        : before?.payment === payment && LASTING.has(before.code) ? before.code : await node.unpaid(payment, { payer, cents, afterMs });
+      if (signal?.aborted) return; // The program ends. What it did not get to is asked again after the next start.
+      if (code) { after.found.set(execution, { payment, code }); continue; }
+      registry.settleSending(execution, { state: "paid", payer: payer!, cents, payment }); report.paid++; used.add(payment); after.found.delete(execution);
+    }
+    for (const { code } of after.found.values()) report.unpaid[code] = (report.unpaid[code] ?? 0) + 1;
   }
   /** Sends what a look has just let out, one after the other: first what was tried least, so that one package a service cannot take holds up no other, then the
    * nearest deadline. After anything but a receipt or a refusal nothing more goes there in this read. */

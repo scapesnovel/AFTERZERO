@@ -41,6 +41,8 @@ export interface Taken {
   readonly takenMs: number;
   readonly state: "active" | Ended | "completed" | "failed"; readonly endedMs: number | null;
 }
+/** A package that arrived, with what came of it since. `answer`: the customer's first one. `paid`: the one transfer that paid for it. */
+export type Arrived = Sending & { readonly netCents: number; readonly answer: "accepted" | "rejected" | null; readonly paid: string | null };
 /** A finished job whose result is still here: its request by the source's own number, how it was packed last, and what is known of its sending. */
 export interface Waiting { readonly execution: number; readonly doneMs: number; readonly job: Taken; readonly request: string | null; readonly packed: Delivery | null; readonly sending: Sending | null }
 /** A job that AFTERZERO itself found in order at a source: what that rests on, and its request by the source's own number. */
@@ -835,6 +837,13 @@ export class WorkRegistry {
   ways(): readonly Sending[] {
     return guarded(() => { this.#fresh(); return versionOf(this.#db) < 6 ? [] : this.#db.prepare<[], Sending>(`SELECT * FROM sendings WHERE sequence IN
       (SELECT max(sequence) FROM sendings WHERE state IN ('sending', 'absent', 'delivered', 'refused') GROUP BY execution) ORDER BY sequence`).all(); });
+  }
+  /** What has arrived, the oldest first, with the first answer of its customer, the transfer that paid for it and the pay that was agreed. */
+  arrived(): readonly Arrived[] {
+    return guarded(() => { this.#fresh(); return versionOf(this.#db) < 6 ? [] : this.#db.prepare<[], Arrived>(`SELECT sendings.*, netCents,
+      (SELECT later.state FROM sendings later WHERE later.execution = sendings.execution AND later.state IN ('accepted', 'rejected')) AS answer,
+      (SELECT later.payment FROM sendings later WHERE later.execution = sendings.execution AND later.state = 'paid') AS paid
+      FROM sendings JOIN taken ON taken.id = taken_id WHERE sendings.state = 'delivered' ORDER BY sequence`).all(); });
   }
   /** The keys whose file still has a use: the same package may have to go once more, or it arrived less than 30 days ago (R47). Never after the owner's cancel. */
   kept(): ReadonlySet<string> {

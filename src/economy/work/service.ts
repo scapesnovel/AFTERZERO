@@ -11,7 +11,8 @@ import type { AutomatonDatabase } from "../../types.js";
 import { nothingDelivered, withdrawOverdue, type DeliveryReport } from "./delivery.js";
 import { executeRound, type ExecutionReport } from "./execute.js";
 import { decideRound, type Round } from "./decide.js";
-import { happened, nothingSent, Outbox, type SendingReport } from "./sending.js";
+import type { Income } from "./payment.js";
+import { FollowUp, happened, nothingSent, Outbox, type SendingReport } from "./sending.js";
 import { SentFiles } from "./sent-files.js";
 import { parseWorkCommand, readWorkConfig, runWorkCommand, WORK_USAGE, WorkControlError } from "./owner.js";
 import { WorkRegistry, type Off, type Place, type Taken } from "./protected-store.js";
@@ -67,6 +68,8 @@ export interface Running {
   readonly execute?: boolean;
   /** All that `execute` does, and sends what is finished. */
   readonly deliver?: boolean;
+  /** Where customers pay into and the node that shows it, once the owner has set them. */
+  readonly income?: Income;
   /** The end of the program. */
   readonly signal: AbortSignal;
   readonly say: (line: Line) => void;
@@ -75,9 +78,10 @@ export interface Running {
 }
 /** One round a minute. Most only look whether something may be taken now: a source is read only when its time has come. It ends when the owner
  * or a change of his limits switched it off, or with the program. Everything else it waits for, and goes on by itself. */
-export async function runWork(place: Place, database: string, { once, deliver = false, execute = deliver, signal, say, everyMs = 60_000, lookMs = 1_000,
+export async function runWork(place: Place, database: string, { once, deliver = false, execute = deliver, income, signal, say, everyMs = 60_000, lookMs = 1_000,
   rest = (ms, end) => pause(ms, undefined, { signal: end }) }: Running): Promise<{ readonly ended: Off | "told_to_end" | "once" }> {
   const registry = WorkRegistry.open(place), agent = new AgentDatabase(database, place.modelUid), files = new SentFiles(place), sources: Record<string, string> = {};
+  const after = deliver ? new FollowUp(income ?? null) : undefined;
   let held = "", delivery = nothingDelivered(), onTheWay = "", sending = nothingSent();
   /** A clock that is behind the last decision is no end: it catches up. */
   const off = (): Off | null => registry.off();
@@ -97,9 +101,9 @@ export async function runWork(place: Place, database: string, { once, deliver = 
       let round: Round | null = null, execution: ExecutionReport | undefined;
       withdrawOverdue(registry, delivery);
       files.sweep(registry);
-      const outbox = deliver ? new Outbox(registry, place, sending, ending.signal) : undefined;
+      const outbox = deliver ? new Outbox(registry, place, sending, ending.signal, after) : undefined;
       try {
-        if (execute) { const result = await executeRound(() => agent.raw(), registry, ending.signal, undefined, delivery, outbox); round = result.round; execution = result.execution; }
+        if (execute) { const result = await executeRound(() => agent.raw(), registry, ending.signal, undefined, delivery, outbox); round = result.round; execution = result.execution; await outbox?.payments(); }
         else round = await decideRound(agent.raw(), registry, ending.signal);
       } catch (error) { if (!passes(error)) throw error; }
       if (ending.signal.aborted) break; // No line or once-success from a cut-off round.
@@ -112,7 +116,7 @@ export async function runWork(place: Place, database: string, { once, deliver = 
       const holding = JSON.stringify([delivery.clear, delivery.waits]), looked = delivery.clear > 0 || Object.keys(delivery.waits).length > 0;
       const moved = delivery.packed > 0 || delivery.withdrawn > 0 || (looked && holding !== held);
       if (moved) { Object.assign(line, { delivery }); held = looked ? holding : held; }
-      const open = JSON.stringify([sending.open, sending.waits]), went = happened(sending) || ((sending.open > 0 || Object.keys(sending.waits).length > 0) && open !== onTheWay);
+      const open = JSON.stringify([sending.open, sending.waits, sending.unpaid]), went = happened(sending) || ((sending.open > 0 || Object.keys({ ...sending.waits, ...sending.unpaid }).length > 0) && open !== onTheWay);
       if (went) Object.assign(line, { sending });
       if (outbox?.worked) onTheWay = open;
       const now = JSON.stringify([line.waits, line.sources, line.forOwner, ...(execute ? [execution] : [])]);
@@ -142,5 +146,5 @@ export async function workProgram(options: readonly string[], signal: AbortSigna
   const [kind = "", config = "", database = ""] = options, mode = Object.hasOwn(MODES, kind) ? MODES[kind] : null;
   if (!mode) return runWorkCommand(parseWorkCommand(options));
   if (options.length !== 3 || !absolute(config) || !absolute(database)) throw new WorkControlError(WORK_USAGE);
-  try { return await runWork(readWorkConfig(config), database, { ...mode, signal, say }); } catch { throw new WorkControlError(mode.deliver ? ENDED_SENDING : ENDED); }
+  try { const { income, ...place } = readWorkConfig(config); return await runWork(place, database, { ...mode, income, signal, say }); } catch { throw new WorkControlError(mode.deliver ? ENDED_SENDING : ENDED); }
 }

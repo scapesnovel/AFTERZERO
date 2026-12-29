@@ -196,7 +196,8 @@ Reapply and check the ACLs after a restore; default ACLs do not repair files cop
 with preserved permissions. Do not remove live WAL/SHM files. The private config
 has exactly `version: 1`, absolute `root` (a new registry directory inside
 `CONTROL`), absolute `witness` (outside `root`, retained independently), and numeric
-`modelUid` (the real model UID). The limits file follows
+`modelUid` (the real model UID). `income` may follow, once customers pay
+([the payment](#the-customers-answer-and-the-payment-e4f3)). The limits file follows
 [work policy](src/economy/work/policy.ts): reviewed loopback sources, UTC window,
 capacity/cash/concurrency limits, zero spending ceilings and a loopback model.
 No example terms digest is an approval for real terms.
@@ -2675,8 +2676,36 @@ Right where the look says `clear`, the package goes back to the place its reques
 
 A receipt that names our key, our request and exactly these bytes makes the job `delivered`, and the result leaves the registry. A refusal ends it too. If nothing left this machine, the next clear look tries again. Everything else (a lost or late reply, a wrong receipt, 409, 429, 5xx, a redirect, a kill, your stop) stays open: nothing is sent again on a guess, and nothing more goes to that source in this read. In its next read AFTERZERO asks what became of it, and only if the service says that it does not know the package does the same file go again. After three such packages, or 20 tries in all, the job ends as `not_received`. A `Retry-After` moves the next read of the source.
 
-The question is asked in every read, also when nothing is open. Only these two modes ask; in any other an open package stays open. A source that does not answer it properly takes no packages, so no new job is taken there in that round (`no_service`). What the customer says and what is paid is not looked at yet (E4f.3): delivered is neither accepted nor paid, and no book changes.
+The question is asked in every read, also when nothing is open. Only these two modes ask; in any other an open package stays open. A source that does not answer it properly takes no packages, so no new job is taken there in that round (`no_service`). Delivered is neither accepted nor paid; both come later, in the same question.
 
 The form is the way back of `work-http-v1`: `POST /v1/deliveries` with `application/zip` and the headers `idempotency-key`, `work-request` (the source's own number, percent-encoded) and `work-sha256`; `GET /v1/deliveries?keys=` with up to 50 keys, answered by `{"deliveries":[...]}` for exactly these keys. An entry is `{key, state: "unknown"}`, `{key, state: "refused", reason}` or `{key, state: "received", receipt: {id, request, sha256, bytes, at, payer, cents}, answer, payment}`. Only a 200 counts, and an unknown field spoils it.
 
 The file of a delivered package stays for 30 days and is then deleted; after a refusal, your cancel or the last try it goes at once. A backup holds the registry only, not these files: after a restore a package that may have to go again is built again from its result, and if a newer program makes it differently, it stays here and ends 30 days after the work. The line shows `sending` when something happened: `sent`, `delivered`, `other_package` (the service has an older package of ours under that key), `refused`, `not_sent`, `not_there`, `not_received`, `duplicate` (another finished result of the same request, deleted when its package went), `open` and `waits`. The status lists under `packages` how many arrived, were refused or are still open, with the oldest open ones. Cancelling a job does not call back a package that is already on its way; a late receipt is still noted.
+
+### The customer's answer and the payment (E4f.3)
+
+For a package that has arrived, the service also says what its customer answered (`accepted` or `rejected`) and which transfer he says has paid. `deliver-once` and `deliver` ask until they have both, for 90 days: open packages first, then the ones asked longest ago. The first receipt and the first answer stay. Neither is money.
+
+A payment counts only if AFTERZERO finds the transfer itself. For that you add one part to the private config, once. Without it nothing is ever called paid.
+
+```json
+"income": { "wallet": "0xYOUR_WALLET", "node": "http://127.0.0.1:8545" }
+```
+
+`wallet` is the address customers pay into, `node` a Base node. Like the sources, it must be on this machine for now. At the end of a round AFTERZERO reads the named transfer there and notes `paid` only if all of this holds: it is USDC on Base, it succeeded, it stands in a final block, it went to your wallet, it came from the payer that the receipt named, it is exactly the agreed pay after fees, it was made after the receipt was here, and it has paid no other job. AFTERZERO only reads there: no key is involved, nothing is sent, and no book changes, because a pretend job is never income.
+
+The line shows `accepted`, `rejected` and `paid`, and under `unpaid` every named payment that does not count, once and again when that changes:
+
+| Code | What is wrong |
+|---|---|
+| `no_wallet` | The private config has no `income` |
+| `no_node`, `wrong_chain` | The node gave no usable answer, or it is not on Base |
+| `not_found`, `not_final` | The node does not know the transaction, or its block is not final yet |
+| `other_receipt` | The service shows another receipt than at first |
+| `no_payer` | The receipt named nobody who would pay |
+| `used` | The transfer has paid another job |
+| `failed`, `no_transfer` | The transaction failed, or no USDC transfer stands at that place in it |
+| `not_ours`, `other_payer`, `other_amount` | It went to another address, came from somebody else, or is not exactly the agreed pay |
+| `too_early` | It was made before the receipt was here |
+
+What can still change is looked at again in the next read. The status shows the three counts under `packages`. If a reply got lost, or an older backup came back, a customer may have paid before AFTERZERO had the receipt. That stays `too_early`: the money is in your wallet, but no job is called paid for it.

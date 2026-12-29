@@ -4,6 +4,7 @@ import path from "node:path";
 import { absolute, external, privateHome } from "../../state/private-paths.js";
 import { protectedFiles } from "../../state/protected-files.js";
 import { lockHeld } from "../../state/writer-lock.js";
+import { incomeOf, type Income } from "./payment.js";
 import { POLICY_LIMITS, WorkPolicyError } from "./policy.js";
 import { requestWorkStop, workRefusal, WorkRegistry, type Place } from "./protected-store.js";
 import { whyNot } from "./rules.js";
@@ -37,19 +38,20 @@ function privateJson(file: string, max: number): unknown {
   external(file, privateHome()); files.directory(path.dirname(file));
   return JSON.parse(files.readText(file, max)) as unknown;
 }
-/** Where the registry and its witness lie, and the user the model runs as. Exactly these fields. */
-export function readWorkConfig(file: string): Place {
+/** Where the registry and its witness lie, and the user the model runs as. `income` may follow: the wallet that customers pay into and the node that shows it. Exactly these fields. */
+export function readWorkConfig(file: string): Place & { readonly income?: Income } {
   const value = privateJson(file, 4_096) as Record<string, unknown> | null;
-  if (typeof value !== "object" || value === null || Object.keys(value).sort().join() !== "modelUid,root,version,witness" || value.version !== 1) return workRefusal();
-  const { root, witness, modelUid } = value;
-  return typeof root === "string" && typeof witness === "string" && typeof modelUid === "number" ? { root, witness, modelUid } : workRefusal();
+  if (typeof value !== "object" || value === null || Object.keys(value).filter(key => key !== "income").sort().join() !== "modelUid,root,version,witness" || value.version !== 1) return workRefusal();
+  const { root, witness, modelUid } = value, income = "income" in value ? incomeOf(value.income) ?? workRefusal() : null;
+  return typeof root === "string" && typeof witness === "string" && typeof modelUid === "number" ? { root, witness, modelUid, ...(income ? { income } : {}) } : workRefusal();
 }
 
 const minute = (ms: number) => new Date(ms).toISOString().slice(0, 16) + "Z";
-/** Where the packages stand that went out, once there is one. `open`: nobody has said yet what became of it, and AFTERZERO asks. */
+/** Where the packages stand that went out, once there is one. `open`: nobody has said yet what became of it, and AFTERZERO asks. `accepted` is the customer's word, `paid` is what the program found itself. */
 function packages(registry: WorkRegistry) {
-  const ways = registry.ways(), open = ways.filter(each => each.state === "sending"), count = (state: string) => ways.filter(each => each.state === state).length;
-  return ways.length ? { packages: { delivered: count("delivered"), refused: count("refused"), notThere: count("absent"), open: open.length, oldestOpen: open.slice(0, 50).map(each => ({ job: each.taken_id, since: minute(each.at_ms) })) } } : {};
+  const ways = registry.ways(), arrived = registry.arrived(), answered = (answer: string) => arrived.filter(each => each.answer === answer).length, open = ways.filter(each => each.state === "sending"), count = (state: string) => ways.filter(each => each.state === state).length;
+  return ways.length ? { packages: { delivered: count("delivered"), refused: count("refused"), notThere: count("absent"), open: open.length, oldestOpen: open.slice(0, 50).map(each => ({ job: each.taken_id, since: minute(each.at_ms) })),
+    accepted: answered("accepted"), rejected: answered("rejected"), paid: arrived.filter(each => each.paid !== null).length } } : {};
 }
 /** What the owner reads: codes, times and counts, never a customer's words. */
 function shown(registry: WorkRegistry) {

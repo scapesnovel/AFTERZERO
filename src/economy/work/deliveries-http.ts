@@ -18,7 +18,7 @@ export interface Receipt {
   readonly at: string;
   readonly payer: string | null; readonly cents: number | null;
 }
-/** All that a service can say of one key. The customer's answer and the payment belong to the form; what they mean is settled in E4f.3. */
+/** All that a service can say of one key. The customer's answer and the payment it names are only its word: sending.ts notes the first and looks the second up. */
 export type Said = { readonly key: string } & (
   | { readonly state: "unknown" }
   | { readonly state: "refused"; readonly reason: string }

@@ -5952,11 +5952,11 @@ reads its counts and newest 50 rows. No text, address, key or amount of a custom
 |---|---|---|
 | E4f.1 | **Built (37.18, 37.19).** The record: registry version 6 with its replay and its methods, one request one sending, a job given up for room done once more (this repairs the known loss of E4e), `duplicate`, `log_full`. No network. Needs lines 1 and 2 below | New `work-sending-store.test.ts`: every order of states, allowed and refused, also by SQL past the registry; three sendings and 20 tries; upgrades from each version with every row kept; two writers; a late receipt after a cancel; one payment for one job; restore; a full log. The random worlds of E4e again, now with jobs done a second time |
 | E4f.2 | **Built (38.4 to 38.9).** The two modes: the awaited hook, the file, the sending, the receipt, the question, the texts of the errors | New `work-sending-service.test.ts` with a pretend service that keeps its own count: done at one look, delivered at the next, without a click; every answer in the table above; real kills between all steps; never two packages for one request in 100 random worlds, by the count of the service; `execute` sends nothing and its lines stay as they are |
-| E4f.3 | The customer's answer and the payment | New `work-sending-paid.test.ts` with the pretend node of W1: each condition broken once; a transfer before the receipt, twice used, too small, for several jobs, not final; no wallet set; the books unchanged |
+| E4f.3 | The customer's answer and the payment. Its open points are settled in 38.12 | New `work-sending-paid.test.ts` with the pretend node of W1: each condition broken once; a transfer before the receipt, twice used, too small, for several jobs, not final; no wallet set; the books unchanged |
 | E4f.4 | What the model sees, then closing. Needs lines 3 to 6 below | The guards of the view; each guard taken away once; the compiled program with two Linux users and real kills; a round with a long history timed; a separate review of the new path; both strict checks, full suites on Node 20 and 22, builds, audit, hosted logs read; the guides with the code they describe |
 
 Expected: 600 to 750 lines of code and 900 to 1,200 of tests, about a third more than E4e. **Cost:** all of 28.12.2026 up to the close of E4e, its plan included, used about 28,000 credits for 530 lines of code and 920 of tests. By that
-measure all four slices need 25,000 to 30,000. E4f.1 is put at about 5,000, because its SQL and its first tests exist from the trial. **It used about 7,500**, its push and the check on GitHub included, for 256 lines of code and 348 of tests (37.20). E4f.2 came to 328 lines of code and 614 of tests; what it used is read once the counter has caught up (38.9). The three slices left are put at 25,000 to 35,000, E4f.2 alone at 9,000 to 12,000; the high end is there because the estimates for E4e and E4f.1 both came out too low. These are estimates, not promises. The use is read after each piece of work, because the counter runs behind while work is going on,
+measure all four slices need 25,000 to 30,000. E4f.1 is put at about 5,000, because its SQL and its first tests exist from the trial. **It used about 7,500**, its push and the check on GitHub included, for 256 lines of code and 348 of tests (37.20). E4f.2 came to 328 lines of code and 614 of tests; **it used 14,053**, again more than its estimate (38.11). The three slices left are put at 25,000 to 35,000, E4f.2 alone at 9,000 to 12,000; the high end is there because the estimates for E4e and E4f.1 both came out too low. These are estimates, not promises. The use is read after each piece of work, because the counter runs behind while work is going on,
 and each slice gets its own go with its cost.
 
 **Six lines in four existing tests need the owner's yes by name.** Everything else in these files stays byte for byte, and no check becomes weaker. With exactly these lines changed, all 6,131 existing tests passed in the trial. If another line has to change, the work stops and asks.
@@ -6045,6 +6045,7 @@ of a live host must be encrypted; that is settled with the host. E4g has the who
 | R48 | **37.7:** the owner approved, by name, the three lines in three existing tests printed at the end of the E4e plan (§5), and the building of all of E4e. | 28.12.2026 | In force. Each of the three files changes once, in that line only; the push tool holds that. No other existing test, no workflow file, nothing live. |
 | R49 | **37.17:** the owner said yes to building E4f.1 and, with it, to lines 1 and 2 at the end of the E4f plan (§5): the sixth hash line in `work-registry-versions.test.ts` and line 165 of `work-delivery-store.test.ts`. | 28.12.2026 | Used (37.18): each of the two files changed once, in that line only. E4f.2 to E4f.4 and lines 3 to 6 get their own yes, each with its cost. No workflow file, nothing live. |
 | R50 | **38.3:** the owner said yes to building E4f.2 for about 9,000 to 12,000 credits, and to commits on `main` that do not ask, by a narrow tool of the connection: never forced, only on top of the commit it expects, nothing under `.github/`, not `constitution.md`, this file only by edits, no test file that existed at `9774436`. | 29.12.2026 | In force. No existing test changes for E4f.2. E4f.3 and E4f.4 and lines 3 to 6 get their own yes. No workflow file, nothing live. |
+| R51 | **38.11:** the owner said yes to building E4f.3 for about 8,000 to 12,000 credits, and to one line of `.github/workflows/ci.yml`: in the step "Run tests", `timeout-minutes: 10` becomes `timeout-minutes: 15`. | 29.12.2026 | In force. The assistant stops halfway, reads the counter and goes on only if the rest fits 12,000. E4f.4 and lines 3 to 6 get their own yes. No other line of a workflow file, no existing test, nothing live. |
 
 ### Open (needed from the user)
 **E4e:** the yes, by name, for three lines in three existing tests (§5, E4e plan): given, R48. Nothing else is needed for E4e.
@@ -6680,7 +6681,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. E4e is closed (37.14) and E4f is planned (§5, 37.16). E4f.1, the record of sendings, is built (37.18, 37.19). E4f.2, the two modes that send to a pretend service, is built (38.4 to 38.9, R50). Now: the owner's go for E4f.3 with its cost, then E4f.4 with its own. No per-job owner approval. The R43 order form still needs its plan and must share a finishable input domain; delivery, outbox and settlement follow their own steps. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. E4e is closed (37.14) and E4f is planned (§5, 37.16). E4f.1, the record of sendings, is built (37.18, 37.19). E4f.2, the two modes that send to a pretend service, is built (38.4 to 38.9, R50). Now: E4f.3, the customer's answer and the payment (R51, 38.12), then E4f.4 with its own go and cost. No per-job owner approval. The R43 order form still needs its plan and must share a finishable input domain; delivery, outbox and settlement follow their own steps. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -7151,6 +7152,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 29.12.2026 | E4f.2 | `test: start the longest small test file first, so GitHub's ten minutes are enough` | 38.8: only the order in which the files start; both strict checks, 6,318 of 6,318 tests in 296 files, the security step, build and audit on Node 22 |
 | 29.12.2026 | E4f.2 | `docs(handoff): close E4f.2, the two modes that send [skip ci]` | Docs only. 38.9: GitHub's run of the last code commit green on Node 20 and 22, 6,318 of 6,318 tests in 296 files; 202 guards and 100 worlds once more on the code of `b06add8` |
 | 29.12.2026 | session 38 | `docs(handoff): record the message of 14:04 and what waits for the owner [skip ci]` | Docs only. 38.10; the test that reads this file passes |
+| 29.12.2026 | session 38 | `docs(handoff): record the owner's yes to E4f.3, what E4f.2 cost and the open points of E4f.3 [skip ci]` | Docs only. 38.11, 38.12, R51 |
 
 ### Session 1 delta log (historical)
 
@@ -9974,3 +9976,25 @@ Nothing of either is started. Nothing is live, accepted, paid or earned.
 
 One message answered this and 38.9: E4f.2 is finished, nothing else is running, and the two things asked in 38.9 wait for the owner. For E4f.3 it names 60 to 90 minutes, for the workflow file the exact line. It also said that the turn should have ended halfway to read the counter, and that E4f.3 will do so.
 Open: the owner's answer, and the real cost of E4f.2.
+
+**38.11 · 29.12.2026, 14:14 UTC · User**
+
+> Start part 3 and raise the limit
+
+The owner pressed this button. The question above it: "Part 3 should take 60 to 90 minutes and 8,000 to 12,000 credits. I'd also raise GitHub's limit to 15 minutes, because parts 3 and 4 add tests. That's one line in `.github/workflows/ci.yml` (`timeout-minutes: 10` to `15`), and workflow files need your yes."
+
+**38.11 · Assistant**
+
+- **What E4f.2 cost:** the counter stood at 36,247 at the owner's yes and at 22,194 at 14:16 UTC, before E4f.3 began. That is 14,053, against the 9,000 to 12,000 that were told. The owner was told so at once, also that about 10,000 would be left for E4f.4 if E4f.3 uses all of its 12,000.
+- The estimate for E4f.3 was made before this number was known, so it may be too low as well. Its 12,000 are the limit all the same: the turn ends halfway, the counter is read, and the work goes on only if the rest fits.
+- The narrow tool refuses `.github/`, and the general call of the connection wants a card of its own for the line in `ci.yml`. The card was sent.
+
+**38.12 · 29.12.2026 · Assistant: the open points of E4f.3, settled before any code**
+
+- **When the payment is looked at:** at the end of the round, after everything else. A slow or dead node then holds up no package and no job. After the first question that the node does not answer, it is asked nothing more in that round.
+- **Which node:** one on this machine, like the sources. A live one belongs to going live. It is asked over the guarded connection of the sources, so the owner's stop cuts a question off. `income` in the private config holds the wallet's address and the node; without it the code is `no_wallet`.
+- **What is read:** the newest final block first, then the receipt of the transaction, then its block. The block must be the final one at its height by its hash.
+- **"Before the receipt":** the transfer must be younger than our own note of the receipt, because only that shows that the payer was named before the money moved. If a reply got lost and the customer paid before the next read, the payment therefore stays unpaid in the registry (`too_early`), and so it does after a restore. The money is there all the same, only no job is called paid for it. That is the safe side.
+- **Order of the question:** open sendings first, then what arrived and lacks an answer or a payment, asked longest ago first. The program remembers that only while it runs. After a start the order is a matter of chance, so that `deliver-once` forgets nobody either.
+- **A changed receipt:** the first one stays. What a service says under another receipt is not noted.
+- **Existing tests:** none changes. `work-sending-service.test.ts` holds that a plain outbox asks about open packages only; the follow-up is therefore a part of its own, which only the program puts in.

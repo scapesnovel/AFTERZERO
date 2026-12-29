@@ -5954,7 +5954,7 @@ reads its counts and newest 50 rows. No text, address, key or amount of a custom
 |---|---|---|
 | E4f.1 | **Built (37.18, 37.19).** The record: registry version 6 with its replay and its methods, one request one sending, a job given up for room done once more (this repairs the known loss of E4e), `duplicate`, `log_full`. No network. Needs lines 1 and 2 below | New `work-sending-store.test.ts`: every order of states, allowed and refused, also by SQL past the registry; three sendings and 20 tries; upgrades from each version with every row kept; two writers; a late receipt after a cancel; one payment for one job; restore; a full log. The random worlds of E4e again, now with jobs done a second time |
 | E4f.2 | **Built (38.4 to 38.9).** The two modes: the awaited hook, the file, the sending, the receipt, the question, the texts of the errors | New `work-sending-service.test.ts` with a pretend service that keeps its own count: done at one look, delivered at the next, without a click; every answer in the table above; real kills between all steps; never two packages for one request in 100 random worlds, by the count of the service; `execute` sends nothing and its lines stay as they are |
-| E4f.3 | **First half built (38.13).** The customer's answer and the payment. Its open points are settled in 38.12 | New `work-sending-paid.test.ts` with the pretend node of W1: each condition broken once; a transfer before the receipt, twice used, too small, for several jobs, not final; no wallet set; the books unchanged |
+| E4f.3 | **Built (38.13, 38.17).** The customer's answer and the payment. Its open points are settled in 38.12 | New `work-sending-paid.test.ts` with the pretend node of W1: each condition broken once; a transfer before the receipt, twice used, too small, for several jobs, not final; no wallet set; the books unchanged |
 | E4f.4 | What the model sees, then closing. Needs lines 3 to 6 below | The guards of the view; each guard taken away once; the compiled program with two Linux users and real kills; a round with a long history timed; a separate review of the new path; both strict checks, full suites on Node 20 and 22, builds, audit, hosted logs read; the guides with the code they describe |
 
 Expected: 600 to 750 lines of code and 900 to 1,200 of tests, about a third more than E4e. **Cost:** all of 28.12.2026 up to the close of E4e, its plan included, used about 28,000 credits for 530 lines of code and 920 of tests. By that
@@ -6684,7 +6684,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. E4e is closed (37.14) and E4f is planned (§5, 37.16). E4f.1, the record of sendings, is built (37.18, 37.19). E4f.2, the two modes that send to a pretend service, is built (38.4 to 38.9, R50). Now: E4f.3, the customer's answer and the payment (R51, 38.12). Its code, tests and guide are on `main` (38.13); left are the taking away of each guard, a second look and the closing. Then E4f.4 with its own go and cost. No per-job owner approval. The R43 order form still needs its plan and must share a finishable input domain; delivery, outbox and settlement follow their own steps. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. E4e is closed (37.14) and E4f is planned (§5, 37.16). E4f.1, the record of sendings, is built (37.18, 37.19). E4f.2, the two modes that send to a pretend service, is built (38.4 to 38.9, R50). Now: E4f.3, the customer's answer and the payment (R51, 38.12). It is built and looked at a second time (38.13, 38.17); left is GitHub's run and the closing. Then E4f.4 with its own go and cost. No per-job owner approval. The R43 order form still needs its plan and must share a finishable input domain; delivery, outbox and settlement follow their own steps. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -7161,6 +7161,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 29.12.2026 | session 38 | `docs(handoff): record the owner's click for the line in ci.yml [skip ci]` | Docs only. 38.14 |
 | 29.12.2026 | session 38 | `docs(handoff): record the owner's wish for no more cards on workflow files [skip ci]` | Docs only. 38.15 |
 | 29.12.2026 | session 38 | `docs(handoff): record the owner's standing yes for workflow files, and go on with E4f.3 [skip ci]` | Docs only. 38.16, R52 |
+| 29.12.2026 | E4f.3 | `fix(work): close four gaps that a second look at the payment check found` | 38.17: both strict checks, 6,373 of 6,373 tests in 297 files, the security step, build and audit on Node 22; each of 275 guards taken away once and noticed; 100 worlds of chance |
 
 ### Session 1 delta log (historical)
 
@@ -10045,3 +10046,28 @@ The owner pressed "Approve" on the card of 38.15: writes of this kind to GitHub 
 
 - The permission is on: `put` is at "auto", and `post` and `patch` still ask. Written down as R52, in §1 and in `AGENTS.md`. The narrow tool of R50 stays the way for everything else; it still refuses `.github/`, `constitution.md` and older tests.
 - **The counter, as promised halfway:** 22,194 before E4f.3, 18,363 at 14:37 UTC. The first half used 3,831 of the 12,000. The second half fits, so it goes on without another question (R51).
+
+**38.17 · 29.12.2026 · Assistant: E4f.3, second half: a second look and every guard taken away once**
+
+**GitHub's run of the first half** (52542372776, `dcb879a`) is green and its logs are read: 6,365 of 6,365 tests in 297 files on Node 20.20.2 and 22.24.0, the security step 327, the audit without findings. "Run tests" took 556 seconds on Node 20 and 312 on Node 22, so ten minutes would soon have been too few there. That run still had the old limit.
+
+**What the second look found.** Each point is changed in the code, and a test holds it:
+
+- A slow node could hold up the next round. After 30 seconds it is now asked nothing more in a round, and what is left counts as `no_node` until the next read.
+- The owner's config could name a source itself as the node. That service would then confirm its own customers' payments. A node on the port of a source is not asked any more, also under the second address that this machine has for itself.
+- A receipt could name our own wallet or the zero address as the payer. The zero address is where new coins come from, so the owner's own money, brought over from another network, could have passed for a customer's pay. Both are now `no_payer`.
+- A payment that the service had named and names no longer was still listed as not counting. It is dropped now.
+
+Four checks in `payment.ts` went, because what comes right after them already catches the same cases: that the logs and the topics are lists, that an answer has a result, and the number of a block whose hash is compared anyway.
+
+**Guards.** `e4f-bite.py` has 275 now, 73 of them for E4f.3. The first go over 271 found five that no test noticed for certain: three had no test, one was noticed only when chance put the payments in the right order, and one text changed nothing in the code. After the repair each of the 275 is noticed. `work-sending-paid.test.ts` has 55 tests instead of 47.
+
+**Checks on this code, Node 22:** both strict checks, 6,373 of 6,373 tests in 297 files, the security step, build, audit, and 100 worlds of chance with 1,967 sendings, 312 kills and 220 lost replies: no request got two different packages. The strict check of the tests found one wrong type in a new test right before the push. GitHub does not run that check, so it has to be run here each time.
+
+**Known limits, left as they are:**
+
+- "After the receipt" compares this machine's clock with the time in the block. If the clock here runs behind, a payment made shortly before the receipt can count; if it runs ahead, one made shortly after it is `too_early`.
+- A source can name somebody else's address as the payer and claim an equal transfer from there first. The other job then shows `used`. No transfer counts twice, but it may count for the wrong job. To be settled before live use.
+- A payment made before our note of the receipt stays `too_early`, although the money is there (38.12).
+
+No existing test changed; the changed test file came with the first half of this part.

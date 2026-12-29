@@ -2,13 +2,15 @@
  * condition of the plan holds, so each one is broken once. */
 import fs from "node:fs";
 import path from "node:path";
+import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nothingDelivered } from "../economy/work/delivery.js";
 import { executeRound } from "../economy/work/execute.js";
 import { parseWorkCommand, readWorkConfig, runWorkCommand } from "../economy/work/owner.js";
-import { requestWorkStop, WorkRegistry, type Arrived } from "../economy/work/protected-store.js";
+import { REGISTRY_VERSIONS, requestWorkStop, WorkRegistry, type Arrived } from "../economy/work/protected-store.js";
 import { FollowUp, nothingSent, Outbox } from "../economy/work/sending.js";
 import { workProgram, type Line } from "../economy/work/service.js";
+import { GuardedOrigin } from "../net/guarded-call.js";
 import { NETWORKS } from "../own-wallet/history.js";
 import { financialReport } from "../ledger/reports.js";
 import { hash } from "./work-delivery-server.js";
@@ -69,7 +71,7 @@ describe("a payment", () => {
   it("may come before the answer, which is still asked for", async () => {
     await arrive(1); says({ payment: base.pay() }); expect(await next()).toEqual(report({ paid: 1 })); says({ answer: "rejected" }); expect(await next()).toEqual(report({ rejected: 1 })); expect(s.course()).toEqual(["sending", "delivered", "paid", "rejected"]); expect(await next()).toEqual(report()); expect(service.asked.at(-1)).toEqual([]); expect(base.node.asked).toHaveLength(4);
   });
-  it("is the word of the service only, as long as it names none", async () => { await arrive(1); base.pay(); says({ answer: "accepted" }); await next(); expect(await next()).toEqual(report()); expect(base.node.asked).toEqual([]); expect(s.course()).not.toContain("paid"); });
+  it("that the service does not name is not looked for", async () => { await arrive(1); base.pay(); says({ answer: "accepted" }); await next(); expect(await next()).toEqual(report()); expect(base.node.asked).toEqual([]); expect(s.course()).not.toContain("paid"); });
 
   const receipt = (change: (receipt: Record<string, unknown>) => object) => () => { base.change = given => ({ ...given, ...change(given) }); return base.pay(); };
   const log = (change: object) => receipt(given => ({ logs: [{ ...(given.logs as object[])[0], ...change }] }));
@@ -102,10 +104,28 @@ describe("a payment", () => {
     base.change = given => given; base.instead = () => null; base.node.chainId = NETWORKS[0].chainId; base.node.final = base.node.head - (head - final); says({ payment: base.node.payments.length ? `${base.node.hash(0)}:0` : base.pay() }); expect(await next()).toEqual(report({ paid: 1 }));
   });
   it.each<[string, (question: { id: number; method: string }) => { status?: number; content: object } | null]>([
-    ["an error", ({ method }) => method === "eth_chainId" ? { content: { error: { code: -32000 } } } : null], ["another number", ({ id }) => ({ content: { id: id + 1, result: "0x2105" } })], ["another version", () => ({ content: { jsonrpc: "1.0", result: "0x2105" } })],
-    ["another block", ({ method }) => method === "eth_getBlockByNumber" ? { content: { result: { number: "0x1", hash: `0x${"1".repeat(64)}`, timestamp: "0x1" } } } : null], ["a redirect", () => ({ status: 307, content: { result: "0x2105" } })],
-  ])("does not count when the node answers with %s", async (_name, instead) => {
-    await arrive(1); base.instead = instead; says({ payment: base.pay() }); const { paid, unpaid } = await next(); expect(paid).toBe(0); expect(Object.keys(unpaid)).toHaveLength(1); expect(s.course()).toEqual(["sending", "delivered"]);
+    ["an error beside the right answer", () => ({ content: { error: { code: -32000 }, result: "0x2105" } })], ["the right answer to another question", ({ id }) => ({ content: { id: id + 1, result: "0x2105" } })], ["the right answer in another version", () => ({ content: { jsonrpc: "1.0", result: "0x2105" } })],
+    ["the right answer and a redirect", () => ({ status: 307, content: { result: "0x2105" } })], ["nothing", () => ({ content: {} })],
+  ])("does not count when the node answers with %s, even once", async (_name, instead) => {
+    await arrive(1); base.instead = question => question.method === "eth_chainId" ? instead(question) : null; says({ payment: base.pay() }); expect(await next()).toEqual(report({ unpaid: { no_node: 1 } })); expect(s.course()).toEqual(["sending", "delivered"]);
+    base.instead = () => ({ content: { id: null } }); expect(await next()).toEqual(report({ unpaid: { no_node: 1 } })); base.instead = () => null; expect(await next()).toEqual(report({ paid: 1 }));
+  });
+  it("waits for the next read when the node is so slow that it would hold up the next round", async () => {
+    await arrive(1, 2, 3); for (const n of [1, 2, 3]) says({ payment: base.pay() }, n); base.instead = () => { w.now.ms += 9_000; return null; }; expect(await next()).toEqual(report({ paid: 1, unpaid: { no_node: 2 } })); expect(base.node.asked).toHaveLength(4);
+    expect(await next()).toEqual(report({ paid: 1, unpaid: { no_node: 1 } })); expect(await next()).toEqual(report({ paid: 1 }));
+  });
+  it("is not looked up at a source: nobody is a witness for his own payment", async () => {
+    await arrive(1); says({ payment: base.pay() }); const calls = service.calls.length, call = vi.spyOn(GuardedOrigin.prototype, "call");
+    try {
+      for (const node of [w.source.origin, w.source.origin.replace("127.0.0.1", "[::1]")]) { // The same service under the other address that this machine has for itself.
+        after = new FollowUp({ wallet: WALLET, node }); expect(await next()).toEqual(report({ unpaid: { no_node: 1 } })); expect(await call.mock.results.at(-1)!.value).toEqual({ kind: "not-sent", reason: "dispatch-withheld" });
+      }
+    } finally { call.mockRestore(); }
+    expect(service.calls.slice(calls)).toEqual(["GET /v1/requests", "GET /v1/deliveries", "GET /v1/requests", "GET /v1/deliveries"]); after = new FollowUp(base.income()); expect(await next()).toEqual(report({ paid: 1 }));
+  });
+  it("that is named no longer is not counted any more", async () => { await arrive(1); says({ payment: base.pay({ from: STRANGER }) }); expect(await next()).toEqual(report({ unpaid: { other_payer: 1 } })); says({ payment: null }); expect(await next()).toEqual(report()); });
+  it("of the very second in which the receipt was noted does not count: it has to be later", async () => {
+    await next(ad(1)); await next(ad(1)); expect(w.registry.arrived()[0].at_ms).toBe(w.now.ms); expect(w.now.ms % 1_000).toBe(0); says({ payment: base.pay() }); expect(await next()).toEqual(report({ unpaid: { too_early: 1 } }));
   });
   it("that was made before the receipt was here does not count, also when both are learned at once", async () => {
     service.turn = () => "lose"; await next(ad(1)); const early = base.pay(); await next(ad(1)); w.later(5); says({ answer: "accepted", payment: base.pay() }); expect(await next()).toEqual(report({ delivered: 1, accepted: 1, unpaid: { too_early: 1 } }));
@@ -118,10 +138,14 @@ describe("a payment", () => {
   it("is never called paid without a wallet or without a payer in the receipt, and the node is not asked", async () => {
     service.more = { payer: null, cents: null }; await arrive(1); says({ payment: base.pay() }); expect(await next()).toEqual(report({ unpaid: { no_payer: 1 } })); after = new FollowUp(null); expect(await next()).toEqual(report({ unpaid: { no_wallet: 1 } })); expect(base.node.asked).toEqual([]);
   });
+  it.each([["the own wallet", WALLET], ["the address that new coins come from", `0x${"0".repeat(40)}` as const]])("is none when the receipt names %s as the payer", async (_name, from) => {
+    service.more = { payer: from, cents: 1 }; await arrive(1); says({ payment: base.pay({ from }) }); expect(await next()).toEqual(report({ unpaid: { no_payer: 1 } })); expect(base.node.asked).toEqual([]); expect(s.course()).toEqual(["sending", "delivered"]);
+  });
   it("costs one question a round when the node is silent, and an odd one spoils only itself", async () => {
     await arrive(1, 2, 3); for (const n of [1, 2, 3]) says({ payment: base.pay() }, n); base.instead = () => ({ status: 503, content: {} }); expect(await next()).toEqual(report({ unpaid: { no_node: 3 } })); expect(base.node.asked).toHaveLength(1);
-    base.instead = () => null; const odd = base.node.hash(1); base.change = given => given.transactionHash === odd ? { ...given, logs: "?" } : given; expect(await next()).toEqual(report({ paid: 2, unpaid: { no_node: 1 } }));
-    base.change = given => ({ ...given, more: "x".repeat(8_500_000) }); expect(await next()).toEqual(report({ unpaid: { no_node: 1 } })); base.change = given => given; expect(await next()).toEqual(report({ paid: 1 }));
+    base.instead = () => null; const [odd, huge] = [0, 1].map(base.node.hash); base.change = given => given.transactionHash === odd ? { ...given, logs: "?" } : given.transactionHash === huge ? { ...given, more: "x".repeat(8_500_000) } : given;
+    const chance = vi.spyOn(Math, "random").mockReturnValue(0.5); try { expect(await next()).toEqual(report({ paid: 1, unpaid: { no_node: 2 } })); } finally { chance.mockRestore(); } // So both odd ones come first.
+    base.change = given => given; expect(await next()).toEqual(report({ paid: 2 }));
   });
   it("is left alone when the program is told to end or the owner stops it, and comes in after the next start", async () => {
     await arrive(1, 2); says({ answer: "accepted", payment: base.pay() }); says({ payment: base.pay() }, 2); const end = new AbortController(); base.instead = () => { end.abort(); return "never"; }; w.later(15);
@@ -155,11 +179,21 @@ describe("the question", () => {
 });
 
 describe("the program and the owner", () => {
-  const config = (income?: unknown) => { const file = path.join(w.root, "config.json"); fs.writeFileSync(file, JSON.stringify({ version: 1, ...w.place, ...(income === undefined ? {} : { income }) }), { mode: 0o600 }); return file; };
+  const config = (income?: unknown, more: object = {}) => { const file = path.join(w.root, "config.json"); fs.writeFileSync(file, JSON.stringify({ version: 1, ...w.place, ...(income === undefined ? {} : { income }), ...more }), { mode: 0o600 }); return file; };
   it("says each step once, a payment that does not count again only when that changes, and nothing about whose it is", async () => {
-    w.seemsForeign(); w.page.ads = [ad(1), ad(2)]; const run = { deliver: true, income: base.income() }; await s.program(17, run); expect(service.posts).toHaveLength(2); says({ answer: "accepted", payment: base.pay({ from: STRANGER }) }); says({ answer: "rejected" }, 2);
-    const lines = (await s.program(50, run)).flatMap(each => each.sending ?? []); expect(lines).toEqual([report({ accepted: 1, rejected: 1, unpaid: { other_payer: 1 } })]); const payment = base.pay(); says({ payment }); const more = await s.program(50, run); expect(more.flatMap(each => each.sending ?? [])).toEqual([report({ paid: 1 })]);
-    expect(JSON.stringify([lines, more])).not.toMatch(/job-|0x|[0-9a-f]{40}/); expect(service.posts).toHaveLength(2);
+    w.seemsForeign(); w.page.ads = [ad(1), ad(2), ad(3)]; const run = { deliver: true, income: base.income() }; service.turn = post => post.request === "job-3" ? "lose" : null; await s.program(17, run); expect(service.posts).toHaveLength(3); w.page.ads = [];
+    says({ answer: "accepted", payment: base.pay({ from: STRANGER }) }); says({ answer: "rejected" }, 2); says({ receipt: { ...(service.word(service.posts.find(each => each.request === "job-3")!.key) as { receipt: object }).receipt, request: "job-9" } }, 3); // So nobody knows about the third.
+    const lines = (await s.program(50, run, n => { if (n === 25) says({ payment: base.pay({ to: STRANGER }) }); })).flatMap(each => each.sending ?? []); expect(lines).toEqual([report({ accepted: 1, rejected: 1, open: 1, unpaid: { other_payer: 1 } }), report({ open: 1, unpaid: { not_final: 1 } }), report({ open: 1, unpaid: { not_ours: 1 } })]); // The other one is only final at the read after.
+    says({ payment: base.pay() }); const more = (await s.program(50, run)).flatMap(each => each.sending ?? []); expect(more).toEqual([report({ paid: 1, open: 1 })]); expect(JSON.stringify([lines, more])).not.toMatch(/job-|0x|[0-9a-f]{40}/); expect(service.posts).toHaveLength(3);
+  });
+  it("says a payment that does not count also when nothing else happened", async () => {
+    await arrive(1); says({ answer: "accepted" }); await next(); says({ payment: base.pay({ from: STRANGER }) }); w.seemsForeign(); w.page.ads = [];
+    const run = { deliver: true, income: base.income() }; expect((await s.program(50, run)).flatMap(each => each.sending ?? [])).toEqual([report({ unpaid: { other_payer: 1 } })]);
+  });
+  it("shows nothing of an older registry, which has no such record yet", () => {
+    const old = { ...w.place, root: path.join(w.root, "old"), witness: path.join(w.root, "old-witness") }; WorkRegistry.init(old).close(); const db = new Database(path.join(old.root, "work.db"));
+    db.exec(`DROP TABLE sendings; DROP TABLE deliveries; DROP TRIGGER execution_fixed; DROP TRIGGER taken_next; ${REGISTRY_VERSIONS[3].match(/CREATE TRIGGER (execution_fixed|taken_next) .*?END;/gs)!.join(" ")} PRAGMA user_version = 4;`); db.close();
+    const view = WorkRegistry.view(old); try { expect(view.arrived()).toEqual([]); } finally { view.close(); }
   });
   it("shows the owner how many were accepted, rejected and paid", async () => {
     await arrive(1, 2); says({ answer: "accepted", payment: base.pay() }); says({ answer: "rejected" }, 2); await next(); w.registry.close();
@@ -168,6 +202,7 @@ describe("the program and the owner", () => {
   it("takes the wallet and the node from the private config, and nothing that is not exactly that", () => {
     const good = base.income(), read = (income?: unknown) => readWorkConfig(config(income)); expect(read()).toEqual(w.place); expect(read({ ...good, wallet: good.wallet.toUpperCase().replace("0X", "0x") })).toEqual({ ...w.place, income: good });
     for (const bad of [null, {}, [], "x", { wallet: good.wallet }, { node: good.node }, { ...good, more: 1 }, { ...good, wallet: good.wallet.slice(0, -1) }, { ...good, wallet: `${good.wallet}0` }, { ...good, wallet: 1 }, { ...good, node: "https://mainnet.example" }, { ...good, node: "http://10.0.0.1:8545" }, { ...good, node: `${good.node}/` }]) expect(() => read(bad), JSON.stringify(bad)).toThrow();
+    expect(() => readWorkConfig(config(good, { more: 1 }))).toThrow();
   });
   it("uses that setting only where packages go out", async () => {
     await arrive(1); says({ payment: base.pay() }); w.seemsForeign(); w.registry.close(); const said: Line[] = [], run = (kind: string) => { w.later(15); return workProgram([kind, config(base.income()), w.file], new AbortController().signal, line => said.push(line)); };

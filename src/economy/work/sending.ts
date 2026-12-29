@@ -77,13 +77,16 @@ export class Outbox {
       if (!each || word.state !== "received" || outcome?.state !== "delivered") continue;
       const same = outcome.receipt_sha256 === each.receipt_sha256, { answer, payment } = word;
       if (same && answer && !each.answer) { registry.settleSending(each.execution, { state: answer, receipt_sha256: sha256(["work-answer-1", word.key, outcome.receipt_sha256, answer]) }); report[answer]++; }
-      if (payment && !each.paid) this.#named.push({ execution: each.execution, payment, same });
+      if (!payment) this.after?.found.delete(each.execution); else if (!each.paid) this.#named.push({ execution: each.execution, payment, same });
     }
   }
   /** Looks at the payments that were named in this round. At the end of it, so that a slow node holds up no package and no job. */
   async payments(): Promise<void> {
     const { registry, report, after, signal } = this; if (!after || !this.worked) return;
-    const arrived = new Map(registry.arrived().map(each => [each.execution, each])), used = new Set([...arrived.values()].map(each => each.paid)), node = after.income && new PaymentNode(after.income, () => registry.off() === null, signal);
+    const arrived = new Map(registry.arrived().map(each => [each.execution, each])), used = new Set([...arrived.values()].map(each => each.paid)), { income } = after;
+    // A source is no witness for its own payment. This machine has two addresses for itself, so the port tells who is there.
+    const port = (origin?: string) => origin?.split(":").at(-1), own = registry.status().limits?.policy.sources.some(each => port(each.origin) === port(income?.node));
+    const node = income && new PaymentNode(income, () => !own && registry.off() === null, signal);
     for (const { execution, payment, same } of this.#named.splice(0)) {
       const { payer, netCents: cents, at_ms: afterMs } = arrived.get(execution)!, before = after.found.get(execution);
       const code: Unpaid | null = !same ? "other_receipt" : !node ? "no_wallet" : payer === null ? "no_payer" : used.has(payment) ? "used"

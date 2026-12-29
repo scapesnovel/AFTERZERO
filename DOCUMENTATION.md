@@ -2699,13 +2699,13 @@ The line shows `accepted`, `rejected` and `paid`, and under `unpaid` every named
 | Code | What is wrong |
 |---|---|
 | `no_wallet` | The private config has no `income` |
-| `no_node`, `wrong_chain` | The node gave no usable answer, or it is not on Base |
+| `no_node`, `wrong_chain` | The node gave no usable answer, has the port of a source, or is not on Base |
 | `not_found`, `not_final` | The node does not know the transaction, or its block is not final yet |
 | `other_receipt` | The service shows another receipt than at first |
-| `no_payer` | The receipt named nobody who would pay |
+| `no_payer` | The receipt named nobody who would pay, or your own wallet |
 | `used` | The transfer has paid another job |
 | `failed`, `no_transfer` | The transaction failed, or no USDC transfer stands at that place in it |
 | `not_ours`, `other_payer`, `other_amount` | It went to another address, came from somebody else, or is not exactly the agreed pay |
 | `too_early` | It was made before the receipt was here |
 
-What can still change is looked at again in the next read. The status shows the three counts under `packages`. If a reply got lost, or an older backup came back, a customer may have paid before AFTERZERO had the receipt. That stays `too_early`: the money is in your wallet, but no job is called paid for it.
+What can still change is looked at again in the next read. After 30 seconds the node is asked nothing more in that round, and what is left counts as `no_node` until the next read. The status shows the three counts under `packages`. If a reply got lost, or an older backup came back, a customer may have paid before AFTERZERO had the receipt. That stays `too_early`: the money is in your wallet, but no job is called paid for it.

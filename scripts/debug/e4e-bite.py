@@ -59,7 +59,7 @@ cases = [
  ("cancel-covers-finished", P, "jobs.state IN ('active', 'completed')", "jobs.state = 'active'", ser),
  ("overdue-first", E, "  withdrawOverdue(registry, delivery);\n", "", ser),
  ("overdue-at-every-start", S, "    withdrawOverdue(registry, delivery); // Also when it is off and ends right here.\n", "", rev),
- ("overdue-in-every-mode", S, "      withdrawOverdue(registry, delivery);\n      try {", "      try {", rev),
+ ("overdue-in-every-mode", S, "      withdrawOverdue(registry, delivery);\n      files", "      files", rev),
  # The look right before sending.
  ("look-off", D, 'if (!on) return "off";', "", ser),
  ("look-closed-hours", D, 'if (!open) return "hours";', "", ser),
@@ -91,7 +91,7 @@ cases = [
  ("room-only-for-a-new-job", N, ["    const places = Math.min(policy.maxOutstanding - active.length, executing?.room() ?? Infinity); // Asked only now: it may delete old results for a new job.\n", "- booked, gone = registry.gone();"],
   ["", "- booked, places = Math.min(policy.maxOutstanding - active.length, executing?.room() ?? Infinity), gone = registry.gone();"], rev),
  ("room-stops-in-time", D, "if (this.registry.room() >= 1) return;", "", ser),
- ("page-before-questions", F, "hooks?.arrived(approved, page.requests, seenMs, page.next === null || counts.pages + 1 >= approved.pages ? read.nextMs : seenMs);\n    const facts", "const facts", ser),
+ ("page-before-questions", F, "    if (hooks) waitMs = Math.max(waitMs, await hooks.arrived(approved, page.requests, seenMs, moreMs, source));\n", "", ser),
  ("deadline-before-questions", N, "!executing?.urgent() &&", "", rev),
  ("deadline-ten-minutes", E, "URGENT_MS = 10 * 60_000", "URGENT_MS = 2 * 60_000", rev),
  ("deadline-not-an-hour", E, "URGENT_MS = 10 * 60_000", "URGENT_MS = 40 * 60_000", rev),
@@ -101,13 +101,13 @@ cases = [
  ("questions-when-it-is-too-late", E, "later > end && now < last &&", "later > end &&", rev),
  ("questions-for-a-closed-source", E, "if (!rules || whyNot(rules, now)) return false;", "if (!rules) return false;", rev),
  ("questions-if-no-page-comes", E, " && (nextPage.get(source) ?? Infinity) < last;", ";", rev),
- ("pages-still-to-come", F, ">= approved.pages ? read.nextMs : seenMs);", ">= approved.pages ? read.nextMs : read.nextMs);", rev),
- ("questions-after-the-last-page", E, "nextPage.set(rules.source, moreMs); looks.page", "looks.page", rev),
+ ("pages-still-to-come", F, ">= approved.pages ? read.nextMs : seenMs;", ">= approved.pages ? read.nextMs : read.nextMs;", rev),
+ ("questions-after-the-last-page", E, "    nextPage.set(rules.source, moreMs);\n", "", rev),
  ("questions-after-a-failed-read", E, "if (source) nextPage.set(source, nextMs ?? Infinity);", "", rev),
  ("say-a-closed-source", D, '? ["limits"] : [];', "? [] : [];", rev),
- ("say-a-clear-at-once", D, ["{ this.#cleared.add(each.request!); this.report.clear++; }", "for (const why of holds) if (why) this.report.waits[why] = (this.report.waits[why] ?? 0) + 1;"],
+ ("say-a-clear-at-once", D, ["{ this.#cleared.add(each.request!); this.report.clear++; clear.push({ execution, job, request: each.request!, found }); }", "for (const why of holds) if (why) this.report.waits[why] = (this.report.waits[why] ?? 0) + 1;"],
   ["this.#cleared.add(each.request!);", "for (const why of holds) if (why) this.report.waits[why] = (this.report.waits[why] ?? 0) + 1; else this.report.clear++;"], rev),
- ("say-without-a-round", S, "if (delivery.packed || delivery.clear || delivery.withdrawn) say(", "if (false) say(", rev),
+ ("say-without-a-round", S, "if (delivery.packed || delivery.clear || delivery.withdrawn || happened(sending)) say(", "if (false) say(", rev),
  ("say-only-changes", S, "(looked && holding !== held)", "looked", ser),
 ]
 args = [each for each in sys.argv[1:] if each != "--check"]
@@ -122,8 +122,8 @@ for name, file, old, new, test in chosen:
     after = before
     for this, that in zip(many(old), many(new)): after = after.replace(this, that)
     if name == "page-before-questions":  # The same call, only after the model was asked.
-        late = "    if (judge && (end = inTheWay())) break; // Judging takes time. What changed meanwhile counts.\n"
-        assert after.count(late) == 1; after = after.replace(late, late + "    hooks?.arrived(approved, page.requests, seenMs, page.next === null ? read.nextMs : seenMs);\n")
+        late = "    if ((judge || hooks) && (end = inTheWay())) break; // Judging and sending take time. What changed meanwhile counts.\n"
+        assert after.count(late) == 1; after = after.replace(late, late + "    if (hooks) await hooks.arrived(approved, page.requests, seenMs, moreMs, source);\n")
     try:
         path.write_text(after)
         run = subprocess.run(["corepack", "pnpm", "exec", "vitest", "run", f"src/__tests__/{test}.test.ts"], cwd=root, capture_output=True, text=True)

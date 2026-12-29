@@ -48,7 +48,7 @@
 | Last updated | 29.12.2026, session 38: **the owner said yes to E4f.2, the two sending modes with a pretend service, and work on it has begun (38.3, R50).** Before it, session 37 on 28.12.2026: **E4f.1, the record of sendings, is built (37.18, 37.19): one request one sending, and a job whose result was given up for room is done once more.** 6,226 of 6,226 tests in 292 files on Node 20 and 22; hosted run **52347797753 green**, all job logs read (37.20). Nothing is sent yet; E4f.2 to E4f.4 are planned (§5). E4e is closed on `25388e4` (37.14). AFTERZERO takes only pretend CSV jobs it can finish and send, packs each checked result, looks at its ad again right before it may go out and deletes what cannot go out any more. Node 20/22: both strict checks/builds/audits, the compiled two-user proof and **6,131/6,131 tests in 290 identical files**, zero pending; hosted run **52315869929 green**, all job logs read. A separate reviewer looked twice and found 17 faults (37.12, 37.13): 16 were repaired there and the last one in E4f.1. The proof is in `docs/E4E_VERIFICATION.md`. Session 36: E4d closed on `262e154` (36.38). Nothing live, delivered, paid or earned. |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4a, E4b and E4c closed, the last on 28.12.2026 (R42, R44, 36.22); E4d closed on `262e154` (36.38); E4e closed on `25388e4` (37.14), E4f planned (37.16), E4g open. |
-| Where to continue | **Build E4f.2, the two sending modes with a pretend service** (§5, E4f plan; go in 38.3, R50). The owner was told 9,000 to 12,000 credits; the use is read halfway (37.20). What is done so far stands in the session 38 audit (§11). E4f.1 is built and green on GitHub (37.18 to 37.20). E4f.3 and E4f.4 each wait for a go of their own. The plan settles the seven points of `docs/E4E_VERIFICATION.md`. E4e is closed (37.14). Owner action for each job: nothing. The order form's plan (R43), E4g and E3w remain later; no live authority is added. An existing test changes only with the owner's yes by name; the lines of R48 and R49 are used, and lines 3 to 6 of the E4f plan wait for E4f.4. Push every checked small change immediately. |
+| Where to continue | **Finish E4f.2: the two sending modes are built (38.4, 38.5); real kills, worlds of chance, the taking away of guards and the full suite are still missing** (§5, E4f plan; go in 38.3, R50). The owner was told 9,000 to 12,000 credits; the use is read halfway (37.20). What is done so far stands in the session 38 audit (§11). E4f.1 is built and green on GitHub (37.18 to 37.20). E4f.3 and E4f.4 each wait for a go of their own. The plan settles the seven points of `docs/E4E_VERIFICATION.md`. E4e is closed (37.14). Owner action for each job: nothing. The order form's plan (R43), E4g and E3w remain later; no live authority is added. An existing test changes only with the owner's yes by name; the lines of R48 and R49 are used, and lines 3 to 6 of the E4f plan wait for E4f.4. Push every checked small change immediately. |
 
 ---
 
@@ -7145,6 +7145,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4f.1 | `docs(handoff): count the push in the cost of E4f.1 [skip ci]` | Docs only. The cost of E4f.1 with its push is about 7,500 credits, not 6,800, and the slices left have a high end, 37.20 |
 | 29.12.2026 | session 38 | `docs(handoff): open session 38 and record the owner's yes to E4f.2 [skip ci]` | Docs only. 38.1 to 38.3, R50. The full suite was run on `9774436` before it: 6,226 of 6,226 tests in 292 files, Node 22 |
 | 29.12.2026 | E4f.2 | `feat(work): give a source a way to take a finished package` | 38.4: both strict checks and 1,243 of 1,243 related tests in 38 files on Node 22; 21 of them new. Nothing uses it yet |
+| 29.12.2026 | E4f.2 | `feat(work): send a finished package back, once, and ask what became of it` | 38.5: both strict checks and 692 of 692 related tests in 33 files on Node 22; 45 of them new. Kills, chance and the taking away of guards come next |
 
 ### Session 1 delta log (historical)
 
@@ -9870,3 +9871,21 @@ What the plan left open and the form settles now:
 
 `work-deliveries-http.test.ts` has 21 tests over a real connection: the bytes, each field of a receipt altered, 14 other statuses, lost replies, redirects and the owner's stop. The pretend service in `work-delivery-server.ts` keeps books of its own.
 On `f124dbf` with this change, Node 22: both strict checks and 1,243 of 1,243 related tests in 38 files. No existing test changed, and nothing uses this yet. Next: the two modes.
+
+**38.5 · 29.12.2026 · Assistant: E4f.2, the two modes that send**
+
+`deliver-once` and `deliver` are built as planned: a job done at one look is delivered at the next, without a click. New are `sending.ts` (the question and the sending of one round) and `sent-files.ts` (the packages as they went out). `find.ts` waits for its page hook and hands it the source, so
+what goes back uses the same guarded connection, place and pace as the pages. The registry got three reading methods (`key`, `ways`, `kept`); version 6 is unchanged. `execute` sends and asks nothing, and its lines are as before.
+
+Where the building is stricter or clearer than the plan:
+
+- After anything but a receipt or a refusal nothing more goes to that source in that read, not only after no answer. Otherwise a service that takes no package but answers the question could use up a try of every finished job in each read.
+- What was tried least goes first, then the nearest deadline. So one package that a service cannot take holds up no other job for long.
+- The question names open packages only. Those that wait for the customer's answer or the payment come with E4f.3, together with the turn of who is asked first.
+- A word about another request or an impossible size leaves only that package open. A wrong form spoils the whole answer.
+- The status lists the open packages, because the new texts of the errors send the owner there. The owner's cancel deletes the file at once as well.
+
+Tests: `work-sending-service.test.ts` has 45, each whole rounds against the pretend service, which counts for itself. They cover every row of both tables in the plan but the kills: each reply, three packages that nobody knows, 20 tries, a wait that is asked for, the file gone, damaged or open to others, an older copy of the machine, a restored
+backup, a cancel with a package on its way, and the owner's stop between the note and the call. On `b8b6ccc` with this change, Node 22: both strict checks and 692 of 692 related tests in 33 files, then, after the last change of one text, 649 of 649 in the 31 files that use the registry. No existing test changed. `e4e-bite.py` follows the lines that moved; all its 88 and the 112 guards of `e4f-bite.py` are still found.
+
+**Still missing in E4f.2:** real kills between the steps, 100 worlds of chance, each new guard taken away once, and the full suite.

@@ -1,5 +1,5 @@
 /** What goes back for a finished job, and whether it may go out at this moment (E4e). One package, made of the checked result and nothing
- * else. Nothing is sent from here: E4f sends right where a look says clear, and notes that first. */
+ * else. Nothing is sent from here: sending.ts sends right where a look says clear, and notes that first (E4f). */
 import { createHash } from "node:crypto";
 import type { Candidate } from "../cleanup.js";
 import { storedZip } from "../package.js";
@@ -105,6 +105,8 @@ export function hold(registry: WorkRegistry, { job, doneMs, packed, sending }: W
   const { facts } = factsFor(today, found[0], now);
   return facts?.rights === "clear" && facts.ai === "allowed" && facts.access === "ready" && facts.payout === "verified" ? null : "limits";
 }
+/** A finished job whose package may go out at this moment, with its ad as often as it stands on the page. */
+export interface Clear { readonly execution: number; readonly job: Waiting["job"]; readonly request: string; readonly found: readonly Listed[] }
 /** The looks of one round over all its pages. A finished job says clear at most once, and so does a request: E4f sends at that moment. */
 export class Looks {
   readonly #holds = new Map<number, Hold | null>();
@@ -115,7 +117,9 @@ export class Looks {
   /** `sameJob`: whether AFTERZERO would take this ad for the very job it did, by the limits of that time. A change that means nothing to the
    * job, such as a payout that is now said to be ready, is no change. */
   constructor(private readonly registry: WorkRegistry, private readonly report: DeliveryReport, private readonly sameJob: (listed: Listed, job: Waiting["job"], receivedMs: number) => boolean) {}
-  page(rules: SourceRules, page: readonly Listed[], receivedMs: number): void {
+  /** Returns what may go out now. */
+  page(rules: SourceRules, page: readonly Listed[], receivedMs: number): Clear[] {
+    const clear: Clear[] = [];
     for (let each of this.registry.waiting()) {
       const found = page.filter(({ id }) => `${rules.source}:${refSha256(id)}` === each.request), { execution, job } = each;
       if (!found.length || this.#holds.get(execution) === null) continue;
@@ -127,10 +131,11 @@ export class Looks {
       }
       const why = hold(this.registry, each, rules, found, receivedMs, same) ?? (this.#cleared.has(each.request!) ? "duplicate" : null);
       this.#holds.set(execution, why);
-      if (!why) { this.#cleared.add(each.request!); this.report.clear++; } // Counted at once: E4f sends here, also in a round that breaks off later.
+      if (!why) { this.#cleared.add(each.request!); this.report.clear++; clear.push({ execution, job, request: each.request!, found }); } // Counted at once: it is sent here, also in a round that breaks off later.
       const now = why === "closed" || why === "changed" ? found.find(({ request }) => request && adSha256(request) !== each.packed?.ad_sha256)?.request : null;
       if (now && each.packed) this.#gone.set(execution, adSha256(now));
     }
+    return clear;
   }
   /** Finished jobs whose ad was on no page of this round yet. */
   unseen(): Waiting["job"][] { return this.registry.waiting().filter(({ execution }) => !this.#holds.has(execution)).map(({ job }) => job); }

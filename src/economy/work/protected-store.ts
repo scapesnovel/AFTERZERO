@@ -20,7 +20,7 @@ import { sha256 } from "./store.js";
 
 export class WorkRegistryError extends Error {}
 export function workRefusal(): never {
-  throw new WorkRegistryError("Paid work is withheld. Check the protected owner status before going on. Nothing was sent or paid.");
+  throw new WorkRegistryError("Paid work is withheld. Check the protected owner status before going on: it names every package that may be on its way. Nothing was paid.");
 }
 const files = protectedFiles(workRefusal);
 
@@ -823,6 +823,23 @@ export class WorkRegistry {
   /** Every step of every package on its way to its customer. Never exposed to a model tool. */
   sendings(): readonly Sending[] {
     return guarded(() => { this.#fresh(); return this.#db.transaction(() => sendingsOf(this.#db))(); });
+  }
+  /** The name under which the package of a request goes out: the same for every try, also after a restore. It rests on the registry's own number, which stands nowhere else, so nobody
+   * outside can work it out. */
+  key(request: string): string {
+    return guarded(() => { this.#fresh(); return sha256(["work-delivery-key-1", metaOf(this.#db).store, request]); });
+  }
+  /** Where each package stands, the oldest step first, without what the customer says or pays later. `sending` says that nobody knows yet what became of it. A registry that is still of an older version
+   * has none; a view does not bring it up to date. */
+  ways(): readonly Sending[] {
+    return guarded(() => { this.#fresh(); return versionOf(this.#db) < 6 ? [] : this.#db.prepare<[], Sending>(`SELECT * FROM sendings WHERE sequence IN
+      (SELECT max(sequence) FROM sendings WHERE state IN ('sending', 'absent', 'delivered', 'refused') GROUP BY execution) ORDER BY sequence`).all(); });
+  }
+  /** The keys whose file still has a use: the same package may have to go once more, or it arrived less than 30 days ago (R47). Never after the owner's cancel. */
+  kept(): ReadonlySet<string> {
+    return guarded(() => { this.#fresh(); return new Set(this.#db.prepare<[number], string>(`SELECT DISTINCT recipient FROM sendings JOIN taken ON taken.id = taken_id WHERE taken.state = 'completed' AND
+      (NOT EXISTS (SELECT 1 FROM deliveries WHERE execution = sendings.execution AND state = 'withdrawn') OR (sendings.state = 'delivered' AND at_ms > ?))`)
+      .pluck().all(Date.now() - KEEP_MS).map(request => this.key(request))); });
   }
   /** Notes that this package leaves now, before it does. From then on its request belongs to this one result: another finished one is deleted, what is
    * taken of it ends, and no ad of it is taken again, whatever comes back. */

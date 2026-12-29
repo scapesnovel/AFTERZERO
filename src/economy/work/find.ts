@@ -1,5 +1,5 @@
 /** One read of a source the owner approved (E4b): the only place where paid requests come in by themselves. It records what it finds
- * and decides again; it accepts, does, sends and pays nothing. No command, tool, setting or heartbeat leads here yet. */
+ * and decides again; it accepts, does, sends and pays nothing by itself. Only the private work program leads here (service.ts), and its hooks may send. */
 import type Database from "better-sqlite3";
 import { COUNTS, endRead, isNewest, startRead, type Counts, type EarlyEnd, type NotNow } from "./reads.js";
 import type { WorkFacts } from "./request.js";
@@ -14,8 +14,9 @@ export type Judge = (rules: SourceRules, listed: Listed, facts: WorkFacts | null
 /** Only a private execute round supplies these. */
 export interface PageHooks {
   /** The page as soon as it has passed its checks, before a model is asked anything about it. Those questions can take half an hour. `moreMs`: when
-   * another page of this source may come at the earliest, which is now if this read goes on. */
-  readonly arrived: (rules: SourceRules, page: readonly Listed[], receivedMs: number, moreMs: number) => void;
+   * another page of this source may come at the earliest, which is now if this read goes on. What is finished may go back to `source` here, so this is waited for. It gives how
+   * many milliseconds the source then asked to be left alone. */
+  readonly arrived: (rules: SourceRules, page: readonly Listed[], receivedMs: number, moreMs: number, source: WorkSource) => Promise<number>;
   /** Each ad of a page once it is on record. `nextMs`: when this source may be read again at the earliest. */
   readonly observe: (rules: SourceRules, listed: Listed, receivedMs: number, nextMs: number) => void;
 }
@@ -76,17 +77,18 @@ export async function readSource(db: Database.Database, rules: () => unknown, si
     const page = await source.page(cursor, () => (end = inTheWay()) === null, signal);
     if (page.kind === "withheld") break; // `end` says why.
     if (page.kind === "stopped") { end = "stopped"; break; }
-    if (page.kind === "failed") { end = page.reason; waitMs = page.waitMs; break; }
+    if (page.kind === "failed") { end = page.reason; waitMs = Math.max(waitMs, page.waitMs); break; }
     if (page.next !== null && asked.has(page.next)) { end = "repeated_cursor"; break; }
     if ((end = inTheWay())) break;
-    const seenMs = Date.now(); hooks?.arrived(approved, page.requests, seenMs, page.next === null || counts.pages + 1 >= approved.pages ? read.nextMs : seenMs);
+    const seenMs = Date.now(), moreMs = page.next === null || counts.pages + 1 >= approved.pages ? read.nextMs : seenMs;
+    if (hooks) waitMs = Math.max(waitMs, await hooks.arrived(approved, page.requests, seenMs, moreMs, source));
     const facts = new Map(page.requests.map(each => [each, factsFor(approved, each, seenMs)])), judged = new Map<Listed, Awaited<ReturnType<Judge>>>();
     if (judge) for (const each of order(page.requests)) judged.set(each, await judge(approved, each, facts.get(each)!.facts));
     const found = [...facts].flatMap(([each, { sourceRefSha256, facts: code }]): Found[] => {
       const made = judged.get(each) ?? null;
       return made === "later" ? [] : [{ sourceRefSha256, facts: code && made ? made(code) : code }];
     });
-    if (judge && (end = inTheWay())) break; // Judging takes time. What changed meanwhile counts.
+    if ((judge || hooks) && (end = inTheWay())) break; // Judging and sending take time. What changed meanwhile counts.
     const recorded = inside(db, true, (owner, now) => isNewest(db, read) ? recordPage(db, owner, now, code, found, approved.newPerDay) : null);
     if (!recorded) { end = "superseded"; break; }
     if (hooks) for (const each of page.requests) hooks.observe(approved, each, seenMs, read.nextMs);

@@ -7,11 +7,12 @@ import { lockHeld } from "../../state/writer-lock.js";
 import { POLICY_LIMITS, WorkPolicyError } from "./policy.js";
 import { requestWorkStop, workRefusal, WorkRegistry, type Place } from "./protected-store.js";
 import { whyNot } from "./rules.js";
+import { SentFiles } from "./sent-files.js";
 
 export class WorkControlError extends Error {}
-export const WORK_USAGE = "Usage: node dist/economy/work/main.js OP /absolute/private-config; OP: status | init | limits /private/file | enable | stop | cancel ID | backup /private/file | restore /private/file --latest-exclusive | once /agent/state.db | run /agent/state.db | execute-once /agent/state.db | execute /agent/state.db, each file after the config. AFTERZERO decides on every job by itself inside the limits. Pretend sources only.";
-const FAILED = "The control stopped. Look at the status first, because the change may already count. Then check the private config, the separate service user, the witness and the history. Nothing was sent or paid.";
-const RUNNING = "The control stopped. The program is running, and only it may write. Stop it first, do this, then enable and start it again. Nothing was sent or paid.";
+export const WORK_USAGE = "Usage: node dist/economy/work/main.js OP /absolute/private-config; OP: status | init | limits /private/file | enable | stop | cancel ID | backup /private/file | restore /private/file --latest-exclusive | once /agent/state.db | run /agent/state.db | execute-once /agent/state.db | execute /agent/state.db | deliver-once /agent/state.db | deliver /agent/state.db, each file after the config. AFTERZERO decides on every job by itself inside the limits. Pretend sources only.";
+const FAILED = "The control stopped. Look at the status first, because the change may already count. Then check the private config, the separate service user, the witness and the history. This command sent and paid nothing.";
+const RUNNING = "The control stopped. The program is running, and only it may write. Stop it first, do this, then enable and start it again. This command sent and paid nothing.";
 const files = protectedFiles(workRefusal);
 
 type Simple = "status" | "init" | "enable" | "stop";
@@ -45,6 +46,11 @@ export function readWorkConfig(file: string): Place {
 }
 
 const minute = (ms: number) => new Date(ms).toISOString().slice(0, 16) + "Z";
+/** Where the packages stand that went out, once there is one. `open`: nobody has said yet what became of it, and AFTERZERO asks. */
+function packages(registry: WorkRegistry) {
+  const ways = registry.ways(), open = ways.filter(each => each.state === "sending"), count = (state: string) => ways.filter(each => each.state === state).length;
+  return ways.length ? { packages: { delivered: count("delivered"), refused: count("refused"), notThere: count("absent"), open: open.length, oldestOpen: open.slice(0, 50).map(each => ({ job: each.taken_id, since: minute(each.at_ms) })) } } : {};
+}
 /** What the owner reads: codes, times and counts, never a customer's words. */
 function shown(registry: WorkRegistry) {
   const { on, off, limits, open, hours, taken, total } = registry.status(), now = Date.now(), counting = taken.filter(each => each.counts);
@@ -57,6 +63,7 @@ function shown(registry: WorkRegistry) {
     hours: hours && { open, from: minute(hours.startMs), until: minute(hours.endMs) },
     jobs: { taken: total, active: counting.length, minutesBooked: counting.reduce((sum, each) => sum + each.minutes, 0),
       latest: taken.slice(-50).map(each => ({ id: each.id, ref: each.ref, state: each.state, counts: each.counts, minutes: each.minutes, netCents: each.netCents, until: minute(each.endMs) })) },
+    ...packages(registry),
     mode: "pretend-sources-only",
   };
 }
@@ -81,7 +88,7 @@ export async function runWorkCommand({ control }: WorkCommand): Promise<unknown>
     registry = control.kind === "init" ? WorkRegistry.init(place) : control.kind === "restore" ? WorkRegistry.restore(place, control.file) : WorkRegistry.open(place);
     if (control.kind === "limits") registry.setLimits(privateJson(control.file, POLICY_LIMITS.bytes));
     else if (control.kind === "enable") registry.enable();
-    else if (control.kind === "cancel") registry.cancel(control.id);
+    else if (control.kind === "cancel") { registry.cancel(control.id); new SentFiles(place).sweep(registry); } // Also the package as it went out.
     else if (control.kind === "backup") registry.backup(control.file);
     return { action: control.kind, ...shown(registry), next: NEXT[control.kind] };
   } catch (error) {

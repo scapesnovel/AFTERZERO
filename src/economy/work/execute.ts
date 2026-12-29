@@ -1,4 +1,5 @@
-/** The sole private execution coordinator. One closed capability; no customer code, path or external effect. */
+/** The sole private execution coordinator. One closed capability; no customer code or path. Nothing leaves this machine from here but through an outbox, which only the
+ * deliver modes hand in (sending.ts). */
 import { setImmediate as turn } from "node:timers/promises";
 import type Database from "better-sqlite3";
 import { readLocalIdentity } from "../../identity/local.js";
@@ -17,6 +18,7 @@ import { nextReads } from "./reads.js";
 import { judged, minutesOf, wordsKey, type Ask } from "./judge.js";
 import { WorkRegistry, type Taken } from "./protected-store.js";
 import { assess } from "./request.js";
+import type { Outbox } from "./sending.js";
 import { factsFor, rulesSha256, whyNot, type SourceRules } from "./rules.js";
 import type { Listed } from "./source.js";
 import { alike, inside, recordOf, recordsIn, sha256, type WorkRecord } from "./store.js";
@@ -64,7 +66,7 @@ function observed(registry: WorkRegistry, rules: SourceRules, listed: Listed, at
   return known ? judged(rules, listed, facts, known, minutesOf(request.input)) : facts;
 }
 /** One execution-enabled standing round; the old acceptance-only coordinator remains unchanged by default. */
-export async function executeRound(agent: () => Database.Database, registry: WorkRegistry, signal?: AbortSignal, ask?: Ask, delivery: DeliveryReport = nothingDelivered()):
+export async function executeRound(agent: () => Database.Database, registry: WorkRegistry, signal?: AbortSignal, ask?: Ask, delivery: DeliveryReport = nothingDelivered(), outbox?: Outbox):
   Promise<{ round: Round; execution: ExecutionReport; delivery: DeliveryReport }> {
   const report: ExecutionReport = { started: 0, verified: 0, failed: 0, interrupted: 0, waits: {} };
   const wait = (reason: string) => { report.waits[reason] = (report.waits[reason] ?? 0) + 1; };
@@ -75,7 +77,7 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
   publishExecutions(initial, registry);
   const observations = new Map<string, Observation>(), over = registry.over();
   let bytes = 0;
-  const late = new Set<string>();
+  const late = new Set<string>(), unserved = new Set<string>();
   /** Whether an ad may be looked at again in time, if its source may be read again at `nextMs`: a round before the hours close, before the owner's
    * review of the source ends, and before its deadline if it has one. Nothing goes out without that look. */
   const inTime = (rules: SourceRules, due: string, nextMs: number): boolean => {
@@ -127,13 +129,17 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
   const canTake = ({ ready, facts }: WorkRecord) => {
     const key = `${facts.source}:${facts.sourceRefSha256}`, seen = observations.get(key);
     if (!seen) return false;
-    if (!ready || inTime(seen.rules, facts.due, nextPage.get(facts.source) ?? Infinity)) return true;
-    late.add(key); report.waits.late_look = late.size;
-    return false;
+    if (ready && !inTime(seen.rules, facts.due, nextPage.get(facts.source) ?? Infinity)) { late.add(key); report.waits.late_look = late.size; return false; }
+    if (ready && outbox && !outbox.serves(facts.source)) { unserved.add(key); report.waits.no_service = unserved.size; return false; } // Nobody there could take the result.
+    return true;
   };
   // The look right before sending: each page meets the jobs that were finished in earlier rounds before anything else happens with it.
   const looks = new Looks(registry, delivery, sameJob);
-  const arrived: PageHooks["arrived"] = (rules, page, receivedMs, moreMs) => { nextPage.set(rules.source, moreMs); looks.page(rules, page, receivedMs); };
+  const arrived: PageHooks["arrived"] = async (rules, page, receivedMs, moreMs, source) => {
+    nextPage.set(rules.source, moreMs);
+    const asked = await outbox?.ask(rules, source) ?? 0, clear = looks.page(rules, page, receivedMs); // The question first: what is not there may go again at once.
+    return outbox ? Math.max(asked, await outbox.send(rules, clear, receivedMs, source)) : 0;
+  };
   /** A finished job can be looked at until its deadline, until the owner's review of its source ends and, unless the next hours leave time for it, until
    * these close. When that is near and a page of its source may still come before it, everything that can wait does. */
   const urgent: Executing["urgent"] = () => {
@@ -148,7 +154,7 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
   const room = () => { looks.makeRoom(); const slots = registry.room(); if (slots < 1) report.waits.no_room = 1; return slots; };
   const executing: Executing = { arrived, observe, ended, canTake, room, urgent };
   const round = await decideRound(agent(), registry, signal, ask, executing), attempted = new Set<number>(), allTaken = [...round.taken];
-  looks.finish(new Set(round.reads.filter(each => each.read !== null).map(each => each.source)));
+  looks.finish(new Set(round.reads.filter(each => each.read !== null).map(each => each.source))); outbox?.finish();
   /** No source/network/child while a database writer lock is held. */
   async function checked<T>(job: Taken, observation: Observation, expected: ExecutionBinding | null, fresh: boolean,
     change: (db: Database.Database, binding: ExecutionBinding, record: WorkRecord) => T): Promise<T> {

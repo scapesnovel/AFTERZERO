@@ -1,6 +1,6 @@
 /** The program that runs AFTERZERO's decisions about paid work (E4c.4, rule two). The owner starts it once, as a user of its own. From there it
- * finds, judges and takes jobs by itself until he stops it. The program with the agent's model in it never contains this code, and nothing
- * is done, sent or paid here. */
+ * finds, judges and takes jobs by itself until he stops it. `execute` also does them, and `deliver` also sends the results back to where the requests
+ * came from (E4f). The program with the agent's model in it never contains this code, and nothing is paid here. */
 import fs from "node:fs";
 import path from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
@@ -11,6 +11,8 @@ import type { AutomatonDatabase } from "../../types.js";
 import { nothingDelivered, withdrawOverdue, type DeliveryReport } from "./delivery.js";
 import { executeRound, type ExecutionReport } from "./execute.js";
 import { decideRound, type Round } from "./decide.js";
+import { happened, nothingSent, Outbox, type SendingReport } from "./sending.js";
+import { SentFiles } from "./sent-files.js";
 import { parseWorkCommand, readWorkConfig, runWorkCommand, WORK_USAGE, WorkControlError } from "./owner.js";
 import { WorkRegistry, type Off, type Place, type Taken } from "./protected-store.js";
 
@@ -47,6 +49,8 @@ export interface Line {
   readonly execution?: ExecutionReport;
   /** What became of finished work, only when there is something to say. */
   readonly delivery?: DeliveryReport;
+  /** What became of the packages on their way, only in the modes that send and only when there is something to say. */
+  readonly sending?: SendingReport;
   /** Null when nothing is in the way. `database`: the agent's own database is busy or not there. */
   readonly waits: Round["waits"] | "database";
   /** How the last read of each source ended. */
@@ -61,6 +65,8 @@ export interface Line {
 export interface Running {
   readonly once: boolean;
   readonly execute?: boolean;
+  /** All that `execute` does, and sends what is finished. */
+  readonly deliver?: boolean;
   /** The end of the program. */
   readonly signal: AbortSignal;
   readonly say: (line: Line) => void;
@@ -69,10 +75,10 @@ export interface Running {
 }
 /** One round a minute. Most only look whether something may be taken now: a source is read only when its time has come. It ends when the owner
  * or a change of his limits switched it off, or with the program. Everything else it waits for, and goes on by itself. */
-export async function runWork(place: Place, database: string, { once, execute = false, signal, say, everyMs = 60_000, lookMs = 1_000,
+export async function runWork(place: Place, database: string, { once, deliver = false, execute = deliver, signal, say, everyMs = 60_000, lookMs = 1_000,
   rest = (ms, end) => pause(ms, undefined, { signal: end }) }: Running): Promise<{ readonly ended: Off | "told_to_end" | "once" }> {
-  const registry = WorkRegistry.open(place), agent = new AgentDatabase(database, place.modelUid), sources: Record<string, string> = {};
-  let held = "", delivery = nothingDelivered();
+  const registry = WorkRegistry.open(place), agent = new AgentDatabase(database, place.modelUid), files = new SentFiles(place), sources: Record<string, string> = {};
+  let held = "", delivery = nothingDelivered(), onTheWay = "", sending = nothingSent();
   /** A clock that is behind the last decision is no end: it catches up. */
   const off = (): Off | null => registry.off();
   let before = "", fault: unknown;
@@ -86,11 +92,14 @@ export async function runWork(place: Place, database: string, { once, execute = 
   }, Math.min(lookMs, 200));
   try {
     withdrawOverdue(registry, delivery); // Also when it is off and ends right here.
-    for (; !ending.signal.aborted && !off(); delivery = nothingDelivered()) {
+    files.sweep(registry);
+    for (; !ending.signal.aborted && !off(); delivery = nothingDelivered(), sending = nothingSent()) {
       let round: Round | null = null, execution: ExecutionReport | undefined;
       withdrawOverdue(registry, delivery);
+      files.sweep(registry);
+      const outbox = deliver ? new Outbox(registry, place, sending, ending.signal) : undefined;
       try {
-        if (execute) { const result = await executeRound(() => agent.raw(), registry, ending.signal, undefined, delivery); round = result.round; execution = result.execution; }
+        if (execute) { const result = await executeRound(() => agent.raw(), registry, ending.signal, undefined, delivery, outbox); round = result.round; execution = result.execution; }
         else round = await decideRound(agent.raw(), registry, ending.signal);
       } catch (error) { if (!passes(error)) throw error; }
       if (ending.signal.aborted) break; // No line or once-success from a cut-off round.
@@ -103,15 +112,18 @@ export async function runWork(place: Place, database: string, { once, execute = 
       const holding = JSON.stringify([delivery.clear, delivery.waits]), looked = delivery.clear > 0 || Object.keys(delivery.waits).length > 0;
       const moved = delivery.packed > 0 || delivery.withdrawn > 0 || (looked && holding !== held);
       if (moved) { Object.assign(line, { delivery }); held = looked ? holding : held; }
+      const open = JSON.stringify([sending.open, sending.waits]), went = happened(sending) || ((sending.open > 0 || Object.keys(sending.waits).length > 0) && open !== onTheWay);
+      if (went) Object.assign(line, { sending });
+      if (outbox?.worked) onTheWay = open;
       const now = JSON.stringify([line.waits, line.sources, line.forOwner, ...(execute ? [execution] : [])]);
-      if (taken.length || moved || now !== before) say(line);
+      if (taken.length || moved || went || now !== before) say(line);
       before = now;
       if (once) return { ended: "once" };
       for (let waited = 0; waited < everyMs && !ending.signal.aborted && !off(); waited += lookMs) await rest(lookMs, ending.signal).catch(() => {});
     }
     if (fault) throw fault;
     // A start that is off has no round, and one that was cut off has no line. What became of finished work is said all the same.
-    if (delivery.packed || delivery.clear || delivery.withdrawn) say({ at: new Date(Date.now()).toISOString(), waits: off(), sources: { ...sources }, asked: 0, taken: [], left: {}, forOwner: 0, delivery });
+    if (delivery.packed || delivery.clear || delivery.withdrawn || happened(sending)) say({ at: new Date(Date.now()).toISOString(), waits: off(), sources: { ...sources }, asked: 0, taken: [], left: {}, forOwner: 0, delivery, ...(happened(sending) ? { sending } : {}) });
     return { ended: off() ?? "told_to_end" };
   } finally {
     clearInterval(monitor); signal.removeEventListener("abort", stop);
@@ -120,10 +132,15 @@ export async function runWork(place: Place, database: string, { once, execute = 
 }
 
 const ENDED = "The program ended. Look at the status first: every job it took is there. Then check the private config, the separate service user, the agent's database, the witness and the history. Nothing was sent or paid.";
+/** Where packages go out, an end can leave one on its way. */
+const ENDED_SENDING = "The program ended. Look at the status first: every job it took is there, and so is every package that may be on its way. The next start asks what became of it and sends nothing twice on a guess. Then check the private config, the separate service user, the agent's database, the witness and the history. Nothing was paid.";
+const MODES: Readonly<Record<string, Pick<Running, "once" | "execute" | "deliver">>> = {
+  once: { once: true }, run: { once: false }, "execute-once": { once: true, execute: true }, execute: { once: false, execute: true }, "deliver-once": { once: true, deliver: true }, deliver: { once: false, deliver: true },
+};
 /** Everything the owner can ask of the program. Every failure is one fixed text, so no path or value gets out. */
 export async function workProgram(options: readonly string[], signal: AbortSignal, say: (line: Line) => void): Promise<unknown> {
-  const [kind, config = "", database = ""] = options;
-  if (kind !== "once" && kind !== "run" && kind !== "execute" && kind !== "execute-once") return runWorkCommand(parseWorkCommand(options));
+  const [kind = "", config = "", database = ""] = options, mode = Object.hasOwn(MODES, kind) ? MODES[kind] : null;
+  if (!mode) return runWorkCommand(parseWorkCommand(options));
   if (options.length !== 3 || !absolute(config) || !absolute(database)) throw new WorkControlError(WORK_USAGE);
-  try { return await runWork(readWorkConfig(config), database, { once: kind === "once" || kind === "execute-once", execute: kind === "execute" || kind === "execute-once", signal, say }); } catch { throw new WorkControlError(ENDED); }
+  try { return await runWork(readWorkConfig(config), database, { ...mode, signal, say }); } catch { throw new WorkControlError(mode.deliver ? ENDED_SENDING : ENDED); }
 }

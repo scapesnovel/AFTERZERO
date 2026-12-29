@@ -6045,7 +6045,7 @@ of a live host must be encrypted; that is settled with the host. E4g has the who
 | R48 | **37.7:** the owner approved, by name, the three lines in three existing tests printed at the end of the E4e plan (§5), and the building of all of E4e. | 28.12.2026 | In force. Each of the three files changes once, in that line only; the push tool holds that. No other existing test, no workflow file, nothing live. |
 | R49 | **37.17:** the owner said yes to building E4f.1 and, with it, to lines 1 and 2 at the end of the E4f plan (§5): the sixth hash line in `work-registry-versions.test.ts` and line 165 of `work-delivery-store.test.ts`. | 28.12.2026 | Used (37.18): each of the two files changed once, in that line only. E4f.2 to E4f.4 and lines 3 to 6 get their own yes, each with its cost. No workflow file, nothing live. |
 | R50 | **38.3:** the owner said yes to building E4f.2 for about 9,000 to 12,000 credits, and to commits on `main` that do not ask, by a narrow tool of the connection: never forced, only on top of the commit it expects, nothing under `.github/`, not `constitution.md`, this file only by edits, no test file that existed at `9774436`. | 29.12.2026 | In force. No existing test changes for E4f.2. E4f.3 and E4f.4 and lines 3 to 6 get their own yes. No workflow file, nothing live. |
-| R51 | **38.11:** the owner said yes to building E4f.3 for about 8,000 to 12,000 credits, and to one line of `.github/workflows/ci.yml`: in the step "Run tests", `timeout-minutes: 10` becomes `timeout-minutes: 15`. | 29.12.2026 | In force. The assistant stops halfway, reads the counter and goes on only if the rest fits 12,000. E4f.4 and lines 3 to 6 get their own yes. No other line of a workflow file, no existing test, nothing live. |
+| R51 | **38.11:** the owner said yes to building E4f.3 for about 8,000 to 12,000 credits, and to one line of `.github/workflows/ci.yml`: in the step "Run tests", `timeout-minutes: 10` becomes `timeout-minutes: 15`. | 29.12.2026 | In force. The assistant stops halfway, reads the counter and goes on only if the rest fits 12,000. The line in `ci.yml` is in since `13b3b48` (38.14). E4f.4 and lines 3 to 6 get their own yes. No other line of a workflow file, no existing test, nothing live. |
 
 ### Open (needed from the user)
 **E4e:** the yes, by name, for three lines in three existing tests (§5, E4e plan): given, R48. Nothing else is needed for E4e.
@@ -7154,6 +7154,8 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 29.12.2026 | session 38 | `docs(handoff): record the message of 14:04 and what waits for the owner [skip ci]` | Docs only. 38.10; the test that reads this file passes |
 | 29.12.2026 | session 38 | `docs(handoff): record the owner's yes to E4f.3, what E4f.2 cost and the open points of E4f.3 [skip ci]` | Docs only. 38.11, 38.12, R51 |
 | 29.12.2026 | E4f.3 | `feat(work): note the customer's answer, and count a payment only when the program finds it itself` | 38.13: both strict checks, all 6,318 older tests in 296 files and 47 new ones in one on Node 22. The taking away of guards comes next |
+| 29.12.2026 | session 38 | `ci: give the tests 15 minutes on GitHub, as the owner approved [skip ci]` | 38.14, R51: one line of `ci.yml`, sent by the general call of the connection after the owner's click |
+| 29.12.2026 | session 38 | `docs(handoff): record the owner's click for the line in ci.yml [skip ci]` | Docs only. 38.14 |
 
 ### Session 1 delta log (historical)
 
@@ -10010,3 +10012,12 @@ The owner pressed this button. The question above it: "Part 3 should take 60 to 
 - Two guards of `e4f-bite.py` stand at changed lines; their text is put right with the new guards, in the next commit.
 
 The turn ends here, as promised, so that the counter can be read (R51). Left for the second half: take away each new guard once, look at the code a second time, read GitHub's logs, close.
+
+**38.14 · 29.12.2026, 14:33 UTC · User**
+
+The owner pressed "Approve" on the card for the one line in `.github/workflows/ci.yml`.
+
+**38.14 · Assistant**
+
+- The line is on `main` in `13b3b48`: the step "Run tests" may take 15 minutes now. Compared afterwards, that commit differs from `dcb879a` in this line only. So the token may change workflow files, and the connection asks before each such change.
+- GitHub's run of `dcb879a` (52542372776) began before that and still has the old limit. The next push of code is the first with the new one.

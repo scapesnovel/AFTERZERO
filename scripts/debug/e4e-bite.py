@@ -59,7 +59,7 @@ cases = [
  ("cancel-covers-finished", P, "jobs.state IN ('active', 'completed')", "jobs.state = 'active'", ser),
  ("overdue-first", E, "  withdrawOverdue(registry, delivery);\n", "", ser),
  ("overdue-at-every-start", S, "    withdrawOverdue(registry, delivery); // Also when it is off and ends right here.\n", "", rev),
- ("overdue-in-every-mode", S, "      withdrawOverdue(registry, delivery);\n      files", "      files", rev),
+ ("overdue-in-every-mode", S, "      withdrawOverdue(registry, delivery);\n      const", "      const", rev),
  # The look right before sending.
  ("look-off", D, 'if (!on) return "off";', "", ser),
  ("look-closed-hours", D, 'if (!open) return "hours";', "", ser),
@@ -86,7 +86,7 @@ cases = [
  ("lost-note-old-limits", E, "registry.limitsAt(job.policy)", "registry.status().limits?.policy", ser),
  ("lost-note-ends-nothing", D, "} catch { /* It says not_packed below. */ }", "} catch (error) { throw error; }", ser),
  ("room-needs-a-note", D, "if (now && each.packed) this.#gone", "if (now) this.#gone", rev),
- ("room-after-all-pages", D, "      if (this.#holds.get(execution) !== kind) continue;\n", "", rev),
+ ("room-after-all-pages", D, "if (this.#holds.get(execution) !== kind || !here", "if (!here", rev),
  ("room-changed-first", D, '["changed", "closed"] as const', '["closed", "changed"] as const', rev),
  ("room-only-for-a-new-job", N, ["    const places = Math.min(policy.maxOutstanding - active.length, executing?.room() ?? Infinity); // Asked only now: it may delete old results for a new job.\n", "- booked, gone = registry.gone();"],
   ["", "- booked, places = Math.min(policy.maxOutstanding - active.length, executing?.room() ?? Infinity), gone = registry.gone();"], rev),

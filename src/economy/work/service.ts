@@ -100,12 +100,12 @@ export async function runWork(place: Place, database: string, { once, deliver = 
     for (; !ending.signal.aborted && !off(); delivery = nothingDelivered(), sending = nothingSent()) {
       let round: Round | null = null, execution: ExecutionReport | undefined;
       withdrawOverdue(registry, delivery);
-      files.sweep(registry);
       const outbox = deliver ? new Outbox(registry, place, sending, ending.signal, after) : undefined;
       try {
         if (execute) { const result = await executeRound(() => agent.raw(), registry, ending.signal, undefined, delivery, outbox); round = result.round; execution = result.execution; await outbox?.payments(); }
         else round = await decideRound(agent.raw(), registry, ending.signal);
       } catch (error) { if (!passes(error)) throw error; }
+      files.sweep(registry); // Here and not before the round, because with `once` no other one follows.
       if (ending.signal.aborted) break; // No line or once-success from a cut-off round.
       for (const { source, end } of round?.reads ?? []) if (source) sources[source] = end;
       const left: Record<string, number> = {}, taken = (round?.taken ?? []).map(({ id, ref, source, minutes, netCents }) => ({ id, ref, source, minutes, netCents }));

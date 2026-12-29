@@ -8,9 +8,9 @@ import { sourceOrigin } from "./source.js";
 
 /** The owner's one setting for this, in the private config: the wallet that customers pay into, and the node that he trusts. */
 export interface Income { readonly wallet: string; readonly node: string }
-/** Only a node on this machine, like the sources. A live one waits for the owner's yes to go live. */
+/** Only a node on this machine, like the sources. A live one waits for the owner's yes to go live. The zero address is nobody's wallet: what goes there is lost. */
 export const incomeOf = (value: unknown): Income | null =>
-  exact(value, { wallet: each => typeof each === "string" && /^0x[0-9a-fA-F]{40}$/.test(each), node: sourceOrigin }) ? { wallet: String(value.wallet).toLowerCase(), node: String(value.node) } : null;
+  exact(value, { wallet: each => typeof each === "string" && /^0x(?!0{40}$)[0-9a-fA-F]{40}$/.test(each), node: sourceOrigin }) ? { wallet: String(value.wallet).toLowerCase(), node: String(value.node) } : null;
 
 /** Why a named payment does not count. */
 export type Unpaid = "no_wallet" | "other_receipt" | "no_payer" | "used" | "no_node" | "wrong_chain" | "not_found" | "not_final" | "failed" | "no_transfer" | "not_ours" | "other_payer" | "other_amount" | "too_early";
@@ -45,10 +45,12 @@ export class PaymentNode {
   async #look(payment: string, { payer, cents, afterMs }: { readonly payer: string; readonly cents: number; readonly afterMs: number }): Promise<Unpaid | null> {
     const [transaction, place] = payment.split(":");
     if (this.#final === null) {
+      this.#closed = "no_node"; // These two questions are about the node itself. Whatever is wrong with an answer, it is asked nothing more in this round.
       if (whole(await this.#ask("eth_chainId")) !== BASE.chainId) return this.#closed = "wrong_chain";
       this.#final = (await this.#block("finalized")).number; // Before any receipt, so what is not above it was final when the receipt was given.
+      this.#closed = null;
     }
-    const receipt = await this.#ask("eth_getTransactionReceipt", transaction) as { transactionHash?: unknown; status?: unknown; blockNumber?: unknown; blockHash?: unknown; logs: ({ logIndex?: unknown; address?: unknown; topics?: unknown[]; data?: unknown } | null)[] } | null;
+    const receipt = await this.#ask("eth_getTransactionReceipt", transaction) as { transactionHash?: unknown; status?: unknown; blockNumber?: unknown; blockHash?: unknown; logs: ({ logIndex?: unknown; removed?: unknown; address?: unknown; topics?: unknown[]; data?: unknown } | null)[] } | null;
     if (receipt === null) return "not_found";
     const number = whole(receipt.blockNumber);
     if (hex(receipt.transactionHash) !== transaction) broken();
@@ -57,15 +59,19 @@ export class PaymentNode {
     if (block.hash !== hex(receipt.blockHash)) return "not_final"; // It stands in another block than the final one.
     if (whole(receipt.status) !== 1) return "failed";
     const log = receipt.logs.find(each => whole(each?.logIndex) === Number(place));
-    if (!log || hex(log.address) !== USDC || log.topics?.length !== 3 || hex(log.topics[0]) !== TRANSFER) return "no_transfer";
+    if (!log) return "no_transfer";
+    if (log.removed) return "not_final"; // The node itself has taken it back.
+    if (!Array.isArray(log.topics)) broken();
+    if (hex(log.address) !== USDC || log.topics.length !== 3 || hex(log.topics[0]) !== TRANSFER) return "no_transfer";
     if (hex(log.topics[2]) !== padded(this.income.wallet)) return "not_ours";
     if (hex(log.topics[1]) !== padded(payer)) return "other_payer";
     if (BigInt(hex(log.data)) !== BigInt(cents) * UNITS_PER_CENT) return "other_amount";
     return block.ms > afterMs ? null : "too_early";
   }
   async #block(at: number | "finalized"): Promise<{ readonly number: number; readonly hash: string; readonly ms: number }> {
-    const block = await this.#ask("eth_getBlockByNumber", typeof at === "number" ? `0x${at.toString(16)}` : at, false) as { number?: unknown; hash?: unknown; timestamp?: unknown } | null;
-    return { number: whole(block?.number), hash: hex(block?.hash), ms: whole(block?.timestamp) * 1_000 };
+    const block = await this.#ask("eth_getBlockByNumber", typeof at === "number" ? `0x${at.toString(16)}` : at, false) as { number?: unknown; hash?: unknown; timestamp?: unknown } | null, number = whole(block?.number);
+    if (typeof at === "number" && number !== at) broken(); // It shows another block than the one it was asked for.
+    return { number, hash: hex(block?.hash), ms: whole(block?.timestamp) * 1_000 };
   }
   /** One question, once. Whatever the form of an answer is, one that is not what is needed ends as `no_node`. One that makes no sense or is too large spoils only the payment it was asked for, so that nobody can hold up the others by naming an odd transaction. */
   async #ask(method: string, ...params: unknown[]): Promise<unknown> {

@@ -14,6 +14,8 @@ import { sha256 } from "./store.js";
 
 /** So long a source is asked about a package that it said nothing about. */
 const ASK_MS = 90 * 86_400_000;
+/** So many places of a question are kept for packages that have arrived, however many are open. */
+const FOR_ARRIVED = 10;
 const COUNTS = ["sent", "delivered", "other_package", "refused", "not_sent", "not_there", "not_received", "duplicate", "accepted", "rejected", "paid", "open"] as const;
 /** Counts and codes for the owner's line. `sent`: may have left this machine in this round. `other_package`: those of `delivered` where the service has an older one.
  * `not_sent` and `not_there`: they go again at a clear look, unless `not_received` says that it was the last try. `duplicate`: other finished results of a request, deleted when
@@ -25,17 +27,21 @@ export const nothingSent = (): SendingReport => ({ ...Object.fromEntries(COUNTS.
 /** Whether something happened to a package. What only waits is said once and when it changes. */
 export const happened = ({ open: _open, waits: _waits, unpaid: _unpaid, ...counts }: SendingReport): boolean => Object.values(counts).some(count => count > 0);
 
-/** What is still to come of the packages that arrived. One of these lives as long as the program. It remembers which one it asked about when, and what was wrong with a payment. A new start knows
+/** What is still to come of the packages that went out. One of these lives as long as the program. It remembers which one it asked about when, and what was wrong with a payment. A new start knows
  * nothing of that and asks again. */
 export class FollowUp {
   readonly asked = new Map<number, number>(); readonly found = new Map<number, { readonly payment: string; readonly code: Unpaid }>();
   /** `income`: null when the owner has named no wallet. Then nothing is ever called paid. */
   constructor(readonly income: Income | null) {}
-  /** Those that lack an answer or a payment, for 90 days, asked longest ago first. After a start chance decides, so that a program that is started for each round forgets nobody either. */
-  due(arrived: readonly Arrived[]): readonly Arrived[] {
-    const due = arrived.filter(each => Date.now() - each.at_ms < ASK_MS && (each.answer === null || each.paid === null)), left = new Set(due.map(each => each.execution));
+  /** Those that lack an answer or a payment, for 90 days, in turn. What is neither among them nor among the `open` ones, which nobody has said anything about yet, is forgotten. */
+  due(arrived: readonly Arrived[], open: readonly Sending[] = []): readonly Arrived[] {
+    const due = arrived.filter(each => Date.now() - each.at_ms < ASK_MS && (each.answer === null || each.paid === null)), left = new Set([...open, ...due].map(each => each.execution));
     for (const known of [this.asked, this.found]) for (const execution of known.keys()) if (!left.has(execution)) known.delete(execution);
-    return due.map(each => ({ each, last: this.asked.get(each.execution) ?? 0, chance: Math.random() })).sort((a, b) => a.last - b.last || a.chance - b.chance).map(({ each }) => each);
+    return this.turns(due);
+  }
+  /** Asked longest ago first. After a start chance decides, so that a program that is started for each round forgets nobody either. */
+  turns<T extends Sending>(all: readonly T[]): T[] {
+    return all.map(each => ({ each, last: this.asked.get(each.execution) ?? 0, chance: Math.random() })).sort((a, b) => a.last - b.last || a.chance - b.chance).map(({ each }) => each);
   }
 }
 
@@ -55,18 +61,20 @@ export class Outbox {
   /** The question, once in a read, before anything is sent there and also when nothing is open. Returns how long the source wants to be left alone. */
   async ask(rules: SourceRules, source: WorkSource): Promise<number> {
     if (this.#asked.has(rules.source)) return 0; // A round reads each source once.
-    const open = this.registry.ways().filter(each => each.state === "sending" && each.recipient.startsWith(`${rules.source}:`) && Date.now() - each.at_ms < ASK_MS);
-    const arrived = this.after?.due(this.registry.arrived()).filter(each => each.recipient.startsWith(`${rules.source}:`)) ?? [];
-    const sent = new Map([...open, ...arrived].slice(0, PER_QUESTION).map(each => [this.registry.key(each.recipient), each]));
-    for (const { state, execution } of sent.values()) if (state === "delivered") this.after?.asked.set(execution, Date.now());
+    const { registry, after } = this, there = ({ recipient }: Sending) => recipient.startsWith(`${rules.source}:`);
+    const all = registry.ways().filter(each => each.state === "sending" && Date.now() - each.at_ms < ASK_MS), open = all.filter(there), arrived = after?.due(registry.arrived(), all).filter(there) ?? [];
+    // Open ones first. Many stay open only where a service says nothing that fits them. Then they take turns, and they leave some places to what has arrived, so that they hold up nothing else there.
+    const turn = new Set(after?.turns(open).slice(0, PER_QUESTION - Math.min(arrived.length, FOR_ARRIVED)) ?? open);
+    const sent = new Map([...open.filter(each => turn.has(each)), ...arrived].slice(0, PER_QUESTION).map(each => [registry.key(each.recipient), each]));
+    for (const { execution } of sent.values()) after?.asked.set(execution, Date.now());
     const { said, waitMs } = await ask(source, [...sent.keys()], () => this.#may(rules), this.signal);
     this.#asked.set(rules.source, said ? null : "no_service");
     for (const word of said ?? []) {
       const { execution, ...noted } = sent.get(word.key)!, outcome = noted.state === "sending" ? outcomeOf(word, noted) : null;
       if (outcome) this.#settle(execution, outcome); // Otherwise it was not about this package. That one stays open, and the others go on.
     }
-    if (said?.length) this.#files.sweep(this.registry);
-    if (said?.length && this.after) this.#hear(said, sent);
+    if (said?.length) this.#files.sweep(registry);
+    if (said?.length && after) this.#hear(said, sent);
     return waitMs;
   }
   /** What the service says of packages that have arrived. The first receipt stays, and so does the first answer. A named payment is looked at later, when nothing waits for it. */
@@ -74,7 +82,8 @@ export class Outbox {
     const { registry, report } = this, arrived = new Map(registry.arrived().map(each => [each.execution, each]));
     for (const word of said) {
       const each = arrived.get(sent.get(word.key)!.execution), outcome = each && outcomeOf(word, each);
-      if (!each || word.state !== "received" || outcome?.state !== "delivered") continue;
+      if (!each) continue;
+      if (word.state !== "received" || outcome?.state !== "delivered") { this.after?.found.delete(each.execution); continue; } // So it names no payment for this package any more.
       const same = outcome.receipt_sha256 === each.receipt_sha256, { answer, payment } = word;
       if (same && answer && !each.answer) { registry.settleSending(each.execution, { state: answer, receipt_sha256: sha256(["work-answer-1", word.key, outcome.receipt_sha256, answer]) }); report[answer]++; }
       if (!payment) this.after?.found.delete(each.execution); else if (!each.paid) this.#named.push({ execution: each.execution, payment, same });
@@ -123,7 +132,7 @@ export class Outbox {
       if (left) report.sent++;
       const outcome = !left ? { state: "absent", reason: "not_sent" } as const : said && outcomeOf(said, { recipient: request, package_sha256: parcel.sha256, package_bytes: parcel.bytes });
       if (outcome) this.#settle(execution, outcome);
-      if (outcome?.state === "refused") this.#files.sweep(registry);
+      if (outcome) this.#files.sweep(registry); // After a refusal and after the last try the file has no use any more.
       if (!withheld && (!left || !outcome)) this.#asked.set(rules.source, "no_answer");
       if (this.signal?.aborted) break; // The program ends. Nothing more is noted for a call that would not be made.
     }

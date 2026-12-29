@@ -142,8 +142,9 @@ export class Looks {
   /** A full store stops new work. After all pages, what nobody wants any more makes room for a new job: a changed ad first, because that is a job of its own,
    * then a closed one, each time the oldest. Nothing that can still go out, and nothing that no page showed. */
   makeRoom(): void {
+    const here = new Set(this.registry.waiting().map(({ execution }) => execution)); // A package that has just gone took the other results of its request along.
     for (const kind of ["changed", "closed"] as const) for (const [execution, ad] of [...this.#gone].sort(([a], [b]) => a - b)) {
-      if (this.#holds.get(execution) !== kind) continue;
+      if (this.#holds.get(execution) !== kind || !here.has(execution)) continue;
       if (this.registry.room() >= 1) return;
       this.registry.withdraw(execution, "room", ad); this.#gone.delete(execution); this.report.withdrawn++;
     }

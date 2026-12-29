@@ -1,6 +1,6 @@
 /** The packages exactly as they went out (E4f.2), each in a private file of its own beside the registry: `sent/<key>.zip`. It is there before the sending is
- * noted, so every further try sends the same bytes. What has no use any more is deleted: a result whose sending was never noted, a refusal and the owner's
- * cancel at once, what arrived after 30 days. No network and no text. */
+ * noted, so every further try sends the same bytes. What has no use any more is deleted: after a refusal, the last try and the owner's cancel at once, a result
+ * whose sending was never noted or that was given up with its round, what arrived after 30 days. No network and no text. */
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";

@@ -19,6 +19,8 @@ export function takesPackages(server: http.Server, pages: (cursor: string | null
     /** What a receipt says besides the package itself. */
     more: { payer: null, cents: null } as Record<string, unknown>,
     word: (key: string): object => it.kept.get(key)?.said ?? { key, state: "unknown" },
+    /** What a test found wrong about a package when it arrived. */
+    wrong: [] as unknown[],
   };
   server.removeAllListeners("request");
   server.on("request", async (request: http.IncomingMessage, response: http.ServerResponse) => {
@@ -36,7 +38,7 @@ export function takesPackages(server: http.Server, pages: (cursor: string | null
     }
     const archive = Buffer.concat(parts), head = (name: string) => String(request.headers[name]);
     const post: Post = { key: head("idempotency-key"), request: decodeURIComponent(head("work-request")), sha256: head("work-sha256"), type: head("content-type"), archive, atMs: Date.now() };
-    it.posts.push(post); const turn = await it.turn(post); if (turn === "drop") return void request.socket.destroy();
+    it.posts.push(post); let turn: Turn = "drop"; try { turn = await it.turn(post); } catch (error) { it.wrong.push(error); } if (turn === "drop") return void request.socket.destroy();
     if (turn && typeof turn === "object") return say(turn);
     if (!it.kept.has(post.key)) it.kept.set(post.key, { post, said: turn === "refuse" ? { key: post.key, state: "refused", reason: "not_wanted" } : {
       key: post.key, state: "received", answer: null, payment: null,

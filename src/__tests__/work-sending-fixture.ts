@@ -8,6 +8,7 @@ import { nothingSent, Outbox } from "../economy/work/sending.js";
 import { SentFiles } from "../economy/work/sent-files.js";
 import { WorkRegistry } from "../economy/work/protected-store.js";
 import { runWork, type Line } from "../economy/work/service.js";
+import { createDatabase } from "../state/database.js";
 import { clock } from "./work-clock.js";
 import { takesPackages } from "./work-delivery-server.js";
 import { MINUTE, world } from "./work-round-fixture.js";
@@ -31,8 +32,9 @@ export async function sendingWorld() {
     course: () => w.registry.sendings().map(({ state, reason }) => reason ? `${state}:${reason}` : state),
     reopen() { w.registry.close(); w.registry = WorkRegistry.open(w.place); },
     /** The whole machine as it is now, and back to that. */
-    snapshot() { w.registry.close(); const copy = path.join(w.root, `copy-${copies.length}`); copies.push(copy); execFileSync("cp", ["-a", w.place.root, copy]); execFileSync("cp", ["-a", w.place.witness, `${copy}.witness`]); w.registry = WorkRegistry.open(w.place); return copy; },
-    goBack(copy: string) { w.registry.close(); fs.rmSync(w.place.root, { recursive: true }); execFileSync("cp", ["-a", copy, w.place.root]); execFileSync("cp", ["-a", `${copy}.witness`, w.place.witness]); w.registry = WorkRegistry.open(w.place); },
+    snapshot() { w.registry.close(); const copy = path.join(w.root, `copy-${copies.length}`); copies.push(copy); execFileSync("cp", ["-a", w.place.root, copy]); execFileSync("cp", ["-a", w.place.witness, `${copy}.witness`]); fs.writeFileSync(`${copy}.db`, w.state.raw.serialize()); w.registry = WorkRegistry.open(w.place); return copy; },
+    goBack(copy: string) { w.registry.close(); fs.rmSync(w.place.root, { recursive: true }); execFileSync("cp", ["-a", copy, w.place.root]); execFileSync("cp", ["-a", `${copy}.witness`, w.place.witness]);
+      w.state.close(); for (const end of ["", "-wal", "-shm"]) fs.rmSync(w.file + end, { force: true }); fs.copyFileSync(`${copy}.db`, w.file); w.state = createDatabase(w.file); w.registry = WorkRegistry.open(w.place); },
     /** The program itself, a minute between two rounds. */
     async program(rounds: number, mode: { deliver?: boolean; execute?: boolean } = { deliver: true }, each: (round: number) => void = () => {}): Promise<Line[]> {
       const said: Line[] = [], end = new AbortController(); let n = 0; w.registry.close();
@@ -40,7 +42,7 @@ export async function sendingWorld() {
       finally { w.registry = WorkRegistry.open(w.place); }
       return said;
     },
-    async close() { clock.pass = () => {}; await w.close(); },
+    async close() { clock.pass = () => {}; w.state.close(); await w.close(); },
   };
   return it;
 }

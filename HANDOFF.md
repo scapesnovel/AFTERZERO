@@ -7144,8 +7144,9 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 28.12.2026 | E4f.1 | `docs(handoff): record the green hosted runs of E4f.1 [skip ci]` | Docs only. Hosted runs 52347782069 of `39386f9` and 52347797753 of `7803bb0` are green on Node 20 and 22; their logs were read. The cost of E4f.1 and what the slices left should cost, 37.20 |
 | 28.12.2026 | E4f.1 | `docs(handoff): count the push in the cost of E4f.1 [skip ci]` | Docs only. The cost of E4f.1 with its push is about 7,500 credits, not 6,800, and the slices left have a high end, 37.20 |
 | 29.12.2026 | session 38 | `docs(handoff): open session 38 and record the owner's yes to E4f.2 [skip ci]` | Docs only. 38.1 to 38.3, R50. The full suite was run on `9774436` before it: 6,226 of 6,226 tests in 292 files, Node 22 |
-| 29.12.2026 | E4f.2 | `feat(work): give a source a way to take a finished package` | 38.4: both strict checks and 1,243 of 1,243 related tests in 38 files on Node 22; 21 of them new. Nothing uses it yet |
+| 29.12.2026 | E4f.2 | `feat(work): give a source a way to take a finished package` | 38.4: both strict checks and 1,243 of 1,243 related tests in 38 files on Node 22; 22 of them new. Nothing uses it yet |
 | 29.12.2026 | E4f.2 | `feat(work): send a finished package back, once, and ask what became of it` | 38.5: both strict checks and 692 of 692 related tests in 33 files on Node 22; 45 of them new. Kills, chance and the taking away of guards come next |
+| 29.12.2026 | E4f.2 | `test(work): kill the sending between all steps and let chance try for two packages` | 38.6: tests only; 11 with real SIGKILLs, 3 worlds of chance in the suite, 70 by hand; both strict checks and all 81 tests of the way back on Node 22 |
 
 ### Session 1 delta log (historical)
 
@@ -9869,7 +9870,7 @@ What the plan left open and the form settles now:
 - A receipt for our key and our request but other bytes is `other_package`, whether it comes as the reply or as the answer to the question. The service keeps the first package under a key, so sending again would change nothing.
   A receipt for another request, or with our digest and another size, says nothing about this package.
 
-`work-deliveries-http.test.ts` has 21 tests over a real connection: the bytes, each field of a receipt altered, 14 other statuses, lost replies, redirects and the owner's stop. The pretend service in `work-delivery-server.ts` keeps books of its own.
+`work-deliveries-http.test.ts` has 22 tests over a real connection: the bytes, each field of a receipt altered, 14 other statuses, lost replies, redirects and the owner's stop. The pretend service in `work-delivery-server.ts` keeps books of its own.
 On `f124dbf` with this change, Node 22: both strict checks and 1,243 of 1,243 related tests in 38 files. No existing test changed, and nothing uses this yet. Next: the two modes.
 
 **38.5 · 29.12.2026 · Assistant: E4f.2, the two modes that send**
@@ -9889,3 +9890,20 @@ Tests: `work-sending-service.test.ts` has 45, each whole rounds against the pret
 backup, a cancel with a package on its way, and the owner's stop between the note and the call. On `b8b6ccc` with this change, Node 22: both strict checks and 692 of 692 related tests in 33 files, then, after the last change of one text, 649 of 649 in the 31 files that use the registry. No existing test changed. `e4e-bite.py` follows the lines that moved; all its 88 and the 112 guards of `e4f-bite.py` are still found.
 
 **Still missing in E4f.2:** real kills between the steps, 100 worlds of chance, each new guard taken away once, and the full suite.
+
+**38.6 · 29.12.2026 · Assistant: E4f.2, kills and chance**
+
+`work-sending-process.test.ts` runs `deliver-once` as a process of its own and kills it with SIGKILL at each place where it can stand: after the file, before and after the note, when the service has the package, after the reply, before and after the receipt is noted, and at three places while it learns what became of
+an open one. Each time the next start finds what the plan's table says, and the service ends up with one package.
+
+`work-sending-random.test.ts` is chance against the one promise, by the count of the service: 26 looks over two days in which ads change and close, replies get lost, the service fails, lies, forgets or asks for time, the program is cut off between two steps, the owner cancels and stops, and an older copy of the whole machine comes back. Whatever arrives
+must be allowed at that moment and made for the ad as it stands. Worlds 1 to 70 passed by hand on this code (`WORK_WORLDS=1-70`): no request got two packages, and none was lost. Three of them stay in the suite.
+
+Two things the worlds showed about the plan, both as it is written there:
+
+- A package that never arrived still holds its request. If the customer changes the ad after the first try, that changed ad is not taken any more (point 2 of the plan). It goes out when the ad is as it was, or ends after 30 days.
+- After an older copy of the machine, a changed ad may be done anew and sent under the old key. The service then answers with its first receipt, and it is noted as `other_package`.
+
+An older copy of the registry alone, beside a newer database of the agent, stops the program with a conflict, as E4d built it. The tests bring both back together.
+
+On `ad905f1` with this change, Node 22: both strict checks and 81 of 81 tests in the four files of the way back. Correction: the file in 38.4 had 22 tests, not 21; the number is put right there.

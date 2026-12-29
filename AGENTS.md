@@ -20,4 +20,5 @@
 2. The goal, from [docs/VISION.md](docs/VISION.md): AFTERZERO decides, pays, works and earns by itself
    inside the owner's limits. The owner steps in only where a person is really needed.
 3. These still need the owner's yes: anything live (real money, node, account, provider, customer,
-   deployment), files under `.github/workflows/`, and changes to existing tests that §5 does not list.
+   deployment), `constitution.md`, and changes to existing tests that §5 does not list. Files under
+   `.github/workflows/` have the owner's standing yes (R52): change them, then say so.

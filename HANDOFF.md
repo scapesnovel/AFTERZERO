@@ -99,7 +99,8 @@ depend on the note.
    measurements in this file. An unfinished piece is pushed too, in a form that keeps `main` healthy
    (rule 4), with a line saying what is missing. Nothing may be named here as evidence or as a
    closing condition while it exists only outside the repo. No push waits for the owner's OK; what
-   still needs a yes is unchanged (live parts, workflow files, existing tests outside the agreed list).
+   still needs a yes is unchanged (live parts, existing tests outside the agreed list; workflow files have
+   a standing yes since 29.12.2026, R52).
    **Again 26.12.2026 (R39):** no approval card and no question before a push, also when the connection
    in use could ask for one.
 4. **`main` stays healthy.** Every code commit is typechecked and has its affected tests run on
@@ -151,7 +152,8 @@ plan in §5 -> one small change -> typecheck + affected tests -> update HANDOFF.
   commit that changes only documentation carries `[skip ci]` in its message. Code commits always run
   CI. The log of a green run is still read by hand, because `pnpm audit` cannot fail its job.
 - **Workflow files:** the token may change them since 24.12.2026 (30.3). Files under
-  `.github/workflows/` are still not changed unless the user agrees to it first.
+  `.github/workflows/` have the owner's standing yes since 29.12.2026 (R52, 38.16): no question before a
+  change, and the owner is told after it. Existing tests and `constitution.md` still need a yes by name.
 - **Debugging:** done directly on the workbench. Diagnostic scripts worth keeping go in
   `scripts/debug/`.
 - **Colab** stays available as an independent check (`docs/COLAB_TESTING.md`). It is no longer the
@@ -6046,6 +6048,7 @@ of a live host must be encrypted; that is settled with the host. E4g has the who
 | R49 | **37.17:** the owner said yes to building E4f.1 and, with it, to lines 1 and 2 at the end of the E4f plan (§5): the sixth hash line in `work-registry-versions.test.ts` and line 165 of `work-delivery-store.test.ts`. | 28.12.2026 | Used (37.18): each of the two files changed once, in that line only. E4f.2 to E4f.4 and lines 3 to 6 get their own yes, each with its cost. No workflow file, nothing live. |
 | R50 | **38.3:** the owner said yes to building E4f.2 for about 9,000 to 12,000 credits, and to commits on `main` that do not ask, by a narrow tool of the connection: never forced, only on top of the commit it expects, nothing under `.github/`, not `constitution.md`, this file only by edits, no test file that existed at `9774436`. | 29.12.2026 | In force. No existing test changes for E4f.2. E4f.3 and E4f.4 and lines 3 to 6 get their own yes. No workflow file, nothing live. |
 | R51 | **38.11:** the owner said yes to building E4f.3 for about 8,000 to 12,000 credits, and to one line of `.github/workflows/ci.yml`: in the step "Run tests", `timeout-minutes: 10` becomes `timeout-minutes: 15`. | 29.12.2026 | In force. The assistant stops halfway, reads the counter and goes on only if the rest fits 12,000. The line in `ci.yml` is in since `13b3b48` (38.14). E4f.4 and lines 3 to 6 get their own yes. No other line of a workflow file, no existing test, nothing live. |
+| R52 | **38.15, 38.16:** the owner wants no card for changes to workflow files: the general write call of the connection (`put`) runs without asking. | 29.12.2026 | In force. The permission reaches further (any file, merging pull requests, every repository the token can write to). The assistant said it uses it only for the workflow files of this repository and tells the owner after each change. Existing tests and `constitution.md` still need a yes by name; nothing live. The owner can switch it back in the settings of the connection. |
 
 ### Open (needed from the user)
 **E4e:** the yes, by name, for three lines in three existing tests (§5, E4e plan): given, R48. Nothing else is needed for E4e.
@@ -7157,6 +7160,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 29.12.2026 | session 38 | `ci: give the tests 15 minutes on GitHub, as the owner approved [skip ci]` | 38.14, R51: one line of `ci.yml`, sent by the general call of the connection after the owner's click |
 | 29.12.2026 | session 38 | `docs(handoff): record the owner's click for the line in ci.yml [skip ci]` | Docs only. 38.14 |
 | 29.12.2026 | session 38 | `docs(handoff): record the owner's wish for no more cards on workflow files [skip ci]` | Docs only. 38.15 |
+| 29.12.2026 | session 38 | `docs(handoff): record the owner's standing yes for workflow files, and go on with E4f.3 [skip ci]` | Docs only. 38.16, R52 |
 
 ### Session 1 delta log (historical)
 
@@ -10032,3 +10036,12 @@ The owner pressed "Approve" on the card for the one line in `.github/workflows/c
 - The line in `ci.yml` was already in (38.14), so the new card asks only for the permission: the general write call of the connection (`put`) runs without asking.
 - That call reaches further than workflow files: any file and the merging of pull requests, in every repository the token can write to. The reply says so and names a narrower one, only the workflow files of this repository, as the assistant's pick. The owner chooses.
 - Either way existing tests and `constitution.md` still need the owner's yes by name.
+
+**38.16 · 29.12.2026, 14:37 UTC · User**
+
+The owner pressed "Approve" on the card of 38.15: writes of this kind to GitHub no longer ask.
+
+**38.16 · Assistant**
+
+- The permission is on: `put` is at "auto", and `post` and `patch` still ask. Written down as R52, in §1 and in `AGENTS.md`. The narrow tool of R50 stays the way for everything else; it still refuses `.github/`, `constitution.md` and older tests.
+- **The counter, as promised halfway:** 22,194 before E4f.3, 18,363 at 14:37 UTC. The first half used 3,831 of the 12,000. The second half fits, so it goes on without another question (R51).

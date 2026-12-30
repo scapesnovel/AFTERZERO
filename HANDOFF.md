@@ -45,10 +45,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 30.12.2026, start of session 39. What is done, what comes next and what needs the owner's yes: **START HERE**, below this table |
+| Last updated | 30.12.2026, session 39, E4f closed. What is done, what comes next and what needs the owner's yes: **START HERE**, below this table |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
-| Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4a, E4b and E4c closed, the last on 28.12.2026 (R42, R44, 36.22); E4d closed on `262e154` (36.38); E4e closed on `25388e4` (37.14); E4f.1 to E4f.3 and the first half of E4f.4 built (37.18 to 38.22), its second half has its go (R54); E4g open. |
-| Where to continue | **START HERE, below: build the second half of E4f.4. It has the owner's yes (R54).** Owner action for each job: nothing. The order form's plan (R43), E4g and E3w remain later; no live authority is added. An existing test changes only with the owner's yes by name; the lines of R48, R49 and R54 are used. Push every checked small change immediately. |
+| Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4a, E4b and E4c closed, the last on 28.12.2026 (R42, R44, 36.22); E4d closed on `262e154` (36.38); E4e closed on `25388e4` (37.14); E4f closed on `a0395d7` (39.8); E4g open. |
+| Where to continue | **START HERE, below: E4f is closed. The next step waits for the owner's choice: the order form's plan (R43) first, or E4g.** Owner action for each job: nothing. E3w remains later; no live authority is added. An existing test changes only with the owner's yes by name; the lines of R48, R49 and R54 are used. Push every checked small change immediately. |
 
 ---
 
@@ -57,22 +57,19 @@
 The state at the start of session 39, 30.12.2026. A session that changes it rewrites this section in the same commit.
 
 - **To begin a new session, send:** `Continue AFTERZERO: https://github.com/scapesnovel/AFTERZERO.git, read HANDOFF.md first.` Name the GitHub connection with it.
-- **Code:** the last commit that changes the program is `feat(work): let the model read what became of its finished work` (39.7).
-- **Tests:** GitHub's run 52566863578 on it is green, 6,391 of 6,391 tests in 298 files on Node 20 and 22 (38.22). Run again at `ed77b0e` on Node 22 with the same result (39.2).
-- **Done:** E4f.1 to E4f.3 and the first half of E4f.4, with pretend services, customers and nodes only.
-- **Next: the second half of E4f.4. It has the owner's yes since 30.12.2026 (39.3, R54):** for 8,000 to 12,000 credits, closing included, and for the four lines below by name. He is asked again before it passes 12,000. It covers:
-  1. **Built (39.7).** What the model sees: its own delivery history, read only, instead of `not_implemented`. The database has version 26.
-  2. **Done (39.7).** The compiled program with two Linux users and real kills, and a round with a long history timed.
-  3. **Done (39.4, 39.7).** The second look, by a reviewer with another model than the builder's: at the repairs of 38.21 and at the new path. The first look is in `scripts/debug/e4f-review*`.
-  4. The guides and the full checks here are done (39.7). **Open: GitHub's logs and the closing** (§5, row E4f.4).
-- **The four lines in existing tests.** `grep -A 17 '^3\. and 4\. ' HANDOFF.md` prints the exact changes:
-  - `src/__tests__/work-execution-schema.test.ts` 15 also drops `work_delivery_views` and deletes the versions above 24. 18 expects version 26 instead of 25.
-  - `src/__tests__/work-views.test.ts` 106 gets the title "reads execution and delivery history without acting". 109 expects the empty delivery history instead of `not_implemented`.
-  - Tried with an empty version 26: with exactly these four lines changed, all 6,391 existing tests pass (39.3).
+- **Code:** the last commit that changes the program is `a0395d7`, `feat(work): let the model read what became of its finished work` (39.7).
+- **Tests:** GitHub's run 52711610578 on it is green, 6,429 of 6,429 tests in 299 files on Node 20 and 22 (39.8).
+- **Done:** E4f as a whole, with pretend services, customers and nodes only.
+- **Next: no step has a yes at this moment.** Asked of the owner in 39.8, with the prices:
+  1. **Proposed: the plan of the order form (R43),** 3,000 to 5,000 credits, no code. With it goes the question whether the points of §9 that belong to AC1 can wait for a small first launch without automatic sign-ups and spending (39.6).
+  2. Or E4g's software part, the whole run from source to payment tested as one, 8,000 to 12,000 credits. Its real case needs a real source first.
+- **Existing tests:** the lines agreed so far are all used. The next edit of an existing test needs a new yes by name. A database version 27 needs one in `work-execution-schema.test.ts` (39.7).
+- **The narrow tool for commits** locks every test file that existed at `ed77b0e`. The next step needs it moved to a later commit, so that `work-delivery-views.test.ts` is locked too; that change makes the connection ask once more.
 - **To settle before anything goes live:**
   - A service can claim another customer's equal payment first. Then the wrong job counts as paid (38.17).
+  - The time of a round grows with the history: 7.5 seconds after 10,000 jobs, 23 after 24,000. The archive is wanted before that (39.7).
   - A source whose receipts never fit still gets new work. Sixteen of its largest packages would fill the store, and no source would get a new job (38.21; read from the code, not tried).
-- **Read first:** §1, §2, the E4f plan in §5, R42 to R54 in §6, 38.17 to 39.3 in §11.
+- **Read first:** §1, §2, the E4f plan in §5, R42 to R54 in §6, 38.17 to 39.8 in §11.
 - **Size of this file:** keep it under 1 MiB (1,048,576 bytes). By GitHub's documentation its contents API leaves the text out above 1 MB. Finished plans of §5 can move to `docs/` word for word, as those of sessions 2 to 15 did (38.23).
 
 ---
@@ -265,7 +262,7 @@ See [the Phase 2 scope](docs/PHASE2.md) and [vision](docs/VISION.md) §§3.4, 3.
 | W1 | Own wallet without Conway, receiving first, spending by approval, agent access to its books | Closed 25.12.2026. All W1.4/W1.5 checks passed; local and hosted Node 20/22 full suites 3,652/3,652. No live use authorized. |
 | AP1 | Bounded autonomous payments through a separate releaser | Closed on `671d57b`, reopened for AP1f and closed again 25.12.2026 (§5, AP1f.6d). Pretend money only; default off, no live authority. Manual `pay` unchanged except refusing a bill with an automatic twin. |
 | AC1 | Autonomous eligible ordinary account creation and durable account registry | Closed 26.12.2026 on `990bc02`: AC1a to AC1d built and checked, hosted Node 20/22 full suites 4,266/4,266. No per-account ask inside legitimate standing scope; human/financial/identity/restricted cases stop. Pretend services only; no daily report or live activation. Points to settle before live use: §9. |
-| E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | E4a closed 26.12.2026 on `9bcecb2` (§5, R36), hosted Node 20/22 full suites 4,611/4,611. E4b closed 26.12.2026 on `3d0dc17` (§5, R37), hosted Node 20/22 full suites 5,337/5,337. E4c.1 closed 26.12.2026 on `f8621aa` (§5, R40); E4c.2 closed 27.12.2026 on `7591d91` (§5, R42), hosted Node 20/22 full suites 5,581/5,581; E4c.3 closed the same day on `ce29a72` (§5, R44), hosted Node 20/22 full suites 5,770/5,770; E4c.4 and with it E4c closed 28.12.2026 on `a55d208` (36.22), full suites 5,868/5,868; E4d closed the same day on `262e154` (36.38), full suites 5,961/5,961. E4e closed the same day on `25388e4` (37.14), full suites 6,131/6,131. E4f (37.16): E4f.1 built (37.18, 37.19), E4f.2 built (38.4 to 38.9), E4f.3 built (38.13, 38.17), the first half of E4f.4 done (38.21), full suites 6,391/6,391; its second half has its go (R54). E4g open. Code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
+| E4 | Autonomous discovery, assessment, ordinary work and delivery inside owner-set limits | E4a closed 26.12.2026 on `9bcecb2` (§5, R36), hosted Node 20/22 full suites 4,611/4,611. E4b closed 26.12.2026 on `3d0dc17` (§5, R37), hosted Node 20/22 full suites 5,337/5,337. E4c.1 closed 26.12.2026 on `f8621aa` (§5, R40); E4c.2 closed 27.12.2026 on `7591d91` (§5, R42), hosted Node 20/22 full suites 5,581/5,581; E4c.3 closed the same day on `ce29a72` (§5, R44), hosted Node 20/22 full suites 5,770/5,770; E4c.4 and with it E4c closed 28.12.2026 on `a55d208` (36.22), full suites 5,868/5,868; E4d closed the same day on `262e154` (36.38), full suites 5,961/5,961. E4e closed the same day on `25388e4` (37.14), full suites 6,131/6,131. E4f (37.16): E4f.1 built (37.18, 37.19), E4f.2 built (38.4 to 38.9), E4f.3 built (38.13, 38.17), E4f.4 done in two halves (38.21, 39.7). E4f closed 30.12.2026 on `a0395d7` (39.8), full suites 6,429/6,429. E4g open. Code/tests with fixtures authorized by the main-chat reading of 31.11. Ordinary actions automatic; §11 and human-required exceptions remain. No live authority. |
 
 ### Phase 1 plan (details in `docs/PHASE1_AUDIT.md` §6)
 
@@ -3333,7 +3330,7 @@ Round 4 adds a bound to this item: a provider that ignores the repeat key, loses
 whose status keeps naming the first account can still open up to three extra accounts, because
 no mismatch is ever seen.
 
-### E4 plan — a bounded autonomous paid-work loop (revised 25.12.2026; E4a to E4e and E4f.1 to E4f.3 built, E4f.4 planned, E4g open)
+### E4 plan — a bounded autonomous paid-work loop (revised 25.12.2026; E4a to E4f built, E4g open)
 
 **Status and goal.** W1 is closed; AP1 and AC1 precede E4. Revised after 31.10/31.11: AFTERZERO
 should decide, accept ordinary work, produce/check it, and deliver on its own **inside
@@ -4551,7 +4548,7 @@ reads its counts and newest 50 rows. No text, address, key or amount of a custom
 | E4f.1 | **Built (37.18, 37.19).** The record: registry version 6 with its replay and its methods, one request one sending, a job given up for room done once more (this repairs the known loss of E4e), `duplicate`, `log_full`. No network. Needs lines 1 and 2 below | New `work-sending-store.test.ts`: every order of states, allowed and refused, also by SQL past the registry; three sendings and 20 tries; upgrades from each version with every row kept; two writers; a late receipt after a cancel; one payment for one job; restore; a full log. The random worlds of E4e again, now with jobs done a second time |
 | E4f.2 | **Built (38.4 to 38.9).** The two modes: the awaited hook, the file, the sending, the receipt, the question, the texts of the errors | New `work-sending-service.test.ts` with a pretend service that keeps its own count: done at one look, delivered at the next, without a click; every answer in the table above; real kills between all steps; never two packages for one request in 100 random worlds, by the count of the service; `execute` sends nothing and its lines stay as they are |
 | E4f.3 | **Built (38.13, 38.17).** The customer's answer and the payment. Its open points are settled in 38.12 | New `work-sending-paid.test.ts` with the pretend node of W1: each condition broken once; a transfer before the receipt, twice used, too small, for several jobs, not final; no wallet set; the books unchanged |
-| E4f.4 | **First half done (38.21):** the separate review of E4f.1 to E4f.3 with its repairs. Second half, with its go since 30.12.2026 (R54): what the model sees, the reviewer's second look, then closing. Needs lines 3 to 6 below, agreed in R54 | The guards of the view; each guard taken away once; the compiled program with two Linux users and real kills; a round with a long history timed; a separate review of the new path; both strict checks, full suites on Node 20 and 22, builds, audit, hosted logs read; the guides with the code they describe |
+| E4f.4 | **Closed (39.8).** First half (38.21): the separate review of E4f.1 to E4f.3 with its repairs. Second half (39.4 to 39.8): what the model sees, the reviewer's second look, the closing. Used lines 3 to 6 below, agreed in R54 | The guards of the view; each guard taken away once; the compiled program with two Linux users and real kills; a round with a long history timed; a separate review of the new path; both strict checks, full suites on Node 20 and 22, builds, audit, hosted logs read; the guides with the code they describe |
 
 Expected: 600 to 750 lines of code and 900 to 1,200 of tests, about a third more than E4e. **Cost:** all of 28.12.2026 up to the close of E4e, its plan included, used about 28,000 credits for 530 lines of code and 920 of tests. By that
 measure all four slices need 25,000 to 30,000. E4f.1 is put at about 5,000, because its SQL and its first tests exist from the trial. **It used about 7,500**, its push and the check on GitHub included, for 256 lines of code and 348 of tests (37.20). E4f.2 came to 328 lines of code and 614 of tests; **it used 14,053**, again more than its estimate (38.11). E4f.3 came to 175 lines of code and 249 of tests; **it used 8,405** (38.18), inside its 8,000 to 12,000. E4f.4 is put at 14,000 to 21,000 (38.19), more than the figures in this paragraph leave for it. The three slices left are put at 25,000 to 35,000, E4f.2 alone at 9,000 to 12,000; the high end is there because the estimates for E4e and E4f.1 both came out too low. These are estimates, not promises. The use is read after each piece of work, because the counter runs behind while work is going on,
@@ -4646,7 +4643,7 @@ of a live host must be encrypted; that is settled with the host. E4g has the who
 | R51 | **38.11:** the owner said yes to building E4f.3 for about 8,000 to 12,000 credits, and to one line of `.github/workflows/ci.yml`: in the step "Run tests", `timeout-minutes: 10` becomes `timeout-minutes: 15`. | 29.12.2026 | Used (38.18): built for 8,405, with a stop halfway to read the counter. The line in `ci.yml` is in since `13b3b48` (38.14). E4f.4 and lines 3 to 6 get their own yes. No existing test changed, nothing live. |
 | R52 | **38.15, 38.16:** the owner wants no card for changes to workflow files: the general write call of the connection (`put`) runs without asking. | 29.12.2026 | In force. The permission reaches further (any file, merging pull requests, every repository the token can write to). The assistant said it uses it only for the workflow files of this repository and tells the owner after each change. Existing tests and `constitution.md` still need a yes by name; nothing live. The owner can switch it back in the settings of the connection. |
 | R53 | **38.20:** the owner said yes to the first half of E4f.4, the separate review of E4f.1 to E4f.3 with its repairs, for about 7,000 to 11,000 credits. | 29.12.2026 | Used (38.21, 38.22): five faults found and repaired for 9,356 credits, counted before the closing. The second half (what the model sees, the compiled proof, the second look, the closing) and lines 3 to 6 get their own yes. No existing test and no workflow file changed, nothing live. |
-| R54 | **39.3:** the owner said yes to the second half of E4f.4 for about 8,000 to 12,000 credits, closing included; to lines 3 to 6 at the end of the E4f plan (§5), by name; and to commits on `main` that do not ask, by a narrow tool of the connection: never forced, only on top of the commit it expects, nothing under `.github/`, not `constitution.md`, this file only by edits, no test file that existed at `ed77b0e` except those four lines. | 30.12.2026 | In force. He is asked again before it passes 12,000. No other existing test, no workflow file, nothing live. |
+| R54 | **39.3:** the owner said yes to the second half of E4f.4 for about 8,000 to 12,000 credits, closing included; to lines 3 to 6 at the end of the E4f plan (§5), by name; and to commits on `main` that do not ask, by a narrow tool of the connection: never forced, only on top of the commit it expects, nothing under `.github/`, not `constitution.md`, this file only by edits, no test file that existed at `ed77b0e` except those four lines. | 30.12.2026 | Used (39.7, 39.8): built and closed; 8,270 credits before the closing. The four lines are in, no other existing test changed. No workflow file, nothing live. Commits that do not ask stay in force. |
 
 ### Open (needed from the user)
 **E4e:** the yes, by name, for three lines in three existing tests (§5, E4e plan): given, R48. Nothing else is needed for E4e.
@@ -5283,7 +5280,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. START HERE at the top of this file: the second half of E4f.4, which has its go (R54). No per-job owner approval. The R43 order form still needs its plan and must share a finishable input domain; delivery, outbox and settlement follow their own steps. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. START HERE at the top of this file: the owner's choice between the order form's plan and E4g. No per-job owner approval. The R43 order form still needs its plan and must share a finishable input domain; delivery, outbox and settlement follow their own steps. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -5770,6 +5767,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 30.12.2026 | session 39 | `docs(handoff): open session 39 and record the owner's yes to the second half of E4f.4 [skip ci]` | Docs only. 39.1 to 39.3, R54. The full suite was run on `ed77b0e` before it: 6,391 of 6,391 tests in 298 files, Node 22 |
 | 30.12.2026 | E4f.4 | `docs(handoff): settle what the model sees of finished work before its code [skip ci]` | Docs only. 39.4, §5 |
 | 30.12.2026 | E4f.4 | `feat(work): let the model read what became of its finished work` | 39.5 to 39.7. Agent schema 26, new `delivery-views.ts`, `prepare_delivery`, `deliveryHistory`, `publishDeliveries`, the four lines of R54, new `work-delivery-views.test.ts`, `e4d-two-users.sh`, `e4f-bite.py`, `e4f-long-history.ts`, the reviewer's tests, three guides |
+| 30.12.2026 | E4f.4 | `docs(handoff): close E4f, sending and what comes of it [skip ci]` | Docs only. 39.8: GitHub's run of the last code commit green on Node 20 and 22, 6,429 of 6,429 tests in 299 files |
 
 ### Session 1 delta log (historical)
 
@@ -5828,7 +5826,7 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 36 | 27.12.2026 and 28.12.2026 | Resumed at `6c64345` in a new workspace, without the earlier sessions. Rules, plan and full suite checked; one test line repaired (R46). [Session 36 audit](#session-36-audit). |
 | 37 | 28.12.2026 | Resumed at `0635aa9` in a new workspace, without the earlier sessions. Rules, plan and hosted runs reviewed; both file gaps of E4e tried in a throwaway copy. E4e planned, built, reviewed twice and closed on `25388e4`. [Session 37 audit](#session-37-audit). |
 | 38 | 29.12.2026 | Resumed at `9774436` in a new workspace, without the earlier sessions. Rules, plan and full suite checked; E4f.2 and E4f.3 built, the separate review of E4f.1 to E4f.3 repaired, all green on GitHub. Ended 30.12.2026; the second half of E4f.4 has no yes yet. [Session 38 audit](#session-38-audit). |
-| 39 | 30.12.2026 | Resumed at `ed77b0e` in a new workspace, without the earlier sessions. Rules, plan and full suite checked; the second half of E4f.4 has the owner's yes (R54). [Session 39 audit](#session-39-audit). |
+| 39 | 30.12.2026 | Resumed at `ed77b0e` in a new workspace, without the earlier sessions. Rules, plan and full suite checked; the second half of E4f.4 built with the owner's yes (R54), green on GitHub; E4f closed. The next step waits for his choice. [Session 39 audit](#session-39-audit). |
 
 ### Session 28 audit
 
@@ -8844,3 +8842,11 @@ The reply, in short. These are the assistant's own counts, not a plan:
 - **Checks on this code, Node 22:** both strict checks, 6,429 of 6,429 tests in 299 files, the security step (327 tests), build and audit are clean. `next-schema-trial.py` works again.
 - **For the next database version:** the trial with an empty version 27 breaks one of the 6,429 tests: "upgrades schema 24 preserving all pre-existing records" in `work-execution-schema.test.ts`, which names version 26.
 - What GitHub says and what it cost follow in the closing.
+
+**39.8 · 30.12.2026 · Assistant: E4f closed**
+
+- **GitHub's run of the code** (52711610578, `a0395d7`): green, all its logs read. 6,429 of 6,429 tests in 299 files on Node 20.20.2 and 22.24.0, the security step 327, the audit without findings. "Run tests" took 387 seconds on Node 20 and 499 on Node 22, against a limit of 900.
+- **What it cost:** the counter stood at 37,001 just after the owner's yes and at 28,731 at 08:37 UTC, after the last turn was booked. That is 8,270, the setup in his chat included, inside the 8,000 to 12,000 that were told. This closing comes on top.
+- **What nobody has looked at again:** the reviewer read the view before its two findings were repaired, not after. Its 18 tests pass on the code that was pushed.
+- **What AFTERZERO can do now,** with pretend services only: find work, take what it can finish, do it, check it, pack it, send it once, note what the customer said and paid, and read all of that itself.
+- **Question to the owner:** the plan of the order form next, for 3,000 to 5,000 credits, or E4g's software part for 8,000 to 12,000. Both figures are the assistant's estimates; no earlier plan was counted on its own. Picked: the order form, because without a real source E4g cannot do its real case. With it he is asked whether the points of §9 that belong to AC1 can wait for a small first launch. Nothing starts before his answer.

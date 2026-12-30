@@ -8,7 +8,7 @@ import { say } from "./base-node.js";
 import { expect as tryFile } from "../economy/work/form/check.js";
 import { FormStore } from "../economy/work/form/store.js";
 import { DAY_MS, formRules, KEEP } from "../economy/work/form/text.js";
-import { keepLooking, lookForPayments } from "../economy/work/form/till.js";
+import { EVERY_MS, keepLooking, keepTidy, lookForPayments } from "../economy/work/form/till.js";
 import { cleanShopOrders } from "../economy/shop-orders.js";
 import { runStage } from "../economy/isolate.js";
 import { verifyCleanup } from "../economy/verify.js";
@@ -93,6 +93,12 @@ it("trusts no finding of the search alone", async () => {
   vi.spyOn(PaymentNode.prototype, "transfers").mockResolvedValueOnce({ ...real!, found: [{ ...real!.found[0], payer: PAYER }] });
   expect(await look()).toBe(0); expect(await text(1)).toContain("Payment not seen yet");
 }, 60_000);
+it("begins the same blocks again when the search and the receipt say different things, so no other order loses its payment", async () => {
+  await ready(1); await ready(2); later(1_000); await look(); later(60_000); node.pay({ from, units: cents(2) }); later(1_800_000); const before = f.store().block();
+  const real = await new PaymentNode(node.income(), yes).transfers(before);
+  vi.spyOn(PaymentNode.prototype, "transfers").mockResolvedValueOnce({ ...real!, found: [{ ...real!.found[0], units: cents(1) }] });
+  expect(await look()).toBe(0); expect(f.store().block()).toBe(before); expect(await look()).toBe(1); expect(await text(1)).toContain("Payment not seen yet"); expect(await text(2)).toContain("Get the files");
+}, 60_000);
 it("asks in steps, in halves when the node refuses a large question, and catches up after a day away", async () => {
   await ready(1); later(1_000); await look(); later(60_000); node.pay({ from, units: cents(1) }); later(DAY_MS / 4);
   const spans: number[] = []; let most = 700;
@@ -130,6 +136,14 @@ it("deletes unpaid files after 7 days, but not before the blocks of those days w
 it("waits one day at most for a node that is away", async () => {
   await ready(1); later(1_000); await look(); later(KEEP.unpaid + KEEP.grace - 60_000); expect(await text(1)).toContain("Payment not seen yet"); later(60_000); expect(await text(1)).toContain("No payment was found");
 }, 60_000);
+it("deletes what is over by itself, when nobody visits a page and no payment is looked for", async () => {
+  await ready(1); await f.order(orderOf(2)); const raw = () => fs.readFileSync(path.join(f.folder, "form.db"), "latin1"); later(1_000); await look(); later(KEEP.unpaid + KEEP.grace); expect(raw()).toContain("TEE-1");
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  try {
+    let failed = 0; const stop = keepTidy(f.store(), () => { failed++; }); vi.advanceTimersByTime(EVERY_MS); expect(raw()).not.toContain("TEE-1"); expect(raw()).not.toContain("cleaned.csv"); expect(failed).toBe(0);
+    vi.spyOn(f.store(), "tidy").mockImplementation(() => { throw new Error("full"); }); vi.advanceTimersByTime(EVERY_MS); expect(failed).toBe(1); stop(); vi.advanceTimersByTime(EVERY_MS); expect(failed).toBe(1);
+  } finally { vi.useRealTimers(); }
+});
 it("closes every page 30 days after the result, deletes what it held, and keeps the receipt and the payment", async () => {
   await ready(1); await ready(2); later(1_000); await look(); later(60_000); const payment = node.pay({ from, units: cents(1) }); later(1_800_000); expect(await look()).toBe(1);
   later(KEEP.page - 1_920_000); expect(await text(1)).toContain("Get the files"); expect(await text(2)).toContain("This order has ended");

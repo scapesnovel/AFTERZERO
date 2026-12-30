@@ -76,7 +76,7 @@ export class FormStore {
   close(): void { this.db.close(); this.lock.close(); }
 
   /** Ends what was not delivered or not paid in time, and deletes what the terms say. Files that nobody paid for wait until the final blocks up to their day were looked at. */
-  #end(): void {
+  tidy(): void {
     const now = Date.now();
     this.db.transaction(() => {
       this.db.prepare("UPDATE orders SET state = 'ended', why = 'late', input = NULL, preview = NULL, connection = NULL WHERE state = 'waiting' AND due_ms <= ?").run(now);
@@ -89,7 +89,7 @@ export class FormStore {
   #count(where: string, ...values: string[]): number { return this.db.prepare(`SELECT count(*) FROM orders WHERE ${where}`).pluck().get(...values) as number; }
   /** What stands in the way of this order, or null. "yours": it is there already, so a lost answer can be asked for again with the same address. */
   way(order: NewOrder): Way | null {
-    this.#end();
+    this.tidy();
     const mine = this.db.prepare("SELECT file, payer, cents FROM orders WHERE page = ?").get(pageDigest(order.page)) as Pick<Row, "file" | "payer" | "cents"> | undefined;
     if (mine) return mine.file === fileDigest(order.input) && mine.payer === order.payer && mine.cents === order.cents ? "yours" : "seen";
     if (this.#count("file = ?", fileDigest(order.input))) return "seen";
@@ -113,16 +113,16 @@ export class FormStore {
     }).immediate();
   }
   show(page: string): Shown | null {
-    this.#end();
+    this.tidy();
     const row = this.db.prepare(`SELECT ${WANTED} FROM orders WHERE page = ?`).get(pageDigest(page)) as Row | undefined;
     return row ? { state: row.state, cents: row.cents, payer: row.payer, dueMs: row.dueMs, why: row.why, readyMs: row.readyMs,
       preview: row.state === "ready" || row.state === "paid" ? JSON.parse(row.preview!) as Preview : null } : null;
   }
   /** The files of a paid order, or null. */
-  files(page: string): Buffer | null { this.#end(); return this.db.prepare("SELECT archive FROM orders WHERE page = ? AND state = 'paid'").pluck().get(pageDigest(page)) as Buffer | undefined ?? null; }
+  files(page: string): Buffer | null { this.tidy(); return this.db.prepare("SELECT archive FROM orders WHERE page = ? AND state = 'paid'").pluck().get(pageDigest(page)) as Buffer | undefined ?? null; }
   /** "No thanks". Only while nothing was paid. Says whether there is such a page. */
   decline(page: string): boolean {
-    this.#end(); this.db.prepare(`UPDATE orders SET ${CLEARED} state = 'ended', why = 'declined' WHERE page = ? AND state = 'ready'`).run(pageDigest(page));
+    this.tidy(); this.db.prepare(`UPDATE orders SET ${CLEARED} state = 'ended', why = 'declined' WHERE page = ? AND state = 'ready'`).run(pageDigest(page));
     return !!this.db.prepare("SELECT 1 FROM orders WHERE page = ?").get(pageDigest(page));
   }
 
@@ -153,7 +153,7 @@ export class FormStore {
   }
   /** The orders that wait, oldest first, behind this one. */
   *waiting(after: number): Generator<Open> {
-    this.#end();
+    this.tidy();
     for (;;) {
       const row = this.db.prepare(`SELECT ${WANTED} FROM orders WHERE state = 'waiting' AND id > ? ORDER BY id LIMIT 1`).get(after) as Row | undefined;
       if (!row) return;
@@ -171,7 +171,7 @@ export class FormStore {
   /** Takes the one package this order expects, once. The caller has compared the bytes with their digest. */
   receive({ key, number, sha256: made, archive }: Parcel): Said {
     return this.db.transaction((): Said => {
-      this.#end();
+      this.tidy();
       const no = (reason: string): Said => ({ key, state: "refused", reason });
       const row = this.db.prepare(`SELECT ${WANTED} FROM orders WHERE number = ?`).get(number) as Row | undefined;
       const known = this.db.prepare("SELECT number, receipt FROM orders WHERE key = ?").get(key) as Pick<Row, "number" | "receipt"> | undefined;

@@ -7,7 +7,7 @@ import { incomeOf } from "../payment.js";
 import { FormDoors, openDoor } from "./doors.js";
 import { FormStore } from "./store.js";
 import { formRules } from "./text.js";
-import { keepLooking } from "./till.js";
+import { keepLooking, keepTidy } from "./till.js";
 
 const USAGE = "Usage: main.js FOLDER CUSTOMER_PORT AFTERZERO_PORT [WALLET NODE] | main.js rules SOURCE ORIGIN REVIEWED VALID_UNTIL";
 async function program(args: readonly string[]): Promise<void> {
@@ -20,12 +20,13 @@ async function program(args: readonly string[]): Promise<void> {
   process.umask(0o077);
   const store = FormStore.open(folder), doors = new FormDoors(store), failed = () => { process.stderr.write("A request failed inside the form.\n"); };
   const open: { close(): Promise<void> }[] = [];
-  let ended = false, stop: (() => Promise<void>) | undefined;
-  const end = async () => { if (ended) return; ended = true; await stop?.(); await Promise.all(open.map(door => door.close())); store.close(); };
+  let ended = false, stop: (() => Promise<void>) | undefined, untidy: (() => void) | undefined;
+  const end = async () => { if (ended) return; ended = true; untidy?.(); await stop?.(); await Promise.all(open.map(door => door.close())); store.close(); };
   try { if (income) store.payInto(income.wallet); } catch (error) { store.close(); throw error; }
   try {
     const customers = await openDoor(Number(ports[0]), request => doors.customer(request), failed); open.push(customers);
     const afterzero = await openDoor(Number(ports[1]), (request, host) => doors.afterzero(request, host), failed); open.push(afterzero);
+    untidy = keepTidy(store, failed);
     if (income) stop = keepLooking(store, income, failed);
     for (const name of ["SIGTERM", "SIGINT"] as const) process.once(name, () => void end());
     process.stdout.write(`${JSON.stringify({ customers: customers.origin, afterzero: afterzero.origin, practice: true })}\n`);

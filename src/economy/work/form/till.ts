@@ -1,6 +1,6 @@
 /** Looks for payments of the orders (O2). The customer names no transaction, so the form searches the final blocks of the owner's node for transfers into his wallet, and asks
  * `PaymentNode.unpaid`, the check that AFTERZERO uses, about each that fits an order. It only reads; no key or signer is here. */
-import { LASTING, PaymentNode, UNITS_PER_CENT, type Income } from "../payment.js";
+import { PaymentNode, UNITS_PER_CENT, type Income } from "../payment.js";
 import type { FormStore } from "./store.js";
 import { PRICE } from "./text.js";
 
@@ -18,12 +18,19 @@ export async function lookForPayments(store: FormStore, income: Income, signal?:
       const due = store.due(payer, cents);
       if (!due) continue;
       const code = await node.unpaid(payment, due);
-      if (signal?.aborted || code && code !== "no_payer" && !LASTING.has(code)) return paid; // Not known yet. The next look begins here again.
+      // Only a payment from before the result is passed over. With any other no, the search and the receipt say different things or something is not known yet. The next look begins here again.
+      if (signal?.aborted || code && code !== "no_payer" && code !== "too_early") return paid;
       if (!code) found.push({ id: due.id, payment });
     }
     paid += store.paid(found, seen.to, seen.toMs);
     if (after === null || seen.to === after) return paid;
   }
+}
+/** Deletes what is over once a minute, also when nobody visits a page and no payment is looked for, until it is stopped. After a long stop the first look for
+ * payments has this minute to find what came in meanwhile. */
+export function keepTidy(store: FormStore, failed: () => void): () => void {
+  const timer = setInterval(() => { try { store.tidy(); } catch { failed(); } }, EVERY_MS);
+  return () => clearInterval(timer);
 }
 /** Looks now and then once a minute, one look at a time, until it is stopped. */
 export function keepLooking(store: FormStore, income: Income, failed: () => void): () => Promise<void> {

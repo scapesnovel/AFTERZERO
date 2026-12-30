@@ -5,6 +5,8 @@ import type { SourceRequest } from "../source.js";
 
 export const PRICE = Object.freeze({ min: 451, max: 500 });
 export const DAY_MS = 86_400_000;
+/** Term 8, from the delivery on. `grace`: how much longer files that nobody paid for may wait for a node that is away. */
+export const KEEP = Object.freeze({ unpaid: 7 * DAY_MS, page: 30 * DAY_MS, grace: DAY_MS });
 export const KIND = "csv-cleanup";
 export const TITLE = "Clean one order file";
 export const TASK = `Clean the order file in the input. Its first line says how dates, the decimal sign and the currency are to be read.
@@ -20,7 +22,7 @@ export const TERMS = [
   "If the files are not what the result page showed, or a payment could not be matched, write to the seller within 14 days. The money goes back to the wallet it came from.",
   "The result is ready within 24 hours. If it is not, the order ends and you owe nothing.",
   "Send only a file you may use, without personal data. Other columns are refused.",
-  "A file that is not paid for is deleted 7 days after the result, everything else 30 days after delivery. The record of the payment stays.",
+  "A file that is not paid for is deleted 7 days after the result, everything else 30 days after delivery. The wallet, the sum, the receipt, the payment and a fingerprint of the file stay.",
   `Seller: ${SELLER}.`,
 ] as const;
 const TERMS_TEXT = TERMS.map((line, i) => `${i + 1}. ${line}`).join("\n");

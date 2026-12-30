@@ -24,8 +24,10 @@ const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523
 const ROUND_MS = 30_000;
 /** New coins come from this address, for example when the owner brings his own money over from another network. */
 const NOBODY = `0x${"0".repeat(40)}`;
+/** Blocks of one search. Common nodes allow this many. */
+export const BLOCKS = 2_000;
 /** USDC counts in millionths. */
-const UNITS_PER_CENT = 10_000n;
+export const UNITS_PER_CENT = 10_000n;
 const hex = (value: unknown): string => typeof value === "string" && /^0x[0-9a-f]+$/i.test(value) ? value.toLowerCase() : broken();
 const padded = (address: string) => `0x${address.slice(2).padStart(64, "0")}`;
 
@@ -42,19 +44,48 @@ export class PaymentNode {
     if (this.#closed) return this.#closed;
     try { return await this.#look(payment, due); } catch { return "no_node"; }
   }
-  async #look(payment: string, { payer, cents, afterMs }: { readonly payer: string; readonly cents: number; readonly afterMs: number }): Promise<Unpaid | null> {
-    const [transaction, place] = payment.split(":");
+  /** The transfers to the owner's wallet in final blocks behind `after`, each as `unpaid` takes it, up to block `to`. For who has no service that names a payment. Null: not everything
+   * was answered, so nothing is known of these blocks. `after` null asks only which block is the final one. A finding is a hint, never a payment. */
+  async transfers(after: number | null): Promise<{ readonly to: number; readonly toMs: number; readonly found: readonly { readonly payment: string; readonly payer: string; readonly units: bigint }[] } | null> {
+    if (this.#closed) return null;
+    try {
+      const final = await this.#finality();
+      if (final === null) return null;
+      if (after === null || after >= final) return after !== null && after > final ? null : { to: final, toMs: (await this.#block(final)).ms, found: [] };
+      for (let span = Math.min(BLOCKS, final - after); ; span = Math.ceil(span / 2)) {
+        const to = after + span;
+        let logs: unknown;
+        try { logs = await this.#ask("eth_getLogs", { address: BASE.usdc, fromBlock: `0x${(after + 1).toString(16)}`, toBlock: `0x${to.toString(16)}`, topics: [TRANSFER, null, padded(this.income.wallet)] }); }
+        catch { if (this.#closed || span === 1) return null; continue; }
+        if (!Array.isArray(logs)) return null;
+        const found = (logs as { transactionHash?: unknown; logIndex?: unknown; topics?: unknown[]; data?: unknown; blockNumber?: unknown }[]).map(log => {
+          const payer = hex(log.topics?.[1]), number = whole(log.blockNumber), transaction = hex(log.transactionHash);
+          if (number <= after || number > to || payer.length !== 66 || transaction.length !== 66) broken();
+          return { payment: `${transaction}:${whole(log.logIndex)}`, payer: `0x${payer.slice(26)}`, units: BigInt(hex(log.data)) };
+        });
+        return { to, toMs: (await this.#block(to)).ms, found };
+      }
+    } catch { return null; }
+  }
+  /** The final block of this round, or null when the node is none to be asked. */
+  async #finality(): Promise<number | null> {
     if (this.#final === null) {
       this.#closed = "no_node"; // These two questions are about the node itself. Whatever is wrong with an answer, it is asked nothing more in this round.
-      if (whole(await this.#ask("eth_chainId")) !== BASE.chainId) return this.#closed = "wrong_chain";
+      if (whole(await this.#ask("eth_chainId")) !== BASE.chainId) { this.#closed = "wrong_chain"; return null; }
       this.#final = (await this.#block("finalized")).number; // Before any receipt, so what is not above it was final when the receipt was given.
       this.#closed = null;
     }
+    return this.#final;
+  }
+  async #look(payment: string, { payer, cents, afterMs }: { readonly payer: string; readonly cents: number; readonly afterMs: number }): Promise<Unpaid | null> {
+    const [transaction, place] = payment.split(":");
+    const final = await this.#finality();
+    if (final === null) return this.#closed ?? "no_node";
     const receipt = await this.#ask("eth_getTransactionReceipt", transaction) as { transactionHash?: unknown; status?: unknown; blockNumber?: unknown; blockHash?: unknown; logs: ({ logIndex?: unknown; removed?: unknown; address?: unknown; topics?: unknown[]; data?: unknown } | null)[] } | null;
     if (receipt === null) return "not_found";
     const number = whole(receipt.blockNumber);
     if (hex(receipt.transactionHash) !== transaction) broken();
-    if (number > this.#final) return "not_final";
+    if (number > final) return "not_final";
     const block = await this.#block(number);
     if (block.hash !== hex(receipt.blockHash)) return "not_final"; // It stands in another block than the final one.
     if (whole(receipt.status) !== 1) return "failed";

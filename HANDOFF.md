@@ -57,11 +57,11 @@
 The state at the start of session 39, 30.12.2026. A session that changes it rewrites this section in the same commit.
 
 - **To begin a new session, send:** `Continue AFTERZERO: https://github.com/scapesnovel/AFTERZERO.git, read HANDOFF.md first.` Name the GitHub connection with it.
-- **Code:** the last commit that changes the program is `fix(economy): tell a sum of an order and a second product apart` (39.17); before it `faa8277` (39.16).
+- **Code:** the last commit that changes the program is `feat(economy): pay for an order and take the files away` (39.19); before it `8244cff` (39.17).
 - **Tests:** GitHub's run 52733511960 on `8244cff` is green, 6,536 of 6,536 tests in 305 files on Node 20 and 22, both logs read (39.18).
 - **Done:** E4f as a whole, with pretend services, customers and nodes only; O3, files as shops have them (39.15); O1, the form for practice (39.18).
 - **Now: O2, paying and taking the files away** (R56; its plan is the last part of §5). Order from here: **O2, O4**, each closed and pushed, the next one started without a question, for as long as the credits last. O5 (opening) needs the owner's yes by name.
-  - **Where O2 stands:** planned (39.18).
+  - **Where O2 stands:** built, for practice only (39.19), with the three Linux users and real kills. Left: the second look by a model of another maker, its repairs, GitHub's run on Node 20 and 22, closing.
   - **To pick up after a cut:** read the O2 plan at the end of §5, then the last entry of §11. Everything that is needed is in this repository.
 - **Existing tests:** the lines agreed so far are all used. The next edit of an existing test needs a new yes by name. A database version 27 needs one in `work-execution-schema.test.ts` (39.7).
 - **The narrow tool for commits** locks every test file that existed at `a0395d7`, and no longer has a way to write the four lines of R54 (39.11). The owner pressed "Always approve" for its present code on 30.12.2026, 09:32 UTC.
@@ -4623,7 +4623,7 @@ One exception is named openly: money that has to go back (point 5) is sent by th
 > 5. If the files are not what the result page showed, or a payment could not be matched, write to the seller within 14 days. The money goes back to the wallet it came from.
 > 6. The result is ready within 24 hours. If it is not, the order ends and you owe nothing.
 > 7. Send only a file you may use, without personal data. Other columns are refused.
-> 8. A file that is not paid for is deleted 7 days after the result, everything else 30 days after delivery. The record of the payment stays.
+> 8. A file that is not paid for is deleted 7 days after the result, everything else 30 days after delivery. The wallet, the sum, the receipt, the payment and a fingerprint of the file stay.
 > 9. Seller: [name and contact, set once by the owner].
 
 **4. How it is built**
@@ -5993,6 +5993,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 30.12.2026 | O1 | `feat(economy): a form where a stranger hands over an order file` | 39.16. New `src/economy/work/form/`, `form.test.ts`, `form-afterzero.test.ts`, `form-fixture.ts`, `scripts/debug/o1-browser.py`. Corrects 39.13 and 39.15 on prices of whole rows. No line of an existing test changed |
 | 30.12.2026 | O1 | `fix(economy): tell a sum of an order and a second product apart` | 39.17. Two repairs from the second look in `form/script.ts`, two tests in `form.test.ts` (new in O1). No line of an older test changed |
 | 30.12.2026 | O2 | `docs(handoff): close the form and plan paying and downloading [skip ci]` | Docs only. 39.18, the plan of O2 at the end of §5 |
+| 30.12.2026 | O2 | `feat(economy): pay for an order and take the files away` | 39.19. New `form/till.ts`, `form-payment.test.ts`, `scripts/debug/o2-three-users.sh`, `o2-browser.py`; the search `transfers` in `payment.ts`; version 2 of the form's store. No line of an existing test changed |
 
 ### Session 1 delta log (historical)
 
@@ -9194,3 +9195,17 @@ GitHub's runs 52732122943 on `faa8277` and 52733511960 on `8244cff` are green. B
 - **Cost of O1:** the counter went from 15,154 to 10,791, against 9,000 to 12,000 estimated. The turn with the repairs, this closing and the first work on O2 is not booked yet, so O1 costs more than these 4,363.
 - **O2 is planned** at the end of §5. New against the order form plan: the way to pay is shown only once a first final block is known, unpaid files wait for the blocks of their last day, and term 8 will say what stays for good.
 - **The form without a wallet and a node** works as before and takes no money. Its start line stays the way to try the form without money.
+
+**39.19 · 30.12.2026 · Assistant: paying and taking the files away, built**
+
+As planned at the end of §5, with a pretend node and pretend money, on this machine only.
+
+- **From the order to `paid`.** The customer's payment is found by the form in the final blocks, his files open, the form names the payment to AFTERZERO, and AFTERZERO finds it at the node by itself. No model was asked.
+- **Three Linux users and real kills** (`scripts/debug/o2-three-users.sh`, compiled programs): without a kill, and with SIGKILL at seven places: order taken, package received, payment found, payment stored, package noted, package answered, receipt stored. Each time there was one order, one package taken and one payment, and the same page went on. A user reached neither the form's file nor the work program's when it was not his own.
+- **In a real browser** at a phone's width: the page with the sum and the wallet, "No thanks", and the download, whose bytes are those that AFTERZERO's own packing gives (`o2-browser.py`).
+- **Changed while building:** a new order may have the sum of one that ended without a result, because nobody was ever told where to pay for that one. The form's wallet stays hidden when it was started without one, also if it had one before.
+- **Found by the tests:** the receipt took its time from another clock call than the store. Repaired.
+- **What is known and stays:** a node that answers a too large search with an HTTP error instead of a JSON one is taken as away, and the form does not halve then. Choose the node in O5 with that in mind. Somebody who pays another sum, or from an exchange, gets nothing opened; the owner sends it back by hand. The page says so.
+- **Not done:** the second look by a model of another maker, and GitHub's run.
+
+**Checks on Node 22:** 6,559 of 6,559 tests in 306 files, both strict checks, the security step (327), the build, the kills and the browser. No line of an existing test changed.

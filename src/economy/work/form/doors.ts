@@ -16,7 +16,7 @@ import { PRICE, requestOf } from "./text.js";
 
 /** The server stands still while the tool runs, so its runs are few: for one connection and for all, in ten minutes. */
 export const TRIES = Object.freeze({ perConnection: 6, all: 60, ms: 600_000 });
-type Answer = { readonly status: number; readonly type: string; readonly body: string; readonly more?: Readonly<Record<string, string>> };
+type Answer = { readonly status: number; readonly type: string; readonly body: string | Buffer; readonly more?: Readonly<Record<string, string>> };
 const json = (status: number, value: unknown): Answer => ({ status, type: "application/json", body: JSON.stringify(value) });
 const html = (status: number, body: string): Answer => ({ status, type: "text/html; charset=utf-8", body });
 const text = (check: RegExp) => (value: unknown) => typeof value === "string" && check.test(value);
@@ -24,6 +24,8 @@ const GUARDS = {
   "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'",
   "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "cache-control": "no-store", "cross-origin-opener-policy": "same-origin", "cross-origin-resource-policy": "same-origin",
 };
+/** Only the page of an order holds a form that goes without a script: "No thanks". */
+const OWN_FORM = { "content-security-policy": GUARDS["content-security-policy"].replace("form-action 'none'", "form-action 'self'") };
 const WAYS: Readonly<Record<Exclude<Way, "yours">, readonly [number, string]>> = {
   room: [503, "The form is full at the moment. Your file was not taken. Please come back later."],
   sum: [409, "This sum was just taken by another order of the same wallet. Here is a new one. Please press the button again."],
@@ -85,8 +87,9 @@ export class FormDoors {
     }
   }
   async customer(request: http.IncomingMessage): Promise<Answer> {
-    const path = request.url ?? "/", order = /^\/o\/([0-9a-f]{64})$/.exec(path), only = (method: string): Answer | null => request.method === method ? null : { ...html(405, missingPage()), more: { allow: method } };
+    const path = request.url ?? "/", order = /^\/o\/([0-9a-f]{64})(|\/no|\/files\.zip)$/.exec(path), only = (method: string): Answer | null => request.method === method ? null : { ...html(405, missingPage()), more: { allow: method } };
     if (path === "/order") return only("POST") ?? this.#order(request);
+    if (order?.[2] === "/no") return only("POST") ?? (this.store.decline(order[1]) ? { ...html(303, ""), more: { location: `/o/${order[1]}` } } : html(404, missingPage()));
     if (!order && !["/", "/terms", "/form.js", "/form.css"].includes(path)) return html(404, missingPage());
     const no = only("GET");
     if (no) return no;
@@ -94,8 +97,12 @@ export class FormDoors {
     if (path === "/form.css") return { status: 200, type: "text/css; charset=utf-8", body: FORM_CSS };
     if (path === "/terms") return html(200, termsPage());
     if (!order) return html(200, formPage(PRICE.min + Math.floor(Math.random() * (PRICE.max - PRICE.min + 1))));
+    if (order[2]) {
+      const files = this.store.files(order[1]);
+      return files ? { status: 200, type: "application/zip", body: files, more: { "content-disposition": 'attachment; filename="clean-orders.zip"' } } : html(404, missingPage());
+    }
     const shown = this.store.show(order[1]);
-    return shown ? html(200, orderPage(shown)) : html(404, missingPage());
+    return shown ? { ...html(200, orderPage(shown, this.store.till(), `/o/${order[1]}`)), more: OWN_FORM } : html(404, missingPage());
   }
 
   #requests(cursor: string | null): Answer {

@@ -53,8 +53,10 @@ const SCHEMA = `
   CREATE UNIQUE INDEX one_sum ON orders(payer, cents) WHERE gone = 0 AND why IS NOT 'late';
   CREATE INDEX by_state ON orders(state, id);
   CREATE TABLE till (one INTEGER PRIMARY KEY CHECK (one = 1), wallet TEXT NOT NULL, block INTEGER, block_ms INTEGER, looked_ms INTEGER) STRICT;
-  PRAGMA user_version = 2;`;
+  CREATE TABLE again (after INTEGER PRIMARY KEY, up_to INTEGER NOT NULL CHECK (up_to > after), turn INTEGER NOT NULL) STRICT;
+  PRAGMA user_version = 3;`;
 
+export interface Blocks { readonly after: number; readonly upTo: number }
 export class FormStore {
   /** Whether this start looks for payments at all. */
   #paying = false;
@@ -69,18 +71,18 @@ export class FormStore {
       files.regular(file);
       const version = db.pragma("user_version", { simple: true });
       if (version === 0 && !db.prepare("SELECT count(*) FROM sqlite_master").pluck().get()) db.transaction(() => db!.exec(SCHEMA))();
-      else if (version !== 2 || db.pragma("quick_check", { simple: true }) !== "ok") refuse();
+      else if (version !== 3 || db.pragma("quick_check", { simple: true }) !== "ok") refuse();
       return new FormStore(db, lock);
     } catch { db?.close(); lock.close(); return refuse(); }
   }
   close(): void { this.db.close(); this.lock.close(); }
 
-  /** Ends what was not delivered or not paid in time, and deletes what the terms say. Files that nobody paid for wait until the final blocks up to their day were looked at. */
+  /** Ends what was not delivered or not paid in time, and deletes what the terms say. Files that nobody paid for wait until the final blocks up to their day were looked at and nothing in them is open. */
   tidy(): void {
     const now = Date.now();
     this.db.transaction(() => {
       this.db.prepare("UPDATE orders SET state = 'ended', why = 'late', input = NULL, preview = NULL, connection = NULL WHERE state = 'waiting' AND due_ms <= ?").run(now);
-      const till = this.db.prepare("SELECT block_ms FROM till WHERE block IS NOT NULL").pluck().get() as number | undefined;
+      const till = this.db.prepare("SELECT iif(EXISTS (SELECT 1 FROM again), 0, block_ms) FROM till WHERE block IS NOT NULL").pluck().get() as number | undefined;
       this.db.prepare(`UPDATE orders SET ${CLEARED} state = 'ended', why = 'unpaid' WHERE state = 'ready' AND ready_ms <= ? AND (? OR ready_ms <= ? OR ready_ms <= ?)`)
         .run(now - KEEP.unpaid, till === undefined ? 1 : 0, (till ?? 0) - KEEP.unpaid, now - KEEP.unpaid - KEEP.grace);
       this.db.prepare(`UPDATE orders SET ${CLEARED} gone = 1, page = 'gone-' || id WHERE gone = 0 AND state IN ('paid', 'ended') AND coalesce(ready_ms, due_ms) <= ?`).run(now - KEEP.page);
@@ -135,19 +137,30 @@ export class FormStore {
   }
   /** Null until a first final block is known: what was paid before it would never be found. */
   till(): Till | null { return !this.#paying ? null : this.db.prepare("SELECT wallet, looked_ms AS lookedMs FROM till WHERE block IS NOT NULL").get() as Till | undefined ?? null; }
-  /** The last final block that was looked at. */
-  block(): number | null { return this.db.prepare("SELECT block FROM till").pluck().get() as number | null | undefined ?? null; }
+  /** Up to this final block everything is clear. */
+  block(): number | null { return this.db.prepare("SELECT min(block, coalesce((SELECT min(after) FROM again), block)) FROM till").pluck().get() as number | null | undefined ?? null; }
+  /** The last final block that was searched. */
+  front(): number | null { return this.db.prepare("SELECT block FROM till").pluck().get() as number | null | undefined ?? null; }
+  /** Blocks behind `after` that hold a payment about which something is not known yet. Who was asked longest ago comes first. */
+  again(): Blocks[] { return this.db.prepare("SELECT after, up_to AS upTo FROM again ORDER BY turn, after").all() as Blocks[]; }
+  /** These blocks are being asked again, so the others come before them next time, whatever becomes of it. */
+  turn(after: number): void { this.db.prepare("UPDATE again SET turn = (SELECT max(turn) + 1 FROM again) WHERE after = ?").run(after); }
   /** The order that waits for exactly this. There is one at most. */
   due(payer: string, cents: number): Due | null {
     const row = this.db.prepare("SELECT id, payer, cents, receipt FROM orders WHERE state = 'ready' AND payer = ? AND cents = ?").get(payer, cents) as (Due & { receipt: string }) | undefined;
     return row ? { id: row.id, payer, cents, afterMs: Date.parse((JSON.parse(row.receipt) as Receipt).at) } : null;
   }
-  /** What was found up to this block, all at once with the block, so that a stop in between leaves both to the next look. Returns how many orders were paid. */
-  paid(found: readonly { readonly id: number; readonly payment: string }[], to: number, toMs: number): number {
+  /** What was found in the blocks behind `after`, all at once with the last block, so that a stop in between leaves both to the next look. `open`: something in them is not known yet.
+   * `old`: they were on the list, which goes on to `old.upTo`. Returns how many orders were paid. */
+  paid(found: readonly { readonly id: number; readonly payment: string }[], to: number, toMs: number, after: number | null = null, open = false, old?: Blocks): number {
     return this.db.transaction(() => {
       let count = 0;
       for (const { id, payment } of found) count += this.db.prepare("UPDATE OR IGNORE orders SET state = 'paid', payment = ?, input = NULL WHERE id = ? AND state = 'ready'").run(payment, id).changes;
-      this.db.prepare("UPDATE till SET block = ?, block_ms = ?, looked_ms = ?").run(to, toMs, Date.now());
+      const list = this.db.prepare("INSERT INTO again (after, up_to, turn) SELECT ?, ?, coalesce(max(turn), 0) + 1 FROM again");
+      if (old) this.db.prepare("DELETE FROM again WHERE after = ?").run(old.after);
+      else this.db.prepare("UPDATE till SET block = ?, block_ms = ?, looked_ms = ?").run(to, toMs, Date.now());
+      if (open && after !== null) list.run(after, to);
+      if (old && to < old.upTo) list.run(to, old.upTo);
       return count;
     }).immediate();
   }

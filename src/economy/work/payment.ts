@@ -45,12 +45,13 @@ export class PaymentNode {
     try { return await this.#look(payment, due); } catch { return "no_node"; }
   }
   /** The transfers to the owner's wallet in final blocks behind `after`, each as `unpaid` takes it, up to block `to`. For who has no service that names a payment. Null: not everything
-   * was answered, so nothing is known of these blocks. `after` null asks only which block is the final one. A finding is a hint, never a payment. */
-  async transfers(after: number | null): Promise<{ readonly to: number; readonly toMs: number; readonly found: readonly { readonly payment: string; readonly payer: string; readonly units: bigint }[] } | null> {
+   * was answered, so nothing is known of these blocks. `after` null asks only which block is the final one, `until` ends the search earlier. A finding is a hint, never a payment. */
+  async transfers(after: number | null, until = Infinity): Promise<{ readonly to: number; readonly toMs: number; readonly found: readonly { readonly payment: string; readonly payer: string; readonly units: bigint }[] } | null> {
     if (this.#closed) return null;
     try {
-      const final = await this.#finality();
-      if (final === null) return null;
+      const known = await this.#finality();
+      if (known === null) return null;
+      const final = Math.min(known, until);
       if (after === null || after >= final) return after !== null && after > final ? null : { to: final, toMs: (await this.#block(final)).ms, found: [] };
       for (let span = Math.min(BLOCKS, final - after); ; span = Math.ceil(span / 2)) {
         const to = after + span;

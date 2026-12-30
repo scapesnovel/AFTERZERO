@@ -48,7 +48,7 @@
 | Last updated | 30.12.2026, session 39, the order form planned. What is done, what comes next and what needs the owner's yes: **START HERE**, below this table |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4a, E4b and E4c closed, the last on 28.12.2026 (R42, R44, 36.22); E4d closed on `262e154` (36.38); E4e closed on `25388e4` (37.14); E4f closed on `a0395d7` (39.8); E4g open. |
-| Where to continue | **START HERE, below: O4 of the order form, real jobs and the books, is next and not begun (R56, §5).** Owner action for each job: nothing. E3w remains later; no live authority is added. An existing test changes only with the owner's yes by name; the lines of R48, R49 and R54 are used. Push every checked small change immediately. |
+| Where to continue | **START HERE, below: O4 of the order form, real jobs and the books, is planned at the end of §5, its first piece is next (R56).** Owner action for each job: nothing. E3w remains later; no live authority is added. An existing test changes only with the owner's yes by name; the lines of R48, R49 and R54 are used. Push every checked small change immediately. |
 
 ---
 
@@ -57,14 +57,14 @@
 The state at the start of session 39, 30.12.2026. A session that changes it rewrites this section in the same commit.
 
 - **To begin a new session, send:** `Continue AFTERZERO: https://github.com/scapesnovel/AFTERZERO.git, read HANDOFF.md first.` Name the GitHub connection with it.
-- **Code:** the last commit that changes the program is `fix(economy): begin a search again when the receipt disagrees, delete without a visit` (39.20); before it `ef2545a` (39.19).
+- **Code:** the last commit that changes the program is `fix(economy): let no odd payment hold up the others` (39.22); before it `8fe5340` (39.20).
 - **Tests:** GitHub's run 52738031243 on `8fe5340` is green, 6,561 of 6,561 tests in 306 files on Node 20 and 22, both logs read (39.21).
 - **Done:** E4f as a whole, with pretend services, customers and nodes only; O3, files as shops have them (39.15); O1, the form for practice (39.18); O2, paying and taking the files away, for practice (39.21).
-- **Now: O4, real jobs and the books** (R56; described in point 6 of the order form plan, §5). Not begun: no plan of its own and no code. It starts without a question (39.12). Then O5, opening, which needs the owner's yes by name.
-  - **The exact next action:** write the plan of O4 at the end of §5, then build it. By reading only, these lines hold a job to `synthetic`: `rules.ts:127`, `store.ts:89`, `execute.ts:189` and `:234`, `delivery.ts:178`, `sending.ts:157`; the views in `views.ts:59`, `execution-views.ts:72` and `delivery-views.ts:75` say `synthetic-only`. `schema.ts:1092` already allows `real`.
-  - **A test line it may need:** `work-execution-schema.test.ts:18`, `toBe(26)` to `toBe(27)`, if the agent's database gets version 27. The owner is being asked by name; no answer is recorded yet. Do not change it before one is.
-  - **Open from the reviews:** no finding is unrepaired. Nobody but the builder has looked at the repairs of 39.20. Nothing is half-done.
-  - **To pick up after a cut:** read the order form plan in §5, then the last entry of §11. Everything that is needed is in this repository.
+- **Now: O4, real jobs and the books** (R56). Its plan is the last part of §5, in pieces that can each be pushed alone. Real jobs stay refused until the last piece. No code of it yet. Then O5, opening, which needs the owner's yes by name.
+  - **The exact next action:** piece 1 of the O4 plan, `src/economy/work/books.ts`.
+  - **Open:** GitHub's run on the commit of 39.22. Nobody but the builder has looked at the repairs of 39.20 and 39.22; the two of 39.20 were checked once more from the owner's chat. The next review begins with both.
+  - **A test line it may need:** `work-execution-schema.test.ts:18`, `toBe(26)` to `toBe(27)`, only if the agent's database gets version 27. By the plan it does not. The owner was asked by name; no answer is recorded yet, so it stays.
+  - **To pick up after a cut:** read the O4 plan, then the last entry of §11. Everything that is needed is in this repository.
 - **Existing tests:** the lines agreed so far are all used. The next edit of an existing test needs a new yes by name. A database version 27 needs one in `work-execution-schema.test.ts` (39.7).
 - **The narrow tool for commits** locks every test file that existed at `a0395d7`, and no longer has a way to write the four lines of R54 (39.11). The owner pressed "Always approve" for its present code on 30.12.2026, 09:32 UTC.
 - **To settle before anything goes live:**
@@ -4798,6 +4798,28 @@ Until then no other order of the same wallet gets its sum. The digest of the fil
 **6. Proof.** Every state and limit at its edge; other wallet, sum, coin, contract and time; a node that is away, lies, answers in halves or on the wrong chain; two orders of one wallet; a payment at the same moment as "No thanks"; kills between finding and storing, and between payment and download. AFTERZERO's real rounds from the order to `paid`. A real browser.
 Then the compiled programs under three Linux users with real kills, a second look by a model of another maker, repairs, GitHub's run on Node 20 and 22, closing.
 
+### O4 plan — real jobs and the books (30.12.2026, session 39; go in 39.12, R56)
+
+**What it is.** A job from the owner's own form may be called real, by his setting only. A payment that AFTERZERO found itself at the node is then booked once as income. Nothing goes live: that is O5.
+
+**Found by reading, not tried:**
+
+- **The books need no new database version.** `postEntry` (`src/ledger/ledger.ts`) takes a reference of up to 64 characters. The same reference with the same amount is booked once, also after a stop, and another amount under it is an error. A reference made from the payment itself (transaction and place) is enough. So `work-execution-schema.test.ts:18` can stay as it is.
+- **One payment could be booked twice.** If the customers' wallet is also AFTERZERO's own wallet (`own_wallet`), the payment appears in `wallet_transfers` too, and the way of the proposals (`src/proposals/`) books it under `proposal:<id>`. So a real source is refused while both wallets are the same.
+- **Six lines hold a job to `synthetic`:** `rules.ts:127`, `store.ts:89`, `execute.ts:189` and `:234`, `delivery.ts:178`, `sending.ts:157`; and a seventh in the form, `form/check.ts:42`. The package's text and so its digest depend on the kind, so the form and AFTERZERO have to change together. `schema.ts:1092` allows `real` already and keeps the kind a request began with.
+- **Three views say `synthetic-only`** (`views.ts:59`, `execution-views.ts:72`, `delivery-views.ts:75`), and so does the text of the tools (`local-cycle.ts:48`, `local-tools.ts:188`). They have to name both kinds, or the model is told something wrong.
+- "refuses real intake and synthetic-to-real revisions" (`work-request.test.ts`) stays. The real way in gets a function of its own.
+
+**The pieces, each pushed alone:**
+
+1. `work/books.ts`: books one payment that was found, once, as income of the parent. Nothing calls it yet.
+2. The kind goes through as a value instead of a fixed word, with `synthetic` as its only value. No behaviour changes.
+3. The views and texts name the kind of each job.
+4. The owner's setting: which source is real, in the private config of the work program, and the same word for the form. Refused when the wallets are the same, when there is no wallet, or when a source names itself real.
+5. **The last piece, only as a whole:** real jobs are let through, and a payment of a real job goes into the books in the round that found it. What was found but not booked before a stop is booked in the next round. A pretend job is never booked. Then three Linux users with real kills between finding and booking, and the review.
+
+**Not in it:** anything live, a refund, a tax, another currency.
+
 ## 6. Decisions
 
 ### Made
@@ -5499,7 +5521,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. START HERE at the top of this file: O4 of the order form is next and not begun (R56). No per-job owner approval. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. START HERE at the top of this file: piece 1 of O4 (R56, last plan of §5). No per-job owner approval. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -5998,6 +6020,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 30.12.2026 | O2 | `feat(economy): pay for an order and take the files away` | 39.19. New `form/till.ts`, `form-payment.test.ts`, `scripts/debug/o2-three-users.sh`, `o2-browser.py`; the search `transfers` in `payment.ts`; version 2 of the form's store. No line of an existing test changed |
 | 30.12.2026 | O2 | `fix(economy): begin a search again when the receipt disagrees, delete without a visit` | 39.20. `form/till.ts`, `form/store.ts`, `form/main.ts`, `form-payment.test.ts`. No line of an existing test changed |
 | 30.12.2026 | O2 | `docs(handoff): close paying and downloading, O4 is next [skip ci]` | Docs only. 39.21 |
+| 30.12.2026 | O2 | `fix(economy): let no odd payment hold up the others` | 39.22, with the plan of O4 at the end of §5. `form/till.ts`, `form/store.ts` (version 3 of the form's store), `payment.ts`, new `form-odd-payment.test.ts`. No line of an existing test changed |
 
 ### Session 1 delta log (historical)
 
@@ -9233,3 +9256,16 @@ GitHub's run 52738031243 on `8fe5340` is green, both logs read: 6,561 of 6,561 t
 
 - **Cost of O2:** the counter went from 10,791 to 4,676, against 10,000 to 13,000 estimated. The first work on O2 was booked before the 10,791 and this last turn is not booked yet, so O2 costs more than these 6,115.
 - **Why O4 was not begun:** it was estimated at 7,000 to 10,000 and that is no longer there. A half-built change of what counts as a real job is worse than none.
+
+**39.22 · 30.12.2026 · Assistant: one odd payment held up everybody's, repaired; O4 planned**
+
+The check of `8fe5340` from the owner's chat found this with a failing test, now `form-odd-payment.test.ts`. Two customers paid exactly. The receipt of the first payment was over 8 MiB, or made no sense. The form then never got past these blocks, so the second customer's files did not open either, and after 8 days they would have been deleted. `ef2545a` had the same fault.
+
+- **Now** the search goes on. The blocks with something open go on a list, and every look searches them again, in turn, until the payment is clear or its order has ended. In a search it begins at a random one of the findings, so many odd ones in front cannot take the whole round each time. While something is open, unpaid files stay up to one day longer, as they did before when the node was away.
+- **This replaces** the last sentence of "What is known and stays" in 39.20: a node that contradicts itself no longer holds up the others.
+- The form's store is now version 3. An older one is refused, as before; there are only practice ones.
+- **Known, by reading only:** a single block with so many transfers into the wallet that the answer to the search itself is over 8 MiB would still stop the search. Settle that with the choice of the node in O5.
+
+**Checks on Node 22:** 6,565 of 6,565 tests in 307 files, both strict checks, the security step (327), the build, and `o2-three-users.sh` to its end. No line of an existing test changed. GitHub's run and a second look are open.
+
+**O4 goes on (his words of 39.12):** 39.21 stopped it because of the credits. He had said to go on as long as every piece is pushed, so it goes on, in pieces that leave nothing half-done.

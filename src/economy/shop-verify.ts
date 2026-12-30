@@ -22,7 +22,7 @@ export function auditShopOrders(input: string): string {
     }
     return total;
   }
-  insist(bytes(source) <= 163840 && !/\r(?!\n)/.test(source));
+  insist(bytes(source) <= 163840 && !source.endsWith("\r")); // Inside quotes a lone CR is white space; the grammar below refuses any other.
   const firstLF = source.indexOf("\n");
   insist(firstLF >= 0);
   const settings = /^afterzero-orders-2 dates=(unstated|dmy|mdy) decimal=(point|comma) currency=(none|[A-Z]{3})$/
@@ -62,7 +62,7 @@ export function auditShopOrders(input: string): string {
   const forbidden = /[\p{Cc}\p{Cf}\p{Co}\p{Cs}]/u;
   const unsafe = /(?:^|[,;|])\s*[=+\-@＝＋－＠]/u;
   const foldSpace = (s: string) => s.normalize("NFC").replace(/\s+/gu, " ").trim();
-  const asciiUpper = (s: string) => s.replace(/[a-z]/g, c => c.toUpperCase());
+  const asciiUpper = (s: string) => s.replace(/[a-z]/g, c => c.toUpperCase()).normalize("NFC");
   const size = (s: string) => Array.from(s).length;
   function readable(text: string, name: string): boolean {
     const allowedJoiners = name === "description" || name === "region";
@@ -123,9 +123,9 @@ export function auditShopOrders(input: string): string {
         INR: ["₹", "Rs", "Rs."], ZAR: ["R"], JPY: ["¥"],
       };
       const choices = [currency, ...(marks[currency] ?? [])].sort((a, b) => b.length - a.length);
-      const upper = text.toUpperCase();
+      const upper = asciiUpper(text);
       for (const mark of choices) {
-        const match = mark.toUpperCase();
+        const match = asciiUpper(mark);
         if (mark !== "/-" && mark !== "/=" && upper.startsWith(match)) {
           text = text.slice(mark.length).trim();
           // The plan was made clearer after this file was written: a mark in front may meet the sign behind, as in "KSh 1,200/-".
@@ -333,5 +333,7 @@ export function auditShopOrders(input: string): string {
   for (const name of Object.keys(expected)) {
     insist(bytes(expected[name]) <= 200000 && files[name] === expected[name]);
   }
+  const firstLine = "afterzero-orders-2 dates=unstated decimal=point currency=none\r\n";
+  insist(totals.kept === 0 || bytes(firstLine + files.cleaned) <= 163840); // It has to go through the tool once more.
   return JSON.stringify(totals);
 }

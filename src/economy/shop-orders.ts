@@ -83,8 +83,8 @@ export function shopInput(file: string, choice: ShopChoice): string {
   return `afterzero-orders-2 dates=${dates} decimal=${decimal} currency=${currency ?? "none"}\r\n` + write(used) + lines.join("");
 }
 
-/** Pure, self-contained stage. No imports or closures: the runner ships this function only. */
-export function cleanShopOrders(text: string): string {
+/** Pure, self-contained stage. No imports or closures: the runner ships this function only. `again`: it cleans its own result, to see that it stays the same. */
+export function cleanShopOrders(text: string, again?: true): string {
   function reject(): never { throw new Error("Invalid order file."); }
   function bytes(value: string): number {
     let sum = 0;
@@ -111,7 +111,7 @@ export function cleanShopOrders(text: string): string {
       let value = "";
       if (text[i] === '"') {
         for (i++; ;) {
-          if (i >= text.length || value.length > 2000) reject();
+          if (i >= text.length || value.length > 4000) reject();
           const char = text[i++];
           if (char === '"') {
             if (text[i] !== '"') break;
@@ -125,7 +125,7 @@ export function cleanShopOrders(text: string): string {
           value += text[i++];
         }
       }
-      if (value.length > 2000) reject();
+      if (value.length > 4000 || [...value].length > 2000) reject(); // Characters, not halves of them.
       cells.push(value);
       if (text[i] !== ",") break;
       i++;
@@ -148,11 +148,12 @@ export function cleanShopOrders(text: string): string {
   const tidy = (raw: string) => raw.normalize("NFC").replace(/\s+/g, " ").trim();
   const hidden = /[\p{Cc}\p{Cf}\p{Co}\p{Cs}]/u, joined = /[\p{Cc}\p{Co}\p{Cs}]|(?![\u200c\u200d])\p{Cf}/u;
   const long = (value: string) => [...value].length;
-  const capitals = (value: string) => value.replace(/[a-z]/g, letter => letter.toUpperCase());
+  // A capital can join a mark behind it that the small letter could not: i with a dot above.
+  const capitals = (value: string) => value.replace(/[a-z]/g, letter => letter.toUpperCase()).normalize("NFC");
 
   const months = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
   function day(value: string): string | null {
-    const time = /(?:T|,? )(?:(?:0?[1-9]|1[0-2]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)? ?[AP]M|(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?)(?: ?(?:Z|UTC|GMT|[+-]\d{2}:?\d{2}))?$/i.exec(value);
+    const time = /(?:T|,? )(?:(?:0?[1-9]|1[0-2]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)? ?[AP]M|(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?)(?: ?(?:Z|UTC|GMT|[+-](?:[01]\d|2[0-3]):?[0-5]\d))?$/i.exec(value);
     const only = time ? value.slice(0, time.index) : value;
     let year = 0, month = 0, date = 0;
     const plain = /^(\d{4})([-/.])(\d{1,2})\2(\d{1,2})$/.exec(only), numbers = /^(\d{1,2})([-/.])(\d{1,2})\2(\d{4})$/.exec(only);
@@ -280,5 +281,10 @@ export function cleanShopOrders(text: string): string {
   if (Object.values(made).some(file => bytes(file) > 200_000)) reject();
   // The registry keeps the file and these three as one JSON text of at most 1 MiB, and quotes grow in it.
   if (bytes(JSON.stringify([text, made])) > 1_000_000) reject();
+  // The check cleans the result once more. A file that would fail there is refused here, before anybody takes the job.
+  if (!again && cleaned.length > 1) {
+    const second = cleanShopOrders("afterzero-orders-2 dates=unstated decimal=point currency=none\r\n" + made.cleaned, true);
+    if (JSON.parse(second).cleaned !== made.cleaned) reject();
+  }
   return JSON.stringify(made);
 }

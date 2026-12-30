@@ -57,11 +57,11 @@
 The state at the start of session 39, 30.12.2026. A session that changes it rewrites this section in the same commit.
 
 - **To begin a new session, send:** `Continue AFTERZERO: https://github.com/scapesnovel/AFTERZERO.git, read HANDOFF.md first.` Name the GitHub connection with it.
-- **Code:** the last commit that changes the program is `feat(economy): clean order files as shops have them` (39.13); before it `a0395d7` (39.7).
+- **Code:** the last commit that changes the program is `fix(economy): finish every shop file that is taken` (39.14); before it `8380bdf` (39.13).
 - **Tests:** GitHub's run 52711610578 on it is green, 6,429 of 6,429 tests in 299 files on Node 20 and 22 (39.8).
 - **Done:** E4f as a whole, with pretend services, customers and nodes only.
 - **Now: O3, files as shops have them** (R56; its plan is the last part of §5). Order from here: **O3, O1, O2, O4**, each closed and pushed, the next one started without a question, for as long as the credits last. O5 (opening) needs the owner's yes by name.
-  - **Where O3 stands:** parts 1 to 3 of its plan are built and tested here on Node 22 (39.13). Left: the second look by a model of another maker, its repairs, GitHub's run on Node 20 and 22, closing.
+  - **Where O3 stands:** its plan is built, looked at by a model of another maker and repaired (39.13, 39.14). Left: GitHub's run on Node 20 and 22 of the last code commit, closing.
   - **To pick up after a cut:** read the O3 plan at the end of §5, then the last entry of §11. Everything that is needed is in this repository.
 - **O3 also carries two small debts:** the view while the program is off, and the wrong header of `scripts/debug/e4f-repairs-review.ts` (both 39.9).
 - **Existing tests:** the lines agreed so far are all used. The next edit of an existing test needs a new yes by name. A database version 27 needs one in `work-execution-schema.test.ts` (39.7).
@@ -4686,17 +4686,17 @@ It goes through the same `input` of a request, so no database and no source chan
 
 - Line 1: `afterzero-orders-2 dates=unstated|dmy|mdy decimal=point|comma currency=none|<three capitals>`.
 - Line 2: the header. Names out of `order_id,line_no,order_date,sku,description,units,unit_price,region`, in this order. Needed: `order_id`, `order_date`, `units`, `unit_price`, and `sku` or `description` or both. No other column is taken.
-- Then 1 to 1,000 rows of CSV with commas; a line ends with LF or CRLF, the last may have none. A cell with a quote inside must be quoted. At most 163,840 bytes in UTF-8, at most 2,000 characters in a cell. Anything else refuses the whole file, because where a broken row ends would be a guess.
+- Then 1 to 1,000 rows of CSV with commas; a line ends with LF or CRLF, the last may have none. A cell with a quote inside must be quoted; inside quotes a line break of any kind, also a lone CR, is white space, and outside them a lone CR refuses the file. At most 163,840 bytes in UTF-8, at most 2,000 characters in a cell. Anything else refuses the whole file, because where a broken row ends would be a guess.
 - `shopInput` does what needs no judgment: it takes away a byte order mark, reads comma, semicolon or tab as he said, keeps only the columns he named, puts them in order, and drops empty rows at the very end. The numbers of the rows stay those of his file.
 
 **2. How a cell is read.** Characters are Unicode code points. First Unicode NFC, every run of white space one space, edges trimmed. "Unreadable" sets the row aside. A cell with a control, format, private or half character is unreadable, except the two joiners U+200C and U+200D in `description` and `region`.
 
 | Field | Readable | Written as |
 |---|---|---|
-| `order_id` | 1 to 40 characters: an optional `#`, then a letter or digit, then letters, marks, digits, space and `. _ / # -`; at least one ASCII digit | `a` to `z` in capitals |
+| `order_id` | 1 to 40 characters: an optional `#`, then a letter or digit, then letters, marks, digits, space and `. _ / # -`; at least one ASCII digit | `a` to `z` in capitals, then NFC once more |
 | `line_no` | whole number 1 to 9999, zeros in front allowed | without them |
 | `order_date` | below | `2026-03-11` |
-| `sku` | 1 to 64: a letter or digit, then letters, marks, digits, space and `. _ / # : ( ) & + , ' -` | `a` to `z` in capitals |
+| `sku` | 1 to 64: a letter or digit, then letters, marks, digits, space and `. _ / # : ( ) & + , ' -` | `a` to `z` in capitals, then NFC once more |
 | `description` | 1 to 200 characters | as read |
 | `units` | whole number 1 to 9999, zeros in front allowed; `2.0` counts as 2 with the decimal sign he stated | plain |
 | `unit_price` | below, 0 to 999,999,999.99 | `1234.50` |
@@ -4704,8 +4704,8 @@ It goes through the same `input` of a request, so no database and no source chan
 
 - `sku`, `description` and `region` may not start with `= + - @` or their full-width forms `＝ ＋ － ＠`, and none of these may stand after `,`, `;` or `|`, with or without spaces between. A spreadsheet could run them.
 - **Dates.** `2026-3-11` with `-`, `/` or `.` (twice the same); `11 Mar 2026`, `11-Mar-2026`, `11th March 2026`; `Mar 11, 2026`, `March 11th 2026`, `Mar. 11 2026`. English months, whole or three letters, or `Sept`, capitals or not; a point after the month only in the second kind; `st`, `nd`, `rd`, `th` are read over. Years 1900 to 2199, days that exist. `03/11/2026` with `/`, `-` or `.` only when he said `dmy` or `mdy`; otherwise the row is set aside and says why, also when only one reading would be possible.
-  A time after it is allowed and dropped: `T`, a space or a comma with a space, `14:22`, `14:22:05`, `14:22:05.123` (any number of digits after the point), with `AM` or `PM` behind it only from 1 to 12, then `Z`, `UTC`, `GMT` or `+0300` or `+03:00`. The day is the one that is written; nothing is moved between time zones.
-- **Prices.** With `point`: `1234.5`, `1,234.50`, `1 234.50`. With `comma`: `1234,5`, `1.234,50`, `1 234,50`. No zeros in front, one kind of group sign, at most two decimals and then only zeros. With a stated currency one mark of it may stand in front or behind, capitals or not: the code itself, and
+  A time after it is allowed and dropped: `T`, a space or a comma with a space, `14:22`, `14:22:05`, `14:22:05.123` (any number of digits after the point), with `AM` or `PM` behind it only from 1 to 12, then `Z`, `UTC`, `GMT` or `+0300` or `+03:00`, hours to 23 and minutes to 59. The day is the one that is written; nothing is moved between time zones.
+- **Prices.** With `point`: `1234.5`, `1,234.50`, `1 234.50`. With `comma`: `1234,5`, `1.234,50`, `1 234,50`. No zeros in front, one kind of group sign, at most two decimals and then only zeros. With a stated currency one mark of it may stand in front or behind, `a` to `z` in capitals or not (no other letter counts as one of them): the code itself, and
   USD `$ US$`; CAD `$ C$ CA$`; AUD `$ A$ AU$`; NZD `$ NZ$`; EUR `€`; GBP `£`; KES `KSh KSh. Sh /- /=`; UGX `USh /- /=`; TZS `TSh /- /=`; NGN `₦`; GHS `₵ GH₵`; INR `₹ Rs Rs.`; ZAR `R`; JPY `¥`. `/-` and `/=` stand only behind, also together with a mark in front, as in `KSh 1,200/-`. Any other mark is unreadable: an amount in another currency is not this amount.
 - **Empty cells.** `sku` may be empty when the row's description is readable, and the other way round. An empty `order_date` or `region` takes the value of its order when all readable ones of that order agree, capitals or not (the first one written). If they do not agree the field is unreadable. If there is none, an empty region stays empty and an empty date is unreadable. An order is one order with or without `#` in front.
 
@@ -4718,7 +4718,7 @@ It goes through the same `input` of a request, so no database and no source chan
 
 **4. What comes out.** The same three files as today, with the same columns, order and quoting, CRLF, UTF-8 without a mark; `cleaned.csv` has the header of line 2. Differences: a value in `source_values` has white space as one space, forbidden characters as `�`, is cut after 200 characters with `…`, and gets `'` between `,`, `;` or `|` and a sign from the list above.
 The two joiners are not forbidden where they may stand. A numeric date without a stated order, alone or with `T`, a space or a comma with a space behind it, gets ` [day or month first?]` at the end. `next_step` of a repeat without line numbers: `See kept source; no line numbers, so check the order did not hold it twice`. Each file at most 200,000 bytes, the text of point 1 and the three files together at most 1,000,000 bytes as JSON, and the sum of units times price must stay an exact number; otherwise the whole file is refused.
-Cleaning `cleaned.csv` again, with `dates=unstated decimal=point currency=none`, gives the same file.
+Cleaning `cleaned.csv` again, with `dates=unstated decimal=point currency=none`, gives the same file. The tool tries this itself before it gives anything out, and refuses the whole file if it is not so. That also holds `cleaned.csv` with its first line to 163,840 bytes: fields taken over from an order's first row can make it larger than the customer's file.
 
 **5. How it is built**
 
@@ -5424,7 +5424,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `src/economy/work/find.ts`, `recordPage`, `decideOpen` and `readyBatch` in `store.ts`, `src/__tests__/work-find{,-process,-boundary}.test.ts`, `work-find-child.ts` | One whole read: start recorded first, page by page, all open requests decided again, end and next time recorded. No command or tool leads to it | Session 34, E4b.4 |
 | `scripts/debug/e4b-{bite.py,speed.ts}`, `docs/PHASE2.md`, `ARCHITECTURE.md`, `DOCUMENTATION.md` | 60 protections taken away one by one, the speed at the limits, and the guides | Session 34, E4b.5 |
 | Schema 26 in `src/state/schema.ts`, `requireWorkDeliverySchema`, `src/economy/work/delivery-views.ts`, `src/__tests__/work-delivery-views.test.ts`, `scripts/debug/e4f-{long-history,view-review,repairs-review}.ts` | What became of each finished result, as codes the model can read; the times of a long history; the reviewer's second look | Session 39, E4f.4 |
-| `src/economy/shop-{orders,verify}.ts`, `src/__tests__/shop-{orders,whole-way}.test.ts`, `shop-cases.json`, `shop-random.ts`, `work-view-while-off.test.ts` | O3: order files as shops have them, the tool, its separate checker, 40 files by hand, random files, the whole way with pretend services; and the model's view while the program is off |
+| `src/economy/shop-{orders,verify}.ts`, `src/__tests__/shop-{orders,review,whole-way}.test.ts`, `shop-cases.json`, `shop-random.ts`, `work-view-while-off.test.ts` | O3: order files as shops have them, the tool, its separate checker, 40 files by hand, random files, the whole way with pretend services; and the model's view while the program is off |
 
 ---
 
@@ -5922,6 +5922,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 30.12.2026 | order form | `docs(handoff): plan the order form, the first real source [skip ci]` | Docs only. 39.9 to 39.11, §5, R55, `docs/order-form.html`; the test that reads this file passes |
 | 30.12.2026 | O3 | `docs(handoff): record the go for the order form and plan real shop files [skip ci]` | Docs only. 39.12, R56, the plan of O3 at the end of §5 |
 | 30.12.2026 | O3 | `feat(economy): clean order files as shops have them` | 39.13. New `shop-orders.ts` and `shop-verify.ts`, the switch in `judge.ts`, `execute.ts`, `verify.ts`, `execution-records.ts`, a README of its own in `delivery.ts`; the view while the program is off (`service.ts`); the header of `e4f-repairs-review.ts`. No line of an existing test changed |
+| 30.12.2026 | O3 | `fix(economy): finish every shop file that is taken` | 39.14. Six repairs from the second look in `shop-orders.ts` and `shop-verify.ts`, the plan made clearer first, `shop-review.test.ts`, more kinds of characters in `shop-random.ts` |
 
 ### Session 1 delta log (historical)
 
@@ -9052,3 +9053,22 @@ The plan of O3 is written before its code (last part of §5). Asked of nobody an
 - **The view while the program is off (39.9), repaired:** a start that is off, or a stop, writes the view at its end. A first form that wrote it at the start broke one existing test, and one that asked first whether it was off broke another; so it stands where the program has just asked anyway. The header of `e4f-repairs-review.ts` is right.
 - **Checks on Node 22:** 6,491 of 6,491 tests in 302 files, both strict checks, the security step (327), build. No line of an existing test changed.
 - **Not looked at yet by anybody else:** the first program, the way through and `shopInput`.
+
+**39.14 · 30.12.2026 · Assistant: the second look at O3, and its six repairs**
+
+A model of another maker looked at `8380bdf` and proved six faults, each with a small file that failed. In five of them the program took a job and could then never finish it, because the tool and its checker did not agree, or the result could not be cleaned a second time.
+
+1. **A result larger than the tool may read again.** Fields taken over from an order's first row made `cleaned.csv` larger than 163,840 bytes. Such a file is refused now, before the job is taken.
+2. **An `i` with a separate dot above** in an order number or product code changed at the second cleaning. Both authors had it, because the plan had it. The plan now says: NFC once more after the capitals.
+3. **A lone CR inside quotes:** the tool read it as white space, the checker refused the file. It is white space now.
+4. **A time zone that does not exist,** such as `+0060`: the tool dropped it, the checker set the row aside. The row is set aside now.
+5. **A letter that only looks like a currency's** (`ſh1`): the checker took it for `Sh`. Now neither does.
+6. **2,000 characters in a cell** were counted by halves, so a cell of 1,001 emoji refused the whole file. Now one row is set aside.
+
+- **Against the whole kind of fault:** the tool cleans its own result once more before it gives anything out, and refuses the file if that changes anything.
+- **The random files had missed all six,** because none of these cases was in them. Points 2 to 5 are now; the sizes of 1 and 6 have tests of their own. After the repairs 978,023 new random files: no difference between the two programs.
+- **One mind repaired both programs,** so on these points they are less independent than before. The reviewer has not seen the repairs; the second look at O1 starts with them.
+- **It found nothing** in the way through the program, the README, the view while the program is off, or in columns the customer did not choose.
+- **Checks on Node 22:** 6,498 of 6,498 tests in 303 files, both strict checks, the security step (327), build and audit. New: `shop-review.test.ts`. No line of a test from before O3 changed.
+- **GitHub's run 52725690672** on `8380bdf` is green on Node 20 and 22; its logs were not read, because the run of this commit replaces it.
+- **Still open from 39.11:** whether a small first launch without sign-ups and spending may leave the points of §9 for AC1 and the slow rounds for later. His answer of 39.12 did not cover it. It is asked before O5.

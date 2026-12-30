@@ -175,7 +175,7 @@ export class Looks {
       const same = (listed: Listed) => listed.request !== null && (adSha256(listed.request) === each.packed?.ad_sha256 || this.sameJob(listed, job, receivedMs));
       if (!each.packed && found.every(same)) {
         // A note that was lost is made up for here. One that fails again ends nothing: the next look tries once more.
-        try { packResult(this.registry, execution, found[0].request!, "synthetic"); this.report.packed++; } catch { /* It says not_packed below. */ }
+        try { packResult(this.registry, execution, found[0].request!, this.registry.kindOf(job.source)); this.report.packed++; } catch { /* It says not_packed below. */ }
         each = this.registry.waiting().find(other => other.execution === execution)!;
       }
       const why = hold(this.registry, each, rules, found, receivedMs, same) ?? (this.#cleared.has(each.request!) ? "duplicate" : null);

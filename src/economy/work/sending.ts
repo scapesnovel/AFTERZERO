@@ -150,11 +150,11 @@ export class Outbox {
   }
   /** The bytes that go out, in their file before they are noted. For the first try the package is built again from the result, and one that this program makes differently by now is
    * noted first. After that its bytes never change: the same file goes again, or one built again that has the noted digest. Null when there is neither. */
-  #parcel({ execution, packed, sending }: Waiting, key: string): Package | null {
+  #parcel({ execution, job, packed, sending }: Waiting, key: string): Package | null {
     try {
       const { package_sha256: noted, ad_sha256: ad } = packed!, kept = sending ? this.#files.read(key, noted!) : null;
       if (kept) return { archive: kept, sha256: noted!, bytes: kept.length };
-      const made = packageOf(this.registry.result(execution), "synthetic");
+      const made = packageOf(this.registry.result(execution), this.registry.kindOf(job.source));
       if (made.sha256 !== noted) { if (sending) return null; this.registry.pack(execution, ad!, made); }
       this.#files.write(key, made.archive);
       return made;

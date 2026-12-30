@@ -400,6 +400,9 @@ export class WorkRegistry {
   /** Something was deleted and may still stand in the log. */
   #uncut = false;
 
+  /** What a job of this source is. Every job is a pretend one, until the owner's setting for a real source is built (O4, piece 4). The source is never asked. */
+  kindOf(_source: string): "synthetic" | "real" { return "synthetic"; }
+
   private constructor(place: Place, release: (() => void) | null) {
     const file = path.join(place.root, FILE);
     this.#place = place; this.#release = release;

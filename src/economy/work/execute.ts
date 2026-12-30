@@ -70,7 +70,7 @@ export function publishDeliveries(db: Database.Database, registry: WorkRegistry)
   });
 }
 function observed(registry: WorkRegistry, rules: SourceRules, listed: Listed, at: number, policy = registry.status().limits?.policy) {
-  const facts = factsFor(rules, listed, at).facts, request = listed.request;
+  const facts = factsFor(rules, listed, at, registry.kindOf(rules.source)).facts, request = listed.request;
   if (!facts || !request || request.input === null || !policy) return null;
   const known = registry.memory.get(wordsKey(policy.model.name, request));
   return known ? judged(rules, listed, facts, known, minutesOf(request.input)) : facts;
@@ -231,7 +231,7 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
           const done = await checked(job, observation, claim, false, () => registry.finishExecution(claim!, head(registry), "verified", null, payload, resultDigest(payload)));
           report.verified++; finished = true;
           // The job is finished whatever happens here. Without this note the next look at its unchanged ad makes it.
-          try { packResult(registry, done.sequence, observation.listed.request!, "synthetic"); delivery.packed++; } catch { delivery.waits.not_packed = (delivery.waits.not_packed ?? 0) + 1; }
+          try { packResult(registry, done.sequence, observation.listed.request!, registry.kindOf(job.source)); delivery.packed++; } catch { delivery.waits.not_packed = (delivery.waits.not_packed ?? 0) + 1; }
         } catch (error) {
           if (!claim) { wait(error instanceof Wait ? error.reason : "store_capacity_or_attempts"); continue; }
           let reason = error instanceof Wait ? error.reason : error instanceof StageAway ? "stage_away" : phase === "commit" ? "binding_changed" : null;

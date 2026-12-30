@@ -112,9 +112,9 @@ const larger = (ours: number | null, said: number | null): number | null => ours
 
 /** Our digest of a source's own number for a request. The number itself is kept nowhere. */
 export const refSha256 = (id: string): string => sha256(["work-source-ref-1", id]);
-/** What the request comes to under the rules. Null facts say that it could not be read. Its words end here as digests. "No input"
+/** What the request comes to under the rules. Its kind comes from AFTERZERO's side, never from the request. Null facts say that it could not be read. Its words end here as digests. "No input"
  * has a digest too, because the source said so: two orders with the same text and no input are one job. */
-export function factsFor(rules: SourceRules, { id, request }: Listed, now: number): { sourceRefSha256: string; facts: WorkFacts | null } {
+export function factsFor(rules: SourceRules, { id, request }: Listed, now: number, kind: WorkFacts["kind"] = "synthetic"): { sourceRefSha256: string; facts: WorkFacts | null } {
   const sourceRefSha256 = refSha256(id);
   if (!request) return { sourceRefSha256, facts: null };
   const { title, task, input, terms } = request, inDollars = request.currency === "USD", money = (value: number | null) => inDollars ? value : null;
@@ -124,7 +124,7 @@ export function factsFor(rules: SourceRules, { id, request }: Listed, now: numbe
   const worst = (name: keyof Costs, said: number | null) => rules[name] === null || agreed?.[name] === null
     ? null : Math.max(rules[name], agreed?.[name] ?? 0, said ?? 0);
   return { sourceRefSha256, facts: {
-    kind: "synthetic", source: rules.source, sourceRefSha256, termsSha256,
+    kind, source: rules.source, sourceRefSha256, termsSha256,
     evidence: request.status === "closed" ? "closed" : !agreed ? "request" : rules.holdsMoney === "yes" && request.reserved === true ? "funded" : "terms",
     observed: new Date(now).toISOString().slice(0, 16) + "Z",
     skill: rules.kinds.find(each => each.kind === request.kind)?.skill ?? "unknown", scope: known ? "match" : "unclear",

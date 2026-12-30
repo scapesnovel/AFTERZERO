@@ -48,7 +48,7 @@
 | Last updated | 30.12.2026, session 39, the order form planned. What is done, what comes next and what needs the owner's yes: **START HERE**, below this table |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4a, E4b and E4c closed, the last on 28.12.2026 (R42, R44, 36.22); E4d closed on `262e154` (36.38); E4e closed on `25388e4` (37.14); E4f closed on `a0395d7` (39.8); E4g open. |
-| Where to continue | **START HERE, below: O3 of the order form, files as shops have them, is being built (R56, end of §5).** Then O1, O2 and O4 follow without a question between them. Owner action for each job: nothing. E3w remains later; no live authority is added. An existing test changes only with the owner's yes by name; the lines of R48, R49 and R54 are used. Push every checked small change immediately. |
+| Where to continue | **START HERE, below: O1 of the order form, the form itself, is being built (R56, end of §5).** Then O2 and O4 follow without a question between them. Owner action for each job: nothing. E3w remains later; no live authority is added. An existing test changes only with the owner's yes by name; the lines of R48, R49 and R54 are used. Push every checked small change immediately. |
 
 ---
 
@@ -58,12 +58,11 @@ The state at the start of session 39, 30.12.2026. A session that changes it rewr
 
 - **To begin a new session, send:** `Continue AFTERZERO: https://github.com/scapesnovel/AFTERZERO.git, read HANDOFF.md first.` Name the GitHub connection with it.
 - **Code:** the last commit that changes the program is `fix(economy): finish every shop file that is taken` (39.14); before it `8380bdf` (39.13).
-- **Tests:** GitHub's run 52711610578 on it is green, 6,429 of 6,429 tests in 299 files on Node 20 and 22 (39.8).
-- **Done:** E4f as a whole, with pretend services, customers and nodes only.
-- **Now: O3, files as shops have them** (R56; its plan is the last part of §5). Order from here: **O3, O1, O2, O4**, each closed and pushed, the next one started without a question, for as long as the credits last. O5 (opening) needs the owner's yes by name.
-  - **Where O3 stands:** its plan is built, looked at by a model of another maker and repaired (39.13, 39.14). Left: GitHub's run on Node 20 and 22 of the last code commit, closing.
-  - **To pick up after a cut:** read the O3 plan at the end of §5, then the last entry of §11. Everything that is needed is in this repository.
-- **O3 also carries two small debts:** the view while the program is off, and the wrong header of `scripts/debug/e4f-repairs-review.ts` (both 39.9).
+- **Tests:** GitHub's run 52728045397 on it is green, 6,498 of 6,498 tests in 303 files on Node 20 and 22, both logs read (39.15).
+- **Done:** E4f as a whole, with pretend services, customers and nodes only; O3, files as shops have them (39.15).
+- **Now: O1, the form and its check of the file** (R56; its plan is the last part of §5). Order from here: **O1, O2, O4**, each closed and pushed, the next one started without a question, for as long as the credits last. O5 (opening) needs the owner's yes by name.
+  - **Where O1 stands:** planned, no code yet.
+  - **To pick up after a cut:** read the O1 plan at the end of §5, then the last entry of §11. Everything that is needed is in this repository.
 - **Existing tests:** the lines agreed so far are all used. The next edit of an existing test needs a new yes by name. A database version 27 needs one in `work-execution-schema.test.ts` (39.7).
 - **The narrow tool for commits** locks every test file that existed at `a0395d7`, and no longer has a way to write the four lines of R54 (39.11). Its code changed, so the connection asks the owner once more.
 - **To settle before anything goes live:**
@@ -4731,6 +4730,42 @@ Cleaning `cleaned.csv` again, with `dates=unstated decimal=point currency=none`,
 
 **Not in O3.** Orders with all items in one row; files of Excel itself (`.xlsx`); more than 1,000 rows; an order number that stands only on the first row of its order; guessing which column is which; any change of the price or the terms.
 
+### O1 plan — the form and its check of the file (30.12.2026, session 39; go in 39.12, R56)
+
+**Goal.** With pretend customers a file goes from the first page to AFTERZERO's own program and back, and the customer sees the result on a page of his own. No payment yet and nothing live. The form is reached on this machine only.
+
+**Owner action for each job:** nothing.
+
+**Three points where this plan changes the one above**
+
+1. **The page has one small script of our own.** "No script in the page" and "the other columns are dropped in his browser and never sent" cannot both be true. The second protects people, so it wins. The script reads the file, shows its columns, lets him name them and sends only those, with the same `shopInput` as in O3. Without a script the page says that it cannot take a file, and why. The page may load nothing from anywhere else, and the browser is told so.
+2. **The mark in the cents comes now.** AFTERZERO reads the price and later the receipt with the sum, so the sum must be right from the start. The page shows it before the order, from $4.51 to $5.00 by chance, and the form refuses one that an open order of the same wallet already has.
+3. **The same file is taken once.** AFTERZERO holds a second request with the same task and file as a duplicate for good (`duplicateOf`, `taskSha256` covers the file). Such an order would wait 24 hours for nothing. The form keeps the digest of every file it took and says at once that this file was ordered before.
+
+**1. The program,** `src/economy/form/`: `store.ts` (its own private SQLite file), `text.ts` (every fixed word: title, task, terms), `check.ts` (what a file must pass), `pages.ts` (the pages), `script.ts` (what runs in the browser), `doors.ts` (both doors), `main.ts` (start). It opens neither the registry nor the agent's database, holds no key and calls nobody.
+
+**2. The customer's door** (loopback only, a proxy brings HTTPS in O5)
+
+- `GET /` the form, `GET /terms`, `GET /form.js`, `GET /form.css`, `POST /order`, `GET /o/<address>`. Everything else is 404, another method 405, `/v1/` too.
+- `POST /order` takes JSON only: the text of `shopInput`, the wallet, the sum, and that he agreed. At most 240,000 bytes.
+- **Checked in this order, the cheap things first:** form of the request; room (10 not delivered, 3 of one connection, 200 that wait for payment); wallet and sum; file seen before; then the tool and its checker in their isolated processes, as AFTERZERO does it later, with at least one kept row. At most 6 tries of the tool in 10 minutes for one connection, 60 for all, because the server stands still while the tool runs.
+- **His page's address** has 256 random bits. The store keeps its digest only. Pages are never stored by a browser or a proxy, and the address is not passed on to other pages.
+- **His page says one of three things:** waiting (with the latest time), ready (counts, first five clean rows, the sum), ended (nothing owed). The form is not told when the work starts, so it does not claim "in work". Until O2 the page says that this is a practice form and that nobody can pay.
+- An unknown address and one that is gone look the same.
+
+**3. AFTERZERO's door** (loopback, another port)
+
+- `GET /v1/requests`: the orders that wait, oldest first, as `work-http-v1`: `csv-cleanup`, USD, the sum, `due` 24 hours after the order, `reserved` false. A page ends before 50 or 256 KiB.
+- `POST /v1/deliveries` takes a package only when its bytes are those the form expects for this order: the form has the same tool, and `packageOf` always gives the same bytes. A wrong one is `refused` and changes nothing. The same key brings the same receipt, before and after a new start. The receipt names wallet and sum.
+- `GET /v1/deliveries?keys=` answers for at most 50 keys. The customer's answer and the payment are null until O2.
+- **Open until O5:** every program on this machine can reach a loopback port, so also the agent's model. It could read customers' files there. Before opening, the port must be closed to every user but AFTERZERO's work program.
+
+**4. The store.** A folder 0700, a file 0600, one program at a time. An order keeps: digest of the address, number, file, wallet, sum, times, digest of the connection until delivery, what is expected, and the package once it came. An order not delivered in time ends at the next look; its file and connection are deleted then. `secure_delete` is on. The dates of term 8 come with the payment in O2.
+
+**5. Existing tests:** none has to change, by reading. No version of either database changes.
+
+**6. Proof.** Each limit at its edge; hostile file names, headers, cells and addresses shown as text; a kill between storing and answering; both doors against the real `WorkSource`, `ask` and `send`; one file from the browser's script through AFTERZERO's real rounds to the page of the customer; a real browser if one runs on the test machine. Then the second look by a model of another maker, which starts with the six repairs of 39.14.
+
 ## 6. Decisions
 
 ### Made
@@ -5431,7 +5466,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. START HERE at the top of this file: O3 of the order form is being built (last plan of §5), then O1, O2, O4 (R56). No per-job owner approval. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. START HERE at the top of this file: O1 of the order form is being built (last plan of §5), then O2, O4 (R56). No per-job owner approval. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -5923,6 +5958,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 30.12.2026 | O3 | `docs(handoff): record the go for the order form and plan real shop files [skip ci]` | Docs only. 39.12, R56, the plan of O3 at the end of §5 |
 | 30.12.2026 | O3 | `feat(economy): clean order files as shops have them` | 39.13. New `shop-orders.ts` and `shop-verify.ts`, the switch in `judge.ts`, `execute.ts`, `verify.ts`, `execution-records.ts`, a README of its own in `delivery.ts`; the view while the program is off (`service.ts`); the header of `e4f-repairs-review.ts`. No line of an existing test changed |
 | 30.12.2026 | O3 | `fix(economy): finish every shop file that is taken` | 39.14. Six repairs from the second look in `shop-orders.ts` and `shop-verify.ts`, the plan made clearer first, `shop-review.test.ts`, more kinds of characters in `shop-random.ts` |
+| 30.12.2026 | O1 | `docs(handoff): close the shop files and plan the form [skip ci]` | Docs only. 39.15, the plan of O1 at the end of §5 |
 
 ### Session 1 delta log (historical)
 
@@ -9072,3 +9108,11 @@ A model of another maker looked at `8380bdf` and proved six faults, each with a 
 - **Checks on Node 22:** 6,498 of 6,498 tests in 303 files, both strict checks, the security step (327), build and audit. New: `shop-review.test.ts`. No line of a test from before O3 changed.
 - **GitHub's run 52725690672** on `8380bdf` is green on Node 20 and 22; its logs were not read, because the run of this commit replaces it.
 - **Still open from 39.11:** whether a small first launch without sign-ups and spending may leave the points of §9 for AC1 and the slow rounds for later. His answer of 39.12 did not cover it. It is asked before O5.
+
+**39.15 · 30.12.2026 · Assistant: O3 closed, O1 planned**
+
+GitHub's run 52728045397 on `6ed2fe8` is green. Both logs read: 6,498 of 6,498 tests in 303 files on Node 20.20.2 and on Node 22.24.0, the security step 327 on each, no known vulnerability. **O3 is closed.**
+
+- **Cost of O3:** 7,724 credits up to 10:22 UTC (22,878 to 15,154), against 10,000 to 13,000 estimated. This closing is not in it.
+- **What is left reaches** O1 by the estimate, and probably not all of O2.
+- **O1 is planned** at the end of §5. Found while planning, by reading: the plan of the form contradicted itself about a script in the page, and AFTERZERO would hold a second order of the same file for good. Both are settled there.

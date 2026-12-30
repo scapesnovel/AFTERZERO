@@ -45,10 +45,10 @@
 | Project | **AFTERZERO** |
 | Repository | `https://github.com/scapesnovel/AFTERZERO` (single branch `main`; private, but public for now so that GitHub runs the tests, R26) |
 | Owner | wisdom sifa (makey) |
-| Last updated | 30.12.2026, session 39, E4f closed. What is done, what comes next and what needs the owner's yes: **START HERE**, below this table |
+| Last updated | 30.12.2026, session 39, the order form planned. What is done, what comes next and what needs the owner's yes: **START HERE**, below this table |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4a, E4b and E4c closed, the last on 28.12.2026 (R42, R44, 36.22); E4d closed on `262e154` (36.38); E4e closed on `25388e4` (37.14); E4f closed on `a0395d7` (39.8); E4g open. |
-| Where to continue | **START HERE, below: E4f is closed. The next step waits for the owner's choice: the order form's plan (R43) first, or E4g.** Owner action for each job: nothing. E3w remains later; no live authority is added. An existing test changes only with the owner's yes by name; the lines of R48, R49 and R54 are used. Push every checked small change immediately. |
+| Where to continue | **START HERE, below: the order form is planned (R43, end of §5). Its first building step, O1, waits for the owner's yes.** Owner action for each job: nothing. E3w remains later; no live authority is added. An existing test changes only with the owner's yes by name; the lines of R48, R49 and R54 are used. Push every checked small change immediately. |
 
 ---
 
@@ -60,16 +60,17 @@ The state at the start of session 39, 30.12.2026. A session that changes it rewr
 - **Code:** the last commit that changes the program is `a0395d7`, `feat(work): let the model read what became of its finished work` (39.7).
 - **Tests:** GitHub's run 52711610578 on it is green, 6,429 of 6,429 tests in 299 files on Node 20 and 22 (39.8).
 - **Done:** E4f as a whole, with pretend services, customers and nodes only.
-- **Next: no step has a yes at this moment.** Asked of the owner in 39.8, with the prices:
-  1. **Proposed: the plan of the order form (R43),** 3,000 to 5,000 credits, no code. With it goes the question whether the points of §9 that belong to AC1 can wait for a small first launch without automatic sign-ups and spending (39.6).
-  2. Or E4g's software part, the whole run from source to payment tested as one, 8,000 to 12,000 credits. Its real case needs a real source first.
+- **Next: the order form's plan is written (end of §5, 39.11). No building step has a yes at this moment.** Asked of the owner, with the price:
+  1. **Proposed: O1, the form and its check of the file,** 9,000 to 12,000 credits. No line of an existing test is expected to change.
+  2. With it, one question that belongs to the first launch: automatic sign-ups and spending stay off there, so that the four points of §9 that belong to AC1, and the slow rounds of 39.7, can wait until after it.
+- **O1 also carries two small debts:** the view while the program is off, and the wrong header of `scripts/debug/e4f-repairs-review.ts` (both 39.9).
 - **Existing tests:** the lines agreed so far are all used. The next edit of an existing test needs a new yes by name. A database version 27 needs one in `work-execution-schema.test.ts` (39.7).
-- **The narrow tool for commits** locks every test file that existed at `ed77b0e`. The next step needs it moved to a later commit, so that `work-delivery-views.test.ts` is locked too; that change makes the connection ask once more.
+- **The narrow tool for commits** locks every test file that existed at `a0395d7`, and no longer has a way to write the four lines of R54 (39.11). Its code changed, so the connection asks the owner once more.
 - **To settle before anything goes live:**
   - A service can claim another customer's equal payment first. Then the wrong job counts as paid (38.17).
   - The time of a round grows with the history: 7.5 seconds after 10,000 jobs, 23 after 24,000. The archive is wanted before that (39.7).
   - A source whose receipts never fit still gets new work. Sixteen of its largest packages would fill the store, and no source would get a new job (38.21; read from the code, not tried).
-- **Read first:** §1, §2, the E4f plan in §5, R42 to R54 in §6, 38.17 to 39.8 in §11.
+- **Read first:** §1, §2, the order form's plan at the end of §5, R42 to R55 in §6, 38.17 to 39.11 in §11.
 - **Size of this file:** keep it under 1 MiB (1,048,576 bytes). By GitHub's documentation its contents API leaves the text out above 1 MB. Finished plans of §5 can move to `docs/` word for word, as those of sessions 2 to 15 did (38.23).
 
 ---
@@ -4585,6 +4586,92 @@ and each slice gets its own go with its cost.
 **Not E4f.** A live service, account or node. The owner's order form (R43) with its HTTPS, its own plan and the entry of real income in the books. A second version of the work after a rejection. The archive of a full log. A file that is deleted is unlinked, not overwritten, so the disk
 of a live host must be encrypted; that is settled with the host. E4g has the whole run from source to payment and the real case.
 
+### Order form plan — the first real source (R43; 30.12.2026, session 39; go in 39.10, plan only)
+
+**Goal.** A stranger can hand AFTERZERO one file, see what came of it, pay and take it away, and the owner does nothing for it. The plan allows nothing live. A drawing of the three pages: `docs/order-form.html`.
+
+**Owner action for each job:** nothing. Set once: the seller's name and contact, the wallet, the machine and the address. Once every 90 days at most: his review of the source, because `RULE_LIMITS` lets none count longer.
+One exception is named openly: money that has to go back (point 5) is sent by the owner by hand while AFTERZERO has no right to spend. It should be rare, because a customer sees the result before he pays.
+
+**What was tried for this plan** (39.11, the program at `a0395d7`):
+
+- **No export of a real shop passes the tool today.** `cleanOrders` takes one layout: eight named columns, order numbers `ORD-001001`, product codes `MUG-072`, four regions. A row with order `#1001`, `1001`, code `SHIRT-BLK-M`, region `Nairobi`, no region or
+  the date `12/01/2026` is set aside as unreadable. One `é`, or the column names of a [Shopify export](https://help.shopify.com/en/manual/fulfillment/managing-orders/exporting-orders), refuses the whole file. So a form over this tool alone would work and still find almost no customer. Step O3 is for that.
+- **The form's own fixed text asks no model anything.** With one task text and one terms text in the source's rules, `judge` returned without a question and `assess` said `ready`. So the first machine needs no local model for paid work. This is no list of
+  approved jobs (R44): the words are AFTERZERO's own and every customer gets the same ones. What differs, the file, is judged by code. The other side of it: `judge` then does not try the file, so the form must.
+- **A page of a source may have 256 KiB, counted as JSON.** A legal file of 120,073 characters made 194,077. The form counts the JSON, not the file.
+
+**1. What the customer does**
+
+1. Chooses a CSV file, names the wallet he will pay from, confirms two sentences, and presses one button. No account, no e-mail, no password, no script in the page.
+2. The form tries the file at once with the same tool in the same isolated process. It refuses there, with the reason and before any order: a file the tool refuses, one with no usable row, more than 1,000 rows, any other column (so names and addresses do not get in), and one whose order would pass 240,000 bytes as JSON.
+3. Gets a page of his own under a long random address. That address is his only key; the form keeps its digest, not the address.
+4. Sees there: waiting, in work, ready. Ready shows the counts and the first five clean rows, and the exact sum.
+5. Pays, or presses "No thanks". The files open when the payment is final. Base's own pages put that at [about 20 minutes](https://www.base.org/guides/base-vs-ethereum-and-arbitrum).
+
+**2. The price.** At most $5.00 for one file of up to 1,000 rows: from $4.51 to $5.00, and the page names the sum before the order.
+
+- The cents are the order's own mark. No two orders with the same wallet get the same sum while either page exists. Somebody who names another person's wallet therefore gets another sum, and that person's payment never opens his files. This settles, for this source, "a service can claim another customer's equal payment first" (38.17).
+- Beside it, seen on 30.12.2026: [one Fiverr offer](https://www.fiverr.com/thundertahmid/clean-excel-data-remove-duplicates-and-convert-pdf-to-excel) asks $15 and [one on Upwork](https://www.upwork.com/services/product/admin-customer-support-cleaned-excel-or-csv-data-for-up-to-1000-rows-in-one-day-2095916266979913400) $25 for up to 1,000 rows. Two offers are no market study. Nobody has yet been asked whether he would pay $5.
+- By rule two the price and the words are AFTERZERO's, inside the owner's limits. He is told them and can object; nothing waits for that.
+
+**3. The terms, word for word** (short enough to stand on one page; the digest of this text goes into the source's rules; no lawyer has read it)
+
+> 1. You get your order file in one format, with repeated rows removed and doubtful rows set aside with the reason, as four files in one ZIP.
+> 2. An autonomous program, AFTERZERO, does the work. No person looks at your file. A second program checks every row.
+> 3. The price is shown before you order. You see the result before you pay. If you do not want it, you owe nothing.
+> 4. You pay in USDC on the network Base, exactly the sum shown and from the wallet you named. The files open when the payment is final, usually after about 20 minutes.
+> 5. If the files are not what the result page showed, or a payment could not be matched, write to the seller within 14 days. The money goes back to the wallet it came from.
+> 6. The result is ready within 24 hours. If it is not, the order ends and you owe nothing.
+> 7. Send only a file you may use, without personal data. Other columns are refused.
+> 8. A file that is not paid for is deleted 7 days after the result, everything else 30 days after delivery. The record of the payment stays.
+> 9. Seller: [name and contact, set once by the owner].
+
+**4. How it is built**
+
+- **A program of its own, under a third Linux user.** It can open neither the registry nor the agent's database, and it holds no key. AFTERZERO's work program stays as it is and reads it as one more source of `work-http-v1`, from its own machine.
+- **Two doors.** One for customers, behind a proxy on the same machine that brings HTTPS. One for AFTERZERO, only on the loopback address, with `/v1/requests` and `/v1/deliveries`. The proxy never passes `/v1/` on. So `sourceOrigin` keeps refusing everything outside this machine, and the open point "HTTPS never-sent intent" does not touch the form.
+- **It is a service as E4f expects one:** a package is received once under its key, the same receipt comes back for the same key, and the receipt names the wallet and the sum. "Paid" is reported with the transfer it saw. A customer's "No thanks" is `rejected`; silence stays silence.
+- **Two looks at a payment.** The form looks at the owner's node to open the files. AFTERZERO looks again itself (`payment.ts`) and only its own look counts as paid. A form that lies can give files away, but it can earn nothing in the books.
+- **Room.** At most 10 orders not yet delivered and 3 of them from one connection; at most 200 that wait for payment. Above that the page says "full, come back later" and takes no file. So this source cannot fill the store with packages (38.21). Somebody can still fill the ten places with junk for some hours; that costs a visit, no money, and is accepted for the first launch.
+- **Files** lie in a private folder of the form's user and go on the dates in the terms. A deleted file is unlinked, not overwritten, so the disk of the machine must be encrypted.
+- **Every word of a customer is data.** It is shown to nobody but him, escaped, and goes into no log and no model.
+
+**5. When something goes wrong**
+
+| Case | What happens |
+|---|---|
+| The tool refuses the file, or it holds no usable row | Refused at the form, no order |
+| AFTERZERO is off, or not done in 24 hours | The order closes itself. The customer's page says so. Nothing is owed |
+| A payment from another wallet, of another sum, or after the files are gone | It opens nothing and is not counted. The page tells him to write to the seller. The owner sends it back by hand |
+| The form stops between payment and download | The page and the files are there at the next start; nothing is asked twice |
+| The node does not answer | "Payment not seen yet." The form asks again; nothing opens on a guess |
+
+**6. Building steps**
+
+The measure: the second half of E4f.4 came to 10,140 credits with both closings and the checks in the owner's chat; the first half to 9,960; E4f.2 to 14,053. All prices are estimates, closings included.
+
+| Step | What stands at its end | Credits |
+|---|---|---|
+| **O1. The form and its check of the file** | The first page, the check, the order's own page, and both paths for AFTERZERO, with pretend customers. The view while the program is off, repaired (39.9) | 9,000 to 12,000 |
+| **O2. Paying and taking the files away** | The mark in the cents, the look at the node, the download, "No thanks", the deleting; then the whole run from order to payment with three Linux users and real kills. This is E4g's software part too, so that is no step of its own any more | 10,000 to 13,000 |
+| **O3. Files as shops have them** | A second version of the tool with its own separate checker: free order numbers and product codes, any region or none, dates in a stated order, accents, and the customer says which of his columns is which. The other columns are dropped in his browser and never sent | 10,000 to 13,000 |
+| **O4. Real jobs and the books** | A job from this form may be called real, by the owner's setting only and never by the source; a payment that AFTERZERO found itself is booked once as income | 7,000 to 10,000 |
+| **O5. Opening** | The machine, HTTPS, the node, a backup that is not older than what was sent, one order paid with real money. Needs the owner's yes to go live | 8,000 to 12,000 |
+
+- **Together 44,000 to 60,000 credits.** With about 22,000 left after this plan, O1 is covered in full and O2 only if both stay near the middle of their range. No real order is reached with that.
+- **The smallest way to one real order leaves O3 out:** 34,000 to 47,000. It works only for somebody who fills in our own sample layout. O3 is better done before opening; that is decided after O2, not now.
+
+**7. Existing tests.** By reading the code, O1, O2 and O3 change no line of an existing test: they add files, a second version of the tool beside the first, and no new version of either database. O4 may need the agent's version 27,
+and then one line, `work-execution-schema.test.ts:18`, `toBe(26)` to `toBe(27)`. "refuses real intake and synthetic-to-real revisions" in `work-request.test.ts` stays as it is; the real way in gets a function of its own. None of this has been tried. Each step tries it first and stops if another line would have to change.
+
+**8. What the owner decides or provides**
+
+- **Now:** the yes to O1; and that the first launch has only the form and incoming payments. Sign-ups and spending stay off, and with them the four points of §9 that belong to AC1 (HTTPS never-sent intent, the fixed password text, how long a provider remembers a request, the hidden registry failure of 34.5) wait until before those are switched on. The slow rounds of 39.7 wait too: they begin after thousands of jobs.
+- **Before O5, not now:** the name and contact that customers see as the seller; the public address of a wallet of his that only receives; a machine and an address on the internet; what his country asks of somebody who sells this. That last point was not looked into.
+
+**Not in this plan.** Cards or bank payment (a payment account waits for the owner), advertising, other kinds of files or work, refunds by program, and more than one kind of price.
+
 ## 6. Decisions
 
 ### Made
@@ -4644,8 +4731,11 @@ of a live host must be encrypted; that is settled with the host. E4g has the who
 | R52 | **38.15, 38.16:** the owner wants no card for changes to workflow files: the general write call of the connection (`put`) runs without asking. | 29.12.2026 | In force. The permission reaches further (any file, merging pull requests, every repository the token can write to). The assistant said it uses it only for the workflow files of this repository and tells the owner after each change. Existing tests and `constitution.md` still need a yes by name; nothing live. The owner can switch it back in the settings of the connection. |
 | R53 | **38.20:** the owner said yes to the first half of E4f.4, the separate review of E4f.1 to E4f.3 with its repairs, for about 7,000 to 11,000 credits. | 29.12.2026 | Used (38.21, 38.22): five faults found and repaired for 9,356 credits, counted before the closing. The second half (what the model sees, the compiled proof, the second look, the closing) and lines 3 to 6 get their own yes. No existing test and no workflow file changed, nothing live. |
 | R54 | **39.3:** the owner said yes to the second half of E4f.4 for about 8,000 to 12,000 credits, closing included; to lines 3 to 6 at the end of the E4f plan (§5), by name; and to commits on `main` that do not ask, by a narrow tool of the connection: never forced, only on top of the commit it expects, nothing under `.github/`, not `constitution.md`, this file only by edits, no test file that existed at `ed77b0e` except those four lines. | 30.12.2026 | Used (39.7, 39.8): built and closed; 8,270 credits before the closing. The four lines are in, no other existing test changed. No workflow file, nothing live. Commits that do not ask stay in force. |
+| R55 | **39.10:** the owner said yes to the plan of the order form (R43), before E4g, for 3,000 to 5,000 credits, with a question before 5,000. | 30.12.2026 | Used (39.11): the plan stands at the end of §5. No code, nothing live. O1 to O5 get their own yes, each with its cost. |
 
 ### Open (needed from the user)
+**Order form (§5, point 8):** the yes to O1, and whether automatic sign-ups and spending stay off in the first launch so that the points of AC1 and the slow rounds can wait.
+
 **E4e:** the yes, by name, for three lines in three existing tests (§5, E4e plan): given, R48. Nothing else is needed for E4e.
 
 Nothing for E4c: E4c.4 has a program of its own, so `work-find-boundary.test.ts` stays as it is (§5, E4c.4 plan). The earlier scoped AP1 → AC1 → E4 direction remains the development plan, not live permission. The five named existing-test
@@ -5280,7 +5370,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. START HERE at the top of this file: the owner's choice between the order form's plan and E4g. No per-job owner approval. The R43 order form still needs its plan and must share a finishable input domain; delivery, outbox and settlement follow their own steps. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. START HERE at the top of this file: the order form is planned (end of §5); O1 waits for the owner's yes. No per-job owner approval. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -5768,6 +5858,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 30.12.2026 | E4f.4 | `docs(handoff): settle what the model sees of finished work before its code [skip ci]` | Docs only. 39.4, §5 |
 | 30.12.2026 | E4f.4 | `feat(work): let the model read what became of its finished work` | 39.5 to 39.7. Agent schema 26, new `delivery-views.ts`, `prepare_delivery`, `deliveryHistory`, `publishDeliveries`, the four lines of R54, new `work-delivery-views.test.ts`, `e4d-two-users.sh`, `e4f-bite.py`, `e4f-long-history.ts`, the reviewer's tests, three guides |
 | 30.12.2026 | E4f.4 | `docs(handoff): close E4f, sending and what comes of it [skip ci]` | Docs only. 39.8: GitHub's run of the last code commit green on Node 20 and 22, 6,429 of 6,429 tests in 299 files |
+| 30.12.2026 | order form | `docs(handoff): plan the order form, the first real source [skip ci]` | Docs only. 39.9 to 39.11, §5, R55, `docs/order-form.html`; the test that reads this file passes |
 
 ### Session 1 delta log (historical)
 
@@ -5826,7 +5917,7 @@ remain in the git history of this file (`git show 505fc7c:HANDOFF.md`).
 | 36 | 27.12.2026 and 28.12.2026 | Resumed at `6c64345` in a new workspace, without the earlier sessions. Rules, plan and full suite checked; one test line repaired (R46). [Session 36 audit](#session-36-audit). |
 | 37 | 28.12.2026 | Resumed at `0635aa9` in a new workspace, without the earlier sessions. Rules, plan and hosted runs reviewed; both file gaps of E4e tried in a throwaway copy. E4e planned, built, reviewed twice and closed on `25388e4`. [Session 37 audit](#session-37-audit). |
 | 38 | 29.12.2026 | Resumed at `9774436` in a new workspace, without the earlier sessions. Rules, plan and full suite checked; E4f.2 and E4f.3 built, the separate review of E4f.1 to E4f.3 repaired, all green on GitHub. Ended 30.12.2026; the second half of E4f.4 has no yes yet. [Session 38 audit](#session-38-audit). |
-| 39 | 30.12.2026 | Resumed at `ed77b0e` in a new workspace, without the earlier sessions. Rules, plan and full suite checked; the second half of E4f.4 built with the owner's yes (R54), green on GitHub; E4f closed. The next step waits for his choice. [Session 39 audit](#session-39-audit). |
+| 39 | 30.12.2026 | Resumed at `ed77b0e` in a new workspace, without the earlier sessions. Rules, plan and full suite checked; the second half of E4f.4 built with the owner's yes (R54), green on GitHub; E4f closed. The order form planned (R55). Its first building step waits for his yes. [Session 39 audit](#session-39-audit). |
 
 ### Session 28 audit
 
@@ -8850,3 +8941,29 @@ The reply, in short. These are the assistant's own counts, not a plan:
 - **What nobody has looked at again:** the reviewer read the view before its two findings were repaired, not after. Its 18 tests pass on the code that was pushed.
 - **What AFTERZERO can do now,** with pretend services only: find work, take what it can finish, do it, check it, pack it, send it once, note what the customer said and paid, and read all of that itself.
 - **Question to the owner:** the plan of the order form next, for 3,000 to 5,000 credits, or E4g's software part for 8,000 to 12,000. Both figures are the assistant's estimates; no earlier plan was counted on its own. Picked: the order form, because without a real source E4g cannot do its real case. With it he is asked whether the points of §9 that belong to AC1 can wait for a small first launch. Nothing starts before his answer.
+
+**39.9 · 30.12.2026 · Assistant: the closed step looked at once more, from the owner's chat**
+
+- **The two repairs of 39.7, looked at again** (39.8 said that nobody had): 600 random histories, written at random moments, gave the same view as a count made without the program. With either repair taken out, tests fail.
+- **Found: the view while the program is off.** `runWork` still deletes what is cancelled or overdue when it is off, but writes no view then. A result cancelled at that time stays "packed" for the model until a round has ended after `enable`. It changes nothing that goes out or counts as paid. Shown by a test that comes into `src/__tests__/` with the repair, in O1. An option, not tried: call `publishDeliveries` there too.
+- **Found: a wrong header.** `scripts/debug/e4f-repairs-review.ts` has the purpose and last line of `e4f-view-review.ts`. It holds 14 tests about 38.21. Put right in O1.
+- **What the second half of E4f.4 cost in all:** 37,001 at the yes, 26,861 at 08:49 UTC, so 10,140, both closing turns and this check included. That is the measure for the prices in the order form's plan, not the 8,270 of 39.8.
+
+**39.10 · 30.12.2026, between 08:45 and 08:49 UTC · User**
+
+> Plan the order form
+
+The owner pressed this button, without further words. The question was "Which one should I do next?" The text above it said: only a plan, no code, nothing live; a question before 5,000 credits; his credits cover it and about two building steps, not the whole way to launch. The button's own line: "What customers see, the price and your terms. 3,000 to 5,000 credits."
+
+**39.10 · Assistant**
+
+Read as the go for the plan of R43 and for nothing after it (R55). Not asked of him yet at that moment: whether the points of §9 that belong to AC1, and the slow rounds, can wait until after a small first launch.
+
+**39.11 · 30.12.2026 · Assistant: the order form planned**
+
+- **The plan stands at the end of §5,** with a drawing of the three pages in `docs/order-form.html`.
+- **Tried with a small test that was run once and not kept,** on the code of `a0395d7`, Node 22: nine small files through `cleanOrders`, the size of a full file as JSON, and one request with fixed words through `factsFor`, `judge` and `assess`. The results stand in the plan. The one that matters most: no file as a real shop exports it passes the tool today.
+- **Not tried:** anything of the form itself, a proxy, a real node, and which existing tests O4 touches.
+- **Not looked into:** what the law asks of the seller, and whether anybody wants this at $5.
+- **The narrow tool for commits had to change before this plan could go in.** It stopped at its memory limit of 64 MiB on this file, now 0.95 MB, before anything was sent. It now works on bytes and puts all edits in at one go. In a rehearsal with pretend replies it gave exactly this file, took one of 1.04 MB, and refused an older test, a workflow file, a wrong starting commit and an edit whose old text stands there twice. In the same change its lock went from `ed77b0e` to `a0395d7` and the four agreed lines of R54 went out of it. New code asks the owner once more.
+- **Asked of the owner:** the yes to O1 for 9,000 to 12,000 credits, and the small first launch without sign-ups and spending. Nothing starts before his answer.

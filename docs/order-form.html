@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Order form, drawing for the plan</title>
+<!-- A drawing for the plan in HANDOFF.md §5 (order form). Nothing here works, and no program reads it. -->
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e9ece8;color:#17211b;font:16px/1.45 system-ui,"Segoe UI",Arial,sans-serif;padding:28px}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:24px;max-width:1240px;margin:auto}
+h2{font-size:15px;margin:0 0 8px;color:#4b5a50}section>div{background:#fff;border:1px solid #cfd6d0;border-radius:10px;padding:24px;min-height:660px}
+h1{font-size:25px;line-height:1.2;margin:0 0 8px}p{margin:0 0 14px}.q{color:#56635a;font-size:14px}label,.l{display:block;font-weight:600;margin:16px 0 6px}
+.in{border:1px solid #9aa69d;border-radius:6px;padding:10px 12px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ok{color:#17633a;font-size:14px;margin-top:6px}.b{background:#17633a;color:#fff;text-align:center;border-radius:6px;padding:12px;font-weight:600;margin-top:18px}
+.w{background:#fff;color:#17211b;border:1px solid #9aa69d}table{width:100%;border-collapse:collapse;margin:0 0 14px}td{padding:7px 0;border-bottom:1px solid #e1e6e2}td+td{text-align:right;font-variant-numeric:tabular-nums}
+.p{font-size:32px;font-weight:700;margin:4px 0}.f{border-top:1px solid #e1e6e2;padding-top:12px;margin-top:18px}
+</style></head><body><main>
+<section><h2>1. The customer orders</h2><div>
+<h1>Clean your order file</h1><p>One format, repeated lines removed, doubtful rows set aside with the reason. $5 at most, and you pay after you see the result.</p>
+<span class="l">Your file (CSV, up to 1,000 rows)</span><div class="in">orders-november.csv</div><div class="ok">This file can be cleaned. 1,000 rows.</div>
+<span class="l">Wallet you will pay from (USDC on Base)</span><div class="in">0x4f2a…91c7</div>
+<p class="q" style="margin-top:16px">☑ The file is mine to use and has no names, addresses or other personal data. I accept the terms.</p>
+<div class="b">Order for $4.93</div>
+<p class="q f">No account and no e-mail. An autonomous program does the work; no person looks at your file. Ready within 24 hours. Terms · Sample files</p></div></section>
+<section><h2>2. The customer sees the result</h2><div>
+<h1>Your file is ready</h1><p>Checked row by row by a second program.</p>
+<table><tr><td>Clean rows</td><td>820</td></tr><tr><td>Repeated rows removed</td><td>100</td></tr><tr><td>Rows that contradict each other</td><td>50</td></tr><tr><td>Rows that cannot be read</td><td>30</td></tr></table>
+<span class="l">First clean rows</span><div class="in" style="font:12px/1.7 ui-monospace,monospace">ORD-012014,2,2024-02-14,MAT-144,…<br>ORD-012038,1,2024-03-09,PEN-501,…</div>
+<span class="l">To open the files, send exactly</span><div class="p">4.93 USDC</div><p class="q">on Base, from 0x4f2a…91c7<br>to 0x81b0…3d5e</p>
+<div class="b w">No thanks, delete my file</div><p class="q f">Not paid after 7 days: the files are deleted and you owe nothing.</p></div></section>
+<section><h2>3. The customer gets the files</h2><div>
+<h1>Paid. Thank you</h1><p>4.93 USDC received. A payment takes about 20 minutes to become final.</p>
+<div class="b">Download all files (ZIP)</div>
+<table style="margin-top:22px"><tr><td>cleaned.csv</td><td>the rows to use</td></tr><tr><td>exceptions.csv</td><td>rows set aside, and why</td></tr><tr><td>accounting.csv</td><td>what became of each row</td></tr><tr><td>README.txt</td><td>totals and what to do</td></tr></table>
+<p class="q">Keep the address of this page. It is the only way back to your files.</p>
+<p class="q f">Everything is deleted 30 days after delivery. Something wrong? Write to the seller named in the terms.</p></div></section>
+</main></body></html>

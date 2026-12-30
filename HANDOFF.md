@@ -48,7 +48,7 @@
 | Last updated | 30.12.2026, session 39, the order form planned. What is done, what comes next and what needs the owner's yes: **START HERE**, below this table |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4a, E4b and E4c closed, the last on 28.12.2026 (R42, R44, 36.22); E4d closed on `262e154` (36.38); E4e closed on `25388e4` (37.14); E4f closed on `a0395d7` (39.8); E4g open. |
-| Where to continue | **START HERE, below: the order form is planned (R43, end of §5). Its first building step, O1, waits for the owner's yes.** Owner action for each job: nothing. E3w remains later; no live authority is added. An existing test changes only with the owner's yes by name; the lines of R48, R49 and R54 are used. Push every checked small change immediately. |
+| Where to continue | **START HERE, below: O3 of the order form, files as shops have them, is being built (R56, end of §5).** Then O1, O2 and O4 follow without a question between them. Owner action for each job: nothing. E3w remains later; no live authority is added. An existing test changes only with the owner's yes by name; the lines of R48, R49 and R54 are used. Push every checked small change immediately. |
 
 ---
 
@@ -60,10 +60,10 @@ The state at the start of session 39, 30.12.2026. A session that changes it rewr
 - **Code:** the last commit that changes the program is `a0395d7`, `feat(work): let the model read what became of its finished work` (39.7).
 - **Tests:** GitHub's run 52711610578 on it is green, 6,429 of 6,429 tests in 299 files on Node 20 and 22 (39.8).
 - **Done:** E4f as a whole, with pretend services, customers and nodes only.
-- **Next: the order form's plan is written (end of §5, 39.11). No building step has a yes at this moment.** Asked of the owner, with the price:
-  1. **Proposed: O1, the form and its check of the file,** 9,000 to 12,000 credits. No line of an existing test is expected to change.
-  2. With it, one question that belongs to the first launch: automatic sign-ups and spending stay off there, so that the four points of §9 that belong to AC1, and the slow rounds of 39.7, can wait until after it.
-- **O1 also carries two small debts:** the view while the program is off, and the wrong header of `scripts/debug/e4f-repairs-review.ts` (both 39.9).
+- **Now: O3, files as shops have them** (R56; its plan is the last part of §5). Order from here: **O3, O1, O2, O4**, each closed and pushed, the next one started without a question, for as long as the credits last. O5 (opening) needs the owner's yes by name.
+  - **Where O3 stands:** planned, no code yet.
+  - **To pick up after a cut:** read the O3 plan at the end of §5, then the last entry of §11. Everything that is needed is in this repository.
+- **O3 also carries two small debts:** the view while the program is off, and the wrong header of `scripts/debug/e4f-repairs-review.ts` (both 39.9).
 - **Existing tests:** the lines agreed so far are all used. The next edit of an existing test needs a new yes by name. A database version 27 needs one in `work-execution-schema.test.ts` (39.7).
 - **The narrow tool for commits** locks every test file that existed at `a0395d7`, and no longer has a way to write the four lines of R54 (39.11). Its code changed, so the connection asks the owner once more.
 - **To settle before anything goes live:**
@@ -4655,22 +4655,81 @@ The measure: the second half of E4f.4 came to 10,140 credits with both closings 
 |---|---|---|
 | **O1. The form and its check of the file** | The first page, the check, the order's own page, and both paths for AFTERZERO, with pretend customers. The view while the program is off, repaired (39.9) | 9,000 to 12,000 |
 | **O2. Paying and taking the files away** | The mark in the cents, the look at the node, the download, "No thanks", the deleting; then the whole run from order to payment with three Linux users and real kills. This is E4g's software part too, so that is no step of its own any more | 10,000 to 13,000 |
-| **O3. Files as shops have them** | A second version of the tool with its own separate checker: free order numbers and product codes, any region or none, dates in a stated order, accents, and the customer says which of his columns is which. The other columns are dropped in his browser and never sent | 10,000 to 13,000 |
+| **O3. Files as shops have them** | A second version of the tool with its own separate checker: free order numbers and product codes, any region or none, dates in a stated order, accents, and the customer says which of his columns is which. The other columns are dropped in his browser and never sent. **Built first (R56).** The page where he says it, and the dropping in his browser, belong to O1; O3 takes his choice as input | 10,000 to 13,000 |
 | **O4. Real jobs and the books** | A job from this form may be called real, by the owner's setting only and never by the source; a payment that AFTERZERO found itself is booked once as income | 7,000 to 10,000 |
 | **O5. Opening** | The machine, HTTPS, the node, a backup that is not older than what was sent, one order paid with real money. Needs the owner's yes to go live | 8,000 to 12,000 |
 
 - **Together 44,000 to 60,000 credits.** With about 22,000 left after this plan, O1 is covered in full and O2 only if both stay near the middle of their range. No real order is reached with that.
-- **The smallest way to one real order leaves O3 out:** 34,000 to 47,000. It works only for somebody who fills in our own sample layout. O3 is better done before opening; that is decided after O2, not now.
+- **The smallest way to one real order leaves O3 out:** 34,000 to 47,000. It works only for somebody who fills in our own sample layout. Decided on 30.12.2026 (R56): O3 comes first, then O1, O2, O4. The form tries every file with the same tool, so a form built first would be changed again by O3.
 
 **7. Existing tests.** By reading the code, O1, O2 and O3 change no line of an existing test: they add files, a second version of the tool beside the first, and no new version of either database. O4 may need the agent's version 27,
 and then one line, `work-execution-schema.test.ts:18`, `toBe(26)` to `toBe(27)`. "refuses real intake and synthetic-to-real revisions" in `work-request.test.ts` stays as it is; the real way in gets a function of its own. None of this has been tried. Each step tries it first and stops if another line would have to change.
 
 **8. What the owner decides or provides**
 
-- **Now:** the yes to O1; and that the first launch has only the form and incoming payments. Sign-ups and spending stay off, and with them the four points of §9 that belong to AC1 (HTTPS never-sent intent, the fixed password text, how long a provider remembers a request, the hidden registry failure of 34.5) wait until before those are switched on. The slow rounds of 39.7 wait too: they begin after thousands of jobs.
+- **Before O5:** whether the first launch has only the form and incoming payments. That is an assumption of the total above, not decided. With it sign-ups and spending stay off, and the four points of §9 that belong to AC1 (HTTPS never-sent intent, the fixed password text, how long a provider remembers a request, the hidden registry failure of 34.5) wait until before those are switched on. The slow rounds of 39.7 would wait too: they begin after thousands of jobs.
 - **Before O5, not now:** the name and contact that customers see as the seller; the public address of a wallet of his that only receives; a machine and an address on the internet; what his country asks of somebody who sells this. That last point was not looked into.
 
 **Not in this plan.** Cards or bank payment (a payment account waits for the owner), advertising, other kinds of files or work, refunds by program, and more than one kind of price.
+
+### O3 plan — files as shops have them (30.12.2026, session 39; go in 39.12, R56)
+
+**Goal.** A file with free order numbers, free product codes, any region or none, accents and the usual ways to write a date or a price comes out clean. A second program, written by somebody who has not seen the first, checks every row. The tool of today stays byte for byte as it is, for its own layout.
+
+**Why a new layout and not a wider old one.** The words of the old one are held by its tests, by its README and by jobs already bound to it. The new text starts with a line that no old file can start with, so one look at the start says which tool it is for.
+It goes through the same `input` of a request, so no database and no source changes its version, and the digest of the input covers the customer's choice too.
+
+**What shops export** (vendors' and plug-in makers' own pages, read 30.12.2026): [Shopify](https://help.shopify.com/en/manual/fulfillment/managing-orders/exporting-orders) gives one row per item, repeats `Name` and leaves many fields of the order blank after its first row. There is no line number.
+[WooCommerce](https://woocommerce.com/document/ordercustomer-csv-export/) exports either one row per item, with the order's fields repeated, or one per order. Amazon's reports have `order-id`, `purchase-date`, `sku`, `product-name`, `quantity-purchased`, `item-price`.
+
+**1. The text the tool takes** (made by `shopInput`, which gets the customer's file and his choice)
+
+- Line 1: `afterzero-orders-2 dates=unstated|dmy|mdy decimal=point|comma currency=none|<three capitals>`.
+- Line 2: the header. Names out of `order_id,line_no,order_date,sku,description,units,unit_price,region`, in this order. Needed: `order_id`, `order_date`, `units`, `unit_price`, and `sku` or `description` or both. No other column is taken.
+- Then 1 to 1,000 rows of CSV with commas; a line ends with LF or CRLF, the last may have none. A cell with a quote inside must be quoted. At most 163,840 bytes in UTF-8, at most 2,000 characters in a cell. Anything else refuses the whole file, because where a broken row ends would be a guess.
+- `shopInput` does what needs no judgment: it takes away a byte order mark, reads comma, semicolon or tab as he said, keeps only the columns he named, puts them in order, and drops empty rows at the very end. The numbers of the rows stay those of his file.
+
+**2. How a cell is read.** First Unicode NFC, every run of white space one space, edges trimmed. "Unreadable" sets the row aside. A cell with a control, format, private or half character is unreadable, except the two joiners U+200C and U+200D in `description` and `region`.
+
+| Field | Readable | Written as |
+|---|---|---|
+| `order_id` | 1 to 40 characters: an optional `#`, then a letter or digit, then letters, marks, digits, space and `. _ / # -`; at least one ASCII digit | `a` to `z` in capitals |
+| `line_no` | whole number 1 to 9999, zeros in front allowed | without them |
+| `order_date` | below | `2026-03-11` |
+| `sku` | 1 to 64: a letter or digit, then letters, marks, digits, space and `. _ / # : ( ) & + , ' -` | `a` to `z` in capitals |
+| `description` | 1 to 200 characters | as read |
+| `units` | whole number 1 to 9999, zeros in front allowed; `2.0` counts as 2 with the decimal sign he stated | plain |
+| `unit_price` | below, 0 to 999,999,999.99 | `1234.50` |
+| `region` | 1 to 80 characters | as read |
+
+- `sku`, `description` and `region` may not start with `= + - @` or their full-width forms `＝ ＋ － ＠`, and none of these may stand after `,`, `;` or `|`, with or without spaces between. A spreadsheet could run them.
+- **Dates.** `2026-3-11` with `-`, `/` or `.` (twice the same); `11 Mar 2026`, `11-Mar-2026`, `11th March 2026`; `Mar 11, 2026`, `March 11th 2026`, `Mar. 11 2026`. English months, whole or three letters, or `Sept`. Years 1900 to 2199, days that exist. `03/11/2026` with `/`, `-` or `.` only when he said `dmy` or `mdy`; otherwise the row is set aside and says why, also when only one reading would be possible.
+  A time after it is allowed and dropped: `T`, a space or a comma with a space, `14:22`, `14:22:05`, `14:22:05.123`, then `AM` or `PM`, then `Z`, `UTC`, `GMT` or `+0300` or `+03:00`. The day is the one that is written; nothing is moved between time zones.
+- **Prices.** With `point`: `1234.5`, `1,234.50`, `1 234.50`. With `comma`: `1234,5`, `1.234,50`, `1 234,50`. No zeros in front, one kind of group sign, at most two decimals and then only zeros. With a stated currency one mark of it may stand in front or behind, capitals or not: the code itself, and
+  USD `$ US$`; CAD `$ C$ CA$`; AUD `$ A$ AU$`; NZD `$ NZ$`; EUR `€`; GBP `£`; KES `KSh KSh. Sh /- /=`; UGX `USh /- /=`; TZS `TSh /- /=`; NGN `₦`; GHS `₵ GH₵`; INR `₹ Rs Rs.`; ZAR `R`; JPY `¥`. `/-` and `/=` stand only behind. Any other mark is unreadable: an amount in another currency is not this amount.
+- **Empty cells.** `sku` may be empty when the row's description is readable, and the other way round. An empty `order_date` or `region` takes the value of its order when all readable ones of that order agree, capitals or not (the first one written). If they do not agree the field is unreadable. If there is none, an empty region stays empty and an empty date is unreadable. An order is one order with or without `#` in front.
+
+**3. Which rows are the same**
+
+- With a `line_no` column the key is `<order without #>:line:<number>`. Without it: `<order without #>:sku:<sku>`, and for an empty sku `<order without #>:name:<description in small letters>`. No key if a part of it is unreadable; then the row stands alone.
+- Two values agree when they are equal after this: `#` in front of the order taken away, description and region in small letters.
+- All rows of a key agree and are readable: the first is kept, the others are `duplicate`. Otherwise the whole group is `conflict`, or `invalid` when it is one row. Nothing is chosen.
+- **Without line numbers a repeated row could also be the same item bought twice in one order.** The tool cannot know. It takes the row out as a repeat, as the terms say, and says in `next_step` that this has to be checked. The README says it too.
+
+**4. What comes out.** The same three files as today, with the same columns, order and quoting, CRLF, UTF-8 without a mark; `cleaned.csv` has the header of line 2. Differences: a value in `source_values` has white space as one space, forbidden characters as `�`, is cut after 200 characters with `…`, and gets `'` between `,`, `;` or `|` and a sign from the list above.
+A numeric date without a stated order gets ` [day or month first?]` behind it. `next_step` of a repeat without line numbers: `See kept source; no line numbers, so check the order did not hold it twice`. Each file at most 200,000 bytes, and the sum of units times price must stay an exact number; otherwise the whole file is refused.
+Cleaning `cleaned.csv` again, with `dates=unstated decimal=point currency=none`, gives the same file.
+
+**5. How it is built**
+
+1. `src/economy/shop-orders.ts`: `shopInput` and `cleanShopOrders`. `src/economy/shop-verify.ts`: `auditShopOrders`, written from this plan alone by a model of another maker that does not see the first file. Then both run against each other on many thousand random files; each difference is settled by this plan, or the plan is made clearer first.
+2. The way through the program: `judge.ts`, `execute.ts`, `verify.ts`, `execution-records.ts` (its check allows ASCII only) and the README in `delivery.ts` take the text's first line as the switch. The capability's digest covers the new functions.
+3. The two debts of 39.9. A run from the pretend source to the pretend payment with a Shopify file.
+4. A second look by the other maker's model at all of it, repairs, GitHub's run on Node 20 and 22, closing.
+
+**Existing tests.** Expected: no line changes. That is tried in part 2 first; if one has to, the owner is asked by name and the rest goes on.
+
+**Not in O3.** Orders with all items in one row; files of Excel itself (`.xlsx`); more than 1,000 rows; an order number that stands only on the first row of its order; guessing which column is which; any change of the price or the terms.
 
 ## 6. Decisions
 
@@ -4732,9 +4791,10 @@ and then one line, `work-execution-schema.test.ts:18`, `toBe(26)` to `toBe(27)`.
 | R53 | **38.20:** the owner said yes to the first half of E4f.4, the separate review of E4f.1 to E4f.3 with its repairs, for about 7,000 to 11,000 credits. | 29.12.2026 | Used (38.21, 38.22): five faults found and repaired for 9,356 credits, counted before the closing. The second half (what the model sees, the compiled proof, the second look, the closing) and lines 3 to 6 get their own yes. No existing test and no workflow file changed, nothing live. |
 | R54 | **39.3:** the owner said yes to the second half of E4f.4 for about 8,000 to 12,000 credits, closing included; to lines 3 to 6 at the end of the E4f plan (§5), by name; and to commits on `main` that do not ask, by a narrow tool of the connection: never forced, only on top of the commit it expects, nothing under `.github/`, not `constitution.md`, this file only by edits, no test file that existed at `ed77b0e` except those four lines. | 30.12.2026 | Used (39.7, 39.8): built and closed; 8,270 credits before the closing. The four lines are in, no other existing test changed. No workflow file, nothing live. Commits that do not ask stay in force. |
 | R55 | **39.10:** the owner said yes to the plan of the order form (R43), before E4g, for 3,000 to 5,000 credits, with a question before 5,000. | 30.12.2026 | Used (39.11): the plan stands at the end of §5. No code, nothing live. O1 to O5 get their own yes, each with its cost. |
+| R56 | **39.12:** the owner said yes to building the order form, step after step, as long as every piece is pushed so that he can go on after a cut. Read as: O3 first, then O1, O2 and O4 without a question between them; the upper price of a step is told, but is no stop. | 30.12.2026 | In force. Not in it: anything live, real money, `constitution.md`, lines of existing tests, automatic sign-ups and spending, O5. Each of these still needs his yes by name. |
 
 ### Open (needed from the user)
-**Order form (§5, point 8):** the yes to O1, and whether automatic sign-ups and spending stay off in the first launch so that the points of AC1 and the slow rounds can wait.
+**Order form (§5, point 8), before O5 and not now:** whether automatic sign-ups and spending stay off in the first launch, so that the points of AC1 and the slow rounds can wait; and what he has to provide for opening.
 
 **E4e:** the yes, by name, for three lines in three existing tests (§5, E4e plan): given, R48. Nothing else is needed for E4e.
 
@@ -5370,7 +5430,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. START HERE at the top of this file: the order form is planned (end of §5); O1 waits for the owner's yes. No per-job owner approval. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. START HERE at the top of this file: O3 of the order form is being built (last plan of §5), then O1, O2, O4 (R56). No per-job owner approval. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -8967,3 +9027,14 @@ Read as the go for the plan of R43 and for nothing after it (R55). Not asked of 
 - **Not looked into:** what the law asks of the seller, and whether anybody wants this at $5.
 - **The narrow tool for commits had to change before this plan could go in.** It stopped at its memory limit of 64 MiB on this file, now 0.95 MB, before anything was sent. It now works on bytes and puts all edits in at one go. In a rehearsal with pretend replies it gave exactly this file, took one of 1.04 MB, and refused an older test, a workflow file, a wrong starting commit and an edit whose old text stands there twice. In the same change its lock went from `ed77b0e` to `a0395d7` and the four agreed lines of R54 went out of it. New code asks the owner once more.
 - **Asked of the owner:** the yes to O1 for 9,000 to 12,000 credits, and the small first launch without sign-ups and spending. Nothing starts before his answer.
+
+**39.12 · 30.12.2026, 09:34 UTC · User**
+
+> just proceed as long as you keep pushing i can always resume incae of interuption
+
+The question was "Which step should I start?" with "Real shop files first" picked for him, "The form first" and "Not now". In front of him stood the five steps with their prices, and that his credits cover the first step and maybe the second. Before it, at 09:32 UTC, he had approved the commit of the plan (39.11), once and for later ones.
+
+**39.12 · Assistant**
+
+Read as R56, and told to him in these words in the same minute, so that he could correct it. The order changes with it: O3 first. His condition is taken as a rule for the work: each finished piece goes to `main` at once, START HERE says where to pick up, and nothing that is needed stays only on the assistant's machine. The counter stood at 22,878 at 09:35 UTC.
+The plan of O3 is written before its code (last part of §5). Asked of nobody and decided in it: without line numbers a repeated row is taken out as a repeat and marked to be checked.

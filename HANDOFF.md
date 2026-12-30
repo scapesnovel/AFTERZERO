@@ -57,14 +57,14 @@
 The state at the start of session 39, 30.12.2026. A session that changes it rewrites this section in the same commit.
 
 - **To begin a new session, send:** `Continue AFTERZERO: https://github.com/scapesnovel/AFTERZERO.git, read HANDOFF.md first.` Name the GitHub connection with it.
-- **Code:** the last commit that changes the program is `fix(economy): finish every shop file that is taken` (39.14); before it `8380bdf` (39.13).
-- **Tests:** GitHub's run 52728045397 on it is green, 6,498 of 6,498 tests in 303 files on Node 20 and 22, both logs read (39.15).
+- **Code:** the last commit that changes the program is `feat(economy): a form where a stranger hands over an order file` (39.16); before it `6ed2fe8` (39.14).
+- **Tests:** GitHub's run 52728045397 on `6ed2fe8` is green, 6,498 of 6,498 tests in 303 files on Node 20 and 22, both logs read (39.15).
 - **Done:** E4f as a whole, with pretend services, customers and nodes only; O3, files as shops have them (39.15).
 - **Now: O1, the form and its check of the file** (R56; its plan is the last part of §5). Order from here: **O1, O2, O4**, each closed and pushed, the next one started without a question, for as long as the credits last. O5 (opening) needs the owner's yes by name.
-  - **Where O1 stands:** planned, no code yet.
+  - **Where O1 stands:** built, for practice only (39.16). Left: the second look by a model of another maker, its repairs, GitHub's run on Node 20 and 22, closing.
   - **To pick up after a cut:** read the O1 plan at the end of §5, then the last entry of §11. Everything that is needed is in this repository.
 - **Existing tests:** the lines agreed so far are all used. The next edit of an existing test needs a new yes by name. A database version 27 needs one in `work-execution-schema.test.ts` (39.7).
-- **The narrow tool for commits** locks every test file that existed at `a0395d7`, and no longer has a way to write the four lines of R54 (39.11). Its code changed, so the connection asks the owner once more.
+- **The narrow tool for commits** locks every test file that existed at `a0395d7`, and no longer has a way to write the four lines of R54 (39.11). The owner pressed "Always approve" for its present code on 30.12.2026, 09:32 UTC.
 - **To settle before anything goes live:**
   - A service can claim another customer's equal payment first. Then the wrong job counts as paid (38.17).
   - The time of a round grows with the history: 7.5 seconds after 10,000 jobs, 23 after 24,000. The archive is wanted before that (39.7).
@@ -4742,14 +4742,15 @@ Cleaning `cleaned.csv` again, with `dates=unstated decimal=point currency=none`,
 2. **The mark in the cents comes now.** AFTERZERO reads the price and later the receipt with the sum, so the sum must be right from the start. The page shows it before the order, from $4.51 to $5.00 by chance, and the form refuses one that an open order of the same wallet already has.
 3. **The same file is taken once.** AFTERZERO holds a second request with the same task and file as a duplicate for good (`duplicateOf`, `taskSha256` covers the file). Such an order would wait 24 hours for nothing. The form keeps the digest of every file it took and says at once that this file was ordered before.
 
-**1. The program,** `src/economy/form/`: `store.ts` (its own private SQLite file), `text.ts` (every fixed word: title, task, terms), `check.ts` (what a file must pass), `pages.ts` (the pages), `script.ts` (what runs in the browser), `doors.ts` (both doors), `main.ts` (start). It opens neither the registry nor the agent's database, holds no key and calls nobody.
+**1. The program,** `src/economy/work/form/`: `store.ts` (its own private SQLite file), `text.ts` (every fixed word: title, task, terms), `check.ts` (what a file must pass), `pages.ts` (the pages), `script.ts` (what runs in the browser), `doors.ts` (both doors), `main.ts` (start). It opens neither the registry nor the agent's database, holds no key and calls nobody.
 
 **2. The customer's door** (loopback only, a proxy brings HTTPS in O5)
 
 - `GET /` the form, `GET /terms`, `GET /form.js`, `GET /form.css`, `POST /order`, `GET /o/<address>`. Everything else is 404, another method 405, `/v1/` too.
-- `POST /order` takes JSON only: the text of `shopInput`, the wallet, the sum, and that he agreed. At most 240,000 bytes.
+- `POST /order` takes JSON only: the text of `shopInput`, the wallet, the sum, the address of his page, and that he agreed. At most 240,000 bytes. His browser makes the address, 256 random bits, so that a second press after a lost answer finds the same order.
+- **Before anything is sent, the script looks at every column** (39.16): it stops a price that is the sum of a row or an order, all products in one cell, and more than one currency, and it shows one of his rows as `2 × 25.00 = 50.00`.
 - **Checked in this order, the cheap things first:** form of the request; room (10 not delivered, 3 of one connection, 200 that wait for payment); wallet and sum; file seen before; then the tool and its checker in their isolated processes, as AFTERZERO does it later, with at least one kept row. At most 6 tries of the tool in 10 minutes for one connection, 60 for all, because the server stands still while the tool runs.
-- **His page's address** has 256 random bits. The store keeps its digest only. Pages are never stored by a browser or a proxy, and the address is not passed on to other pages.
+- **His page's address:** the store keeps its digest only. Pages are never stored by a browser or a proxy, and the address is not passed on to other pages.
 - **His page says one of three things:** waiting (with the latest time), ready (counts, first five clean rows, the sum), ended (nothing owed). The form is not told when the work starts, so it does not claim "in work". Until O2 the page says that this is a practice form and that nobody can pay.
 - An unknown address and one that is gone look the same.
 
@@ -5460,6 +5461,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `scripts/debug/e4b-{bite.py,speed.ts}`, `docs/PHASE2.md`, `ARCHITECTURE.md`, `DOCUMENTATION.md` | 60 protections taken away one by one, the speed at the limits, and the guides | Session 34, E4b.5 |
 | Schema 26 in `src/state/schema.ts`, `requireWorkDeliverySchema`, `src/economy/work/delivery-views.ts`, `src/__tests__/work-delivery-views.test.ts`, `scripts/debug/e4f-{long-history,view-review,repairs-review}.ts` | What became of each finished result, as codes the model can read; the times of a long history; the reviewer's second look | Session 39, E4f.4 |
 | `src/economy/shop-{orders,verify}.ts`, `src/__tests__/shop-{orders,review,whole-way}.test.ts`, `shop-cases.json`, `shop-random.ts`, `work-view-while-off.test.ts` | O3: order files as shops have them, the tool, its separate checker, 40 files by hand, random files, the whole way with pretend services; and the model's view while the program is off |
+| `src/economy/work/form/`, `src/__tests__/form{,-afterzero}.test.ts`, `form-fixture.ts`, `scripts/debug/o1-browser.py` | O1: the order form for practice. Its own store, the check of a file, the pages, the script in the browser, one door for customers and one for AFTERZERO | Session 39, O1 |
 
 ---
 
@@ -5959,6 +5961,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 30.12.2026 | O3 | `feat(economy): clean order files as shops have them` | 39.13. New `shop-orders.ts` and `shop-verify.ts`, the switch in `judge.ts`, `execute.ts`, `verify.ts`, `execution-records.ts`, a README of its own in `delivery.ts`; the view while the program is off (`service.ts`); the header of `e4f-repairs-review.ts`. No line of an existing test changed |
 | 30.12.2026 | O3 | `fix(economy): finish every shop file that is taken` | 39.14. Six repairs from the second look in `shop-orders.ts` and `shop-verify.ts`, the plan made clearer first, `shop-review.test.ts`, more kinds of characters in `shop-random.ts` |
 | 30.12.2026 | O1 | `docs(handoff): close the shop files and plan the form [skip ci]` | Docs only. 39.15, the plan of O1 at the end of §5 |
+| 30.12.2026 | O1 | `feat(economy): a form where a stranger hands over an order file` | 39.16. New `src/economy/work/form/`, `form.test.ts`, `form-afterzero.test.ts`, `form-fixture.ts`, `scripts/debug/o1-browser.py`. Corrects 39.13 and 39.15 on prices of whole rows. No line of an existing test changed |
 
 ### Session 1 delta log (historical)
 
@@ -9116,3 +9119,29 @@ GitHub's run 52728045397 on `6ed2fe8` is green. Both logs read: 6,498 of 6,498 t
 - **Cost of O3:** 7,724 credits up to 10:22 UTC (22,878 to 15,154), against 10,000 to 13,000 estimated. This closing is not in it.
 - **What is left reaches** O1 by the estimate, and probably not all of O2.
 - **O1 is planned** at the end of §5. Found while planning, by reading: the plan of the form contradicted itself about a script in the page, and AFTERZERO would hold a second order of the same file for good. Both are settled there.
+
+**39.16 · 30.12.2026 · Assistant: the form built, and a correction about prices**
+
+**Correction of 39.13 and 39.15.** The asking chat checked O3 with files of its own and found that three kinds of files are taken and give a sum that is not the customer's. Its three files were run here too.
+
+| File | Sum the tool gives | The customer's own |
+|---|---|---|
+| WooCommerce's own report: `1× Mug, 2× Kikoi`, 3 items, `N. Revenue` 24 | 72.00 | 24.00 |
+| Amazon, 2 pots, `item-price` 25.00 | 50.00 | 25.00 |
+| One order in USD, one in KES | 1,310.00 as one sum | there is none |
+
+- **Amazon's `item-price` is the price times the quantity** ([its API model](https://github.com/amzn/selling-partner-api-models/blob/main/models/orders-api-model/ordersV0.json)). The Amazon file of 39.13 had one piece in each row, so it could not show this. And an order with all its items in one cell is not turned away by the tool, as 39.15 let one think.
+- **The tool stays as it is,** because it sees only the columns the customer named. The form's script sees all of them and stops each of the three before the order, with a reason he can act on. With one piece in every row an `item-price` is right and passes. It also shows one of his rows as a sum, and the result page shows units times price of all clean rows, so that other columns of this kind are noticed as well.
+- **What it does not catch:** a sum column under a name it does not know, if the customer reads over the example. A program that sends an order without our page is not checked for this; it harms only its own order.
+
+**The form,** as planned at the end of §5, for practice and on this machine only:
+
+- A customer's file went from the form through AFTERZERO's own rounds to his page, two orders at once, with the owner's rules that `main.js rules` prints. No model was asked.
+- AFTERZERO's own `WorkSource`, `ask` and `send` speak with the real form: a wrong package is refused, the right one is taken once, and the receipt is the same after a new start.
+- **In a real browser** (Chromium, the compiled program, a phone's width): of a Shopify file with e-mails only the chosen columns were sent; `<b>` in a cell stayed text; the Amazon file was stopped and nothing was sent. The first picture showed the page too wide for a phone; repaired.
+- **Its place is `src/economy/work/form/`,** not beside `work/` as first planned: an existing test lets no other part of the program reach the rules and the source protocol. The rule is right, so the form moved.
+- **Changed while building:** the customer's browser makes the address of his page. If the server made it and the answer got lost, his file would count as ordered and he could never reach it.
+
+**For the list, not built:** Etsy writes `03/11/26`. Every such row is set aside, also when he says "month first". Two-digit years with a stated order would open Etsy's files. It touches the tool, its separate checker and their plan: about 2,000 to 4,000 credits, a guess.
+
+**Checks on Node 22:** 6,534 of 6,534 tests in 305 files, both strict checks, the security step (327), build and audit. No line of an existing test changed.

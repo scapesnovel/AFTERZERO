@@ -48,7 +48,7 @@
 | Last updated | 30.12.2026, session 39, the order form planned. What is done, what comes next and what needs the owner's yes: **START HERE**, below this table |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4a, E4b and E4c closed, the last on 28.12.2026 (R42, R44, 36.22); E4d closed on `262e154` (36.38); E4e closed on `25388e4` (37.14); E4f closed on `a0395d7` (39.8); E4g open. |
-| Where to continue | **START HERE, below: O1 of the order form, the form itself, is being built (R56, end of §5).** Then O2 and O4 follow without a question between them. Owner action for each job: nothing. E3w remains later; no live authority is added. An existing test changes only with the owner's yes by name; the lines of R48, R49 and R54 are used. Push every checked small change immediately. |
+| Where to continue | **START HERE, below: O2 of the order form, paying and taking the files away, is being built (R56, end of §5).** Then O4 follows without a question. Owner action for each job: nothing. E3w remains later; no live authority is added. An existing test changes only with the owner's yes by name; the lines of R48, R49 and R54 are used. Push every checked small change immediately. |
 
 ---
 
@@ -58,11 +58,11 @@ The state at the start of session 39, 30.12.2026. A session that changes it rewr
 
 - **To begin a new session, send:** `Continue AFTERZERO: https://github.com/scapesnovel/AFTERZERO.git, read HANDOFF.md first.` Name the GitHub connection with it.
 - **Code:** the last commit that changes the program is `fix(economy): tell a sum of an order and a second product apart` (39.17); before it `faa8277` (39.16).
-- **Tests:** GitHub's run 52728045397 on `6ed2fe8` is green, 6,498 of 6,498 tests in 303 files on Node 20 and 22, both logs read (39.15).
-- **Done:** E4f as a whole, with pretend services, customers and nodes only; O3, files as shops have them (39.15).
-- **Now: O1, the form and its check of the file** (R56; its plan is the last part of §5). Order from here: **O1, O2, O4**, each closed and pushed, the next one started without a question, for as long as the credits last. O5 (opening) needs the owner's yes by name.
-  - **Where O1 stands:** built, for practice only (39.16); second look done and its two faults repaired (39.17). Left: GitHub's run on Node 20 and 22, closing.
-  - **To pick up after a cut:** read the O1 plan at the end of §5, then the last entry of §11. Everything that is needed is in this repository.
+- **Tests:** GitHub's run 52733511960 on `8244cff` is green, 6,536 of 6,536 tests in 305 files on Node 20 and 22, both logs read (39.18).
+- **Done:** E4f as a whole, with pretend services, customers and nodes only; O3, files as shops have them (39.15); O1, the form for practice (39.18).
+- **Now: O2, paying and taking the files away** (R56; its plan is the last part of §5). Order from here: **O2, O4**, each closed and pushed, the next one started without a question, for as long as the credits last. O5 (opening) needs the owner's yes by name.
+  - **Where O2 stands:** planned (39.18).
+  - **To pick up after a cut:** read the O2 plan at the end of §5, then the last entry of §11. Everything that is needed is in this repository.
 - **Existing tests:** the lines agreed so far are all used. The next edit of an existing test needs a new yes by name. A database version 27 needs one in `work-execution-schema.test.ts` (39.7).
 - **The narrow tool for commits** locks every test file that existed at `a0395d7`, and no longer has a way to write the four lines of R54 (39.11). The owner pressed "Always approve" for its present code on 30.12.2026, 09:32 UTC.
 - **To settle before anything goes live:**
@@ -4767,6 +4767,35 @@ Cleaning `cleaned.csv` again, with `dates=unstated decimal=point currency=none`,
 
 **6. Proof.** Each limit at its edge; hostile file names, headers, cells and addresses shown as text; a kill between storing and answering; both doors against the real `WorkSource`, `ask` and `send`; one file from the browser's script through AFTERZERO's real rounds to the page of the customer; a real browser if one runs on the test machine. Then the second look by a model of another maker, which starts with the six repairs of 39.14.
 
+### O2 plan — paying and taking the files away (30.12.2026, session 39; go in 39.12, R56)
+
+**Goal.** A customer pays the exact sum with a pretend node, his files open, and AFTERZERO finds the same payment by itself. Everything on this machine, no real money, nothing live. **Owner action for each job:** nothing.
+
+**1. How the form finds a payment.** It is given a wallet that only receives and one node on this machine, both by its start line; it holds no key. Without them it works as after O1 and says that nobody can pay.
+
+- Once a minute it asks the node for its final block and then for USDC transfers to the owner's wallet in final blocks only, at most 2,000 blocks at a time; a too large answer is asked again in halves.
+- A transfer with an order's wallet and exact sum is then looked at once more by `PaymentNode.unpaid`, the check AFTERZERO uses (E4f.3), with the time of the receipt. Only that opens the files. One transfer pays one order.
+- The store keeps the last final block it has looked at, together with what it found. It moves on only when every question about those blocks was answered. So a kill, a new start or a node that is away loses no payment and counts none twice.
+- **The way to pay is shown only when the first final block is known.** Otherwise a payment made before the first look would never be found.
+- The wallet cannot be changed while an order waits for payment.
+
+**2. The customer's page.** Ready: the sum, the wallet to pay into, the network, when the last look was, and "No thanks". Paid: one button for the ZIP, until its date. Ended says why: not ready in time, not wanted, or not paid within 7 days. Then nothing is owed. After the page's time it is gone and looks like one that never was.
+
+- "No thanks" is a plain form without a script (`POST /o/<address>/no`), only while nothing was paid. It ends the order and deletes its files at once; the page warns not to press it after a payment. AFTERZERO hears `rejected`.
+- `GET /o/<address>/files.zip` gives the very bytes that AFTERZERO sent, only when paid.
+- AFTERZERO's door names the payment with `accepted`, and AFTERZERO looks for itself.
+- The practice notice stays, and says not to send real money.
+
+**3. Deleting.** Not paid: files 7 days after delivery, and only when final blocks up to that moment were looked at, so that a payment on its way is not lost; if the node is away it waits for at most one day more. Paid: 30 days after delivery. The page goes 30 days after delivery, or after the end when nothing was delivered.
+Until then no other order of the same wallet gets its sum. The digest of the file, the wallet, the sum and the receipt stay for good; term 8 is made to say so.
+
+**4. A payment that opens nothing** (other wallet, other sum, too early, after the end): not counted. The page says to write to the seller. The form keeps no list of such payments; the owner sees them in his wallet.
+
+**5. Existing tests:** none has to change, by reading. The form's store gets version 2; one from O1's practice is refused, because none is in use. AFTERZERO's databases stay as they are.
+
+**6. Proof.** Every state and limit at its edge; other wallet, sum, coin, contract and time; a node that is away, lies, answers in halves or on the wrong chain; two orders of one wallet; a payment at the same moment as "No thanks"; kills between finding and storing, and between payment and download. AFTERZERO's real rounds from the order to `paid`. A real browser.
+Then the compiled programs under three Linux users with real kills, a second look by a model of another maker, repairs, GitHub's run on Node 20 and 22, closing.
+
 ## 6. Decisions
 
 ### Made
@@ -5468,7 +5497,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 ## 9. Next actions
 
 **Assistant**
-1. START HERE at the top of this file: O1 of the order form is being built (last plan of §5), then O2, O4 (R56). No per-job owner approval. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
+1. START HERE at the top of this file: O2 of the order form is being built (last plan of §5), then O4 (R56). No per-job owner approval. Before live use resolve the HTTPS never-sent intent, immutable HTTP password-string and provider idempotency-retention/recovery-window follow-ups, the registry failure hidden during token recovery (34.5), host fit, key risk, protected-store recovery and a way to retire old paid requests (§5, E4b plan). Preserve the [pilot stop](docs/FIND_A_TENDER_PILOT.md) and E3w gate. No real signup, node/provider/funds, deployment or daily report.
 2. Keep the §1 checks and commit rules. The free-first VPS and Actions decision (R20) is a
    portability target, not permission for hosting, schedules, live provider calls or spending.
 3. On 02.01.2027, after the free minutes start again: if the repository is private, see whether GitHub
@@ -5963,6 +5992,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 30.12.2026 | O1 | `docs(handoff): close the shop files and plan the form [skip ci]` | Docs only. 39.15, the plan of O1 at the end of §5 |
 | 30.12.2026 | O1 | `feat(economy): a form where a stranger hands over an order file` | 39.16. New `src/economy/work/form/`, `form.test.ts`, `form-afterzero.test.ts`, `form-fixture.ts`, `scripts/debug/o1-browser.py`. Corrects 39.13 and 39.15 on prices of whole rows. No line of an existing test changed |
 | 30.12.2026 | O1 | `fix(economy): tell a sum of an order and a second product apart` | 39.17. Two repairs from the second look in `form/script.ts`, two tests in `form.test.ts` (new in O1). No line of an older test changed |
+| 30.12.2026 | O2 | `docs(handoff): close the form and plan paying and downloading [skip ci]` | Docs only. 39.18, the plan of O2 at the end of §5 |
 
 ### Session 1 delta log (historical)
 
@@ -9156,3 +9186,11 @@ A model of another maker looked at the repairs of 39.14 and at the seven files o
 - **What this costs:** a column called only `Total`, `Sales` or `Amount` that holds the price of each row is stopped as well when an order has several rows. The customer is told what to change. A wrong stop is better than a wrong sum.
 
 **Checks on Node 22:** 6,536 of 6,536 tests in 305 files, both strict checks, the security step (327), the build and the real browser. The reviewer has not seen these two repairs.
+
+**39.18 · 30.12.2026 · Assistant: O1 closed, O2 planned**
+
+GitHub's runs 52732122943 on `faa8277` and 52733511960 on `8244cff` are green. Both logs of the second one read: 6,536 of 6,536 tests in 305 files on Node 20.20.2 and on Node 22.24.0, the security step 327 on each, no known vulnerability. **O1 is closed.**
+
+- **Cost of O1:** the counter went from 15,154 to 10,791, against 9,000 to 12,000 estimated. The turn with the repairs, this closing and the first work on O2 is not booked yet, so O1 costs more than these 4,363.
+- **O2 is planned** at the end of §5. New against the order form plan: the way to pay is shown only once a first final block is known, unpaid files wait for the blocks of their last day, and term 8 will say what stays for good.
+- **The form without a wallet and a node** works as before and takes no money. Its start line stays the way to try the form without money.

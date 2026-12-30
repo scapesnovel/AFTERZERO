@@ -135,7 +135,8 @@ produce and independently verify the existing CSV cleanup capability; `deliver-o
 also send the checked package back to the pretend source it came from (E4f.2). Only pretend sources and a pretend model on this same machine are
 allowed. The main local program's six work tools only look; `run_work` now reads bounded
 historical execution metadata, labelled synthetic and unconfirmed, not an instruction to run.
-`prepare_delivery` still reports E4f as not implemented, because its view comes with E4f.4; packing, the look before sending and the sending itself happen inside the private program (E4e, E4f.2). Execution is a standing private mode, never a model tool or a per-job owner command.
+`prepare_delivery` reads what became of the finished results in the same way and sends nothing
+(see [What the model sees](#what-the-model-sees-of-finished-work-e4f4)); packing, the look before sending and the sending itself happen inside the private program (E4e, E4f.2). Execution is a standing private mode, never a model tool or a per-job owner command.
 
 Build and run the proof from the checkout, as root on a **disposable Linux machine**
 with Node 20 or 22, pnpm, Python 3, Linux user tools and the `acl` package installed:
@@ -2709,3 +2710,16 @@ The line shows `accepted`, `rejected` and `paid`, and under `unpaid` every named
 | `too_early` | It was made before the receipt was here |
 
 What can still change is looked at again in the next read. After 30 seconds the node is asked nothing more in that round, and what is left counts as `no_node` until the next read. The status shows the three counts under `packages`. If a reply got lost, or an older backup came back, a customer may have paid before AFTERZERO had the receipt. That stays `too_early`: the money is in your wallet, but no job is called paid for it.
+
+### What the model sees of finished work (E4f.4)
+
+At the end of each round, in every mode, the program writes what is new about its finished results into the agent's database (`work_delivery_views`, schema 26). The tool `prepare_delivery` takes no arguments and only reads that. It prepares, sends and decides nothing, whatever its name says.
+
+- `total` is the number of finished results. Each stands in exactly one of `packed`, `withdrawn`, `sending`, `absent`, `delivered` and `refused`. `sending` means that nobody knows yet what became of it; `absent`, that the customer's service has nothing.
+- `accepted`, `rejected` and `paid` are counted besides `delivered`. None of them is income, and the books do not change.
+- `newest` holds up to fifty results with our own number of the request, the state and its reason, why the result is no longer kept here (`withdrawn`), the answer, whether it is paid, and the time of the last step. `omitted` counts the others.
+- No name, text, address, key, sum or digest of a customer's file is in it.
+
+After a kill the view is behind until a round has ended; it is never ahead of the registry. The program never asks it, so a busy, lost or changed copy changes no sending. After a restore of the agent's database it shows only what was done since then; the registry has everything. If the table, a guard, a row or the identity is missing or changed, the tool answers with one fixed text and you check the database.
+
+`bash scripts/debug/e4d-two-users.sh` (after `pnpm build`, as root on a disposable Linux machine) also kills the sending program at three places and lets the model's own Linux user read the view.

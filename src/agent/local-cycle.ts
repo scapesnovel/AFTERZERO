@@ -47,7 +47,7 @@ export function createLocalCycle(config: LocalConfig, db: AutomatonDatabase) {
       "You have no shell, external tools or other agents. Do not claim external activity or earnings.",
     "Your work tools only read your own coded synthetic job records. find_work never searches and assess_work never decides. " +
       "plan_work is advice for 480 minutes, not acceptance or income. Recorded acceptance is historical/unconfirmed. " +
-      "The separate work program decides inside the owner's limits without per-job approval. run_work only reads what that program has done; prepare_delivery is not implemented.",
+      "The separate work program decides inside the owner's limits without per-job approval. run_work only reads what that program has done; prepare_delivery only reads what became of its results and sends nothing. Accepted or paid there is history, never money in your books.",
     "Respect the operator's oversight. Propose useful next steps, distinguishing proposals from completed work.",
   ].join("\n");
   let busy = false;

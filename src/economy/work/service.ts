@@ -9,7 +9,7 @@ import { createDatabase } from "../../state/database.js";
 import { absolute } from "../../state/private-paths.js";
 import type { AutomatonDatabase } from "../../types.js";
 import { nothingDelivered, withdrawOverdue, type DeliveryReport } from "./delivery.js";
-import { executeRound, type ExecutionReport } from "./execute.js";
+import { executeRound, publishDeliveries, type ExecutionReport } from "./execute.js";
 import { decideRound, type Round } from "./decide.js";
 import type { Income } from "./payment.js";
 import { FollowUp, happened, nothingSent, Outbox, type SendingReport } from "./sending.js";
@@ -104,6 +104,7 @@ export async function runWork(place: Place, database: string, { once, deliver = 
       try {
         if (execute) { const result = await executeRound(() => agent.raw(), registry, ending.signal, undefined, delivery, outbox); round = result.round; execution = result.execution; await outbox?.payments(); }
         else round = await decideRound(agent.raw(), registry, ending.signal);
+        publishDeliveries(agent.raw(), registry); // In every mode, because each deletes what is overdue or cancelled.
       } catch (error) { if (!passes(error)) throw error; }
       files.sweep(registry); // Here and not before the round, because with `once` no other one follows.
       if (ending.signal.aborted) break; // No line or once-success from a cut-off round.

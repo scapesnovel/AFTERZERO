@@ -103,9 +103,9 @@ it.each(["request", "read", "guard", "identity"])("gives a single fixed error fo
   expect(snapshot()).toEqual(before);
 });
 
-it("reads execution history without acting and still refuses delivery as not implemented", () => {
+it("reads execution and delivery history without acting", () => {
   const before = snapshot();
   expect(view("run_work")).toEqual({ kind: "synthetic-only", execution: "historical_unconfirmed", total: 0, counts: { running: 0, verified: 0, failed: 0, interrupted: 0 }, newest: [], omitted: 0 });
-  expect(view("prepare_delivery")).toEqual({ status: "not_implemented", step: "E4f" });
+  expect(view("prepare_delivery")).toEqual({ kind: "synthetic-only", delivery: "historical_unconfirmed", total: 0, counts: { packed: 0, withdrawn: 0, sending: 0, absent: 0, delivered: 0, refused: 0, accepted: 0, rejected: 0, paid: 0 }, newest: [], omitted: 0 });
   expect(snapshot()).toEqual(before);
 });

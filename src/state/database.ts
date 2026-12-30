@@ -65,6 +65,7 @@ import {
   MIGRATION_V23,
   MIGRATION_V24,
   MIGRATION_V25,
+  MIGRATION_V26,
 } from "./schema.js";
 import type {
   RiskLevel,
@@ -753,6 +754,15 @@ export function requireWorkExecutionSchema(db: DatabaseType): void {
   if (found.some(sql => !MIGRATION_V25.includes(sql))) throw new Error(refusal);
 }
 
+/** The history of deliveries and its guards, word for word. */
+export function requireWorkDeliverySchema(db: DatabaseType): void {
+  const refusal = "Incomplete work delivery metadata or missing protections.";
+  requireObjects(db, "work_delivery_views", ["next", "no_update", "no_delete"]
+    .map(guard => `trigger:work_delivery_view_${guard}`), refusal);
+  const found = db.prepare<[], string>("SELECT sql FROM sqlite_schema WHERE tbl_name = 'work_delivery_views' AND sql IS NOT NULL").pluck().all();
+  if (found.some(sql => !MIGRATION_V26.includes(sql))) throw new Error(refusal);
+}
+
 export function requireWorkCommandSchema(db: DatabaseType): void {
   const refusal = "Incomplete work coordination history or missing protections.";
   for (const name of ["epoch", "command", "result"]) {
@@ -877,6 +887,7 @@ export function applyMigrations(db: DatabaseType): void {
       apply: () => db.exec(MIGRATION_V24),
     },
     { version: 25, apply: () => db.exec(MIGRATION_V25) },
+    { version: 26, apply: () => db.exec(MIGRATION_V26) },
   ];
 
   for (const m of migrations) {

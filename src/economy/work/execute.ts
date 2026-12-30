@@ -11,6 +11,7 @@ import { basisOf, decideRound, jobOf, notNow, takeWhatFits, type Executing, type
 import { adSha256, Looks, nothingDelivered, packResult, withdrawOverdue, type DeliveryReport } from "./delivery.js";
 import type { Execution, ExecutionBinding } from "./execution-records.js";
 import { resultDigest } from "./execution-records.js";
+import { publishDeliveryBatch } from "./delivery-views.js";
 import { publishExecutionBatch } from "./execution-views.js";
 import type { PageHooks } from "./find.js";
 import { nextHours, openHours, pastLimit } from "./policy.js";
@@ -57,6 +58,13 @@ export function publishExecutions(db: Database.Database, registry: WorkRegistry)
     const entries = registry.executions().filter(row => row.owner === owner && row.epoch === epoch)
       .map(execution => ({ ref: registry.executionRef(execution.taken_id), execution }));
     publishExecutionBatch(db, registry.executionHead(), entries);
+  });
+}
+/** What became of finished results, for the model to read. It follows the registry and is never asked by it: a copy that is late or lost changes no sending. */
+export function publishDeliveries(db: Database.Database, registry: WorkRegistry): void {
+  inside(db, true, owner => {
+    const epoch = currentWorkEpoch(db);
+    if (epoch) publishDeliveryBatch(db, registry.executionHead(), registry.deliveryHistory(owner, epoch));
   });
 }
 function observed(registry: WorkRegistry, rules: SourceRules, listed: Listed, at: number, policy = registry.status().limits?.policy) {

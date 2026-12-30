@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Purpose: takes away each guard of E4f once and runs the tests that must notice it. So far: the record of sendings (E4f.1), the two modes that send (E4f.2), the customer's answer and the payment (E4f.3), and what the separate review showed.
+Purpose: takes away each guard of E4f once and runs the tests that must notice it. So far: the record of sendings (E4f.1), the two modes that send (E4f.2), the customer's answer and the payment (E4f.3), what the separate review showed, and what the model sees (E4f.4).
 A disposable checkout only; every file is put back. No case counts by the pin of the registry's versions, which would notice any change.
 This is a list of named guards, not proof that every expression has a test.
-Introduced: HANDOFF.md, note 37.18 (28.12.2026). E4f.2: note 38.6, E4f.3: note 38.17, the review: note 38.21 (29.12.2026).
+Introduced: HANDOFF.md, note 37.18 (28.12.2026). E4f.2: note 38.6, E4f.3: note 38.17, the review: note 38.21 (29.12.2026), the view: session 39 (30.12.2026).
 Run from the repository root:
   python3 scripts/debug/e4f-bite.py [part of a name] [shard/shards]     --check only looks whether each guard is still found once
 """
@@ -16,6 +16,8 @@ sto, rou, old5 = "work-sending-store", "work-sending-rounds", "work-delivery-sto
 O, H, T, F, M, C = (W + name for name in ("sending.ts", "deliveries-http.ts", "sent-files.ts", "find.ts", "service.ts", "owner.ts"))
 ser, form, chance, pay, review = "work-sending-service", "work-deliveries-http", "work-sending-random", "work-sending-paid", "work-sending-review"
 Q = W + "payment.ts"
+V, K, X = W + "delivery-views.ts", "src/state/checkpoint-db.ts", "src/state/schema.ts"
+view = "work-delivery-views"
 COURSE = "sendings WHERE execution = NEW.execution AND state"
 cases = [
  # The database: the next step of a sending.
@@ -173,6 +175,19 @@ cases = [
   ("sweep-after-the-round", M, "      files.sweep(registry); // Here", "      if (!once) files.sweep(registry); // Here"), ("block-that-was-asked-for", Q, 'if (typeof at === "number" && number !== at) broken();', ""), ("not-taken-back", Q, 'if (log.removed) return "not_final";', ""),
   ("topics-in-a-list", Q, "if (!Array.isArray(log.topics)) broken();", ""), ("nobody-has-no-wallet", Q, "(?!0{40}$)", ""), ("an-error-is-an-end", Q, 'this.#closed = "no_node"; // These', "// These"), ("open-when-both-are-right", Q, "      this.#closed = null;\n", ""),
   ("silence-is-kept", Q, '=== "answer" ? answer.status !== 200 : answer.reason !== "oversized-answer") this.#closed = "no_node";', '!== "answer") void 0;')]],
+ # What the model sees (E4f.4).
+ *[(f"shown-{name}", file, text, new, view) for name, file, text, new in [
+  ("number", V, "row.sequence !== (previous?.sequence ?? 0) + 1 ||", ""), ("link", V, "row.previous_sha256 !== (previous?.digest ?? null) ||", ""), ("digest", V, "row.digest !== viewDigest(row) ||", ""), ("place", V, "row.log_sequence <= (last.get(log) ?? 0) ||", ""),
+  ("one-job", V, "(jobs.get(result) ?? job) !== job", "false"), ("owner", V, "row.owner !== owner ||", ""), ("epoch-known", V, "!epochs.has(row.epoch) ||", ""), ("step", V, "!deliveryEvent(row) ||", ""), ("schema", V, "  requireWorkDeliverySchema(db); checkCommands(db);", "  checkCommands(db);"),
+  ("conflict", V, 'if (EVENT.some(key => old[key] !== event[key])) throw new Error("Conflicting delivery metadata.");', ""), ("once", V, " continue; }", " }"), ("other-registry", V, "&& row.store_sha256 === head.store", ""), ("in-time", V, "of inTime(events)", "of events"),
+  ("own-order", V, "made.push(j >= sent.length || (i < ours.length && ours[i].at_ms <= sent[j].at_ms) ? ours[i++] : sent[j++]);\n", "made.push(j >= sent.length || (i < ours.length && ours[i].at_ms <= sent[j].at_ms) ? ours[i++] : sent[j++]);\n  made.sort((a, b) => a.at_ms - b.at_ms);\n"),
+  ("current-epoch", V, "if (row.epoch !== epoch) continue;", ""), ("open-stays-open", V, '&& (!sent || sent.state === "absent")', ""), ("fifty", V, "newest.splice(50);", ""), ("omitted", V, "omitted: total - newest.length", "omitted: 0"), ("limit", V, "while (JSON.stringify(result).length > limit && newest.length) { newest.pop(); result.omitted++; }", ""),
+  ("newest-first", V, "b.sequence - a.sequence", "a.sequence - b.sequence"), ("answer-besides", V, 'else if (row.state === "accepted" || row.state === "rejected") way.answer = row.state;', ""), ("paid-besides", V, 'else if (row.state === "paid") way.paid = true;', ""),
+  ("this-installation", P, "executions.owner = ? AND executions.epoch = ?", "executions.owner = ? AND ? <> ''"), ("every-mode", M, "        publishDeliveries(agent.raw(), registry); // In", "        if (execute) publishDeliveries(agent.raw(), registry); // In"),
+  ("recovery", K, "  if (version >= 26) checkDeliveryViews(db);\n", ""), ("table-order", X, "NEW.sequence IS NOT (SELECT coalesce(max(sequence),0)+1 FROM work_delivery_views) OR", ""), ("table-link", X, "NEW.previous_sha256 IS NOT (SELECT digest FROM work_delivery_views ORDER BY sequence DESC LIMIT 1) OR", ""),
+  ("table-once", X, "    UNIQUE(owner, epoch, store_sha256, log, log_sequence),\n", ""), ("table-reason", X, "(log = 'sendings' AND state = 'absent' AND reason IS NOT NULL AND", "(log = 'sendings' AND state = 'absent' AND"),
+  ("table-no-update", X, "CREATE TRIGGER work_delivery_view_no_update BEFORE UPDATE ON work_delivery_views\n    BEGIN SELECT RAISE(ABORT, 'delivery metadata is immutable'); END;", "CREATE TRIGGER work_delivery_view_no_update BEFORE UPDATE ON work_delivery_views\n    BEGIN SELECT 1; END;"),
+  ("table-no-delete", X, "CREATE TRIGGER work_delivery_view_no_delete BEFORE DELETE ON work_delivery_views\n    BEGIN SELECT RAISE(ABORT, 'delivery metadata is immutable'); END;", "CREATE TRIGGER work_delivery_view_no_delete BEFORE DELETE ON work_delivery_views\n    BEGIN SELECT 1; END;")]],
  # Broken rules that chance must notice by itself, by the count of the service and its own books.
  *[(f"world-{name}", file, text, new, chance) for name, file, text, new in [
   ("one-key-for-good", P, "return deliveryKey(metaOf(this.#db).store, request); });", "return deliveryKey(`${headOf(this.#db)}`, request); });"), ("never-on-a-guess", O, ": said && outcomeOf(said, {", ': !said ? { state: "absent", reason: "not_there" } as const : outcomeOf(said, {'),

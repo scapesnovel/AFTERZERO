@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compiled two-user proof of doing jobs (E4d) and of packing, looking again and deleting (E4e); root on disposable Linux only, never hosted CI.
+# Compiled two-user proof of doing jobs (E4d), of packing, looking again and deleting (E4e), and of sending with what the model sees of it (E4f); root on disposable Linux only, never hosted CI.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 [[ $(id -u) = 0 ]] || { echo "REFUSED: use root on disposable Linux; this creates two users." >&2; exit 1; }
@@ -19,6 +19,7 @@ import os from "node:os";
 import path from "node:path";
 import http from "node:http";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 const repo = process.cwd(), sleep = ms => new Promise(done => setTimeout(done, ms));
@@ -99,13 +100,23 @@ const ad = {
 const answer = () => JSON.stringify({ choices: [{ message: { role: "assistant", content:
   '{"same_work":true,"other_duties":false,"paid_on_acceptance":true,"needs":[]}' }, finish_reason: "stop" }] });
 const replySource = response => { response.writeHead(200, { "content-type": "application/json" }); response.end(JSON.stringify({ requests: active.ads ?? [ad], next: null })); };
+// The way back of the pretend source. It keeps books of its own: every package that came, and the first one under each key.
+const takePackage = (req, res) => {
+  const say = body => { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(body)); }, { box } = active, parts = [];
+  if (req.method === "GET") return say({ deliveries: (new URL(req.url, "http://source").searchParams.get("keys")?.split(",") ?? []).map(key => box.kept.get(key) ?? { key, state: "unknown" }) });
+  req.on("data", part => { parts.push(part); }); req.on("end", () => {
+    const archive = Buffer.concat(parts), key = req.headers["idempotency-key"], request = decodeURIComponent(req.headers["work-request"]); box.posts.push(key);
+    if (!box.kept.has(key)) box.kept.set(key, { key, state: "received", answer: null, payment: null, receipt: { id: `receipt-${box.kept.size + 1}`, request, sha256: createHash("sha256").update(archive).digest("hex"), bytes: archive.length, at: minute(Date.now()), payer: null, cents: null } });
+    say(box.kept.get(key));
+  });
+};
 const replyModel = response => { response.writeHead(200, { "content-type": "application/json" }); response.end(answer()); };
 
 try {
   for (const name of [service, model]) sys("useradd", ["--no-create-home", "--user-group", "--shell", "/usr/sbin/nologin", name]);
   const svc = user(service), mod = user(model);
   fs.chmodSync(root, 0o711);
-  source = await server((req, res) => { assert.equal(req.url, "/v1/requests"); active.sourceCalls++; replySource(res); });
+  source = await server((req, res) => { if (req.url.startsWith("/v1/deliveries")) return takePackage(req, res); assert.equal(req.url, "/v1/requests"); active.sourceCalls++; replySource(res); });
   ai = await server((req, res) => {
     let body = ""; req.on("data", b => { body += b; });
     req.on("end", () => {
@@ -154,7 +165,7 @@ try {
     for (const [file, data] of [[config, { version: 1, ...place }], [limitsFile, limits]]) {
       fs.writeFileSync(file, JSON.stringify(data), { mode: 0o600 }); fs.chownSync(file, svc.uid, svc.gid);
     }
-    const f = { dir, control, agent, db, config, limits: limitsFile, place, serviceHome, modelHome, sourceCalls: 0, mainCalls: 0 };
+    const f = { dir, control, agent, db, config, limits: limitsFile, place, serviceHome, modelHome, sourceCalls: 0, mainCalls: 0, box: { kept: new Map(), posts: [] } };
     active = f;
     if (corrected) await recipe(f, "permissions");
     else {
@@ -326,7 +337,37 @@ try {
     assert.ok(!files(), "nothing of the customer's is left");
     console.log(`PASS ${boundary}: actual SIGKILL; ${boundary === "before-deletion" ? "nothing had happened, and the same cancel then deleted it" : "the deletion stood, and the next start removed the rest from the log"}`);
   }
-  console.log("ALL E4d AND E4e KILL/USER CHECKS PASSED; synthetic only, nothing sent, spent or earned.");
+  // E4f: the program that sends, killed at each place where a package can be on its way. The model's user reads what became of it and reaches nothing else.
+  for (const step of [null, "noted", "reply", "receipt"]) {
+    const f = await fixture(`send-${step ?? "through"}`), main = path.join(repo, "dist/economy/work/main.js");
+    const run = async (minutes, kill = null) => {
+      const r = launch(svc, f.serviceHome, ["--input-type=module", "-e", `
+        const now = Date.now; Date.now = () => now() + ${minutes} * 60000;
+        const { WorkRegistry } = await import(${JSON.stringify(url("dist/economy/work/protected-store.js"))}), { GuardedOrigin } = await import(${JSON.stringify(url("dist/net/guarded-call.js"))}), kill = ${JSON.stringify(kill)};
+        const end = step => { if (kill === step) process.kill(process.pid, "SIGKILL"); };
+        const { startSending, settleSending } = WorkRegistry.prototype, { call } = GuardedOrigin.prototype;
+        WorkRegistry.prototype.startSending = function (...all) { const row = startSending.apply(this, all); end("noted"); return row; };
+        WorkRegistry.prototype.settleSending = function (...all) { const row = settleSending.apply(this, all); end("receipt"); return row; };
+        GuardedOrigin.prototype.call = async function (what, ...all) { const reply = await call.call(this, what, ...all); if (what.method === "POST") end("reply"); return reply; };
+        process.argv.splice(1, process.argv.length, "main", "deliver-once", ${JSON.stringify(f.config)}, ${JSON.stringify(f.db)}); await import(${JSON.stringify(url("dist/economy/work/main.js"))});`]), result = await r.gone;
+      if (kill) assert.equal(result.signal, "SIGKILL", r.err()); else assert.equal(result.code, 0, r.err());
+      for (const secret of [ad.input, ad.title, ad.id, ad.task, ad.terms, "Notebook"]) assert.ok(!(r.out() + r.err()).includes(secret));
+    };
+    const sees = async () => JSON.parse(await evaluate(mod, f.modelHome, `
+      import fs from "node:fs"; import { createDatabase } from ${JSON.stringify(url("dist/state/database.js"))}; import { workView } from ${JSON.stringify(url("dist/economy/work/views.js"))};
+      for (const file of ${JSON.stringify([f.place.root, path.join(f.place.root, "sent"), path.join(f.place.root, "work.db")])}) for (const action of [() => fs.readdirSync(file), () => fs.readFileSync(file)]) {
+        let code; try { action(); } catch (error) { code = error.code; } if (code !== "EACCES") throw Error("The model reached " + file + ": " + code); }
+      const db = createDatabase(${JSON.stringify(f.db)}), text = workView(db.raw, "prepare_delivery", {}); db.close();
+      for (const secret of ${JSON.stringify([ad.title, ad.id, "Notebook", "ORD-", source.origin])}) if (text.includes(secret)) throw Error("A word of the customer");
+      console.log(text);`));
+    const none = { packed: 0, withdrawn: 0, sending: 0, absent: 0, delivered: 0, refused: 0, accepted: 0, rejected: 0, paid: 0 };
+    await run(0); assert.deepEqual((await sees()).counts, { ...none, packed: 1 }); assert.equal(f.box.posts.length, 0);
+    await run(16, step); if (step) { assert.deepEqual((await sees()).counts, { ...none, packed: 1 }, "the view is behind, never ahead"); await run(32); await run(48); }
+    const view = await sees(); assert.deepEqual(view.counts, { ...none, delivered: 1 }); assert.deepEqual([view.total, view.newest[0].state, view.newest[0].withdrawn], [1, "delivered", "delivered"]);
+    assert.equal(f.box.posts.length, 1); assert.equal(f.box.kept.size, 1);
+    console.log(`PASS E4f ${step ? `SIGKILL at "${step}"` : "without a kill"}: the customer has one package, sent once; the model's user sees it as delivered and reaches no file of the program`);
+  }
+  console.log("ALL E4d, E4e AND E4f KILL/USER CHECKS PASSED; pretend services only, nothing live, spent or earned.");
 } finally {
   for (const pid of pids) await end(pid, "SIGKILL");
   for (const child of children) if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");

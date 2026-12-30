@@ -12,10 +12,10 @@ it("upgrades schema 24 preserving all pre-existing records and adds guarded STRI
   const db = createDatabase(":memory:");
   try {
     getOrCreateLocalIdentity(db);
-    db.raw.exec("DROP TABLE work_execution_views; DELETE FROM schema_version WHERE version = 25;");
+    db.raw.exec("DROP TABLE work_delivery_views; DROP TABLE work_execution_views; DELETE FROM schema_version WHERE version > 24;");
     const before = db.raw.prepare("SELECT * FROM identity ORDER BY key").all();
     applyMigrations(db.raw);
-    expect(db.raw.prepare("SELECT max(version) FROM schema_version").pluck().get()).toBe(25);
+    expect(db.raw.prepare("SELECT max(version) FROM schema_version").pluck().get()).toBe(26);
     expect(db.raw.prepare("SELECT * FROM identity ORDER BY key").all()).toEqual(before);
     requireWorkExecutionSchema(db.raw);
     expect(db.raw.prepare<[], string>("SELECT sql FROM sqlite_schema WHERE name='work_execution_views'").pluck().get()).toContain("STRICT");

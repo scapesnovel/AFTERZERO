@@ -16,6 +16,6 @@ export const MIGRATION_V{then} = `
 `;
 """)
 text = swap(database.read_text(), f"  MIGRATION_V{now},\n", f"  MIGRATION_V{now},\n  MIGRATION_V{then},\n")
-last = f"      apply: () => db.exec(MIGRATION_V{now}),\n    }},\n"
-database.write_text(swap(text, last, last + f"    {{\n      version: {then},\n      apply: () => db.exec(MIGRATION_V{then}),\n    }},\n"))
+last = f"    {{ version: {now}, apply: () => db.exec(MIGRATION_V{now}) }},\n"
+database.write_text(swap(text, last, last + f"    {{ version: {then}, apply: () => db.exec(MIGRATION_V{then}) }},\n"))
 print(f"Trial version {then} added. Never commit it.")

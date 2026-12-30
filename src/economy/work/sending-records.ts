@@ -1,5 +1,6 @@
 /** What became of each package on its way to its customer, as closed data only (E4f). No network, path, file or text. */
 import type Database from "better-sqlite3";
+import { WITHDRAW_REASONS } from "./delivery-records.js";
 import { digest } from "./execution-records.js";
 import { sha256 } from "./store.js";
 
@@ -33,6 +34,14 @@ export type Outcome =
   | { readonly state: "delivered"; readonly receipt_sha256: string; readonly reason?: "other_package"; readonly payer?: string; readonly cents?: number }
   | { readonly state: "refused" | "accepted" | "rejected"; readonly receipt_sha256: string }
   | { readonly state: "paid"; readonly payer: string; readonly cents: number; readonly payment: string };
+/** One step from either log of the registry, as codes only: what the model's view may hold of it. No customer, address, key, amount or digest of a package. */
+export interface DeliveryEvent {
+  readonly log: "deliveries" | "sendings"; readonly log_sequence: number; readonly execution_sequence: number; readonly taken_id: number; readonly ref: string;
+  readonly state: "packed" | "withdrawn" | SendingState; readonly reason: string | null; readonly at_ms: number;
+}
+export const deliveryEvent = ({ log, state, reason }: Pick<DeliveryEvent, "log" | "state" | "reason">): boolean =>
+  log === "sendings" ? Object.hasOwn(REASONS, state) && (REASONS[state as SendingState] as readonly unknown[]).includes(reason) :
+    log === "deliveries" && (state === "packed" ? reason === null : state === "withdrawn" && WITHDRAW_REASONS.includes(reason as never));
 export const SENDING_FIELDS = ["sequence", "taken_id", "execution", "state", "reason", "recipient", "package_sha256", "package_bytes", "receipt_sha256",
   "payer", "cents", "payment", "at_ms", "previous_sha256"] as const;
 export const sendingDigest = (row: Omit<Sending, "sha256">) => sha256(["work-sending-1", ...SENDING_FIELDS.map(key => row[key])]);

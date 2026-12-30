@@ -10,6 +10,7 @@ import { EARN_HEADER, EARN_BYTES } from "../earn/register.js";
 import { compareWork, MAX_BOX } from "../earn/select.js";
 import { earnLine } from "./request.js";
 import { recordsIn } from "./store.js";
+import { deliveryView } from "./delivery-views.js";
 import { executionView } from "./execution-views.js";
 import { lastRead } from "./reads.js";
 
@@ -34,15 +35,13 @@ export function workArguments(name: WorkName, input: unknown): boolean {
 /** Everything that fails a record or schema check gives exactly the same text, never a path or stored value. */
 export function workView(db: Database.Database, name: WorkName, args: Record<string, unknown>): string {
   if (!workArguments(name, args)) throw new Error("Invalid paid-work arguments.");
-  if (name === "prepare_delivery") {
-    return JSON.stringify({ status: "not_implemented", step: "E4f" });
-  }
   try {
     return db.transaction(() => {
       const owner = readLocalIdentity({ raw: db })?.id;
       if (!owner || db.prepare("SELECT max(version) FROM schema_version").pluck().get() !== SCHEMA_VERSION) throw new Error();
       requireWorkSchema(db); requireWorkReadsSchema(db);
       if (name === "run_work") return JSON.stringify(executionView(db, WORK_VIEW_LIMIT));
+      if (name === "prepare_delivery") return JSON.stringify(deliveryView(db, WORK_VIEW_LIMIT));
       const now = Date.now();
       // Check both logs before returning even an empty answer.
       const source = lastRead(db, owner, name === "find_work" ? String(args.source) : null);

@@ -14,7 +14,7 @@ import {
 } from "./policy.js";
 import type { Judgment, Memory } from "./judge.js";
 import { deliveriesOf, deliveryDigest, DELIVERY_FIELDS, KEEP_MS, type Delivery, type WithdrawReason } from "./delivery-records.js";
-import { MAX_LEFT, MAX_TRIES, SENDING_FIELDS, sendingDigest, sendingsOf, type Outcome, type Sending } from "./sending-records.js";
+import { MAX_LEFT, MAX_TRIES, SENDING_FIELDS, sendingDigest, sendingsOf, type DeliveryEvent, type Outcome, type Sending } from "./sending-records.js";
 import { digest, executionDigest, executionsOf, EXECUTION_FIELDS, REMOVED, restDigest, type Execution, type ExecutionBinding, type ExecutionReason } from "./execution-records.js";
 import { sha256 } from "./store.js";
 
@@ -826,6 +826,17 @@ export class WorkRegistry {
   /** Every step of every package on its way to its customer. Never exposed to a model tool. */
   sendings(): readonly Sending[] {
     return guarded(() => { this.#fresh(); return this.#db.transaction(() => sendingsOf(this.#db))(); });
+  }
+  /** Both logs at one moment, checked, for the results of one installation. Codes only: this is what the model's view is made from. */
+  deliveryHistory(owner: string, epoch: string): readonly DeliveryEvent[] {
+    return guarded(() => { this.#fresh(); return this.#db.transaction(() => {
+      const jobs = new Map(this.#db.prepare<[string, string], { execution: number; ref: string }>(`SELECT executions.sequence AS execution, taken.ref AS ref FROM executions JOIN taken ON taken.id = taken_id
+        WHERE executions.owner = ? AND executions.epoch = ? AND executions.state = 'verified'`).all(owner, epoch).map(job => [job.execution, job.ref]));
+      const of = (log: DeliveryEvent["log"], rows: readonly (Delivery | Sending)[]): DeliveryEvent[] => rows.flatMap(({ sequence, execution, taken_id, state, reason, at_ms }) => {
+        const ref = jobs.get(execution); return ref ? [{ log, log_sequence: sequence, execution_sequence: execution, taken_id, ref, state, reason, at_ms }] : [];
+      });
+      return [...of("deliveries", deliveriesOf(this.#db)), ...of("sendings", sendingsOf(this.#db))];
+    })(); });
   }
   /** The name under which the package of a request goes out: the same for every try, also after a restore. It rests on the registry's own number, which stands nowhere else, so nobody
    * outside can work it out. */

@@ -789,7 +789,10 @@ service and cannot start a read, decide, take or execute a job. Schema 25 adds a
 `work_execution_views`: only checked current-epoch metadata enters `run_work`; no private
 payload, registry path or authority. Private outcome commits precede idempotent publication.
 Checkpoint validation checks this history; restore retains old rows and rotates the epoch.
-Delivery remains unimplemented. Nothing is delivered, sent or paid. See the
+Schema 26 adds `work_delivery_views` in the same form: one coded row for each step of a finished
+result, its sending, its customer's answer and its payment, written at the end of each round.
+`prepare_delivery` reads it and prepares or sends nothing. Only the private program sends, only to
+pretend sources, and no payment there is income. See the
 [two-user guide and executable proof](DOCUMENTATION.md#paid-work-as-a-separate-linux-user-e4c)
 and [one read, its ends and its waits](docs/PHASE2.md#finding-paid-requests-one-approved-source).
 

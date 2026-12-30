@@ -190,7 +190,7 @@ export function createLocalTools(db: AutomatonDatabase, identity: LocalIdentity)
         assess_work: "Read the latest revision of one request and its present blockers as codes. Does not judge or accept it.",
         plan_work: "Read E3's 480-minute comparison of requests ready now. Advice only, not acceptance, earnings or a work queue.",
         run_work: "Read counts and the newest 50 recorded runs of the separate work program. Historical/unconfirmed. Starts nothing.",
-        prepare_delivery: "Not implemented (E4f). Does not prepare or send a delivery.",
+        prepare_delivery: "Read counts and the newest 50 finished results of the separate work program: packed, sent, received, refused, accepted, paid. Historical/unconfirmed, not income. Prepares and sends nothing.",
       })[name],
       parameters: name === "find_work"
         ? { type: "object", additionalProperties: false, required: ["source"], properties: { source: { type: "string", pattern: "^o[0-9]{4}$" } } }

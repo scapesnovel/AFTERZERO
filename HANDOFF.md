@@ -48,7 +48,7 @@
 | Last updated | 30.12.2026, start of session 39. What is done, what comes next and what needs the owner's yes: **START HERE**, below this table |
 | Delivery | Direct commits pushed to `main` (delta zips retired on 13.12.2026, see §1 and §2) |
 | Current phase / step | Phase 2: M1/W1 closed. AP1 closed again 25.12.2026 on `bd99b7c` after AP1f; session 33 adds narrowly authorized private-file/read-race repairs. AC1 closed 26.12.2026 on `990bc02`: AC1a to AC1d built, the last two closed after separate review. Automatic mode remains off until explicitly enabled under protected policy; no live activation authorized. R30/R31 unchanged. No verified deployment, real payment or income. E3w blocked. E4a, E4b and E4c closed, the last on 28.12.2026 (R42, R44, 36.22); E4d closed on `262e154` (36.38); E4e closed on `25388e4` (37.14); E4f.1 to E4f.3 and the first half of E4f.4 built (37.18 to 38.22), its second half has its go (R54); E4g open. |
-| Where to continue | **START HERE, below: build the second half of E4f.4. It has the owner's yes (R54).** Owner action for each job: nothing. The order form's plan (R43), E4g and E3w remain later; no live authority is added. An existing test changes only with the owner's yes by name; the lines of R48 and R49 are used, the four of R54 are not yet. Push every checked small change immediately. |
+| Where to continue | **START HERE, below: build the second half of E4f.4. It has the owner's yes (R54).** Owner action for each job: nothing. The order form's plan (R43), E4g and E3w remain later; no live authority is added. An existing test changes only with the owner's yes by name; the lines of R48, R49 and R54 are used. Push every checked small change immediately. |
 
 ---
 
@@ -57,14 +57,14 @@
 The state at the start of session 39, 30.12.2026. A session that changes it rewrites this section in the same commit.
 
 - **To begin a new session, send:** `Continue AFTERZERO: https://github.com/scapesnovel/AFTERZERO.git, read HANDOFF.md first.` Name the GitHub connection with it.
-- **Code:** `09312c0` is the last commit that changes the program. Later ones hold notes and the reviewer's tests.
+- **Code:** the last commit that changes the program is `feat(work): let the model read what became of its finished work` (39.7).
 - **Tests:** GitHub's run 52566863578 on it is green, 6,391 of 6,391 tests in 298 files on Node 20 and 22 (38.22). Run again at `ed77b0e` on Node 22 with the same result (39.2).
 - **Done:** E4f.1 to E4f.3 and the first half of E4f.4, with pretend services, customers and nodes only.
 - **Next: the second half of E4f.4. It has the owner's yes since 30.12.2026 (39.3, R54):** for 8,000 to 12,000 credits, closing included, and for the four lines below by name. He is asked again before it passes 12,000. It covers:
-  1. What the model sees: its own delivery history, read only, instead of `not_implemented`. The database gets version 26.
-  2. The compiled program with two Linux users and real kills, and a round with a long history timed.
-  3. The second look, by a reviewer with another model than the builder's: at the repairs of 38.21 and at the new path. The first look is in `scripts/debug/e4f-review*`.
-  4. The guides, the full checks, GitHub's logs and the closing (§5, row E4f.4).
+  1. **Built (39.7).** What the model sees: its own delivery history, read only, instead of `not_implemented`. The database has version 26.
+  2. **Done (39.7).** The compiled program with two Linux users and real kills, and a round with a long history timed.
+  3. **Done (39.4, 39.7).** The second look, by a reviewer with another model than the builder's: at the repairs of 38.21 and at the new path. The first look is in `scripts/debug/e4f-review*`.
+  4. The guides and the full checks here are done (39.7). **Open: GitHub's logs and the closing** (§5, row E4f.4).
 - **The four lines in existing tests.** `grep -A 17 '^3\. and 4\. ' HANDOFF.md` prints the exact changes:
   - `src/__tests__/work-execution-schema.test.ts` 15 also drops `work_delivery_views` and deletes the versions above 24. 18 expects version 26 instead of 25.
   - `src/__tests__/work-views.test.ts` 106 gets the title "reads execution and delivery history without acting". 109 expects the empty delivery history instead of `not_implemented`.
@@ -5276,6 +5276,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | `src/economy/work/rules.ts`, `src/__tests__/work-{rules,facts}.test.ts`, `work-rules-fixture.ts` | What the owner settled about a source, and a request turned into facts that its source can only make worse; its words end as digests | Session 34, E4b.3 |
 | `src/economy/work/find.ts`, `recordPage`, `decideOpen` and `readyBatch` in `store.ts`, `src/__tests__/work-find{,-process,-boundary}.test.ts`, `work-find-child.ts` | One whole read: start recorded first, page by page, all open requests decided again, end and next time recorded. No command or tool leads to it | Session 34, E4b.4 |
 | `scripts/debug/e4b-{bite.py,speed.ts}`, `docs/PHASE2.md`, `ARCHITECTURE.md`, `DOCUMENTATION.md` | 60 protections taken away one by one, the speed at the limits, and the guides | Session 34, E4b.5 |
+| Schema 26 in `src/state/schema.ts`, `requireWorkDeliverySchema`, `src/economy/work/delivery-views.ts`, `src/__tests__/work-delivery-views.test.ts`, `scripts/debug/e4f-{long-history,view-review,repairs-review}.ts` | What became of each finished result, as codes the model can read; the times of a long history; the reviewer's second look | Session 39, E4f.4 |
 
 ---
 
@@ -5768,6 +5769,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 30.12.2026 | session 38 | `docs(handoff): add START HERE and the reviewer's tests for the next session [skip ci]` | 38.23. START HERE at the top, `scripts/debug/e4f-review*`, `docs/PLANS_SESSIONS_2_TO_15.md`, no program code |
 | 30.12.2026 | session 39 | `docs(handoff): open session 39 and record the owner's yes to the second half of E4f.4 [skip ci]` | Docs only. 39.1 to 39.3, R54. The full suite was run on `ed77b0e` before it: 6,391 of 6,391 tests in 298 files, Node 22 |
 | 30.12.2026 | E4f.4 | `docs(handoff): settle what the model sees of finished work before its code [skip ci]` | Docs only. 39.4, §5 |
+| 30.12.2026 | E4f.4 | `feat(work): let the model read what became of its finished work` | 39.5 to 39.7. Agent schema 26, new `delivery-views.ts`, `prepare_delivery`, `deliveryHistory`, `publishDeliveries`, the four lines of R54, new `work-delivery-views.test.ts`, `e4d-two-users.sh`, `e4f-bite.py`, `e4f-long-history.ts`, the reviewer's tests, three guides |
 
 ### Session 1 delta log (historical)
 
@@ -8801,3 +8803,44 @@ It also said that this file names wisdom sifa (makey) as the owner, and "If that
 - **Plan first:** what the view holds, when it is written and how it counts stands in §5 now. Its code was tried in a copy and follows in the next commit.
 - **The repairs of 38.21, looked at a second time** by a reviewer with a model of another maker than the builder's, on a machine of its own: all five are right, nothing new found. It ran the ten tests of the first look, 14 edge cases of its own and 135 tests of the repository on `ed77b0e`; all pass.
 - **The new path, looked at before its first push:** two findings, both in the view only; neither lets anything go out or changes what counts as paid. A round that only takes jobs deletes a cancelled result, but the view was not written there. And both logs went in one after the other, so that after a kill the time and the order of the newest fifty could be wrong. Both are settled in the plan above and repaired before the push.
+
+**39.5 · 30.12.2026, 08:09 UTC · User**
+
+The owner pressed "Always approve" on the card for the first commit of the session (`567c8ff`).
+
+**39.5 · Assistant**
+
+Commits by the narrow tool of R54 run without a card from now on. No other permission came with it.
+
+**39.6 · 30.12.2026, 08:15 UTC · User**
+
+> so far how far to launch
+
+**39.6 · Assistant**
+
+The reply, in short. These are the assistant's own counts, not a plan:
+
+- About 6 to 10 more steps after E4f.4: E4g 1 to 2, the order form with its plan 3 to 4, the points of §9 to settle before live use 1 to 2, going live 1 to 2. The order form has no plan yet.
+- Roughly 60,000 to 100,000 credits, at the average of about 10,000 of the last four steps. The counter stood at 32,557 at 08:16 UTC, so it does not reach that far.
+- Everything so far runs on pretend services, and the code refuses real jobs on purpose.
+- Proposed, not decided: plan the order form next, for a small first launch with only the form and incoming payments, automatic sign-ups and spending left off. The points of §9 that belong to AC1 could then wait. This file asks for all of them before live use, so that needs the owner's yes.
+
+**39.7 · 30.12.2026 · Assistant: what the model sees of finished work**
+
+- **Built as settled in §5:** agent schema 26 with `work_delivery_views`, `delivery-views.ts`, one method of the registry that gives both logs at one moment as codes, the writing at the end of each round, and `prepare_delivery`. Both texts that called the tool not implemented say now what it does. A backup with a damaged table is no recovery.
+- **The reviewer's two findings (39.4) are repaired.** Its four tests are in `scripts/debug/e4f-view-review.ts`; three of them failed on the first form, all pass now. Its edge cases around 38.21 are in `e4f-repairs-review.ts`.
+- **Exactly the four lines of R54 changed in existing tests**, and no other.
+- **Guards:** `e4f-bite.py` has 322 now, 31 of them for the view. The first go showed five that no test noticed: a row put in past the guards with a digest of its own. A test for each was added; then each of the 31 was taken away once and is noticed. The 291 older ones are still found once each; they were not taken away again.
+- **The compiled program with two Linux users** (`e4d-two-users.sh`): nine older checks and four new ones pass. The program that sends was killed with SIGKILL after the note "sending", after the service's reply and after the note of the receipt. Each time the customer had one package, sent once, and the model's own user then read it as delivered. He could open neither the registry nor the sent files.
+- **A long history, timed** (`e4f-long-history.ts`, Node 22, 4 cores; every old job delivered, accepted and paid):
+
+  | Jobs done | A quiet round | of that, writing the view | A round with one job | Reading the view |
+  |---|---|---|---|---|
+  | 1,000 | 0.7 s | 0.1 s | 1.3 s | under 0.1 s |
+  | 10,000 | 7.5 s | 1.1 s | 12.3 s | 0.5 s |
+  | 24,000, near the end of the log | 23.4 s | 2.8 s | 35.0 s | 1.3 s |
+
+  Most of it is the check of the whole registry in every round, which was there before. At 43 jobs a day, 10,000 are reached after about eight months. So the archive (point 5 of the E4f plan) is wanted for speed well before the log is full.
+- **Checks on this code, Node 22:** both strict checks, 6,429 of 6,429 tests in 299 files, the security step (327 tests), build and audit are clean. `next-schema-trial.py` works again.
+- **For the next database version:** the trial with an empty version 27 breaks one of the 6,429 tests: "upgrades schema 24 preserving all pre-existing records" in `work-execution-schema.test.ts`, which names version 26.
+- What GitHub says and what it cost follow in the closing.

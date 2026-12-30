@@ -5,7 +5,7 @@
  * The database IS the automaton's memory.
  */
 
-export const SCHEMA_VERSION = 25;
+export const SCHEMA_VERSION = 26;
 
 export const CREATE_TABLES = `
   -- Schema version tracking
@@ -1358,4 +1358,41 @@ export const MIGRATION_V25 = `
     BEGIN SELECT RAISE(ABORT, 'execution metadata is immutable'); END;
   CREATE TRIGGER work_execution_view_no_delete BEFORE DELETE ON work_execution_views
     BEGIN SELECT RAISE(ABORT, 'execution metadata is immutable'); END;
+`;
+
+/** V26: what became of finished work, as codes only. History for the model to read, never permission to send. */
+export const MIGRATION_V26 = `
+  CREATE TABLE work_delivery_views (
+    sequence INTEGER PRIMARY KEY CHECK(sequence > 0),
+    owner TEXT NOT NULL CHECK(length(owner) = 36),
+    epoch TEXT NOT NULL CHECK(length(epoch) = 64 AND epoch NOT GLOB '*[^0-9a-f]*'),
+    store_sha256 TEXT NOT NULL CHECK(length(store_sha256) = 64 AND store_sha256 NOT GLOB '*[^0-9a-f]*'),
+    digest TEXT NOT NULL CHECK(length(digest) = 64 AND digest NOT GLOB '*[^0-9a-f]*'),
+    generation INTEGER NOT NULL CHECK(generation > 0),
+    log TEXT NOT NULL,
+    log_sequence INTEGER NOT NULL CHECK(log_sequence BETWEEN 1 AND 100000),
+    execution_sequence INTEGER NOT NULL CHECK(execution_sequence BETWEEN 1 AND 100000),
+    taken_id INTEGER NOT NULL CHECK(taken_id > 0),
+    ref TEXT NOT NULL CHECK(length(ref) = 7 AND ref GLOB 'r[0-9][0-9][0-9][0-9][0-9][0-9]'),
+    state TEXT NOT NULL,
+    reason TEXT,
+    at_ms INTEGER NOT NULL CHECK(at_ms > 0),
+    previous_sha256 TEXT,
+    UNIQUE(owner, epoch, store_sha256, log, log_sequence),
+    CHECK((log = 'deliveries' AND state = 'packed' AND reason IS NULL) OR
+    (log = 'deliveries' AND state = 'withdrawn' AND reason IS NOT NULL AND reason IN ('cancelled','too_late','kept_too_long','room','delivered','refused','not_received','duplicate')) OR
+    (log = 'sendings' AND state IN ('sending','delivered','refused','accepted','rejected','paid') AND reason IS NULL) OR
+    (log = 'sendings' AND state = 'absent' AND reason IS NOT NULL AND reason IN ('not_sent','not_there')) OR
+    (log = 'sendings' AND state = 'delivered' AND reason IS NOT NULL AND reason = 'other_package'))
+  ) STRICT;
+  CREATE TRIGGER work_delivery_view_next BEFORE INSERT ON work_delivery_views WHEN
+    NEW.sequence IS NOT (SELECT coalesce(max(sequence),0)+1 FROM work_delivery_views) OR
+    NEW.previous_sha256 IS NOT (SELECT digest FROM work_delivery_views ORDER BY sequence DESC LIMIT 1) OR
+    NEW.owner IS NOT (SELECT value FROM identity WHERE key = 'localId') OR
+    NEW.epoch IS NOT (SELECT epoch FROM work_epochs ORDER BY sequence DESC LIMIT 1)
+    BEGIN SELECT RAISE(ABORT, 'expected current delivery metadata'); END;
+  CREATE TRIGGER work_delivery_view_no_update BEFORE UPDATE ON work_delivery_views
+    BEGIN SELECT RAISE(ABORT, 'delivery metadata is immutable'); END;
+  CREATE TRIGGER work_delivery_view_no_delete BEFORE DELETE ON work_delivery_views
+    BEGIN SELECT RAISE(ABORT, 'delivery metadata is immutable'); END;
 `;

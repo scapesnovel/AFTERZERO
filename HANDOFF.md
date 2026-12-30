@@ -4538,6 +4538,14 @@ reasons: `delivered`, `refused`, `not_received`, `duplicate`. The triggers `deli
 **The line** gets `sending` with counts, only in the two new modes and only when one is not zero. **What the model sees:** agent schema 26 with `work_delivery_views`, a chain of coded rows like `work_execution_views`. `prepare_delivery` then
 reads its counts and newest 50 rows. No text, address, key or amount of a customer is in it.
 
+**The view, settled before its code (39.4, 30.12.2026).** What the owner does for each job: nothing; the tool only reads.
+
+- One row for each step of `deliveries` and `sendings`: which log and its number there, the execution, the job, its ref, state, reason and time. No digest of a package or receipt, no payer, sum, key or recipient. Its own `delivery-views.ts`, like `execution-views.ts`; the registry gives both logs at one moment.
+- The program writes it at the end of every round, in every mode, because each mode deletes what is overdue or cancelled. After a kill the view is behind until a round ends, never ahead. Nothing in the program ever asks it, so a busy or lost agent's database changes no sending.
+- Both logs go in as one, in the order in which things happened.
+- Each result counts once in one of `packed`, `withdrawn`, `sending`, `absent`, `delivered`, `refused`; these make up `total`. `accepted`, `rejected` and `paid` are counted besides `delivered`. A sending that nobody has settled stays `sending` also after the owner's cancel.
+- Only what belongs to this installation since the last restore of the agent's database is shown, as in `run_work`. A missing or changed table, guard, row or identity gives the one fixed text.
+
 | Slice | Change | Proof |
 |---|---|---|
 | E4f.1 | **Built (37.18, 37.19).** The record: registry version 6 with its replay and its methods, one request one sending, a job given up for room done once more (this repairs the known loss of E4e), `duplicate`, `log_full`. No network. Needs lines 1 and 2 below | New `work-sending-store.test.ts`: every order of states, allowed and refused, also by SQL past the registry; three sendings and 20 tries; upgrades from each version with every row kept; two writers; a late receipt after a cancel; one payment for one job; restore; a full log. The random worlds of E4e again, now with jobs done a second time |
@@ -5759,6 +5767,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 29.12.2026 | session 38 | `docs(handoff): close the separate review of E4f.1 to E4f.3 [skip ci]` | Docs only. 38.22: GitHub's run of the repairs green on Node 20 and 22, 6,391 of 6,391 tests in 298 files |
 | 30.12.2026 | session 38 | `docs(handoff): add START HERE and the reviewer's tests for the next session [skip ci]` | 38.23. START HERE at the top, `scripts/debug/e4f-review*`, `docs/PLANS_SESSIONS_2_TO_15.md`, no program code |
 | 30.12.2026 | session 39 | `docs(handoff): open session 39 and record the owner's yes to the second half of E4f.4 [skip ci]` | Docs only. 39.1 to 39.3, R54. The full suite was run on `ed77b0e` before it: 6,391 of 6,391 tests in 298 files, Node 22 |
+| 30.12.2026 | E4f.4 | `docs(handoff): settle what the model sees of finished work before its code [skip ci]` | Docs only. 39.4, §5 |
 
 ### Session 1 delta log (historical)
 
@@ -8786,3 +8795,9 @@ It also said that this file names wisdom sifa (makey) as the owner, and "If that
 - The counter stood at 37,001 credits at 07:46 UTC, right after this yes. It is read again halfway.
 - Reading GitHub's logs works here as in 38.9: the address stands in the header `location` of the error.
 - Next: the second half of E4f.4 as planned in §5.
+
+**39.4 · 30.12.2026 · Assistant: the view settled, and the first part of the second look**
+
+- **Plan first:** what the view holds, when it is written and how it counts stands in §5 now. Its code was tried in a copy and follows in the next commit.
+- **The repairs of 38.21, looked at a second time** by a reviewer with a model of another maker than the builder's, on a machine of its own: all five are right, nothing new found. It ran the ten tests of the first look, 14 edge cases of its own and 135 tests of the repository on `ed77b0e`; all pass.
+- **The new path, looked at before its first push:** two findings, both in the view only; neither lets anything go out or changes what counts as paid. A round that only takes jobs deletes a cancelled result, but the view was not written there. And both logs went in one after the other, so that after a kill the time and the order of the newest fifty could be wrong. Both are settled in the plan above and repaired before the push.

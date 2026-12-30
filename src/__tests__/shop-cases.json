@@ -1,0 +1,274 @@
+[
+  {
+    "name": "canonical minimal sku",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,ABC,2,10.00\r\n",
+    "cleaned": "order_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,ABC,2,10.00\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,kept,1,1,1,1,,unique\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n"
+  },
+  {
+    "name": "description instead of sku",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,description,units,unit_price\r\n1001,2026-03-11,Blue shirt,2,10.00\r\n",
+    "cleaned": "order_id,order_date,description,units,unit_price\r\n1001,2026-03-11,Blue shirt,2,10.00\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:name:blue shirt,kept,1,1,1,1,,unique\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n"
+  },
+  {
+    "name": "ASCII case only",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,units,unit_price\r\nab1001,2026-3-11,shirt-blk-m,0002,10.5\r\n",
+    "cleaned": "order_id,order_date,sku,units,unit_price\r\nAB1001,2026-03-11,SHIRT-BLK-M,2,10.50\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,AB1001:sku:SHIRT-BLK-M,kept,1,1,1,1,order_id|order_date|sku|units|unit_price,unique\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n"
+  },
+  {
+    "name": "dmy",
+    "source": "afterzero-orders-2 dates=dmy decimal=point currency=none\r\norder_id,order_date,sku,units,unit_price\r\n1001,03/11/2026,ABC,2,10.00\r\n",
+    "cleaned": "order_id,order_date,sku,units,unit_price\r\n1001,2026-11-03,ABC,2,10.00\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,kept,1,1,1,1,order_date,unique\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n"
+  },
+  {
+    "name": "mdy",
+    "source": "afterzero-orders-2 dates=mdy decimal=point currency=none\r\norder_id,order_date,sku,units,unit_price\r\n1001,03/11/2026,ABC,2,10.00\r\n",
+    "cleaned": "order_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,ABC,2,10.00\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,kept,1,1,1,1,order_date,unique\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n"
+  },
+  {
+    "name": "numeric date unstated",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,units,unit_price\r\n1001,03/11/2026,ABC,2,10.00\r\n",
+    "cleaned": "order_id,order_date,sku,units,unit_price\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,invalid,,,1,1,,invalid_fields\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n1,1001:sku:ABC,invalid,,,1,1,,invalid_fields,order_date,order_date: 03/11/2026 [day or month first?],Correct source and revalidate\r\n"
+  },
+  {
+    "name": "even unambiguous numeric date unstated",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,units,unit_price\r\n1001,31/12/2026,ABC,2,10.00\r\n",
+    "cleaned": "order_id,order_date,sku,units,unit_price\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,invalid,,,1,1,,invalid_fields\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n1,1001:sku:ABC,invalid,,,1,1,,invalid_fields,order_date,order_date: 31/12/2026 [day or month first?],Correct source and revalidate\r\n"
+  },
+  {
+    "name": "named ordinal date",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,units,unit_price\r\n1001,11th March 2026,ABC,2,10.00\r\n",
+    "cleaned": "order_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,ABC,2,10.00\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,kept,1,1,1,1,order_date,unique\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n"
+  },
+  {
+    "name": "month first dot and local time",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,units,unit_price\r\n1001,Mar. 11 2026 14:22,ABC,2,10.00\r\n",
+    "cleaned": "order_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,ABC,2,10.00\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,kept,1,1,1,1,order_date,unique\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n"
+  },
+  {
+    "name": "time offset not converted",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,units,unit_price\r\n1001,2026/3/11T00:22:05.123+0300,ABC,2,10.00\r\n",
+    "cleaned": "order_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,ABC,2,10.00\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,kept,1,1,1,1,order_date,unique\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n"
+  },
+  {
+    "name": "named hyphen date and AM UTC",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,units,unit_price\r\n1001,\"11-Mar-2026, 2:22 PM UTC\",ABC,2,10.00\r\n",
+    "cleaned": "order_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,ABC,2,10.00\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,kept,1,1,1,1,order_date,unique\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n"
+  },
+  {
+    "name": "invalid calendar",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,units,unit_price\r\n1001,2026-02-29,ABC,2,10.00\r\n",
+    "cleaned": "order_id,order_date,sku,units,unit_price\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,invalid,,,1,1,,invalid_fields\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n1,1001:sku:ABC,invalid,,,1,1,,invalid_fields,order_date,order_date: 2026-02-29,Correct source and revalidate\r\n"
+  },
+  {
+    "name": "point groups",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,ABC,2,\"1,234.50\"\r\n",
+    "cleaned": "order_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,ABC,2,1234.50\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,kept,1,1,1,1,unit_price,unique\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n"
+  },
+  {
+    "name": "comma groups and units",
+    "source": "afterzero-orders-2 dates=unstated decimal=comma currency=none\r\norder_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,ABC,\"2,0\",\"1.234,50\"\r\n",
+    "cleaned": "order_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,ABC,2,1234.50\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,kept,1,1,1,1,units|unit_price,unique\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n"
+  },
+  {
+    "name": "space groups and trailing decimal zeroes",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,ABC,2,1 234.5000\r\n",
+    "cleaned": "order_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,ABC,2,1234.50\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,kept,1,1,1,1,unit_price,unique\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n"
+  },
+  {
+    "name": "KES prefix",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=KES\r\norder_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,ABC,2,ksh. 10\r\n",
+    "cleaned": "order_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,ABC,2,10.00\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,kept,1,1,1,1,unit_price,unique\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n"
+  },
+  {
+    "name": "KES slash dash suffix",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=KES\r\norder_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,ABC,2,10/-\r\n",
+    "cleaned": "order_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,ABC,2,10.00\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,kept,1,1,1,1,unit_price,unique\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n"
+  },
+  {
+    "name": "KES slash equals suffix",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=KES\r\norder_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,ABC,2,10 /=\r\n",
+    "cleaned": "order_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,ABC,2,10.00\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,kept,1,1,1,1,unit_price,unique\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n"
+  },
+  {
+    "name": "other currency not accepted",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=KES\r\norder_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,ABC,2,$10\r\n",
+    "cleaned": "order_id,order_date,sku,units,unit_price\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,invalid,,,1,1,,invalid_fields\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n1,1001:sku:ABC,invalid,,,1,1,,invalid_fields,unit_price,unit_price: $10,Correct source and revalidate\r\n"
+  },
+  {
+    "name": "leading zero price",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,ABC,2,010.00\r\n",
+    "cleaned": "order_id,order_date,sku,units,unit_price\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,invalid,,,1,1,,invalid_fields\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n1,1001:sku:ABC,invalid,,,1,1,,invalid_fields,unit_price,unit_price: 010.00,Correct source and revalidate\r\n"
+  },
+  {
+    "name": "NFC accents and Nairobi",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,description,units,unit_price,region\r\né1001,2026-03-11,café,Café shirt,2,10.00,Nairobi\r\n",
+    "cleaned": "order_id,order_date,sku,description,units,unit_price,region\r\né1001,2026-03-11,CAFé,Café shirt,2,10.00,Nairobi\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,é1001:sku:CAFé,kept,1,1,1,1,sku|description,unique\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n"
+  },
+  {
+    "name": "optional sku empty",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,description,units,unit_price,region\r\n1001,2026-03-11,,Blue shirt,2,10.00,\r\n",
+    "cleaned": "order_id,order_date,sku,description,units,unit_price,region\r\n1001,2026-03-11,,Blue shirt,2,10.00,\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:name:blue shirt,kept,1,1,1,1,,unique\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n"
+  },
+  {
+    "name": "optional description empty",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,description,units,unit_price,region\r\n1001,2026-03-11,ABC,,2,10.00,\r\n",
+    "cleaned": "order_id,order_date,sku,description,units,unit_price,region\r\n1001,2026-03-11,ABC,,2,10.00,\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,kept,1,1,1,1,,unique\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n"
+  },
+  {
+    "name": "hash and unprefixed order agree",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,units,unit_price\r\n#1001,2026-03-11,ABC,2,10.00\r\n1001,2026-03-11,ABC,2,10.00\r\n",
+    "cleaned": "order_id,order_date,sku,units,unit_price\r\n#1001,2026-03-11,ABC,2,10.00\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,kept,1,1,1,2,,first_agreement\r\n2,1001:sku:ABC,duplicate,1,1,1,2,,same_after_normalization\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n2,1001:sku:ABC,duplicate,1,1,1,2,,same_after_normalization,,,\"See kept source; no line numbers, so check the order did not hold it twice\"\r\n"
+  },
+  {
+    "name": "repeat without line numbers",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,ABC,2,10.00\r\n1001,2026-03-11,ABC,2,10.00\r\n",
+    "cleaned": "order_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,ABC,2,10.00\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,kept,1,1,1,2,,first_agreement\r\n2,1001:sku:ABC,duplicate,1,1,1,2,,same_fields\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n2,1001:sku:ABC,duplicate,1,1,1,2,,same_fields,,,\"See kept source; no line numbers, so check the order did not hold it twice\"\r\n"
+  },
+  {
+    "name": "whole group price contradiction",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,ABC,2,10.00\r\n1001,2026-03-11,ABC,2,11.00\r\n",
+    "cleaned": "order_id,order_date,sku,units,unit_price\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,conflict,,,1,2,,value_disagreement\r\n2,1001:sku:ABC,conflict,,,1,2,,value_disagreement\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n1,1001:sku:ABC,conflict,,,1,2,,value_disagreement,unit_price,unit_price: 10.00,Reconcile whole group before release\r\n2,1001:sku:ABC,conflict,,,1,2,,value_disagreement,unit_price,unit_price: 11.00,Reconcile whole group before release\r\n"
+  },
+  {
+    "name": "Shopify blank order cells after first row",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,description,units,unit_price,region\r\n#1001,2026-03-11,ABC,Blue shirt,2,10.00,Nairobi\r\n#1001,,DEF,Red shirt,1,20.00,\r\n",
+    "cleaned": "order_id,order_date,sku,description,units,unit_price,region\r\n#1001,2026-03-11,ABC,Blue shirt,2,10.00,Nairobi\r\n#1001,2026-03-11,DEF,Red shirt,1,20.00,Nairobi\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,kept,1,1,1,1,,unique\r\n2,1001:sku:DEF,kept,2,2,2,1,order_date|region,unique\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n"
+  },
+  {
+    "name": "formula starts description",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,description,units,unit_price,region\r\n1001,2026-03-11,ABC,=1+1,2,10.00,\r\n",
+    "cleaned": "order_id,order_date,sku,description,units,unit_price,region\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,invalid,,,1,1,,invalid_fields\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n1,1001:sku:ABC,invalid,,,1,1,,invalid_fields,description,description: =1+1,Correct source and revalidate\r\n"
+  },
+  {
+    "name": "formula after delimiter escaped",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,description,units,unit_price,region\r\n1001,2026-03-11,ABC,\"safe, +SUM(A1)\",2,10.00,\r\n",
+    "cleaned": "order_id,order_date,sku,description,units,unit_price,region\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,invalid,,,1,1,,invalid_fields\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n1,1001:sku:ABC,invalid,,,1,1,,invalid_fields,description,\"description: safe, '+SUM(A1)\",Correct source and revalidate\r\n"
+  },
+  {
+    "name": "control displayed as replacement",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,description,units,unit_price,region\r\n1001,2026-03-11,ABC,bad\u0001title,2,10.00,\r\n",
+    "cleaned": "order_id,order_date,sku,description,units,unit_price,region\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,invalid,,,1,1,,invalid_fields\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n1,1001:sku:ABC,invalid,,,1,1,,invalid_fields,description,description: bad�title,Correct source and revalidate\r\n"
+  },
+  {
+    "name": "line number and integer normalization",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,line_no,order_date,sku,units,unit_price\r\n1001,0001,2026-03-11,ABC,2.0,10.00\r\n",
+    "cleaned": "order_id,line_no,order_date,sku,units,unit_price\r\n1001,1,2026-03-11,ABC,2,10.00\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:line:1,kept,1,1,1,1,line_no|units,unique\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n"
+  },
+  {
+    "name": "LF and EOF source",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\norder_id,order_date,sku,units,unit_price\n1001,2026-03-11,ABC,2,10.00",
+    "cleaned": "order_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,ABC,2,10.00\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,kept,1,1,1,1,,unique\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n"
+  },
+  {
+    "name": "bad column order",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_date,order_id,sku,units,unit_price\r\n2026-03-11,1001,ABC,2,10.00\r\n",
+    "refused": true
+  },
+  {
+    "name": "broken quote",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,\"ABC,2,10.00\n",
+    "refused": true
+  },
+  {
+    "name": "row width mismatch",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,units,unit_price\r\n1001,2026-03-11,ABC,2\r\n",
+    "refused": true
+  },
+  {
+    "name": "no item identifier column",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,units,unit_price\r\n1001,2026-03-11,2,10.00\r\n",
+    "refused": true
+  },
+  {
+    "name": "fullwidth formula at region",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,description,units,unit_price,region\r\n1001,2026-03-11,ABC,Blue shirt,2,10.00,＠SUM(A1)\r\n",
+    "cleaned": "order_id,order_date,sku,description,units,unit_price,region\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,invalid,,,1,1,,invalid_fields\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n1,1001:sku:ABC,invalid,,,1,1,,invalid_fields,region,region: ＠SUM(A1),Correct source and revalidate\r\n"
+  },
+  {
+    "name": "empty date without readable peer",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,units,unit_price\r\n1001,,ABC,2,10.00\r\n",
+    "cleaned": "order_id,order_date,sku,units,unit_price\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,invalid,,,1,1,,invalid_fields\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n1,1001:sku:ABC,invalid,,,1,1,,invalid_fields,order_date,order_date: (blank),Correct source and revalidate\r\n"
+  },
+  {
+    "name": "invalid member holds whole line group",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,line_no,order_date,sku,units,unit_price\r\n1001,1,2026-03-11,ABC,2,10.00\r\n1001,1,2026-03-11,ABC,0,10.00\r\n",
+    "cleaned": "order_id,line_no,order_date,sku,units,unit_price\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:line:1,conflict,,,1,2,,invalid_member\r\n2,1001:line:1,conflict,,,1,2,,invalid_member\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n1,1001:line:1,conflict,,,1,2,,invalid_member,units,units: 2,Reconcile whole group before release\r\n2,1001:line:1,conflict,,,1,2,,invalid_member,units,units: 0,Reconcile whole group before release\r\n"
+  },
+  {
+    "name": "disagreeing order regions invalidate blank only",
+    "source": "afterzero-orders-2 dates=unstated decimal=point currency=none\r\norder_id,order_date,sku,description,units,unit_price,region\r\n1001,2026-03-11,ABC,Blue shirt,2,10.00,Nairobi\r\n1001,2026-03-11,DEF,Red shirt,1,20.00,Mombasa\r\n1001,2026-03-11,GHI,White shirt,1,10.00,\r\n",
+    "cleaned": "order_id,order_date,sku,description,units,unit_price,region\r\n1001,2026-03-11,ABC,Blue shirt,2,10.00,Nairobi\r\n1001,2026-03-11,DEF,Red shirt,1,20.00,Mombasa\r\n",
+    "accounting": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason\r\n1,1001:sku:ABC,kept,1,1,1,1,,unique\r\n2,1001:sku:DEF,kept,2,2,2,1,,unique\r\n3,1001:sku:GHI,invalid,,,3,1,,invalid_fields\r\n",
+    "exceptions": "source_record,key,outcome,clean_record,kept_source,group_first,group_size,changed_fields,reason,review_fields,source_values,next_step\r\n3,1001:sku:GHI,invalid,,,3,1,,invalid_fields,region,region: (blank),Correct source and revalidate\r\n"
+  }
+]

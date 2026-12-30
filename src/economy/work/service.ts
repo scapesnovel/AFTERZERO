@@ -129,7 +129,10 @@ export async function runWork(place: Place, database: string, { once, deliver = 
     if (fault) throw fault;
     // A start that is off has no round, and one that was cut off has no line. What became of finished work is said all the same.
     if (delivery.packed || delivery.clear || delivery.withdrawn || happened(sending)) say({ at: new Date(Date.now()).toISOString(), waits: off(), sources: { ...sources }, asked: 0, taken: [], left: {}, forOwner: 0, delivery, ...(happened(sending) ? { sending } : {}) });
-    return { ended: off() ?? "told_to_end" };
+    const ended = off();
+    // While it is off no round tells the model what was deleted above, and the next `enable` may be far away.
+    if (ended) try { publishDeliveries(agent.raw(), registry); } catch (error) { if (!passes(error)) throw error; }
+    return { ended: ended ?? "told_to_end" };
   } finally {
     clearInterval(monitor); signal.removeEventListener("abort", stop);
     try { agent.close(); } finally { registry.close(); }

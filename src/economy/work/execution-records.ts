@@ -1,6 +1,7 @@
 /** Closed execution data only. No runner, registry path, source or transport edge. */
 import type Database from "better-sqlite3";
 import { sha256 } from "./store.js";
+import { isShopInput } from "../shop-orders.js";
 
 export const EXECUTION_STATES = ["running", "verified", "failed", "interrupted"] as const;
 export const FAILURE_REASONS = ["producer_failed", "verification_failed"] as const;
@@ -35,10 +36,12 @@ export function checkPayload(row: Execution): void {
       Object.keys(payload).join() !== "source,candidate,evidence" || JSON.stringify(payload) !== row.payload ||
       row.result_sha256 !== resultDigest(row.payload)) throw new Error("Invalid execution payload.");
   const { source, candidate, evidence } = payload as Record<string, unknown>;
-  if (typeof source !== "string" || source.length > 163_840 || /[^ -~\r\n]/.test(source) ||
+  // Shop files may hold every letter there is. Only what the tool itself writes must be free of control characters.
+  const shop = typeof source === "string" && isShopInput(source), other = shop ? /(?![\r\n])\p{Cc}/u : /[^ -~\r\n]/;
+  if (typeof source !== "string" || (shop ? Buffer.byteLength(source) : source.length) > 163_840 || (!shop && other.test(source)) ||
       sha256(["work-input-1", source]) !== row.input_sha256 || !candidate || typeof candidate !== "object" ||
       Object.keys(candidate).sort().join() !== "accounting,cleaned,exceptions" ||
-      !Object.values(candidate).every(v => typeof v === "string" && v.length <= 200_000 && !/[^ -~\r\n]/.test(v)) ||
+      !Object.values(candidate).every(v => typeof v === "string" && v.length <= 200_000 && !other.test(v)) ||
       !evidence || typeof evidence !== "object" || Array.isArray(evidence)) throw new Error("Invalid execution payload.");
 }
 /** The results that were deleted, each with the digest of the rest of its row. Before version 5 there are none. */

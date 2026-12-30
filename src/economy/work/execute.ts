@@ -5,6 +5,8 @@ import type Database from "better-sqlite3";
 import { readLocalIdentity } from "../../identity/local.js";
 import { cleanOrders, type Candidate } from "../cleanup.js";
 import { runStage, StageAway } from "../isolate.js";
+import { cleanerFor, cleanShopOrders } from "../shop-orders.js";
+import { auditShopOrders } from "../shop-verify.js";
 import { auditOrders, verifyCleanup, verifyCleanupAsync, verifyCleanupSteps } from "../verify.js";
 import { currentWorkEpoch, rotateWorkEpoch } from "./commands.js";
 import { basisOf, decideRound, jobOf, notNow, takeWhatFits, type Executing, type Round } from "./decide.js";
@@ -24,7 +26,7 @@ import { factsFor, rulesSha256, whyNot, type SourceRules } from "./rules.js";
 import type { Listed } from "./source.js";
 import { alike, inside, recordOf, recordsIn, sha256, type WorkRecord } from "./store.js";
 
-export const CAPABILITY_SHA256 = sha256(["csv-cleanup-v1", cleanOrders.toString(), auditOrders.toString(), verifyCleanup.toString(), verifyCleanupAsync.toString(), verifyCleanupSteps.toString()]);
+export const CAPABILITY_SHA256 = sha256(["csv-cleanup-v2", cleanOrders.toString(), auditOrders.toString(), cleanShopOrders.toString(), auditShopOrders.toString(), verifyCleanup.toString(), verifyCleanupAsync.toString(), verifyCleanupSteps.toString()]);
 /** A round can ask 24 questions of up to 90 seconds (36 minutes). Keep this one bounded
  * capture usable for that round; never force an extra source read. Drop it at round end.
  * The hour still refuses clock jumps or a machine that slept; delivery must recheck the ad. */
@@ -220,7 +222,7 @@ export async function executeRound(agent: () => Database.Database, registry: Wor
           report.started++;
           const gate = async () => { await checked(job, observation, claim!, false, () => {}); };
           await gate();
-          const candidate: Candidate = JSON.parse(runStage(cleanOrders, observation.listed.request!.input!));
+          const candidate: Candidate = JSON.parse(runStage(cleanerFor(observation.listed.request!.input!), observation.listed.request!.input!));
           phase = "verification";
           await gate();
           const evidence = await verifyCleanupAsync(observation.listed.request!.input!, candidate, claim.input_sha256, gate);

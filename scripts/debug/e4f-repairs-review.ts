@@ -1,10 +1,10 @@
 /**
- * Purpose: the reviewer's second look for E4f.4: the model's view, with its two findings.
+ * Purpose: the reviewer's second look at the repairs of 38.21, those of E4f before the model's view.
  * Introduced: HANDOFF.md, session 39 (30.12.2026). Below this comment the test is as the reviewer wrote it, with paths of this repository.
  * Run from the repository root:
  *   cp scripts/debug/e4f-repairs-review.ts src/__tests__/zz-review.test.ts
  *   HOME=$(mktemp -d) pnpm exec vitest run src/__tests__/zz-review.test.ts; rm src/__tests__/zz-review.test.ts
- * Three of its four tests failed on the first form of the view, which was never pushed; all pass now. Pretend services and temporary folders only.
+ * It holds 14 tests, all pass. Pretend services and temporary folders only. The look at the view itself is e4f-view-review.ts.
  */
 /** Independent second-look controls. Pretend services, no product writes. */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";

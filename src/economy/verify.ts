@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import { cleanOrders, type Candidate } from "./cleanup.js";
 import { runStage, StageAway } from "./isolate.js";
 import { ORACLE } from "./orders.js";
+import { cleanerFor, isShopInput, SHOP_AGAIN } from "./shop-orders.js";
+import { auditShopOrders } from "./shop-verify.js";
 
 type Metric = Exclude<keyof typeof ORACLE, "sourceSha256">;
 export type Evidence = Record<Metric, number> & {
@@ -218,11 +220,14 @@ export function* verifyCleanupSteps(source: string, candidate: Candidate, expect
       !["cleaned", "accounting", "exceptions"].every(key => Object.hasOwn(candidate, key) &&
         typeof candidate[key as keyof Candidate] === "string" &&
         Buffer.byteLength(candidate[key as keyof Candidate]) <= 200_000)) throw new Error();
+  const shop = isShopInput(source);
   const input = JSON.stringify({ source, files: candidate, second: candidate.cleaned, general: true });
-  const evidence: Evidence = JSON.parse(yield { stage: auditOrders, text: input });
+  const evidence: Evidence = JSON.parse(yield { stage: shop ? auditShopOrders : auditOrders, text: input });
   if (evidence.kept) {
-    const again: Candidate = JSON.parse(yield { stage: cleanOrders, text: candidate.cleaned });
+    const again: Candidate = JSON.parse(yield { stage: cleanerFor(source), text: (shop ? SHOP_AGAIN : "") + candidate.cleaned });
     if (again.cleaned !== candidate.cleaned) throw new Error();
+  } else if (shop) {
+    if (candidate.cleaned.indexOf("\n") !== candidate.cleaned.length - 1) throw new Error(); // The checker has compared the header itself.
   } else if (candidate.cleaned !== "order_id,line_no,order_date,sku,description,units,unit_price_usd,region\r\n") throw new Error();
   return evidence;
 }

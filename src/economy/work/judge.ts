@@ -3,8 +3,8 @@
  * judgment never changes a price, a deadline, a cost, a right or a limit: those stay as code found them. */
 import { createLocalInference } from "../../backends/local-inference.js";
 import type { ChatMessage, LocalConfig } from "../../types.js";
-import { cleanOrders } from "../cleanup.js";
 import { runStage, StageAway } from "../isolate.js";
+import { cleanerFor } from "../shop-orders.js";
 import { FOR_OWNER, LEFT_ALONE, type Special, type WorkPolicy } from "./policy.js";
 import { termsText, taskText, type SourceRules } from "./rules.js";
 import { assess, type WorkFacts } from "./request.js";
@@ -74,7 +74,7 @@ export function minutesFor(input: string, may: () => boolean = () => true): numb
   let minutes = tried.get(key);
   if (minutes === undefined) {
     if (!may()) throw new StageAway("Not tried at this moment.");
-    try { runStage(cleanOrders, input); minutes = minutesOf(input); }
+    try { runStage(cleanerFor(input), input); minutes = minutesOf(input); }
     catch (error) { if (error instanceof StageAway) throw error; minutes = null; }
     if (tried.size >= REMEMBERED) tried.clear();
     tried.set(key, minutes);

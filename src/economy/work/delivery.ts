@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 import type { Candidate } from "../cleanup.js";
 import { storedZip } from "../package.js";
+import { isShopInput } from "../shop-orders.js";
 import type { Evidence } from "../verify.js";
 import { PACKAGE_BYTES, KEEP_MS, type WithdrawReason } from "./delivery-records.js";
 import type { Waiting, WorkRegistry } from "./protected-store.js";
@@ -55,11 +56,59 @@ clean_record those of cleaned.csv, both from 1 without the header.
 SHA256SUMS covers the other files. To check them: sha256sum -c SHA256SUMS
 `;
 
+/** The same for a file as shops have them. `source` is the customer's file after his choice: his columns, in the tool's order. */
+function shopReadme(source: string, e: Evidence, kind: WorkFacts["kind"]): string {
+  const [, dates, decimal, currency] = /^\S+ dates=(\w+) decimal=(\w+) currency=(\w+)/.exec(source)!, lines = /^[^\n]*\n[^\n]*\bline_no\b/.test(source);
+  const money = `${number(Math.floor(e.valueCents / 100))}.${String(e.valueCents % 100).padStart(2, "0")}`;
+  return `${kind === "synthetic" ? "PRETEND JOB. There is no customer, and nothing was earned.\n\n" : ""}\
+AFTERZERO cleaned your order file. AFTERZERO is an autonomous program. No person
+did this work or looked at it. A second program, written separately, checked
+every row and every total below against your file.
+
+YOUR FILE, with the columns you named
+${line("rows", number(e.records))}  SHA-256 ${digest(source)}
+
+cleaned.csv: the rows to use
+${line("rows", number(e.kept))}${line("orders", number(e.orders))}${line("units", number(e.units))}\
+${line(`units times price${currency === "none" ? "" : `, ${currency}`}`, money)}
+exceptions.csv: the rows set aside, none of them is in cleaned.csv
+${line("contradict another row", number(e.conflicts))}${line("have a field that cannot be read", number(e.invalid))}${line("repeat a row that was kept", number(e.duplicates))}
+accounting.csv: what became of each row of your file, in its order
+
+WHAT TO DO
+${lines ? `Rows that contradict each other share an order number and a line number.` : `Rows that contradict each other are the same item in the same order, with
+different values.`} They stand together under one group_first. Settle them from
+your own records. One wrong row holds its whole group.
+A row with a field that cannot be read names it in review_fields and shows it in
+source_values. Correct it in your file.
+${lines ? `Repeats are listed so that you can see them. Do not add them again.` : `PLEASE CHECK THE REPEATS. Your file has no line numbers. A repeated row can be a
+copy, or the same item bought twice in one order. The program cannot know which.
+It took the repeats out and listed them. Put back those that were real.`}
+
+RULES
+You said: dates such as 03/11/2026 are ${dates === "dmy" ? "day first" : dates === "mdy" ? "month first" : "not stated, so they were set aside"}; the decimal sign is a
+${decimal}; the currency is ${currency === "none" ? "not stated" : currency}.
+Edges are trimmed and spaces are single. Order numbers and SKUs are in capitals.
+Names and regions stay as you wrote them. Dates are written as 2026-03-11, the
+day as it stands in your file, without the time. Prices have a point and two
+decimals and no currency sign. An empty date or region was filled from another
+row of the same order if all its rows agree. Nothing is guessed or rounded. If
+rows agree in every field after this, the first is kept.
+No cell in these files starts with a sign that a spreadsheet would run.
+
+FILES
+CSV in UTF-8 with commas, double quotes and CRLF. Import every column as text to
+keep dates and zeros as they are. source_record counts the rows of your file,
+clean_record those of cleaned.csv, both from 1 without the header.
+SHA256SUMS covers the other files. To check them: sha256sum -c SHA256SUMS
+`;
+}
+
 /** The same result always gives the same bytes. */
 export function packageOf(result: string, kind: WorkFacts["kind"]): Package {
   const { source, candidate, evidence } = JSON.parse(result) as { source: string; candidate: Candidate; evidence: Evidence };
   const files: Record<string, string> = {
-    "README.txt": readme(source, evidence, kind), "cleaned.csv": candidate.cleaned, "exceptions.csv": candidate.exceptions, "accounting.csv": candidate.accounting,
+    "README.txt": (isShopInput(source) ? shopReadme : readme)(source, evidence, kind), "cleaned.csv": candidate.cleaned, "exceptions.csv": candidate.exceptions, "accounting.csv": candidate.accounting,
   };
   files.SHA256SUMS = Object.entries(files).map(([name, text]) => `${digest(text)}  ${name}\n`).join("");
   const archive = storedZip(files, PACKAGE_BYTES);

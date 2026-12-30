@@ -1,0 +1,40 @@
+Independent E4f.1–E4f.3 review of scapesnovel/AFTERZERO (main, 4b59ba2..b4e996c, tested on b4e996c)
+Note: left out `e4f-review-cancel-dispatch.test.ts` (cancel during pre-dispatch spacing), per instructions.
+
+PROVEN FINDINGS (each has a new test file that passes `pnpm run typecheck:tests` and fails on b4e996c):
+
+1. [CRITICAL / crash] Looks.makeRoom() crashes `deliver` / `deliver-once` (`WorkRegistryError`) when a twin result is withdrawn as `duplicate` before makeRoom() runs in a full store.
+   - File: `e4f-review-makeroom-crash.test.ts` (2 tests, both fail on b4e996c with WorkRegistryError at delivery.ts:148 -> protected-store.ts:802)
+   - Cause: In `src/economy/work/delivery.ts:144-150`, `Looks.page()` puts the older twin execution in `#gone` (with `#holds` = `"changed"`) while clearing the newer twin; `Outbox.send()` (`sending.ts:119`) calls `registry.startSending()` on the newer twin, which withdraws the older twin as `"duplicate"` (`protected-store.ts:861`); then `takeWhatFits()` calls `looks.makeRoom()`, which still has the already-withdrawn older twin in `#gone` and calls `registry.withdraw(execution, "room", ad)`. `WorkRegistry.withdraw()` throws `WorkRegistryError`, which is not in `service.ts`'s `PASSING` regex, terminating `runWork()`.
+   - Why existing tests missed it: `work-sending-service.test.ts:68` tested twins with an empty store, `work-sending-random.test.ts` never filled the store, and `work-sending-rounds.test.ts` filled the store without an `Outbox`.
+
+2. [HIGH / starvation & lost work & starved payments] 50 stuck open sendings permanently starve open sending #51+ and all delivered packages' answers and payments for 90 days.
+   - File: `e4f-review-open-starvation.test.ts` (1 test, fails on b4e996c at line 111)
+   - Cause: `Outbox.ask()` (`src/economy/work/sending.ts:58-60`) queries `[...open, ...arrived].slice(0, PER_QUESTION)` where `open` comes from `registry.ways()` in fixed oldest-first `ORDER BY sequence` with no rotation or `asked`-longest-ago tracking (unlike `arrived` via `FollowUp.due()`). Because small results are ~5 KiB, `STORE_BYTES` (16 MiB) holds thousands of them, and open sendings remain in `ways()` for 90 days even after cancellation or 30-day withdrawal. If 50 open sendings stay open (e.g. a buggy/dishonest service returns valid HTTP 200 `{ deliveries: [...] }` with mismatched `receipt.request` so `outcomeOf()` returns null while `serves()` stays true), every read for 90 days asks the exact same 50 keys—starving open sending #51 (never retried, lost) and starving all delivered packages' customer answers and on-chain payment checks.
+
+3. [HIGH / false-positive `paid`] Four payment verification bypasses in `src/economy/work/payment.ts` allow an invalid/unfinalized/removed/burn transfer to count as `paid`:
+   - File: `e4f-review-payment-verification.test.ts` (4 tests: 3a, 3b, 3c, 3d — all 4 fail on b4e996c)
+   - 3a: `PaymentNode.#block(number)` (`payment.ts:56-57, 66-69`) parses `block.number` and never checks `block.number === number` (removed in HANDOFF 38.17 under the false assumption that comparing `block.hash === receipt.blockHash` catches it; contrast `src/own-wallet/node.ts:110`). When a receipt claims a finalized height paired with an unfinalized block's hash and `eth_getBlockByNumber` returns that unfinalized block (`block.number > #final`), `payment.ts` marks the unfinalized transfer as `paid`.
+   - 3b: `PaymentNode.#look()` (`payment.ts:59-64`) never checks `log.removed`; a Transfer log with `removed: true` (reorged out) counts as `paid`.
+   - 3c: `PaymentNode.#look()` (`payment.ts:60`) removed `Array.isArray(log.topics)` (HANDOFF 38.17); a non-array JSON object `{ length: 3, "0": ..., "1": ..., "2": ... }` bypasses `log.topics?.length !== 3` and counts as `paid`.
+   - 3d: `incomeOf()` (`payment.ts:12-13`) accepts the zero address `0x000...000` (`NOBODY`) as `wallet` (even though `payment.ts:26,41` explicitly rejects `NOBODY` as `payer`), so a misconfigured zero wallet would count USDC burns to `0x0` as `paid`.
+
+4. [MEDIUM / node error hammering] `PaymentNode` repeats node-wide `eth_chainId` / `eth_getBlockByNumber("finalized")` calls for every named payment in a round when the node returns HTTP 200 JSON-RPC errors (e.g. `-32029` rate-limit).
+   - File: `e4f-review-node-error-hammer.test.ts` (1 test, fails on b4e996c: 10 RPC calls instead of 1)
+   - Cause: `payment.ts:75` only sets `#closed = "no_node"` when HTTP status !== 200 or transport fails. HTTP 200 JSON-RPC errors (which `src/own-wallet/node.ts:16` explicitly treats as rate-limit/busy) leave `#closed` null and `#final` null, hammering the node N (or 2N) times per round instead of stopping after 1 failure.
+
+5. [MEDIUM / leaked dead customer file & stale unpaid code]
+   - File: `e4f-review-cleanup-and-unpaid.test.ts` (2 tests: 5a, 5b — both fail on b4e996c)
+   - 5a: When the 20th `not_sent` try withdraws a result as `not_received`, `Outbox.send()` (`sending.ts:126`) only sweeps `SentFiles` for `outcome.state === "refused"`, leaving the customer's `sent/<key>.zip` file behind on disk (e.g. after `deliver-once` exits), unlike 3 `not_there` tries in `Outbox.ask()` (`sending.ts:68`).
+   - 5b: When a service previously named a bad payment (recorded in `FollowUp.found`) and later stops naming it by answering `state: "unknown"`, `state: "refused"`, or a mismatched-request receipt, `Outbox.#hear()` (`sending.ts:77`) executes `continue` before line 80's `after.found.delete(execution)`, so the stale `unpaid` code remains reported on every round for 90 days.
+
+TRIED AND FOUND RIGHT (no defect found):
+- Single-use payments across jobs, rounds, restarts, and past 90 days: `payment TEXT UNIQUE`, canonical spelling check (`0x[64 lowercase hex]:(0|[1-9][0-9]{0,8})`), `sending-records.ts` replay, and `registry.arrived()` (no 90-day cutoff on `used`).
+- Payment amount & payer invariants: `paid` always enforces `taken.netCents` (not a lower `receipt.cents`) and exact `delivered.payer`, refuses own wallet and zero address as payer, refuses Base Sepolia USDC and wrong chainId, refuses transfers `<= afterMs`, and never modifies ledger books (`financialReport`).
+- Source-as-node guard (`sending.ts:88`): port comparison catches both `127.0.0.1` and `[::1]` for all `sourceOrigin`-valid origins.
+- One request, one sending (without restore): SQL triggers (`sending_next`, `delivery_next`, `taken_next`) and replay (`sendingsOf`) enforce at most one sending execution per `recipient`, immutable package bytes after first sending, and deletion of twin results (`duplicate`) and active jobs (`expired`) on `startSending`.
+- `room` second-doing limit: `over()`, `done()`, and `taken_next` allow one retry after `room` withdrawal and block a third doing or any retry after `sendings` has an entry.
+- Customer data privacy in lines, status, and errors: `Line`, `owner.ts` `status`, `WorkControlError`, and `WorkRegistryError` contain only fixed texts, codes, counts, and internal job IDs; no customer text, wallet/payer addresses, idempotency keys, or tx hashes leak.
+- 30-day retention and immediate deletion of `sent/<key>.zip` on cancel, refusal, and 30 days after `delivered` (except 5a above for 20th `not_sent`).
+- Log full reserve (`LOG_LEFT = 1_000` across `executions`, `deliveries`, `sendings`) stops new jobs while letting active/finished work complete and settle.
+- Registry version 6 upgrades from versions 1..5, backup/restore preserving open sendings and `store` UUID for stable delivery keys.

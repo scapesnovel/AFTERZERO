@@ -61,9 +61,9 @@ The state at the start of session 39, 30.12.2026. A session that changes it rewr
 - **Tests:** GitHub's run 52738031243 on `8fe5340` is green, 6,561 of 6,561 tests in 306 files on Node 20 and 22, both logs read (39.21).
 - **Done:** E4f as a whole, with pretend services, customers and nodes only; O3, files as shops have them (39.15); O1, the form for practice (39.18); O2, paying and taking the files away, for practice (39.21).
 - **Now: O4, real jobs and the books** (R56). Its plan is the last part of §5, in pieces that can each be pushed alone. Real jobs stay refused until the last piece. Pieces 1 and 2 are built (39.23, 39.24). Nothing calls piece 1 yet. Then O5, opening, which needs the owner's yes by name.
-  - **The exact next action:** piece 3 of the O4 plan, the views and texts name the kind of each job.
-  - **Open:** GitHub's runs on the commits of 39.22 (`3da3284`), 39.23 (`3ef0ef5`) and 39.24. Nobody but the builder has looked at the repairs of 39.20 and 39.22; the two of 39.20 were checked once more from the owner's chat. The next review begins with both, with `books.ts` and with 39.24.
-  - **A test line it may need:** `work-execution-schema.test.ts:18`, `toBe(26)` to `toBe(27)`, only if the agent's database gets version 27. By the plan it does not. The owner was asked by name; no answer is recorded yet, so it stays.
+  - **The exact next action:** piece 3 of the O4 plan, the views and texts name the kind of each job. Found by reading, not built: `work-views.test.ts:108-109`, `local-work.test.ts:96` and `work-delivery-views.test.ts:57` hold the views to `kind: "synthetic-only"`. So keep that exact answer while every job is synthetic, and name another kind only once a real job is there. Then no test line should have to change.
+  - **Seen green on Node 20 and 22, logs read:** `3da3284` (run 52741811440, 6,565 tests) and `ea7a6b3` (run 52742393875, 6,569 tests); no known vulnerability. `3ef0ef5` (run 52742093493, 6,569 tests) as well. **Open:** the reviewer has not looked at the repairs of 39.20 and 39.22, `books.ts` or 39.24; both repairs were checked once more from the owner's chat and held. The next review begins with `git diff ef2545a ea7a6b3`.
+  - **No existing test line is needed for O4 by its plan.** `work-execution-schema.test.ts:18` stays at `toBe(26)`: no database version 27. The question to the owner is withdrawn; he never said yes. If a later piece needs the line after all, ask him by name.
   - **To pick up after a cut:** read the O4 plan, then the last entry of §11. Everything that is needed is in this repository.
 - **Existing tests:** the lines agreed so far are all used. The next edit of an existing test needs a new yes by name. A database version 27 needs one in `work-execution-schema.test.ts` (39.7).
 - **The narrow tool for commits** locks every test file that existed at `a0395d7`, and no longer has a way to write the four lines of R54 (39.11). The owner pressed "Always approve" for its present code on 30.12.2026, 09:32 UTC.
@@ -9285,3 +9285,7 @@ The check of `8fe5340` from the owner's chat found this with a failing test, now
 **Still fixed on purpose, for pieces 4 and 5:** `store.ts:89` and the check `facts.kind !== "synthetic"` in `execute.ts`, which refuse a real job; `find.ts:85`, which has no registry at hand and takes the default of `factsFor`; and `form/check.ts:42`, which needs the same word on the form's side.
 
 **Checks on Node 22:** 6,569 of 6,569 tests in 308 files, both strict checks, the security step (327), the build. GitHub's run and a second look are open.
+
+**39.25 · 30.12.2026 · Assistant: GitHub's runs read, piece 3 not started**
+
+Notes only, no code. The runs named in START HERE were read. The question about a changed test line is withdrawn. Work stops here because the owner's credits are almost used up; pieces 3, 4 and 5 of O4 are not built and real jobs stay refused. For O5, by reading only: a payment that cannot be read is fetched again at every look, up to 8 MiB each time, which costs traffic on a paid node.

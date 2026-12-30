@@ -57,11 +57,11 @@
 The state at the start of session 39, 30.12.2026. A session that changes it rewrites this section in the same commit.
 
 - **To begin a new session, send:** `Continue AFTERZERO: https://github.com/scapesnovel/AFTERZERO.git, read HANDOFF.md first.` Name the GitHub connection with it.
-- **Code:** the last commit that changes the program is `feat(economy): a form where a stranger hands over an order file` (39.16); before it `6ed2fe8` (39.14).
+- **Code:** the last commit that changes the program is `fix(economy): tell a sum of an order and a second product apart` (39.17); before it `faa8277` (39.16).
 - **Tests:** GitHub's run 52728045397 on `6ed2fe8` is green, 6,498 of 6,498 tests in 303 files on Node 20 and 22, both logs read (39.15).
 - **Done:** E4f as a whole, with pretend services, customers and nodes only; O3, files as shops have them (39.15).
 - **Now: O1, the form and its check of the file** (R56; its plan is the last part of §5). Order from here: **O1, O2, O4**, each closed and pushed, the next one started without a question, for as long as the credits last. O5 (opening) needs the owner's yes by name.
-  - **Where O1 stands:** built, for practice only (39.16). Left: the second look by a model of another maker, its repairs, GitHub's run on Node 20 and 22, closing.
+  - **Where O1 stands:** built, for practice only (39.16); second look done and its two faults repaired (39.17). Left: GitHub's run on Node 20 and 22, closing.
   - **To pick up after a cut:** read the O1 plan at the end of §5, then the last entry of §11. Everything that is needed is in this repository.
 - **Existing tests:** the lines agreed so far are all used. The next edit of an existing test needs a new yes by name. A database version 27 needs one in `work-execution-schema.test.ts` (39.7).
 - **The narrow tool for commits** locks every test file that existed at `a0395d7`, and no longer has a way to write the four lines of R54 (39.11). The owner pressed "Always approve" for its present code on 30.12.2026, 09:32 UTC.
@@ -4750,7 +4750,7 @@ Cleaning `cleaned.csv` again, with `dates=unstated decimal=point currency=none`,
 - `POST /order` takes JSON only: the text of `shopInput`, the wallet, the sum, the address of his page, and that he agreed. At most 240,000 bytes. His browser makes the address, 256 random bits, so that a second press after a lost answer finds the same order.
 - **Before anything is sent, the script looks at every column** (39.16): it stops a price that is the sum of a row or an order, all products in one cell, and more than one currency, and it shows one of his rows as `2 × 25.00 = 50.00`.
 - **Checked in this order, the cheap things first:** form of the request; room (10 not delivered, 3 of one connection, 200 that wait for payment); wallet and sum; file seen before; then the tool and its checker in their isolated processes, as AFTERZERO does it later, with at least one kept row. At most 6 tries of the tool in 10 minutes for one connection, 60 for all, because the server stands still while the tool runs.
-- **His page's address:** the store keeps its digest only. Pages are never stored by a browser or a proxy, and the address is not passed on to other pages.
+- **His page's address:** the store keeps its digest only. Pages are never stored by a browser or a proxy, and the address is not passed on to other pages. It is the customer's only key, so in O5 the proxy must not write it into its log either.
 - **His page says one of three things:** waiting (with the latest time), ready (counts, first five clean rows, the sum), ended (nothing owed). The form is not told when the work starts, so it does not claim "in work". Until O2 the page says that this is a practice form and that nobody can pay.
 - An unknown address and one that is gone look the same.
 
@@ -5962,6 +5962,7 @@ The local heartbeat reconciles only its own row. No global change is included in
 | 30.12.2026 | O3 | `fix(economy): finish every shop file that is taken` | 39.14. Six repairs from the second look in `shop-orders.ts` and `shop-verify.ts`, the plan made clearer first, `shop-review.test.ts`, more kinds of characters in `shop-random.ts` |
 | 30.12.2026 | O1 | `docs(handoff): close the shop files and plan the form [skip ci]` | Docs only. 39.15, the plan of O1 at the end of §5 |
 | 30.12.2026 | O1 | `feat(economy): a form where a stranger hands over an order file` | 39.16. New `src/economy/work/form/`, `form.test.ts`, `form-afterzero.test.ts`, `form-fixture.ts`, `scripts/debug/o1-browser.py`. Corrects 39.13 and 39.15 on prices of whole rows. No line of an existing test changed |
+| 30.12.2026 | O1 | `fix(economy): tell a sum of an order and a second product apart` | 39.17. Two repairs from the second look in `form/script.ts`, two tests in `form.test.ts` (new in O1). No line of an older test changed |
 
 ### Session 1 delta log (historical)
 
@@ -9145,3 +9146,13 @@ GitHub's run 52728045397 on `6ed2fe8` is green. Both logs read: 6,498 of 6,498 t
 **For the list, not built:** Etsy writes `03/11/26`. Every such row is set aside, also when he says "month first". Two-digit years with a stated order would open Etsy's files. It touches the tool, its separate checker and their plan: about 2,000 to 4,000 credits, a guess.
 
 **Checks on Node 22:** 6,534 of 6,534 tests in 305 files, both strict checks, the security step (327), build and audit. No line of an existing test changed.
+
+**39.17 · 30.12.2026 · Assistant: the second look at the form, two repairs**
+
+A model of another maker looked at the repairs of 39.14 and at the seven files of the form at `faa8277`. The repairs hold. It found two faults, each shown by a test that failed, and no fault in privacy, the receipts or the store.
+
+- **A sum of the whole order got through when every row had one piece.** Two rows of one order with `Order Total` 24 gave 48.00. Now a column with such a name is stopped when an order has several rows. Names of a row's own sum (`Line Total`, `item-price`) pass with one piece in every row, as before.
+- **`2×4 Timber` was taken for several products.** Now a cell counts as several products only when a second one with its own number follows, as in `1× Mug, 2× Kikoi`.
+- **What this costs:** a column called only `Total`, `Sales` or `Amount` that holds the price of each row is stopped as well when an order has several rows. The customer is told what to change. A wrong stop is better than a wrong sum.
+
+**Checks on Node 22:** 6,536 of 6,536 tests in 305 files, both strict checks, the security step (327), the build and the real browser. The reviewer has not seen these two repairs.

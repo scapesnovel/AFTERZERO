@@ -47,7 +47,12 @@ export function doubtIn({ names, rows }: Pick<Look, "names" | "rows">, columns: 
   if ((/^item-price$/i.test(price) || /\b(revenue|sales|total|subtotal|amount)\b/i.test(price.replace(/[_-]+/g, " "))) && cells(columns.units).some(cell => !/^0*1([.,]0+)?$/.test(cell))) {
     return `The column "${price}" looks like the price of the whole row or order, not of one piece. Please add a column with the price of one piece to your file and choose that.`;
   }
-  const several = [...cells(columns.description), ...cells(columns.sku)].find(cell => /^\d+\s*\u00d7/.test(cell) || /^\d+\s*x\s[^]*[,;|]\s*\d+\s*x\s/i.test(cell));
+  // A sum of the whole order stands in each of its rows, so with one piece in every row it is still counted once for each row.
+  const plainPrice = price.replace(/[_-]+/g, " "), orders = cells(columns.order_id);
+  if (/\b(revenue|sales|total|subtotal|amount)\b/i.test(plainPrice) && !/\b(line|lineitem|item|product|row|unit)\b/i.test(plainPrice) && new Set(orders).size < orders.length) {
+    return `The column "${price}" looks like the price of a whole order, and your file has orders with several rows. Please add a column with the price of one piece to your file and choose that.`;
+  }
+  const several = [...cells(columns.description), ...cells(columns.sku)].find(cell => /^\d+\s*(\u00d7(?!\d)|x\s)[^]*[,;|]\s*\d+\s*(\u00d7(?!\d)|x\s)/i.test(cell));
   if (several !== undefined) return "This file has all products of an order in one cell. It needs one row for each product, with its own quantity and price. Your shop may have an export with one row per product.";
   for (const [place, name] of names.entries()) {
     if (/\bcurrency\b/i.test(name.replace(/[_-]+/g, " ")) && new Set(cells(place).map(cell => cell.toUpperCase())).size > 1) return `The column "${name}" holds more than one currency, so the prices cannot be added up. Please send one file for each currency.`;

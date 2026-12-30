@@ -140,6 +140,17 @@ it.each([
   ["all products in one cell", "Date,Order,Items,Qty,Price\n2026-03-11,1,\"1 x Mug, 2 x Kikoi\",1,24\n", { description: 2, units: 3, unit_price: 4 }, "all products of an order in one cell"],
   ["two currencies", "Order,Date,Item,Qty,Price,Currency\n1,2026-03-11,Mug,1,10,USD\n2,2026-03-11,Mug,1,1300,KES\n", { description: 2, units: 3, unit_price: 4 }, "more than one currency"],
 ])("tells him before the order why it cannot take %s", (_name, file, columns, why) => { expect(doubtIn(lookAt(file), columns)).toContain(why); });
+/** Both from the second look (39.17). */
+it("stops a sum of the whole order that stands in each of its rows, with one piece in every row too", () => {
+  const places = { order_id: 0, units: 2, unit_price: 3 }, file = (name: string, second: number) => lookAt(`Order,SKU,Qty,${name}\n1,A,1,24\n${second},B,1,24\n`);
+  for (const name of ["Order Total", "order_total", "Total", "Subtotal"]) { expect(doubtIn(file(name, 1), places)).toContain("price of a whole order"); expect(doubtIn(file(name, 2), places)).toBeNull(); }
+  for (const name of ["Line Total", "item-price", "Price"]) expect(doubtIn(file(name, 1), places)).toBeNull();
+});
+it("takes a measure at the start of a name for a name, and stops only at a second product", () => {
+  const says = (cell: string) => doubtIn({ names: ["Item"], rows: [[cell]] }, { description: 0 });
+  for (const cell of ["2×4 Timber", "2 × 4 timber", "2×4 timber, 3×5 nails", "2 x 4 timber, oiled", "1× Mug"]) expect(says(cell)).toBeNull();
+  for (const cell of ["1× Mug, 2× Kikoi", "1×Mug;2×Kikoi", "1 x Mug, 2 x Kikoi"]) expect(says(cell)).toContain("all products of an order in one cell");
+});
 it("has no doubt about files that are right, and shows one row as a sum", () => {
   const amazon = lookAt("order-id\tcurrency\tquantity-purchased\titem-price\n1\tUSD\t1\t25.00\n2\tusd\t1\t5.00\n"); expect(doubtIn(amazon, { units: 2, unit_price: 3 })).toBeNull();
   expect(doubtIn(lookAt("Item,Qty,Price,Currency\n2 x 4 timber,2,5,\nMug,1,5,KES\n"), { description: 0, units: 1, unit_price: 2 })).toBeNull();
